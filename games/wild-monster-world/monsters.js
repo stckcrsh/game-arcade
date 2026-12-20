@@ -13,12 +13,17 @@ const wildMonsters = {
   sandwitch: { name: "Sandwitch", model: modelSandwitch },
   toastoad: { name: "Toastoad", model: modelToastoad },
   embermoth: { name: "Embermoth", model: modelEmbermoth },
+  frostbun: { name: "Frostbun", model: modelFrostbun },
+  sundaemon: { name: "Sundaemon", model: modelSundaemon },
+  puffwhale: { name: "Puffwhale", model: modelPuffwhale },
+  kitewing: { name: "Kitewing", model: modelKitewing },
 };
 
 function eyes3D(y, z, gap, size = 0.17) {
   for (const side of [-1, 1]) {
     shape3D("ball", side * gap, y, z, size, size * 1.15, size, "#ffffff", 0.8);
     shape3D("ball", side * gap, y, z + size * 0.75, size * 0.5, size * 0.6, size * 0.45, "#111111");
+    shape3D("ball", side * gap + size * 0.15, y + size * 0.25, z + size * 1.05, size * 0.16, size * 0.16, size * 0.1, "#ffffff", 1); // shine
   }
 }
 
@@ -177,4 +182,79 @@ function modelEmbermoth(time) { // a moth with glowing wings
   }
   shape3D("ball", 0, 0.9, 0, 0.3, 0.85, 0.3, "#552633");
   eyes3D(1.4, 0.24, 0.14, 0.13);
+}
+
+function modelFrostbun(time) { // a snow bunny with icicle ears
+  for (const side of [-1, 1]) {
+    shape3D("ball", side * 0.4, 0.15, 0.35, 0.28, 0.16, 0.42, "#ffffff");
+    save3D();
+    move3D(side * 0.28, 1.9, -0.05);
+    turnZ(-side * (0.2 + Math.sin(time * 3) * 0.08));
+    shape3D("cone", 0, 0, 0, 0.18, 1.2, 0.12, "#a8ecff", 0.3);
+    restore3D();
+    shape3D("ball", side * 0.36, 1.35, 0.55, 0.13, 0.09, 0.05, "#ffb3c7");
+  }
+  shape3D("ball", 0, 0.75, 0, 0.75, 0.7, 0.7, "#ffffff");
+  shape3D("ball", 0, 0.7, 0.45, 0.42, 0.45, 0.3, "#dff6ff");
+  shape3D("ball", 0, 1.5, 0.15, 0.58, 0.52, 0.52, "#ffffff");
+  eyes3D(1.6, 0.55, 0.2, 0.15);
+  shape3D("ball", 0, 1.45, 0.67, 0.08, 0.06, 0.05, "#ff7aa8");
+  shape3D("ball", 0, 0.75, -0.72, 0.25, 0.25, 0.25, "#dff6ff");
+}
+
+function modelSundaemon(time) { // an ice cream sundae with little horns
+  save3D();
+  move3D(0, 1, 0);
+  turnX(Math.PI); // the cone points down
+  shape3D("cone", 0, 0, 0, 0.55, 1, 0.55, "#d9a05b");
+  restore3D();
+  shape3D("ball", 0, 1.15, 0, 0.75, 0.45, 0.75, "#ffb3d1");
+  shape3D("ball", 0, 1.55, 0, 0.6, 0.45, 0.6, "#9be8c8");
+  for (let i = 0; i < 6; i++) { // sprinkles
+    const turn = (i / 6) * Math.PI * 2;
+    shape3D("box", Math.cos(turn) * 0.5, 1.6, Math.sin(turn) * 0.5, 0.12, 0.04, 0.04, ["#ff5e5e", "#ffd166", "#6ecdff"][i % 3], 0.5);
+  }
+  eyes3D(1.6, 0.48, 0.2, 0.14);
+  for (const side of [-1, 1]) {
+    save3D();
+    move3D(side * 0.3, 1.9, 0);
+    turnZ(-side * 0.35);
+    shape3D("cone", 0, 0, 0, 0.1, 0.35, 0.1, "#c9304f");
+    restore3D();
+  }
+  shape3D("ball", 0, 2.1 + Math.abs(Math.sin(time * 4)) * 0.1, 0, 0.18, 0.18, 0.18, "#e4112e"); // cherry
+}
+
+function modelPuffwhale(time) { // a whale that swims through the sky
+  move3D(0, 1.1 + Math.sin(time * 2) * 0.15, 0); // it floats
+  shape3D("ball", 0, 0, 0, 0.95, 0.75, 1.3, "#6c9fe0");
+  shape3D("ball", 0, -0.25, 0.25, 0.72, 0.48, 1, "#dce9fb");
+  save3D();
+  move3D(0, 0.1, -1.1);
+  turnY(Math.sin(time * 3) * 0.3);
+  for (const side of [-1, 1]) shape3D("ball", side * 0.35, 0, -0.3, 0.45, 0.08, 0.25, "#4f82c6");
+  restore3D();
+  for (const side of [-1, 1]) shape3D("ball", side * 0.95, -0.25, 0.2, 0.4, 0.07, 0.2, "#4f82c6");
+  eyes3D(0.25, 0.98, 0.42, 0.15);
+  for (let i = 0; i < 4; i++) { // the spout on top
+    const rise = (time * 1.5 + i / 4) % 1;
+    shape3D("ball", Math.sin(i * 2) * 0.2 * rise, 0.8 + rise * 0.9, 0, 0.16, 0.16, 0.16, "#e9faff", 0.6, 1 - rise);
+  }
+}
+
+function modelKitewing(time) { // a kite that came alive
+  move3D(0, 1.3 + Math.sin(time * 3) * 0.2, 0); // it floats
+  turnZ(Math.sin(time * 2) * 0.15);
+  save3D();
+  turnZ(Math.PI / 4);
+  shape3D("box", 0, 0, 0, 1.2, 1.2, 0.08, "#ff9b3d");
+  shape3D("box", 0.3, 0.3, 0.02, 0.6, 0.6, 0.08, "#ffd166");
+  shape3D("box", -0.3, -0.3, 0.02, 0.6, 0.6, 0.08, "#c9304f");
+  restore3D();
+  eyes3D(0.1, 0.08, 0.22, 0.14);
+  for (let i = 0; i < 5; i++) { // the tail wiggles
+    const x = Math.sin(time * 5 - i) * 0.15 * i;
+    shape3D("ball", x, -0.95 - i * 0.3, 0, 0.12, 0.08, 0.05, "#5e8bff");
+    shape3D("ball", x, -1.08 - i * 0.3, 0, 0.03, 0.12, 0.03, "#ffffff");
+  }
 }

@@ -15,7 +15,10 @@ const VERTEX_CODE = `#version 300 es
   in vec3 corner;
   uniform mat4 camera, shape;
   out vec3 place;
+  out vec3 bend;
   void main() {
+    // Which way a ball's skin points here, so balls can look smooth instead of blocky.
+    bend = transpose(inverse(mat3(shape))) * corner;
     vec4 spot = shape * vec4(corner, 1.0);
     place = spot.xyz;
     gl_Position = camera * spot;
@@ -24,6 +27,8 @@ const VERTEX_CODE = `#version 300 es
 const PIXEL_CODE = `#version 300 es
   precision highp float;
   in vec3 place;
+  in vec3 bend;
+  uniform float rounded;
   uniform vec4 color;
   uniform vec3 eye, sky;
   uniform float glow;
@@ -31,9 +36,12 @@ const PIXEL_CODE = `#version 300 es
   void main() {
     // Work out which way this flat side is facing, so we can light it.
     vec3 facing = normalize(cross(dFdx(place), dFdy(place)));
+    if (rounded > 0.5) facing = normalize(bend);
     if (dot(facing, eye - place) < 0.0) facing = -facing;
     float sun = max(dot(facing, normalize(vec3(0.35, 0.9, 0.55))), 0.0);
-    vec3 lit = color.rgb * mix(0.5 + 0.6 * sun, 1.0, glow);
+    float edge = 1.0 - max(dot(facing, normalize(eye - place)), 0.0);
+    vec3 lit = color.rgb * mix(0.5 + 0.6 * sun + 0.08 * facing.y, 1.0, glow);
+    lit += sky * pow(edge, 3.0) * 0.22 * (1.0 - glow); // a soft glow around the edges
     float haze = smoothstep(55.0, 120.0, distance(eye, place));
     result = vec4(mix(lit, sky, haze), color.a);
   }`;
@@ -85,7 +93,7 @@ function boxCorners() {
 }
 function ballCorners() {
   const list = [];
-  const rings = 6, slices = 9;
+  const rings = 8, slices = 14;
   const spot = (r, s) => {
     const up = Math.PI * r / rings, around = 2 * Math.PI * s / slices;
     return [Math.sin(up) * Math.cos(around), Math.cos(up), Math.sin(up) * Math.sin(around)];
@@ -137,7 +145,7 @@ function setUp3D() {
   gl.linkProgram(program);
   gl.useProgram(program);
   drawInfo = {};
-  for (const name of ["camera", "shape", "color", "eye", "sky", "glow"]) {
+  for (const name of ["camera", "shape", "color", "eye", "sky", "glow", "rounded"]) {
     drawInfo[name] = gl.getUniformLocation(program, name);
   }
   addShape("box", boxCorners());
@@ -201,6 +209,7 @@ function sendShape(item) {
   gl.uniformMatrix4fv(drawInfo.shape, false, item.matrix);
   gl.uniform4f(drawInfo.color, item.color[0], item.color[1], item.color[2], item.alpha);
   gl.uniform1f(drawInfo.glow, item.glow);
+  gl.uniform1f(drawInfo.rounded, item.name === "ball" ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, shape.count);
 }
 

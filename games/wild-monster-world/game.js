@@ -6,6 +6,7 @@ const coinValue = 5; // how much each gold coin on the ground is worth
 const catchReward = 20; // coins you get for catching a monster
 const wildSpeed = 70; // how fast wild monsters walk
 const levelToughness = 0.005; // how much harder each level makes catching
+const weakenBonus = 0.4; // how much easier catching gets when a monster is almost out of HP
 const runAwayChance = 0.25; // 0 means never, 1 means always
 
 // Battles. hitChance 1 means it always hits.
@@ -35,9 +36,11 @@ const starters = [
 // lowLevel and highLevel are how strong the wild monsters are there.
 // The areas, from left to right. Walk off the side of one to reach the next.
 const areas = [
-  { name: "Breezy Meadow", ground: "#86c96b", picture: "🌼", lowLevel: 1, highLevel: 10, wild: [wildMonsters.puffdandy, wildMonsters.hopstump] },
-  { name: "Shell Beach", ground: "#ecd69a", picture: "🐚", lowLevel: 10, highLevel: 25, wild: [wildMonsters.clamuncher, wildMonsters.sandwitch] },
-  { name: "Ember Volcano", ground: "#b5705f", picture: "🌋", lowLevel: 25, highLevel: 50, wild: [wildMonsters.toastoad, wildMonsters.embermoth] },
+  { name: "Breezy Meadow", ground: "#86c96b", sky: "#9fdcf5", picture: "🌼", lowLevel: 1, highLevel: 10, wild: [wildMonsters.puffdandy, wildMonsters.hopstump] },
+  { name: "Shell Beach", ground: "#ecd69a", sky: "#9fdcf5", picture: "🐚", lowLevel: 10, highLevel: 20, wild: [wildMonsters.clamuncher, wildMonsters.sandwitch] },
+  { name: "Ember Volcano", ground: "#b5705f", sky: "#e59a6f", picture: "🌋", lowLevel: 20, highLevel: 30, wild: [wildMonsters.toastoad, wildMonsters.embermoth] },
+  { name: "Frosty Peaks", ground: "#eef4fa", sky: "#bcd7ef", picture: "❄️", lowLevel: 30, highLevel: 40, wild: [wildMonsters.frostbun, wildMonsters.sundaemon] },
+  { name: "Sky Islands", ground: "#ece4fa", sky: "#7fb8f0", picture: "☁️", lowLevel: 40, highLevel: 50, wild: [wildMonsters.puffwhale, wildMonsters.kitewing] },
 ];
 
 // ===== SETUP =====
@@ -50,7 +53,7 @@ const player = { x: 400, y: 280, facing: 0, walking: false };
 const buddy = { x: 340, y: 290, facing: 0, walking: false }; // your monster, walking behind you
 let screen = "choose"; // "story", "choose", "walk", "map", "shop", "meet", "ask" or "battle"
 let areaNumber = 0; // lists count from 0, so 0 is the first area
-let unlocked = [true, false, false]; // one true or false for each area
+let unlocked = areas.map((area, i) => i === 0); // true or false for each area
 let starter = null;
 let message = "";
 let messageTime = 0;
@@ -207,7 +210,7 @@ function findSpot(event) {
 
 canvas.addEventListener("pointerdown", (event) => {
   const spot = findSpot(event);
-  const howMany = { choose: starters.length, map: areas.length, shop: shopItems.length, meet: 4, ask: 2, battle: 3 };
+  const howMany = { choose: starters.length, map: areas.length, shop: shopItems.length, meet: 5, ask: 2, battle: 3 };
   if (screen === "story") nextScene();
   else if (screen === "walk") touchSpot = spot;
   else pickCard(findCard(spot, howMany[screen]));
@@ -360,11 +363,12 @@ function drawMap() {
     const box = cardBox(i, areas.length);
     const middle = box.x + box.width / 2;
     drawCard(box, unlocked[i] ? area.ground : "#55606b");
-    words(unlocked[i] ? area.picture : "🔒", middle, 250, 80, "white");
-    words(unlocked[i] ? area.name : "???", middle, 330, 25, unlocked[i] ? "#222" : "white");
-    if (i === areaNumber) words("You are here", middle, 375, 20, "#222");
+    words(unlocked[i] ? area.picture : "🔒", middle, 240, 60, "white");
+    words(unlocked[i] ? area.name : "???", middle, 320, 18, unlocked[i] ? "#222" : "white");
+    if (i === areaNumber) words("You are here", middle, 360, 16, "#222");
+    if (unlocked[i]) words("Lv " + area.lowLevel + "-" + area.highLevel, middle, 390, 16, "#222");
   });
-  words("Tap an area, or press 1, 2 or 3", 400, 455, 22, "white");
+  words("Tap an area, or press 1 to " + areas.length, 400, 455, 22, "white");
 }
 
 function drawMessage() {

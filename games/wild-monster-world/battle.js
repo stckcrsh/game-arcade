@@ -2,8 +2,10 @@
 // There is one for each area, in the same order as the areas list.
 const battlers = [
   { name: "Twiggy", shirt: "#8f5fc2", hat: "#f2a541", monster: wildMonsters.hopstump, level: 8 },
-  { name: "Captain Flip", shirt: "#f5f5f5", hat: "#27496d", monster: wildMonsters.sandwitch, level: 20 },
-  { name: "Granny Blaze", shirt: "#c9304f", hat: "#dcdcdc", monster: wildMonsters.embermoth, level: 40 },
+  { name: "Captain Flip", shirt: "#f5f5f5", hat: "#27496d", monster: wildMonsters.sandwitch, level: 18 },
+  { name: "Granny Blaze", shirt: "#c9304f", hat: "#dcdcdc", monster: wildMonsters.embermoth, level: 28 },
+  { name: "Coach Chilly", shirt: "#4fb8ff", hat: "#ffffff", monster: wildMonsters.sundaemon, level: 38 },
+  { name: "Breezy Bea", shirt: "#ffd166", hat: "#b46bff", monster: wildMonsters.puffwhale, level: 50 },
 ];
 const battlerSpot = { x: 560, y: 200 };
 

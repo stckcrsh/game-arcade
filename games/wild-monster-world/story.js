@@ -60,9 +60,9 @@ function drawStory() {
   if (scene === 3) {
     Object.values(wildMonsters).forEach((monster, i) => {
       const hop = Math.abs(Math.sin(sceneTime * 4 + i)) * 0.7;
-      drawMonster3D(monster, (i - 2.5) * 3.1 + (i > 2 ? 1 : -1), 0, 0, 1, hop);
+      drawMonster3D(monster, (i - 4.5) * 2.5, (i % 2) * -1.5, 0, 0.8, hop);
     });
-    drawPlayer3D(0, 1.5, 0, false);
+    drawPlayer3D(0, 3, 0, false);
   }
   finishFrame();
 

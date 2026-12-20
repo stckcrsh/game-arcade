@@ -76,8 +76,8 @@ function buy(number) {
 
 // ===== CATCHING =====
 function startMeet() {
-  // step is "pick", "throw", "caught" or "gone"
-  meet = { monster: wild.monster, level: wild.level, step: "pick", time: 0, item: 0, bonus: 0, text: "A wild level " + wild.level + " " + wild.monster.name + "!" };
+  // step is "pick", "bash", "throw", "caught" or "gone"
+  meet = { monster: wild.monster, level: wild.level, hp: 100, myHp: starter.hp, step: "pick", time: 0, item: 0, bonus: 0, text: "A wild level " + wild.level + " " + wild.monster.name + "!" };
   screen = "meet";
   messageTime = 0;
   touchSpot = null;
@@ -90,10 +90,36 @@ function endMeet() {
   screen = "walk";
 }
 
-// 0 and 1 are bubbles, 2 is a cookie, 3 is leave.
+// How likely is a bubble to work? Weak monsters and cookies make it easier.
+function catchChance(number) {
+  const weak = (1 - meet.hp / 100) * weakenBonus;
+  const chance = shopItems[number].catchChance + meet.bonus + weak - meet.level * levelToughness;
+  return keepBetween(chance, 0.05, 0.99);
+}
+
+function howHard(chance) {
+  if (chance >= 0.7) return { word: "EASY", color: "#5fd068" };
+  if (chance >= 0.4) return { word: "MEDIUM", color: "#ffd166" };
+  return { word: "HARD", color: "#ff6b5e" };
+}
+
+// Your buddy bashes the wild monster to make it weaker.
+function bash() {
+  const damage = Math.round(quickMove.damage * levelPower(buddyLevel, meet.level));
+  // It never goes below 1 HP, so it is always still there to catch.
+  meet.hp = Math.max(1, meet.hp - damage);
+  const back = Math.round((6 + Math.random() * 8) * levelPower(meet.level, buddyLevel));
+  meet.myHp = Math.max(0, meet.myHp - back);
+  meet.step = "bash";
+  meet.time = 1.3;
+  meet.text = starter.moves[0] + "! It lost " + damage + " HP and hit back for " + back + ".";
+}
+
+// 0 and 1 are bubbles, 2 is a cookie, 3 is bash, 4 is leave.
 function meetChoice(number) {
   if (meet.step !== "pick") return;
-  if (number === 3) return endMeet();
+  if (number === 4) return endMeet();
+  if (number === 3) return bash();
   const item = shopItems[number];
   if (!item) return;
   if (bag[number] === 0) {
@@ -121,10 +147,21 @@ function updateMeet(seconds) {
   if (meet.step === "pick") return;
   meet.time -= seconds;
   if (meet.time > 0) return;
+  if (meet.step === "bash") {
+    if (meet.myHp > 0) {
+      meet.step = "pick";
+      meet.text = meet.hp === 1 ? "It's super weak! Throw a bubble!" : "It's weaker now. Bash again, or throw!";
+    } else {
+      meet.step = "gone";
+      meet.time = 2;
+      meet.text = starter.name + " is too tired. You ran back!";
+    }
+    return;
+  }
   if (meet.step !== "throw") return endMeet();
 
   // Math.random() picks a number from 0 to 1, like rolling a dice.
-  const chance = shopItems[meet.item].catchChance + meet.bonus - meet.level * levelToughness;
+  const chance = catchChance(meet.item);
   if (Math.random() < chance) {
     meet.step = "caught";
     meet.time = 2;
@@ -174,7 +211,11 @@ function drawShop() {
 
 function drawMeet() {
   startCloseCamera();
-  if (meet.step !== "gone") drawMonster3D(meet.monster, 0, 0, Math.sin(worldTime * 2) * 0.3, 1.5);
+  const part = keepBetween((1.3 - meet.time) / 0.5, 0, 1);
+  const jump = meet.step === "bash" ? Math.sin(part * Math.PI) : 0;
+  const shake = meet.step === "bash" && part > 0.4 && part < 1 ? Math.sin(meet.time * 50) * 0.2 : 0;
+  drawMonster3D(starter, -5 + jump * 4.5, 0.5, 1.1, 1.4, jump * 1.2);
+  if (meet.step !== "gone" || meet.myHp === 0) drawMonster3D(meet.monster, 3 + shake, 0, -0.6, 1.5);
   const bubbleColor = meet.item === 1 ? "#ffbe32" : "#6ecdff";
   if (meet.step === "throw") {
     // The bubble flies for the first part, then wobbles around the monster.
@@ -182,20 +223,32 @@ function drawMeet() {
     const wobble = flown === 1 ? Math.sin(meet.time * 18) * 0.25 : 0;
     const size = 0.5 + 2 * flown;
     const arc = Math.sin(flown * Math.PI) * 2;
-    shape3D("ball", -6 + 6 * flown + wobble, 1.7 + arc, 8 - 8 * flown, size, size, size, bubbleColor, 0.5, 0.5);
+    shape3D("ball", -4 + 7 * flown + wobble, 1.7 + arc, 8 - 8 * flown, size, size, size, bubbleColor, 0.5, 0.5);
   }
-  if (meet.step === "caught") shape3D("ball", 0, 1.7, 0, 2.5, 2.5, 2.5, bubbleColor, 0.5, 0.5);
+  if (meet.step === "caught") shape3D("ball", 3, 1.7, 0, 2.5, 2.5, 2.5, bubbleColor, 0.5, 0.5);
   finishFrame();
+
+  drawTextBox(meet.text);
+  drawHealth(starter.name, buddyLevel, meet.myHp, starter.hp, 85);
+  drawHealth(meet.monster.name, meet.level, meet.hp, 100, 465);
+  // The catch meter: how hard is it to catch with a plain Bubble?
+  const chance = catchChance(0);
+  const hard = howHard(chance);
   pen.fillStyle = "#10181f";
-  pen.fillRect(100, 14, 600, 50);
-  words(meet.text, 400, 48, 25, "white");
-  for (let i = 0; i < 4; i++) {
-    const box = cardBox(i, 4);
+  pen.fillRect(465, 136, 250, 30);
+  words("Catching it is " + hard.word, 590, 157, 18, hard.color);
+
+  const labels = [...shopItems.map((item) => item.name), "Bash!", "Leave"];
+  for (let i = 0; i < 5; i++) {
+    const box = cardBox(i, 5);
     const middle = box.x + box.width / 2;
     drawCard(box, meet.step === "pick" ? "#f5efe0" : "#a9a69d");
-    if (i < 3) drawItem(i, middle, 370, 25);
-    else words("👋", middle, 385, 42, "#222");
-    words(i < 3 ? shopItems[i].name : "Leave", middle, 428, 22, "#222");
-    words(i < 3 ? "You have " + bag[i] : "Press 4", middle, 456, 17, "#222");
+    if (i < 3) drawItem(i, middle, 360, 18);
+    else words(i === 3 ? "💥" : "👋", middle, 375, 32, "#222");
+    words(labels[i], middle, 408, 19, "#222");
+    if (i < 2) words(Math.round(catchChance(i) * 100) + "% catch", middle, 432, 16, "#222");
+    if (i === 2) words("+" + Math.round(shopItems[2].catchBonus * 100) + "% catch", middle, 432, 16, "#222");
+    if (i === 3) words("Weakens it", middle, 432, 16, "#222");
+    words(i < 3 ? "You have " + bag[i] : "Press " + (i + 1), middle, 458, 15, "#555");
   }
 }

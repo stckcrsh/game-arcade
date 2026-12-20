@@ -22,3 +22,6 @@
 - Battlers who ask if you're ready, and battles that use HP and levels
 - New name: Monster Bash
 - Made everything 3D
+- Bash wild monsters to make them easier to catch, with a catch meter
+- Two new worlds: Frosty Peaks and Sky Islands, with four new monsters
+- Smoother 3D graphics

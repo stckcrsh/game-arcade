@@ -32,7 +32,7 @@ function toScreen(x, height, z) {
 }
 
 function skyColor() {
-  return areaNumber === 2 ? "#e59a6f" : "#9fdcf5";
+  return areas[areaNumber].sky;
 }
 
 // ===== PEOPLE AND MONSTERS =====
@@ -107,6 +107,8 @@ function drawPlace() {
   if (areaNumber === 0) drawMeadow();
   if (areaNumber === 1) drawBeach();
   if (areaNumber === 2) drawVolcano();
+  if (areaNumber === 3) drawSnow();
+  if (areaNumber === 4) drawSkyIslands();
 
   // Arrows show which sides lead to another area.
   for (const side of [-1, 1]) {
@@ -160,6 +162,51 @@ function drawVolcano() {
     const z = ((i * 89) % 200) / 10 - 10;
     shape3D("disc", x, 0.03, z, 1.2, 1, 0.8, "#ff8a3d", 1);
   }
+}
+
+function drawSnowyTree(x, z, size) {
+  drawTree(x, z, size);
+  shape3D("cone", x, 3.1 * size, z, 0.75 * size, 1.1 * size, 0.75 * size, "#ffffff");
+}
+
+function drawSnow() {
+  for (let i = 0; i < 9; i++) {
+    shape3D("cone", -32 + i * 8, 0, -30 - (i % 2) * 6, 7, 12 + (i % 3) * 3, 6, "#8ea3c0");
+    shape3D("cone", -32 + i * 8, 7 + (i % 3) * 1.8, -30 - (i % 2) * 6, 3.2, 5.5 + (i % 3) * 1.2, 2.8, "#ffffff");
+  }
+  for (const side of [-1, 1]) {
+    for (const z of [-10, -5, 0, 6, 11]) drawSnowyTree(side * (19 + Math.abs(z % 4)), z, 1.1);
+  }
+  for (let i = 0; i < 5; i++) shape3D("disc", ((i * 211) % 260) / 10 - 13, 0.03, ((i * 71) % 180) / 10 - 9, 2, 1, 1.3, "#bfe6ff", 0.3);
+  for (let i = 0; i < 40; i++) { // falling snowflakes
+    const fall = (worldTime * 0.12 + i * 0.37) % 1;
+    const x = ((i * 137) % 400) / 10 - 20 + Math.sin(worldTime + i) * 0.5;
+    shape3D("ball", x, 12 - fall * 12, ((i * 59) % 260) / 10 - 13, 0.1, 0.1, 0.1, "#ffffff", 1);
+  }
+}
+
+function drawSkyIslands() {
+  const colors = ["#ff5e5e", "#ff9b3d", "#ffd166", "#5fd068", "#4fb8ff", "#5e6bff", "#b46bff"];
+  colors.forEach((color, band) => { // a rainbow made of little balls
+    const size = 17 - band * 1.1;
+    for (let i = 0; i <= 24; i++) {
+      const turn = (i / 24) * Math.PI;
+      shape3D("ball", Math.cos(turn) * size, Math.sin(turn) * size - 8, -42, 1, 1, 0.6, color, 0.7);
+    }
+  });
+  for (const [x, y, z] of [[-24, 3, -28], [23, 4.5, -30], [-6, 6, -36]]) { // floating islands
+    save3D();
+    move3D(x, y + Math.sin(worldTime + x) * 0.4, z);
+    turnX(Math.PI);
+    shape3D("cone", 0, 0, 0, 4, 5, 4, "#9b7653");
+    restore3D();
+    shape3D("tube", x, y + Math.sin(worldTime + x) * 0.4, z, 4.2, 0.5, 4.2, "#79c86b");
+    drawTree(x + 1, z, 0.7);
+  }
+  for (const side of [-1, 1]) { // fluffy cloud edges
+    for (let i = 0; i < 8; i++) shape3D("ball", side * (18 + (i % 3) * 1.5), 0.6, -12 + i * 3.3, 2.2, 1.6, 2, "#ffffff");
+  }
+  for (let i = 0; i < 10; i++) shape3D("ball", -27 + i * 6, 0.6, -15, 2.6, 1.8, 2, "#ffffff");
 }
 
 // ===== CAMERAS =====
