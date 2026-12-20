@@ -1,0 +1,186 @@
+// ============================================================
+//  MODELS: what everything looks like, built from simple shapes.
+//  shape3D(shape, x, y, z, width, height, length, color)
+//  x is sideways, y is up, z is forward.
+// ============================================================
+
+function drawShadow(x, z, size) {
+  shape3D("disc", x, 0.09, z, size, 1, size, "#000000", 1, 0.3);
+}
+
+function drawDragon(dragon, time) {
+  const inAir = dragon.y / DRAGON.flyHeight; // 0 on the ground, 1 up high
+  drawShadow(dragon.x, dragon.z, 1.8);
+
+  save3D();
+  move3D(dragon.x, dragon.y + 1.5, dragon.z);
+  turnY(dragon.facing + dragon.tailSpin);
+  turnZ(-dragon.lean * 0.5 * inAir);
+  turnX(dragon.fallen * 0.6);
+
+  const skin = dragon.hurtFlash > 0 ? "#ffffff" : DRAGON.color;
+  shape3D("ball", 0, 0, 0, 1.05, 0.9, 1.7, skin);
+  shape3D("ball", 0, -0.25, 0.1, 0.85, 0.78, 1.5, DRAGON.bellyColor);
+
+  // Neck and head
+  shape3D("ball", 0, 0.5, 1.5, 0.55, 0.6, 0.6, skin);
+  shape3D("ball", 0, 0.95, 2, 0.48, 0.55, 0.5, skin);
+  shape3D("box", 0, 1.4, 2.5, 0.95, 0.75, 1, skin);
+  shape3D("box", 0, 1.3, 3.2, 0.7, 0.4, 0.8, skin);
+  shape3D("box", 0, 1.02, 3.05, 0.6, 0.15, 0.9, DRAGON.bellyColor);
+  for (const side of [-1, 1]) {
+    shape3D("ball", side * 0.42, 1.62, 2.8, 0.2, 0.24, 0.2, "#ffffff", 1);
+    shape3D("ball", side * 0.5, 1.64, 2.92, 0.11, 0.14, 0.11, "#111111", 1);
+    save3D();
+    move3D(side * 0.3, 1.7, 2.2);
+    turnX(-0.8);
+    shape3D("cone", 0, 0, 0, 0.16, 0.9, 0.16, "#fff3d6");
+    restore3D();
+  }
+
+  // Back spikes
+  for (let i = 0; i < 5; i++) {
+    shape3D("cone", 0, 0.65 - Math.abs(i - 2) * 0.1, 1 - i * 0.55, 0.16, 0.6, 0.25, DRAGON.bellyColor);
+  }
+
+  // Tail: each piece sticks to the one before it, so it wiggles like a snake
+  save3D();
+  move3D(0, 0, -1.4);
+  for (let i = 0; i < 7; i++) {
+    const size = 0.6 - i * 0.07;
+    turnY(Math.sin(time * 4 - i * 0.7) * 0.14);
+    move3D(0, -0.04, -0.55);
+    shape3D("ball", 0, 0, 0, size, size, 0.55, skin);
+  }
+  turnX(-Math.PI / 2);
+  shape3D("cone", 0, 0.2, 0, 0.5, 0.9, 0.2, DRAGON.bellyColor);
+  restore3D();
+
+  // Legs swing when walking and tuck in when flying
+  for (const [sideX, sideZ, beat] of [[-1, 0.9, 0], [1, 0.9, Math.PI], [-1, -0.9, Math.PI], [1, -0.9, 0]]) {
+    save3D();
+    move3D(sideX * 0.75, -0.4, sideZ);
+    turnX(inAir + (1 - inAir) * Math.sin(time * 11 + beat) * 0.5 * dragon.moving);
+    shape3D("box", 0, -0.5, 0, 0.42, 1.1, 0.5, skin);
+    shape3D("box", 0, -1, 0.15, 0.5, 0.2, 0.75, DRAGON.bellyColor);
+    restore3D();
+  }
+
+  // Wings flap in the air and fold up on the ground
+  const flap = Math.sin(time * 9) * 0.55 * inAir + 0.15 + (1 - inAir) * 0.75;
+  for (const side of [-1, 1]) {
+    save3D();
+    move3D(side * 0.6, 0.5, 0.3);
+    stretch3D(side * (0.65 + 0.45 * inAir), 1, 1.2);
+    turnZ(flap);
+    shape3D("wing", 0, 0, 0, 1, 1, 1, dragon.hurtFlash > 0 ? "#ffffff" : DRAGON.wingColor);
+    restore3D();
+  }
+  restore3D();
+}
+
+const enemyModels = {
+  police(enemy, color, time) {
+    const step = Math.sin(time * 10 + enemy.wobble) * 0.5;
+    for (const side of [-1, 1]) {
+      save3D();
+      move3D(side * 0.22, 0.75, 0);
+      turnX(step * side);
+      shape3D("box", 0, -0.35, 0, 0.3, 0.8, 0.35, "#1b2440");
+      restore3D();
+      shape3D("box", side * 0.52, 1.25, 0.3, 0.2, 0.25, 0.85, color);
+    }
+    shape3D("box", 0, 1.2, 0, 0.85, 0.95, 0.5, color);
+    shape3D("box", 0.2, 1.4, 0.27, 0.2, 0.2, 0.05, "#ffd84a", 1);
+    shape3D("ball", 0, 2, 0, 0.38, 0.4, 0.38, "#e0a878");
+    shape3D("box", 0, 2.3, 0.05, 0.85, 0.22, 0.85, "#1b2440");
+    shape3D("box", 0, 2.2, 0.5, 0.7, 0.08, 0.35, "#1b2440");
+    shape3D("box", 0, 1.3, 0.8, 0.2, 0.25, 0.7, "#3a3a3a");
+  },
+
+  helicopter(enemy, color, time) {
+    move3D(0, 1.2, 0);
+    turnX(0.12);
+    shape3D("ball", 0, 0, 0, 1, 0.95, 1.5, color);
+    shape3D("ball", 0, 0.2, 0.75, 0.75, 0.65, 0.85, "#9fe3ff");
+    shape3D("box", 0, 0.2, -2.3, 0.35, 0.4, 2.6, color);
+    shape3D("box", 0, 0.8, -3.4, 0.15, 1.1, 0.6, color);
+    shape3D("box", 0, 1.1, 0, 0.2, 0.5, 0.2, "#333333");
+    for (const side of [-1, 1]) {
+      shape3D("box", side * 0.75, -1.1, 0, 0.15, 0.15, 2.4, "#333333");
+      shape3D("box", side * 1.05, -0.3, 0.3, 0.35, 0.35, 1, "#333333");
+    }
+    save3D();
+    move3D(0, 1.4, 0);
+    turnY(time * 25);
+    shape3D("box", 0, 0, 0, 5.4, 0.08, 0.3, "#222222");
+    shape3D("box", 0, 0, 0, 0.3, 0.08, 5.4, "#222222");
+    restore3D();
+  },
+};
+
+function drawEnemy(enemy, time) {
+  const stats = ENEMIES[enemy.kind];
+  drawShadow(enemy.x, enemy.z, (stats.flies ? 1.6 : 0.7) * stats.size);
+  save3D();
+  move3D(enemy.x, enemy.y, enemy.z);
+  turnY(enemy.facing);
+  stretch3D(stats.size, stats.size, stats.size);
+  // A little red light means it is about to shoot!
+  if (enemy.shootTimer < 0.45) shape3D("ball", 0, 3.2, 0, 0.3, 0.3, 0.3, "#ff2b2b", 1);
+  enemyModels[enemy.kind](enemy, enemy.hurtFlash > 0 ? "#ffffff" : stats.color, time);
+  restore3D();
+
+  if (enemy.health < enemy.fullHealth) drawHealthBar(enemy, stats);
+}
+
+function drawHealthBar(enemy, stats) {
+  const left = Math.max(0, enemy.health / enemy.fullHealth);
+  save3D();
+  move3D(enemy.x, enemy.y + 4.2 * stats.size, enemy.z);
+  turnY(WORLD.cameraTurn * Math.PI / 180); // face the camera
+  shape3D("box", 0, 0, 0, 2.1, 0.28, 0.05, "#222222", 1);
+  shape3D("box", left - 1, 0, 0.06, 2 * left, 0.2, 0.05, "#7dff5a", 1);
+  restore3D();
+}
+
+function drawScenery(thing) {
+  if (thing.smashed) {
+    shape3D("disc", thing.x, 0.07, thing.z, 1.5, 1, 1.5, "#5d4a35");
+    return;
+  }
+  save3D();
+  move3D(thing.x, 0, thing.z);
+  turnY(thing.turn);
+  if (thing.kind === "tree") {
+    shape3D("box", 0, 0.6, 0, 0.5, 1.2, 0.5, "#7a5230");
+    shape3D("cone", 0, 1, 0, 1.6, 2.2 * thing.size, 1.6, "#2f7d3b");
+    shape3D("cone", 0, 2.1 * thing.size, 0, 1.15, 1.9 * thing.size, 1.15, "#3f9a4a");
+  } else {
+    shape3D("box", 0, 1, 0, 3, 2, 2.6, thing.color);
+    shape3D("cone", 0, 2, 0, 2.5, 1.6, 2.5, "#b5493a");
+    shape3D("box", 0, 0.6, 1.31, 0.6, 1.2, 0.06, "#5a3a22");
+    shape3D("box", 0.95, 1.1, 1.31, 0.55, 0.55, 0.06, "#ffe9a0", 1);
+  }
+  restore3D();
+}
+
+function drawGround(world) {
+  const edge = WORLD.size + 4;
+  shape3D("box", 0, -0.55, 0, 400, 1, 400, "#4c8a4a");
+  shape3D("box", 0, -0.5, 0, edge * 2, 1, edge * 2, "#67b35a");
+  for (const patch of world.patches) {
+    shape3D("disc", patch.x, 0.03, patch.z, patch.size, 1, patch.size, "#5da651");
+  }
+  // Roads
+  shape3D("box", 0, 0, 0, edge * 2, 0.1, 5, "#6b6b70");
+  shape3D("box", 0, 0, 0, 5, 0.1, edge * 2, "#6b6b70");
+  for (let i = -edge + 2; i < edge; i += 6) {
+    shape3D("box", i, 0.01, 0, 2.5, 0.12, 0.3, "#f4e9a6");
+    shape3D("box", 0, 0.01, i, 0.3, 0.12, 2.5, "#f4e9a6");
+  }
+  for (const hill of world.mountains) {
+    shape3D("cone", hill.x, 0, hill.z, hill.size, hill.size * 1.3, hill.size, "#7d7a86");
+    shape3D("cone", hill.x, hill.size * 0.93, hill.z, hill.size * 0.31, hill.size * 0.42, hill.size * 0.31, "#f2f4f8");
+  }
+}

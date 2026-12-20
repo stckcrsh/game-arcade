@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dragon Simulator EX</title>
+  <style>
+    [hidden] { display: none !important; }
+    /* touch-action and user-select stop phones from scrolling and highlighting while you play. */
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1030; color: white; font-family: system-ui, sans-serif;
+      touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+    #bars { position: fixed; left: max(12px, env(safe-area-inset-left)); top: 12px; width: min(38vw, 260px); pointer-events: none; }
+    .bar { height: 18px; margin-bottom: 6px; border-radius: 9px; background: #0008; overflow: hidden; position: relative; }
+    .bar div { height: 100%; }
+    .bar span { position: absolute; left: 8px; top: 0; font-size: 12px; line-height: 18px; font-weight: bold; text-shadow: 0 1px 2px #000; }
+    #healthFill { background: #43c443; }
+    #fireFill { background: #ff8a1f; }
+    #fireFill.tired { background: #888; }
+    #points { position: fixed; right: max(14px, env(safe-area-inset-right)); top: 8px; text-align: right; pointer-events: none; text-shadow: 0 2px 4px #000; }
+    #scoreText { font-size: 30px; font-weight: 900; }
+
+    .moves button { position: fixed; border: 3px solid #fff9; border-radius: 50%; color: white; font-weight: 900; padding: 0; touch-action: none; }
+    .moves button:active { filter: brightness(1.4); }
+    #fireButton { right: 26px; bottom: 26px; width: 104px; height: 104px; background: #e2531dcc; font-size: 17px; }
+    #tailButton { right: 140px; bottom: 22px; width: 80px; height: 80px; background: #7a3fc2cc; font-size: 14px; }
+    #landButton { right: 34px; bottom: 142px; width: 80px; height: 80px; background: #2479b8cc; font-size: 14px; }
+    #stick { position: fixed; width: 120px; height: 120px; margin: -62px 0 0 -62px; border-radius: 50%; background: #fff3; border: 2px solid #fff8; pointer-events: none; }
+    #knob { width: 54px; height: 54px; margin: 33px; border-radius: 50%; background: #fffb; }
+
+    #banner { position: fixed; top: 22%; width: 100%; text-align: center; font-size: min(11vw, 64px); font-weight: 900; color: #ffe066; text-shadow: 0 4px 0 #a03a12, 0 6px 14px #000; opacity: 0; pointer-events: none; }
+    #banner.pop { animation: pop 2.2s; }
+    @keyframes pop { 0% { opacity: 0; transform: scale(.4); } 15%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+    #hurtGlow { position: fixed; inset: 0; box-shadow: inset 0 0 90px 20px #f00; opacity: 0; transition: opacity .15s; pointer-events: none; }
+
+    .screen { position: fixed; inset: 0; overflow: auto; background: #1a0b22b8; text-align: center; display: flex; touch-action: pan-y; }
+    .card { margin: auto; padding: 16px; max-width: 560px; }
+    h1 { margin: 0 0 8px; font-size: min(11vw, 58px); line-height: 1; color: #ffb52e; text-shadow: 0 4px 0 #a02b12; }
+    p { margin: 8px 0; line-height: 1.45; }
+    .screen button { margin: 10px; padding: 14px 34px; font-size: 22px; font-weight: 900; border: 0; border-radius: 14px; background: #ff7a1f; color: #2a0d00; }
+    input { font-size: 18px; padding: 10px; width: 170px; border: 0; border-radius: 10px; user-select: text; -webkit-user-select: text; }
+    #nameForm button { font-size: 17px; padding: 10px 18px; }
+    ol { display: inline-block; margin: 6px; text-align: left; line-height: 1.6; }
+    .mine { color: #ffe066; font-weight: bold; }
+    #problem { position: fixed; inset: 0; padding: 20vh 24px; font-size: 22px; text-align: center; background: #2a1030; }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="playing" hidden>
+    <div id="hurtGlow"></div>
+    <div id="bars">
+      <div class="bar"><div id="healthFill"></div><span>HEALTH</span></div>
+      <div class="bar"><div id="fireFill"></div><span>FIRE</span></div>
+    </div>
+    <div id="points"><div id="scoreText">0</div><div id="waveText"></div></div>
+    <div id="banner"></div>
+    <div id="stick" hidden><div id="knob"></div></div>
+    <div class="moves">
+      <button id="fireButton" tabindex="-1">🔥 FIRE</button>
+      <button id="tailButton" tabindex="-1">🌀 TAIL</button>
+      <button id="landButton" tabindex="-1">⬇️ LAND</button>
+    </div>
+  </div>
+
+  <div id="title" class="screen">
+    <div class="card">
+      <h1>Dragon Simulator EX</h1>
+      <p>Survive as many waves as you can!</p>
+      <p><b>Touch:</b> slide your thumb to move, and use the buttons.</p>
+      <p><b>Keyboard:</b> arrows or WASD to move, Space = fire, E = tail whip, Q = land or fly.</p>
+      <p>Fire is strongest when you're at the same height as the enemy. Landing makes a big stomp!</p>
+      <button id="startButton">PLAY</button>
+    </div>
+  </div>
+
+  <div id="over" class="screen" hidden>
+    <div class="card">
+      <h1>Game Over</h1>
+      <p id="finalScore"></p>
+      <form id="nameForm">
+        <p>You made the high scores! Type a made-up dragon name:</p>
+        <input id="nameBox" maxlength="12" autocomplete="off" placeholder="Dragon" aria-label="Dragon name">
+        <button>Save</button>
+      </form>
+      <div><b>High scores</b></div>
+      <ol id="scoreList"></ol>
+      <div><button id="againButton">PLAY AGAIN</button></div>
+    </div>
+  </div>
+
+  <div id="problem" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="engine3d.js"></script>
+  <script src="models.js"></script>
+  <script src="controls.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
