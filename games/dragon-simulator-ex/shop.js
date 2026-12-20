@@ -161,9 +161,10 @@ function makeShopCard(id) {
 function rebirthCoins(amount) { return Math.round(amount * (1 + treasure.rebirths * REBIRTH.coinBonus)); }
 function rebirthPower() { return 1 + treasure.rebirths * REBIRTH.powerBonus; }
 
-// You can rebirth once you have bought every breath.
+// You can rebirth once you own the breath named in REBIRTH.needs.
 function canRebirth() {
-  return Object.keys(BREATHS).every((id) => BREATHS[id].price === 0 || treasure.owned.includes(id));
+  const needed = BREATHS[REBIRTH.needs];
+  return !needed || needed.price === 0 || treasure.owned.includes(REBIRTH.needs);
 }
 
 function rebirth() {
@@ -182,7 +183,7 @@ function makeRebirthCard() {
   title.textContent = "🔁 Rebirth (you have " + treasure.rebirths + ")";
   const about = document.createElement("p");
   about.textContent = `Start over with 0 coins and only your first breath, but get +${REBIRTH.coinBonus * 100}% coins ` +
-    `and +${REBIRTH.powerBonus * 100}% power forever. Each rebirth adds more! You need every breath first.`;
+    `and +${REBIRTH.powerBonus * 100}% power forever. Each rebirth adds more! You need ${BREATHS[REBIRTH.needs].emoji} ${BREATHS[REBIRTH.needs].name} first.`;
   const button = document.createElement("button");
   button.textContent = "REBIRTH";
   button.disabled = !canRebirth();

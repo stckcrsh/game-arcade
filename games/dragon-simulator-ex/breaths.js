@@ -43,9 +43,11 @@ function updateNormalBreath(breath, seconds) {
   const hit = enemies.filter((enemy) => isInBreath(enemy, breath, breath.range));
   for (const enemy of hit) {
     const sameHeight = ENEMIES[enemy.kind].flies === dragon.flying;
-    const power = sameHeight ? 1 : BREATH_RULES.wrongHeightPower;
+    const power = sameHeight || breath.allHeights ? 1 : BREATH_RULES.wrongHeightPower;
     addSpecialPower(enemy, breath, seconds);
-    hurtEnemy(enemy, breath.damage * power * seconds);
+    const damage = breath.damage * power * seconds;
+    hurtEnemy(enemy, damage);
+    if (breath.healing) healDragon(damage * breath.healing);
   }
   if (breath.jumps && hit.length > 0) zapNearby(hit, breath, seconds);
   if (breath.blowsShots) shots = shots.filter((shot) => !isInBreath(shot, breath, breath.range));
@@ -200,4 +202,9 @@ function addSwirl(spot, reach, colors, seconds) {
       speedY: 0, life, size: 0.45, grow: -0.5, color: pickColor(colors),
     });
   }
+}
+
+// Healing breaths give you back some health.
+function healDragon(amount) {
+  dragon.health = Math.min(DRAGON.health, dragon.health + amount);
 }

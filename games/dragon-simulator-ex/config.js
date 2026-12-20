@@ -33,11 +33,21 @@ const BREATH_RULES = {
 
 // price is in coins, damage is for one second, range is how far it
 // reaches, and width is how wide it spreads (in degrees).
+// Breaths can mix powers! The powers are: push, blowsShots, slowSeconds,
+// cloud, jumps, burnSeconds, hole, healing and allHeights.
+// The shop shows them in this order, so keep prices going up.
 const BREATHS = {
   fire: {
     name: "Fire", emoji: "🔥", price: 0, damage: 40, range: 13, width: 28,
     colors: ["#ffec70", "#ff9b21", "#ff5a1f"],
     about: "Your first breath.",
+  },
+  mud: {
+    name: "Mud", emoji: "🟤", price: 30, damage: 42, range: 12, width: 30,
+    colors: ["#8a5a32", "#6b4423", "#a8794d"],
+    about: "Sticky mud makes enemies a bit slow.",
+    slowSeconds: 1.5,
+    slowTo: 0.6,
   },
   water: {
     name: "Water", emoji: "💧", price: 60, damage: 45, range: 15, width: 30,
@@ -45,11 +55,22 @@ const BREATHS = {
     about: "Pushes enemies back.",
     push: 12,            // how fast it pushes
   },
+  leaf: {
+    name: "Leaf", emoji: "🍃", price: 80, damage: 48, range: 18, width: 18,
+    colors: ["#7bd13a", "#3f9a4a", "#c9f27a"],
+    about: "Sharp leaves that fly far.",
+  },
   wind: {
     name: "Wind", emoji: "🌪️", price: 100, damage: 50, range: 14, width: 40,
     colors: ["#ffffff", "#dff3ee", "#b8e0d8"],
     about: "Blows enemies far away, and blows away shots.",
     push: 22,
+    blowsShots: true,
+  },
+  sand: {
+    name: "Sandstorm", emoji: "🏜️", price: 120, damage: 52, range: 13, width: 40,
+    colors: ["#f2dcb0", "#e3c27a", "#c98b4f"],
+    about: "A wall of sand that blocks shots.",
     blowsShots: true,
   },
   ice: {
@@ -59,11 +80,29 @@ const BREATHS = {
     slowSeconds: 3,
     slowTo: 0.3,         // 0.3 means they only go 30% of their speed
   },
+  steam: {
+    name: "Steam", emoji: "♨️", price: 200, damage: 60, range: 13, width: 34,
+    colors: ["#ffffff", "#e6e6e6", "#ffb38a"],
+    about: "Hot steam pushes enemies and burns them.",
+    push: 8,
+    burnSeconds: 2,
+    burnDamage: 10,
+  },
   poison: {
     name: "Poison", emoji: "☠️", price: 250, damage: 65, range: 13, width: 30,
     colors: ["#b6ff5c", "#6fd13a", "#9b4dca"],
     about: "Leaves poison clouds that keep hurting.",
     cloud: { seconds: 4, size: 4, damage: 25 }, // damage in one second
+  },
+  crystal: {
+    name: "Crystal", emoji: "💎", price: 300, damage: 70, range: 14, width: 26,
+    colors: ["#e0f7ff", "#9fe3ff", "#d6a8ff"],
+    about: "Shards bounce to the next enemy and slow them.",
+    jumps: 2,
+    jumpRange: 8,
+    jumpPower: 0.5,
+    slowSeconds: 1.5,
+    slowTo: 0.5,
   },
   electric: {
     name: "Electric", emoji: "⚡", price: 350, damage: 75, range: 15, width: 24,
@@ -73,6 +112,20 @@ const BREATHS = {
     jumpRange: 9,
     jumpPower: 0.6,      // 0.6 means each jump does 60% of the damage
   },
+  shadow: {
+    name: "Shadow", emoji: "🌑", price: 450, damage: 85, range: 14, width: 30,
+    colors: ["#2a1f3d", "#4b3a6b", "#120c1c"],
+    about: "Full power at any height, high or low.",
+    allHeights: true,
+  },
+  storm: {
+    name: "Storm", emoji: "⛈️", price: 550, damage: 92, range: 15, width: 28,
+    colors: ["#ffffff", "#fff25c", "#6c7a96"],
+    about: "Lightning jumps to lots of enemies.",
+    jumps: 5,
+    jumpRange: 11,
+    jumpPower: 0.6,
+  },
   lava: {
     name: "Lava", emoji: "🌋", price: 700, damage: 100, range: 13, width: 36,
     colors: ["#ffb300", "#ff3d00", "#8a1500"],
@@ -80,16 +133,88 @@ const BREATHS = {
     burnSeconds: 4,
     burnDamage: 20,      // damage in one second
   },
+  meteor: {
+    name: "Meteor", emoji: "☄️", price: 850, damage: 115, range: 15, width: 30,
+    colors: ["#ffb300", "#ff3d00", "#5a4a44"],
+    about: "Burns enemies and leaves hot smoke clouds.",
+    burnSeconds: 3,
+    burnDamage: 20,
+    cloud: { seconds: 3, size: 3.5, damage: 20 },
+  },
   sun: {
     name: "Sun Beam", emoji: "☀️", price: 1000, damage: 130, range: 26, width: 10,
     colors: ["#ffffff", "#fff6a8", "#ffd84a"],
     about: "A thin beam that reaches really far.",
+  },
+  blizzard: {
+    name: "Blizzard", emoji: "🌨️", price: 1200, damage: 145, range: 15, width: 50,
+    colors: ["#ffffff", "#dff1ff", "#9fc7e6"],
+    about: "A huge snowstorm: enemies almost freeze, and shots get blown away.",
+    slowSeconds: 4,
+    slowTo: 0.1,
+    blowsShots: true,
   },
   blackHole: {
     name: "Black Hole", emoji: "🌀", price: 1500, damage: 160, range: 16, width: 40,
     colors: ["#b46bff", "#5a1fb0", "#ff7be5"],
     about: "Sucks in everything, high or low!",
     hole: { distance: 10, reach: 14, pull: 13 },
+  },
+
+  // ===== Even better than Black Hole! =====
+  rainbow: {
+    name: "Rainbow", emoji: "🌈", price: 2000, damage: 180, range: 16, width: 34,
+    colors: ["#ff5a5a", "#ffd84a", "#5ad16a", "#4db5ff", "#b46bff"],
+    about: "Heals you while it hits, at any height.",
+    healing: 0.1,        // 0.1 means you get back 10% of the damage you do
+    allHeights: true,
+  },
+  plasma: {
+    name: "Plasma", emoji: "🔮", price: 2600, damage: 200, range: 16, width: 30,
+    colors: ["#ff7be5", "#b46bff", "#7bf3ff"],
+    about: "Burning lightning that jumps from enemy to enemy.",
+    jumps: 4,
+    jumpRange: 10,
+    jumpPower: 0.7,
+    burnSeconds: 3,
+    burnDamage: 30,
+  },
+  supernova: {
+    name: "Supernova", emoji: "💥", price: 3500, damage: 230, range: 18, width: 70,
+    colors: ["#ffffff", "#fff6a8", "#ff9b21"],
+    about: "A giant blast: very wide, burns, pushes, any height.",
+    push: 10,
+    burnSeconds: 3,
+    burnDamage: 30,
+    allHeights: true,
+  },
+  galaxy: {
+    name: "Galaxy", emoji: "🌌", price: 5000, damage: 260, range: 18, width: 40,
+    colors: ["#ffffff", "#7b8cff", "#3a1f8a", "#ff7be5"],
+    about: "A bigger black hole full of stars.",
+    hole: { distance: 11, reach: 19, pull: 18 },
+  },
+  timeFreeze: {
+    name: "Time Freeze", emoji: "⏳", price: 7000, damage: 290, range: 17, width: 45,
+    colors: ["#ffe9a0", "#c9a2ff", "#ffffff"],
+    about: "Stops enemies in time. They can't move or shoot!",
+    slowSeconds: 3,
+    slowTo: 0,
+    allHeights: true,
+  },
+  dragonKing: {
+    name: "Dragon King", emoji: "👑", price: 10000, damage: 350, range: 18, width: 45,
+    colors: ["#ffd84a", "#ff5a1f", "#b46bff", "#ffffff"],
+    about: "Every power at once! Burns, jumps, poisons, heals and blocks shots.",
+    burnSeconds: 3,
+    burnDamage: 30,
+    jumps: 3,
+    jumpRange: 10,
+    jumpPower: 0.6,
+    cloud: { seconds: 3, size: 4, damage: 40 },
+    healing: 0.05,
+    blowsShots: true,
+    allHeights: true,
   },
 };
 
@@ -216,6 +341,7 @@ const WORLDS = [
 
 // ===== REBIRTH: start over with nothing, but stronger forever =====
 const REBIRTH = {
+  needs: "blackHole", // you must own this breath before you can rebirth
   coinBonus: 0.25,   // 0.25 means 25% more coins for each rebirth
   powerBonus: 0.1,   // 0.1 means 10% more damage for each rebirth
 };

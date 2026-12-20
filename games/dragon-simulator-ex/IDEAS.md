@@ -25,4 +25,5 @@ Suggestions, he decides:
 - Wind, poison and sun beam breaths
 - Four worlds: Green Town, Sandy Desert, Frozen North, Volcano Island
 - Rebirth: start over, stronger
+- 15 more breaths, 6 of them stronger than the black hole
 - The shop opens when you die
