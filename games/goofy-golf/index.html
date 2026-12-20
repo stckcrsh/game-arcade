@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Goofy Golf</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #6fc8f0; font-family: system-ui, sans-serif; color: #2b2350; }
+    body { user-select: none; -webkit-user-select: none; }
+    /* touch-action stops phones from scrolling while you aim. */
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+    #info { position: fixed; top: 10px; left: 10px; right: 10px; text-align: center; pointer-events: none; font-weight: bold; }
+    #info span { display: inline-block; background: white; border-radius: 20px; padding: 8px 16px; }
+    #message { position: fixed; top: 22%; left: 0; right: 0; text-align: center; pointer-events: none; font-size: 2.6rem; font-weight: 900; color: white; text-shadow: 0 3px 0 #2b2350, 0 0 8px #2b2350; opacity: 0; transition: opacity 0.3s; }
+    #hint { position: fixed; bottom: 84px; left: 0; right: 0; text-align: center; pointer-events: none; font-weight: bold; }
+    #shotButton { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); }
+    #panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; padding: 16px; text-align: center; overflow: auto; background: #fff6d6; }
+    #panel[hidden] { display: none; }
+    #panel h1 { margin: 0; font-size: 2.4rem; }
+    #panel p { margin: 0; font-size: 1.15rem; }
+    .big { font-size: 5rem; line-height: 1; }
+    button { font: inherit; font-size: 1.2rem; font-weight: bold; color: white; background: #d42f55; border: 0; border-radius: 16px; padding: 14px 24px; min-width: 150px; cursor: pointer; box-shadow: 0 4px 0 #97203d; }
+    button:focus-visible { outline: 4px solid #2b2350; }
+    table { border-collapse: collapse; font-size: 1.15rem; background: white; border-radius: 12px; }
+    td, th { padding: 9px 12px; }
+    td:first-child { text-align: left; }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="info"><span id="infoText"></span></div>
+  <div id="message"></div>
+  <div id="hint"></div>
+  <button id="shotButton">Shot: Roll</button>
+  <div id="panel"></div>
+  <script src="holes.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

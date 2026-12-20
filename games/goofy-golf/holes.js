@@ -1,0 +1,74 @@
+// ===== THE HOLES: draw your own courses here! =====
+//
+// Each character in "map" is one tile:
+//   0 1 2    flat ground. A bigger number is higher up.
+//   ^ v < >  a ramp. It points UPHILL and climbs one step.
+//   .        nothing there! The ball falls in the water.
+//
+// Places are written as x (across) and y (down), and counting starts at 0.
+// So the top-left tile is x: 0, y: 0.
+//
+// fence: true puts a little fence around the edge.
+
+const holes = [
+  {
+    name: "Jelly Jam",
+    fence: true,
+    map: [
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+    ],
+    start: { x: 2, y: 6 },
+    cup: { x: 2, y: 0 },
+    things: [
+      { type: "jelly", x: 2, y: 3 },
+      { type: "jelly", x: 0, y: 2 },
+      { type: "jelly", x: 4, y: 2 },
+    ],
+  },
+  {
+    name: "Noodle Hill",
+    fence: true,
+    map: [
+      "11111",
+      "11111",
+      "11111",
+      "11111",
+      ".^^^.",
+      "00000",
+      "00000",
+      "00000",
+    ],
+    start: { x: 2, y: 7 },
+    cup: { x: 3, y: 0 },
+    things: [
+      { type: "noodle", x: 2, y: 2 },
+    ],
+  },
+  {
+    name: "Chicken Crossing",
+    fence: true, // try false for a super hard version!
+    map: [
+      "2222222",
+      "2222222",
+      ".^^^^^.",
+      "1111111",
+      "1111111",
+      "1111111",
+      ".0^^^0.",
+      "0000000",
+      "0000000",
+    ],
+    start: { x: 3, y: 8 },
+    cup: { x: 2, y: 0 },
+    things: [
+      { type: "chicken", x: 3, y: 4, walk: 2.5 },
+      { type: "jelly", x: 5, y: 0 },
+    ],
+  },
+];

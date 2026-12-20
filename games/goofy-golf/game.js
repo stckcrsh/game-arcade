@@ -1,0 +1,777 @@
+// ===== SETTINGS: change these numbers and see what happens! =====
+const strongestShot = 11; // how fast the ball goes at full power
+const hopPower = 6;       // how high a Hop shot jumps
+const gravity = 18;       // smaller = floaty, like the moon
+const grassDrag = 2;      // bigger = the ball stops sooner
+const jellyBounce = 6;    // how hard jellies throw the ball
+const noodleSpeed = 1.6;  // how fast the noodle spins
+const chickenKick = 5;    // how high chickens kick the ball
+const shotsPerTurn = 1;   // shots you get before passing the phone
+const mostShots = 10;     // after this many shots, the hole is over for you
+
+const animals = [
+  { name: "Red Fox", face: "🦊", color: "#ff6b4a" },
+  { name: "Green Frog", face: "🐸", color: "#58d05e" },
+  { name: "Purple Octopus", face: "🐙", color: "#b47cff" },
+  { name: "Yellow Chick", face: "🐤", color: "#ffd83d" },
+];
+
+// ===== SETUP =====
+const canvas = document.getElementById("game");
+const pen = canvas.getContext("2d"); // we draw with this
+const panel = document.getElementById("panel");
+const shotButton = document.getElementById("shotButton");
+
+const tileWide = 88;   // size of one tile on the screen
+const tileTall = 50;
+const stepTall = 34;   // how tall one step up looks
+const ballSize = 0.16; // measured in tiles
+const fenceHeight = 0.5;
+const water = -Infinity; // the "height" of a place with no ground
+const longestPull = 170; // how far to drag for full power
+
+let players = [];
+let playerNumber = 0; // whose turn it is
+let holeNumber = 0;
+let hole = holes[0];
+let shotsThisTurn = 0;
+let mode = "menu"; // menu, aim, rolling or waiting
+let hopping = false;
+let clock = 0;       // seconds since the game opened; moves the obstacles
+let rollingTime = 0;
+const camera = { x: 0, y: 0 };
+const aim = { showing: false, angle: -0.5, power: 0.5 }; // angle is on the screen
+
+const currentPlayer = () => players[playerNumber];
+
+function keepBetween(number, smallest, biggest) {
+  return Math.max(smallest, Math.min(biggest, number));
+}
+
+// ===== THE GROUND =====
+function tileAt(column, row) {
+  return (hole.map[row] || "")[column] || ".";
+}
+
+const uphill = { "^": [0, -1], "v": [0, 1], "<": [-1, 0], ">": [1, 0] };
+
+// How high the bottom of a tile is. A ramp starts at the height of the tile below it.
+function lowHeight(column, row) {
+  const tile = tileAt(column, row);
+  if (!uphill[tile]) return tile === "." ? water : Number(tile);
+  const [dx, dy] = uphill[tile];
+  const below = tileAt(column - dx, row - dy);
+  if (below === ".") return 0;
+  return lowHeight(column - dx, row - dy) + (below === tile ? 1 : 0);
+}
+
+// The height inside one tile. acrossX and acrossY go from 0 to 1.
+function heightInTile(column, row, acrossX, acrossY) {
+  const low = lowHeight(column, row);
+  switch (tileAt(column, row)) {
+    case "^": return low + 1 - acrossY;
+    case "v": return low + acrossY;
+    case "<": return low + 1 - acrossX;
+    case ">": return low + acrossX;
+    default: return low;
+  }
+}
+
+function groundHeight(x, y) {
+  const column = Math.floor(x);
+  const row = Math.floor(y);
+  return heightInTile(column, row, x - column, y - row);
+}
+
+function rampUnder(ball) {
+  return uphill[tileAt(Math.floor(ball.x), Math.floor(ball.y))];
+}
+
+// Things stand in the middle of their tile. Chickens also walk side to side.
+function thingSpot(thing) {
+  const walked = thing.type === "chicken" ? Math.sin(clock * 1.2) * thing.walk : 0;
+  const x = thing.x + 0.5 + walked;
+  const y = thing.y + 0.5;
+  return { x, y, z: groundHeight(x, y) };
+}
+
+// ===== BALL PHYSICS =====
+// x and y are places on the map, z is height. vx, vy and vz are speeds.
+function newBall() {
+  const x = hole.start.x + 0.5;
+  const y = hole.start.y + 0.5;
+  return { x, y, z: groundHeight(x, y), vx: 0, vy: 0, vz: 0, flying: false };
+}
+
+// Is there a wall or fence in the way of the ball's front edge?
+function isBlocked(ball, x, y) {
+  const ahead = groundHeight(x, y);
+  const here = groundHeight(ball.x, ball.y);
+  if (ahead === water) {
+    return hole.fence && here !== water && ball.z < here + fenceHeight;
+  }
+  return ahead > ball.z + 0.3;
+}
+
+function moveAcross(ball, seconds) {
+  const newX = ball.x + ball.vx * seconds;
+  if (isBlocked(ball, newX + Math.sign(ball.vx) * ballSize, ball.y)) ball.vx *= -0.75;
+  else ball.x = newX;
+
+  const newY = ball.y + ball.vy * seconds;
+  if (isBlocked(ball, ball.x, newY + Math.sign(ball.vy) * ballSize)) ball.vy *= -0.75;
+  else ball.y = newY;
+}
+
+function moveUpAndDown(ball, oldGround, seconds) {
+  const ground = groundHeight(ball.x, ball.y);
+  if (!ball.flying) {
+    const climb = ground - oldGround;
+    const droppedOff = ground < ball.z - 0.12;
+    // Going up a ramp gives the ball upward speed, so it can leap off the top.
+    const leaped = ball.vz > 2 && climb < ball.vz * seconds * 0.5;
+    if (droppedOff || leaped) {
+      ball.flying = true;
+      ball.vz = leaped ? ball.vz * 0.6 : 0;
+    } else {
+      ball.vz = climb / seconds;
+      ball.z = ground;
+    }
+  }
+  if (ball.flying) {
+    ball.vz -= gravity * seconds;
+    ball.z += ball.vz * seconds;
+    if (ball.z <= ground) land(ball, ground);
+  }
+}
+
+function land(ball, ground) {
+  ball.z = ground;
+  if (ball.vz < -2) {
+    ball.vz *= -0.45; // bounce!
+  } else {
+    ball.vz = 0;
+    ball.flying = false;
+  }
+}
+
+function slowDownAndSlide(ball, seconds) {
+  if (ball.flying) return;
+  const speed = Math.hypot(ball.vx, ball.vy);
+  const newSpeed = Math.max(0, speed - (grassDrag + speed * 0.5) * seconds);
+  if (speed > 0) {
+    ball.vx *= newSpeed / speed;
+    ball.vy *= newSpeed / speed;
+  }
+  const slope = rampUnder(ball);
+  if (slope) {
+    ball.vx -= slope[0] * 7 * seconds; // roll back downhill
+    ball.vy -= slope[1] * 7 * seconds;
+  }
+}
+
+// ===== GOOFY OBSTACLES =====
+function hitThings(ball) {
+  for (const thing of hole.things) {
+    const spot = thingSpot(thing);
+    if (Math.abs(ball.z - spot.z) > 0.8) continue; // flew right over it
+    if (thing.type === "jelly") hitJelly(ball, thing, spot);
+    if (thing.type === "noodle") hitNoodle(ball, spot);
+    if (thing.type === "chicken") hitChicken(ball, spot);
+  }
+}
+
+// Which way is the ball from this spot, and how far?
+function directionFrom(spot, ball) {
+  const far = Math.hypot(ball.x - spot.x, ball.y - spot.y) || 0.001;
+  return { far, x: (ball.x - spot.x) / far, y: (ball.y - spot.y) / far };
+}
+
+function hitJelly(ball, thing, spot) {
+  const away = directionFrom(spot, ball);
+  if (away.far > 0.36 + ballSize) return;
+  const speedOut = ball.vx * away.x + ball.vy * away.y;
+  if (speedOut >= 0) return; // already leaving
+  const push = Math.max(jellyBounce, -speedOut);
+  ball.vx += away.x * (push - speedOut);
+  ball.vy += away.y * (push - speedOut);
+  thing.wobbleUntil = clock + 0.6;
+  showMessage("BOING!");
+}
+
+const noodleLength = 1.5;
+
+function hitNoodle(ball, spot) {
+  // Find the closest place on the noodle to the ball.
+  const angle = clock * noodleSpeed;
+  const armX = Math.cos(angle);
+  const armY = Math.sin(angle);
+  const along = (ball.x - spot.x) * armX + (ball.y - spot.y) * armY;
+  const reach = keepBetween(along, -noodleLength, noodleLength);
+  const away = directionFrom({ x: spot.x + armX * reach, y: spot.y + armY * reach }, ball);
+  if (away.far > 0.1 + ballSize) return;
+  // The noodle is moving too, so it can slap a slow ball.
+  const noodleVx = -armY * reach * noodleSpeed;
+  const noodleVy = armX * reach * noodleSpeed;
+  const speedOut = (ball.vx - noodleVx) * away.x + (ball.vy - noodleVy) * away.y;
+  if (speedOut >= 0) return;
+  ball.vx -= away.x * speedOut * 1.9;
+  ball.vy -= away.y * speedOut * 1.9;
+  showMessage("SLAP!");
+}
+
+function hitChicken(ball, spot) {
+  const away = directionFrom(spot, ball);
+  if (away.far > 0.3 + ballSize) return;
+  ball.vx = away.x * 4;
+  ball.vy = away.y * 4;
+  ball.vz = chickenKick;
+  ball.flying = true;
+  showMessage("BAWK!");
+}
+
+// ===== PLAYING A SHOT =====
+// The screen is tilted, so turn a direction on the screen into one on the map.
+function mapDirection(screenAngle) {
+  const across = Math.cos(screenAngle) / (tileWide / 2);
+  const down = Math.sin(screenAngle) / (tileTall / 2);
+  const x = across + down;
+  const y = down - across;
+  const size = Math.hypot(x, y);
+  return { x: x / size, y: y / size };
+}
+
+function hitBall() {
+  const player = currentPlayer();
+  const ball = player.ball;
+  const direction = mapDirection(aim.angle);
+  player.safeSpot = { ...ball }; // come back here after a splash
+  ball.vx = direction.x * aim.power * strongestShot;
+  ball.vy = direction.y * aim.power * strongestShot;
+  ball.vz = 0;
+  if (hopping) {
+    ball.vx *= 0.6; // hops go high, but not as far
+    ball.vy *= 0.6;
+    ball.vz = hopPower;
+    ball.flying = true;
+  }
+  player.shots[holeNumber]++;
+  shotsThisTurn++;
+  rollingTime = 0;
+  aim.showing = false;
+  mode = "rolling";
+  showInfo();
+}
+
+function isInCup(ball) {
+  const cupX = hole.cup.x + 0.5;
+  const cupY = hole.cup.y + 0.5;
+  const near = Math.hypot(ball.x - cupX, ball.y - cupY) < 0.3;
+  const low = Math.abs(ball.z - groundHeight(cupX, cupY)) < 0.2;
+  return near && low && Math.hypot(ball.vx, ball.vy) < 7; // too fast skips over!
+}
+
+function rollBall(seconds) {
+  const player = currentPlayer();
+  const ball = player.ball;
+  const oldGround = groundHeight(ball.x, ball.y);
+  rollingTime += seconds;
+
+  moveAcross(ball, seconds);
+  moveUpAndDown(ball, oldGround, seconds);
+  slowDownAndSlide(ball, seconds);
+  hitThings(ball);
+
+  const speed = Math.hypot(ball.vx, ball.vy);
+  if (isInCup(ball)) {
+    player.done = true;
+    showMessage(player.shots[holeNumber] === 1 ? "HOLE IN ONE!" : "PLOP! It's in!");
+    endShot();
+  } else if (ball.z < -4) {
+    player.ball = { ...player.safeSpot };
+    player.shots[holeNumber]++;
+    showMessage("SPLASH! +1 shot");
+    endShot();
+  } else if (!ball.flying && !rampUnder(ball) && (speed < 0.03 || rollingTime > 15)) {
+    endShot(); // the time limit stops a ball that keeps getting slapped forever
+  }
+}
+
+// ===== TAKING TURNS =====
+function startGame(howMany) {
+  players = animals.slice(0, howMany).map((animal) => ({ ...animal, shots: [] }));
+  startHole(0);
+}
+
+function startHole(number) {
+  holeNumber = number;
+  hole = holes[number];
+  for (const player of players) {
+    player.ball = newBall();
+    player.shots[number] = 0;
+    player.done = false;
+  }
+  // A different player goes first on each hole.
+  playerNumber = number % players.length;
+  const cupX = hole.cup.x + 0.5;
+  const cupY = hole.cup.y + 0.5;
+  // Begin by looking at the cup, then glide to the ball.
+  Object.assign(camera, onMap(cupX, cupY, groundHeight(cupX, cupY)));
+  startTurn(players.length > 1);
+}
+
+function startTurn(needsPass) {
+  shotsThisTurn = 0;
+  aim.showing = false;
+  showInfo();
+  if (!needsPass) {
+    mode = "aim";
+    panel.hidden = true;
+    return;
+  }
+  const player = currentPlayer();
+  openPanel(`
+    <div class="big">${player.face}</div>
+    <h1>Pass the phone to ${player.name}!</h1>
+    <p>Hole ${holeNumber + 1}: ${hole.name}</p>`,
+    [["I'm ready!", () => startTurn(false)]]);
+}
+
+function endShot() {
+  const player = currentPlayer();
+  player.ball.vx = player.ball.vy = player.ball.vz = 0;
+  if (player.shots[holeNumber] >= mostShots) player.done = true;
+  mode = "waiting";
+  showInfo();
+  setTimeout(nextTurn, 1100); // time to see what happened
+}
+
+function nextTurn() {
+  if (players.every((player) => player.done)) return showScores();
+  if (!currentPlayer().done && shotsThisTurn < shotsPerTurn) {
+    mode = "aim";
+    return;
+  }
+  const before = playerNumber;
+  do {
+    playerNumber = (playerNumber + 1) % players.length;
+  } while (currentPlayer().done);
+  startTurn(playerNumber !== before);
+}
+
+// ===== WORDS AND BUTTONS =====
+function openPanel(words, buttons) {
+  mode = "menu";
+  panel.innerHTML = words;
+  for (const [label, whenPressed] of buttons) {
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.addEventListener("click", whenPressed);
+    panel.append(button);
+  }
+  panel.hidden = false;
+  panel.querySelector("button").focus();
+}
+
+function showMenu() {
+  openPanel(`
+    <div class="big">⛳</div>
+    <h1>Goofy Golf</h1>
+    <p>Pull back, let go, and dodge the silly stuff.<br>How many players?</p>`,
+    animals.map((animal, i) => [
+      `${i + 1} ${animals.slice(0, i + 1).map((a) => a.face).join("")}`,
+      () => startGame(i + 1),
+    ]));
+}
+
+const total = (player) => player.shots.reduce((sum, shots) => sum + shots, 0);
+
+function scoreTitle(lastHole, best, winners) {
+  if (!lastHole) return "Scores";
+  if (players.length === 1) return `You finished in ${best} shots!`;
+  if (winners.length > 1) return "It's a tie!";
+  return `${winners[0].name} wins!`;
+}
+
+function showScores() {
+  const lastHole = holeNumber === holes.length - 1;
+  const best = Math.min(...players.map(total));
+  const winners = players.filter((player) => total(player) === best);
+  const heads = holes.map((_, i) => `<th>${i + 1}</th>`).join("");
+  const rows = players.map((player) => {
+    const cells = holes.map((_, i) => `<td>${player.shots[i] ?? "-"}</td>`).join("");
+    return `<tr><td>${player.face} ${player.name}</td>${cells}<td><b>${total(player)}</b></td></tr>`;
+  }).join("");
+  openPanel(`
+    <div class="big">${lastHole ? winners.map((w) => w.face).join("") : "⛳"}</div>
+    <h1>${scoreTitle(lastHole, best, winners)}</h1>
+    <table><tr><th>Hole</th>${heads}<th>All</th></tr>${rows}</table>
+    <p>Fewest shots wins.</p>`,
+    [lastHole ? ["Play again", showMenu] : ["Next hole", () => startHole(holeNumber + 1)]]);
+}
+
+function showInfo() {
+  const player = currentPlayer();
+  document.getElementById("infoText").textContent =
+    `${player.face} ${player.name} · Hole ${holeNumber + 1} · Shots: ${player.shots[holeNumber]}`;
+}
+
+let messageTimer;
+function showMessage(words) {
+  const box = document.getElementById("message");
+  box.textContent = words;
+  box.style.opacity = 1;
+  clearTimeout(messageTimer);
+  messageTimer = setTimeout(() => { box.style.opacity = 0; }, 900);
+}
+
+// ===== CONTROLS =====
+function switchShot() {
+  hopping = !hopping;
+  shotButton.textContent = hopping ? "Shot: Hop" : "Shot: Roll";
+  shotButton.blur(); // so the space bar hits the ball, not this button
+}
+shotButton.addEventListener("click", switchShot);
+
+let pull = null; // the finger that is aiming, and where it started
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (mode !== "aim" || pull) return;
+  pull = { finger: event.pointerId, x: event.clientX, y: event.clientY };
+  aim.showing = false;
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener("pointermove", (event) => {
+  if (!pull || event.pointerId !== pull.finger) return;
+  // Like a slingshot: the ball goes the opposite way from your finger.
+  const x = pull.x - event.clientX;
+  const y = pull.y - event.clientY;
+  const distance = Math.hypot(x, y);
+  aim.showing = distance > 15; // a tiny pull cancels the shot
+  aim.angle = Math.atan2(y, x);
+  aim.power = keepBetween(distance / longestPull, 0.05, 1);
+});
+canvas.addEventListener("pointerup", (event) => {
+  if (!pull || event.pointerId !== pull.finger) return;
+  pull = null;
+  if (aim.showing && mode === "aim") hitBall();
+});
+canvas.addEventListener("pointercancel", () => {
+  pull = null;
+  aim.showing = false;
+});
+
+const keysDown = {};
+window.addEventListener("keydown", (event) => {
+  if (mode !== "aim") return;
+  if (event.key.startsWith("Arrow") || event.key === " ") event.preventDefault();
+  keysDown[event.key] = true;
+  if (event.repeat) return;
+  if (event.key.toLowerCase() === "h") switchShot();
+  if (event.key.startsWith("Arrow")) aim.showing = true;
+  if (event.key === " " && !pull) {
+    if (aim.showing) hitBall();
+    else aim.showing = true; // the first press just shows the aim
+  }
+});
+window.addEventListener("keyup", (event) => { keysDown[event.key] = false; });
+// If you click away from the game, let go of everything.
+window.addEventListener("blur", () => {
+  for (const key in keysDown) keysDown[key] = false;
+});
+
+function aimWithKeys(seconds) {
+  if (keysDown.ArrowLeft) aim.angle -= 1.5 * seconds;
+  if (keysDown.ArrowRight) aim.angle += 1.5 * seconds;
+  if (keysDown.ArrowUp) aim.power = keepBetween(aim.power + 0.6 * seconds, 0.05, 1);
+  if (keysDown.ArrowDown) aim.power = keepBetween(aim.power - 0.6 * seconds, 0.05, 1);
+}
+
+// ===== DRAW: show things =====
+// This trick makes it look 3D: turn a place on the map into a place on the screen.
+function onMap(x, y, z) {
+  return {
+    x: (x - y) * tileWide / 2,
+    y: (x + y) * tileTall / 2 - z * stepTall,
+  };
+}
+
+function shape(color, corners) {
+  pen.fillStyle = color;
+  pen.beginPath();
+  for (const [x, y, z] of corners) {
+    const spot = onMap(x, y, z);
+    pen.lineTo(spot.x, spot.y);
+  }
+  pen.closePath();
+  pen.fill();
+}
+
+function oval(color, x, y, wide, tall) {
+  pen.fillStyle = color;
+  pen.beginPath();
+  pen.ellipse(x, y, wide, tall, 0, 0, Math.PI * 2);
+  pen.fill();
+}
+
+function line(color, width, from, to) {
+  pen.strokeStyle = color;
+  pen.lineWidth = width;
+  pen.lineCap = "round";
+  pen.beginPath();
+  pen.moveTo(from.x, from.y);
+  pen.lineTo(to.x, to.y);
+  pen.stroke();
+}
+
+function drawTile(column, row) {
+  const tile = tileAt(column, row);
+  if (tile === ".") return;
+  const corner = (dx, dy) => [column + dx, row + dy, heightInTile(column, row, dx, dy)];
+  const back = corner(0, 0);
+  const right = corner(1, 0);
+  const front = corner(1, 1);
+  const left = corner(0, 1);
+  const deep = ([x, y]) => [x, y, -0.7];
+
+  shape("#b9743f", [left, front, deep(front), deep(left)]);
+  shape("#96582c", [front, right, deep(right), deep(front)]);
+  const light = (column + row) % 2 === 0;
+  const flatColor = light ? "#7ddb6c" : "#69ca5a";
+  const rampColor = light ? "#d6ee72" : "#c3df58";
+  shape(uphill[tile] ? rampColor : flatColor, [back, right, front, left]);
+}
+
+// Draw a fence on each tile edge that touches the water.
+function drawFences(column, row, inFront) {
+  if (!hole.fence || tileAt(column, row) === ".") return;
+  // Each side is: which neighbor to check, then the two ends of the fence.
+  const sides = inFront
+    ? [[0, 1, [0, 1], [1, 1]], [1, 0, [1, 0], [1, 1]]]
+    : [[0, -1, [0, 0], [1, 0]], [-1, 0, [0, 0], [0, 1]]];
+  for (const [dx, dy, from, to] of sides) {
+    if (tileAt(column + dx, row + dy) !== ".") continue;
+    const end = ([x, y], up) => onMap(column + x, row + y, heightInTile(column, row, x, y) + up);
+    line("#fff6d6", 4, end(from, 0), end(from, 0.35));
+    line("#fff6d6", 4, end(to, 0), end(to, 0.35));
+    line("#fff6d6", 5, end(from, 0.35), end(to, 0.35));
+  }
+}
+
+function drawCup() {
+  const x = hole.cup.x + 0.5;
+  const y = hole.cup.y + 0.5;
+  const spot = onMap(x, y, groundHeight(x, y));
+  oval("#2b2350", spot.x, spot.y, 20, 11);
+  line("white", 4, spot, { x: spot.x, y: spot.y - 80 });
+  pen.fillStyle = "#e8476a";
+  pen.beginPath();
+  pen.moveTo(spot.x, spot.y - 82);
+  pen.lineTo(spot.x + 34 + Math.sin(clock * 5) * 3, spot.y - 68);
+  pen.lineTo(spot.x, spot.y - 54);
+  pen.fill();
+}
+
+function drawEyes(x, y, size) {
+  for (const side of [-1, 1]) {
+    oval("white", x + side * size, y, size * 0.8, size);
+    oval("#2b2350", x + side * size, y + size * 0.2, size * 0.4, size * 0.5);
+  }
+}
+
+function drawJelly(thing, spot) {
+  const wobble = thing.wobbleUntil > clock ? Math.sin(clock * 40) * 7 : Math.sin(clock * 3) * 1.5;
+  oval("rgba(0,0,0,0.2)", spot.x, spot.y, 30, 16);
+  oval("#ff77c8", spot.x, spot.y - 18, 28 + wobble, 26 - wobble);
+  oval("rgba(255,255,255,0.5)", spot.x - 12, spot.y - 32, 6, 4);
+  drawEyes(spot.x, spot.y - 20, 6);
+}
+
+function drawNoodle(place, spot) {
+  const angle = clock * noodleSpeed;
+  const tip = (side) => onMap(
+    place.x + Math.cos(angle) * noodleLength * side,
+    place.y + Math.sin(angle) * noodleLength * side,
+    place.z + 0.25);
+  line("#e0962a", 17, tip(-1), tip(1));
+  line("#ffd166", 11, tip(-1), tip(1));
+  oval("#e8476a", spot.x, spot.y - 14, 17, 17);
+  drawEyes(spot.x, spot.y - 18, 5);
+}
+
+function drawChicken(spot) {
+  oval("rgba(0,0,0,0.2)", spot.x, spot.y, 20, 10);
+  pen.font = "44px sans-serif";
+  pen.textAlign = "center";
+  pen.fillStyle = "black";
+  pen.fillText("🐔", spot.x, spot.y + 2 - Math.abs(Math.sin(clock * 9)) * 7);
+}
+
+function drawThing(thing) {
+  const place = thingSpot(thing);
+  const spot = onMap(place.x, place.y, place.z);
+  if (thing.type === "jelly") drawJelly(thing, spot);
+  if (thing.type === "noodle") drawNoodle(place, spot);
+  if (thing.type === "chicken") drawChicken(spot);
+}
+
+function drawBall(player) {
+  const ball = player.ball;
+  const ground = groundHeight(ball.x, ball.y);
+  if (ground !== water) {
+    const shadow = onMap(ball.x, ball.y, ground);
+    oval("rgba(0,0,0,0.3)", shadow.x, shadow.y, 13, 7);
+  }
+  const spot = onMap(ball.x, ball.y, ball.z);
+  oval("#2b2350", spot.x, spot.y - 13, 16, 16);
+  oval(player.color, spot.x, spot.y - 13, 14, 14);
+  drawEyes(spot.x, spot.y - 15, 4.5);
+}
+
+function drawAim() {
+  const ball = currentPlayer().ball;
+  const direction = mapDirection(aim.angle);
+  for (let dot = 1; dot <= 8; dot++) {
+    const far = dot * aim.power * 0.4 + 0.2;
+    const spot = onMap(ball.x + direction.x * far, ball.y + direction.y * far, ball.z);
+    oval("#2b2350", spot.x, spot.y - 6, 7, 7);
+    // Green is a soft shot and red is a strong one.
+    oval(`hsl(${120 - aim.power * 120}, 95%, 60%)`, spot.x, spot.y - 6, 5, 5);
+  }
+  const start = onMap(ball.x, ball.y, ball.z);
+  pen.font = "bold 20px sans-serif";
+  pen.textAlign = "center";
+  pen.fillStyle = "#2b2350";
+  pen.fillText(`${Math.round(aim.power * 100)}%`, start.x, start.y + 30);
+}
+
+// Which layer is this in? Nudge forward so the next tile doesn't cover its toes.
+function layerOf({ x, y, z }) {
+  const nextTileIsLow = groundHeight(x + ballSize, y + ballSize) <= z + 0.1;
+  const nudge = nextTileIsLow ? ballSize : 0;
+  return Math.floor(x + nudge) + Math.floor(y + nudge);
+}
+
+// Everything that moves or stands on the course, and which layer it belongs to.
+function listItems() {
+  const items = hole.things.map((thing) => {
+    const spot = thingSpot(thing);
+    // The noodle is long, so wait until all the tiles under it are drawn.
+    const extra = thing.type === "noodle" ? 2 : 0;
+    return { layer: layerOf(spot) + extra, depth: spot.x + spot.y, draw: () => drawThing(thing) };
+  });
+  for (const player of players) {
+    const waitingAtStart = player !== currentPlayer() && player.shots[holeNumber] === 0;
+    if (player.done || waitingAtStart) continue;
+    const ball = player.ball;
+    items.push({ layer: layerOf(ball), depth: ball.x + ball.y, draw: () => drawBall(player) });
+  }
+  return items.sort((a, b) => a.depth - b.depth);
+}
+
+// Things closer to you must be drawn last, so we go from the back to the front.
+function drawCourse() {
+  const rows = hole.map.length;
+  const columns = hole.map[0].length;
+  const items = listItems();
+
+  for (let layer = 0; layer <= rows + columns; layer++) {
+    const eachTile = (doThis) => {
+      for (let row = 0; row < rows; row++) {
+        const column = layer - row;
+        if (column >= 0 && column < columns) doThis(column, row);
+      }
+    };
+    eachTile(drawTile);
+    eachTile((column, row) => drawFences(column, row, false));
+    if (layer === hole.cup.x + hole.cup.y) drawCup();
+    items.filter((item) => item.layer === layer).forEach((item) => item.draw());
+    eachTile((column, row) => drawFences(column, row, true));
+  }
+}
+
+// If the cup is off the screen, a little arrow at the edge shows where it is.
+function drawCupArrow(wide, tall, zoom) {
+  const cupX = hole.cup.x + 0.5;
+  const cupY = hole.cup.y + 0.5;
+  const cup = onMap(cupX, cupY, groundHeight(cupX, cupY));
+  const x = wide / 2 + (cup.x - camera.x) * zoom;
+  const y = tall / 2 + (cup.y - camera.y) * zoom;
+  const edgeX = keepBetween(x, 30, wide - 30);
+  const edgeY = keepBetween(y, 80, tall - 110);
+  if (Math.hypot(x - edgeX, y - edgeY) < 25) return; // we can already see it
+  pen.save();
+  pen.translate(edgeX, edgeY);
+  oval("white", 0, 0, 22, 22);
+  pen.rotate(Math.atan2(y - edgeY, x - edgeX));
+  pen.fillStyle = "#e8476a";
+  pen.beginPath();
+  pen.moveTo(15, 0);
+  pen.lineTo(-8, -11);
+  pen.lineTo(-8, 11);
+  pen.fill();
+  pen.restore();
+}
+
+function draw() {
+  const sharp = window.devicePixelRatio || 1; // phones have extra tiny dots
+  const wide = window.innerWidth;
+  const tall = window.innerHeight;
+  if (canvas.width !== Math.round(wide * sharp) || canvas.height !== Math.round(tall * sharp)) {
+    canvas.width = Math.round(wide * sharp);
+    canvas.height = Math.round(tall * sharp);
+  }
+  const zoom = keepBetween(Math.min(wide / 420, tall / 600), 0.6, 1.6);
+
+  pen.setTransform(sharp, 0, 0, sharp, 0, 0);
+  pen.fillStyle = "#6fc8f0";
+  pen.fillRect(0, 0, wide, tall);
+  if (players.length === 0) return;
+
+  pen.translate(wide / 2, tall / 2);
+  pen.scale(zoom, zoom);
+  pen.translate(-camera.x, -camera.y);
+  drawCourse();
+  if (aim.showing && mode === "aim") drawAim();
+
+  pen.setTransform(sharp, 0, 0, sharp, 0, 0);
+  drawCupArrow(wide, tall, zoom);
+}
+
+// ===== GAME LOOP: update and draw, over and over =====
+const tinyStep = 1 / 120; // small steps stop a fast ball from jumping through walls
+let leftoverTime = 0;
+
+function moveCamera(seconds) {
+  if (players.length === 0 || !panel.hidden) return;
+  const ball = currentPlayer().ball;
+  const target = onMap(ball.x, ball.y, Math.max(ball.z, 0));
+  const glide = 1 - Math.exp(-3 * seconds);
+  camera.x += (target.x - camera.x) * glide;
+  camera.y += (target.y - camera.y) * glide;
+}
+
+function update(seconds) {
+  leftoverTime += seconds;
+  while (leftoverTime >= tinyStep) {
+    leftoverTime -= tinyStep;
+    clock += tinyStep;
+    if (mode === "rolling") rollBall(tinyStep);
+  }
+  if (mode === "aim") aimWithKeys(seconds);
+  moveCamera(seconds);
+  const firstShot = mode === "aim" && !aim.showing && currentPlayer().shots[holeNumber] === 0;
+  document.getElementById("hint").textContent = firstShot ? "Drag back like a slingshot, then let go!" : "";
+}
+
+let lastTime = performance.now();
+function gameLoop(now) {
+  // Using real time keeps the speed the same on fast and slow computers.
+  const seconds = keepBetween((now - lastTime) / 1000, 0, 0.05);
+  lastTime = now;
+  update(seconds);
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+showMenu();
+requestAnimationFrame(gameLoop);
