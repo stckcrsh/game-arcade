@@ -1,64 +1,180 @@
-// ===== WILD MONSTERS: the ones you can find and catch =====
-// Each one is drawn around the spot 0, 0, using the helpers in game.js.
+// ============================================================
+//  MONSTERS: 3D models built from simple shapes.
+//  shape3D(shape, x, y, z, width, height, length, color)
+//  x is sideways, y is up, z is toward the monster's front.
+//  A glow of 1 at the end makes a shape shine.
+// ============================================================
+
+// The wild ones you can find and catch.
 const wildMonsters = {
-  puffdandy: { name: "Puffdandy", draw: drawPuffdandy },
-  hopstump: { name: "Hopstump", draw: drawHopstump },
-  clamuncher: { name: "Clamuncher", draw: drawClamuncher },
-  sandwitch: { name: "Sandwitch", draw: drawSandwitch },
-  toastoad: { name: "Toastoad", draw: drawToastoad },
-  embermoth: { name: "Embermoth", draw: drawEmbermoth },
+  puffdandy: { name: "Puffdandy", model: modelPuffdandy },
+  hopstump: { name: "Hopstump", model: modelHopstump },
+  clamuncher: { name: "Clamuncher", model: modelClamuncher },
+  sandwitch: { name: "Sandwitch", model: modelSandwitch },
+  toastoad: { name: "Toastoad", model: modelToastoad },
+  embermoth: { name: "Embermoth", model: modelEmbermoth },
 };
 
-function drawPuffdandy() { // a fluffy dandelion
-  pen.fillStyle = "#4b9650";
-  pen.fillRect(-3, 10, 6, 26);
+function eyes3D(y, z, gap, size = 0.17) {
+  for (const side of [-1, 1]) {
+    shape3D("ball", side * gap, y, z, size, size * 1.15, size, "#ffffff", 0.8);
+    shape3D("ball", side * gap, y, z + size * 0.75, size * 0.5, size * 0.6, size * 0.45, "#111111");
+  }
+}
+
+// ----- Starters -----
+function modelVoltuft(time) { // a sheep made of storm cloud
+  for (const x of [-0.45, 0.45]) {
+    for (const z of [-0.5, 0.5]) shape3D("box", x, 0.3, z, 0.22, 0.7, 0.22, "#37305c");
+  }
+  const puffs = [[0, 1.1, 0], [-0.6, 1.1, 0.4], [0.6, 1.1, 0.4], [-0.6, 1.1, -0.5], [0.6, 1.1, -0.5], [0, 1.55, 0.3], [0, 1.5, -0.4], [0, 1.1, -0.9]];
+  for (const [x, y, z] of puffs) shape3D("ball", x, y, z, 0.62, 0.56, 0.62, "#8e7cff");
+  shape3D("ball", 0, 1.2, 0.95, 0.45, 0.45, 0.4, "#37305c");
+  eyes3D(1.3, 1.28, 0.2, 0.15);
+  save3D(); // the lightning bolt bobs up and down
+  move3D(0, 2.35 + Math.sin(time * 5) * 0.08, 0.2);
+  // Three slanted pieces make a zigzag: x, y, how much it leans, and how long.
+  for (const [x, y, lean, long] of [[0.1, 0.75, -0.5, 0.6], [0.02, 0.45, 1.25, 0.6], [-0.06, 0.12, -0.5, 0.7]]) {
+    save3D();
+    move3D(x, y, 0);
+    turnZ(lean);
+    shape3D("box", 0, 0, 0, 0.2, long, 0.18, "#eaff5c", 1);
+    restore3D();
+  }
+  restore3D();
+}
+
+function modelCindersnail() { // a snail with a lava shell
+  shape3D("ball", 0, 0.28, 0.15, 0.55, 0.3, 1.45, "#f2b98a");
+  shape3D("ball", 0, 0.85, 1.15, 0.34, 0.75, 0.34, "#f2b98a");
+  shape3D("ball", 0, 1.25, -0.2, 0.6, 1.05, 1.05, "#4b2c33");
+  for (const side of [-1, 1]) {
+    shape3D("ball", side * 0.3, 1.25, -0.2, 0.4, 0.78, 0.78, "#ff6b3d", 0.4);
+    shape3D("ball", side * 0.48, 1.25, -0.2, 0.3, 0.48, 0.48, "#4b2c33");
+    shape3D("ball", side * 0.62, 1.25, -0.2, 0.22, 0.22, 0.22, "#ffc93d", 1);
+    shape3D("box", side * 0.2, 1.6, 1.15, 0.08, 0.5, 0.08, "#f2b98a");
+  }
+  eyes3D(1.9, 1.18, 0.22);
+}
+
+function modelBloopaxo(time) { // an axolotl with feathery gills
+  shape3D("ball", 0, 0.6, -0.3, 0.6, 0.5, 1, "#2fb5c9");
+  save3D(); // the tail swishes
+  move3D(0, 0.6, -1);
+  turnY(Math.sin(time * 5) * 0.4);
+  shape3D("ball", 0, 0.1, -0.6, 0.12, 0.45, 0.9, "#1f8798");
+  restore3D();
+  shape3D("ball", 0, 1.1, 0.6, 0.95, 0.68, 0.7, "#2fb5c9");
+  for (const side of [-1, 1]) {
+    for (const i of [-1, 0, 1]) {
+      save3D();
+      move3D(side * 0.85, 1.15 + i * 0.25, 0.45);
+      turnZ(side * (i * 0.5 + Math.sin(time * 4) * 0.12));
+      shape3D("ball", side * 0.35, 0, 0, 0.45, 0.1, 0.12, "#ff9ecb", 0.3);
+      restore3D();
+    }
+    for (const z of [-0.7, 0.3]) shape3D("ball", side * 0.5, 0.18, z, 0.2, 0.18, 0.3, "#1f8798");
+  }
+  eyes3D(1.3, 1.1, 0.48);
+  shape3D("box", 0, 0.92, 1.27, 0.45, 0.07, 0.08, "#155e6b");
+}
+
+function modelMossquatch(time) { // a tiny shaggy bigfoot made of moss
+  shape3D("ball", 0, 1.25, 0, 0.85, 1.1, 0.7, "#5a9e4b");
+  for (const side of [-1, 1]) {
+    shape3D("ball", side * 0.42, 0.15, 0.25, 0.35, 0.2, 0.55, "#76533a");
+    save3D(); // swinging arms
+    move3D(side * 0.8, 1.6, 0);
+    turnX(Math.sin(time * 4) * 0.35 * side);
+    shape3D("ball", 0, -0.45, 0, 0.23, 0.7, 0.25, "#477f3a");
+    restore3D();
+  }
+  shape3D("ball", 0, 1.6, 0.45, 0.52, 0.38, 0.32, "#d9b98c");
+  eyes3D(1.65, 0.72, 0.2, 0.14);
+  shape3D("ball", -0.28, 2.3, 0.1, 0.18, 0.18, 0.18, "#ff7aa8");
+  shape3D("ball", 0.15, 2.4, 0, 0.18, 0.18, 0.18, "#ffd166");
+}
+
+// ----- Wild monsters -----
+function modelPuffdandy(time) { // a fluffy dandelion
+  shape3D("tube", 0, 0, 0, 0.12, 1, 0.12, "#4b9650");
+  for (const side of [-1, 1]) shape3D("ball", side * 0.35, 0.15, 0, 0.4, 0.08, 0.2, "#4b9650");
+  save3D();
+  move3D(0, 1.6, 0);
+  turnZ(Math.sin(time * 2) * 0.12);
+  shape3D("ball", 0, 0, 0, 0.68, 0.68, 0.68, "#fff3c4");
   for (let i = 0; i < 12; i++) {
     const turn = (i / 12) * Math.PI * 2;
-    circle(Math.cos(turn) * 24, Math.sin(turn) * 24 - 6, 7, "white");
+    shape3D("ball", Math.cos(turn) * 0.78, Math.sin(turn) * 0.78, -0.1, 0.24, 0.24, 0.3, "#ffffff");
   }
-  circle(0, -6, 21, "#fff3c4");
-  eyes(0, -8, 8);
+  eyes3D(0.05, 0.6, 0.24);
+  restore3D();
 }
-function drawHopstump() { // a tree stump on frog feet
-  for (const side of [-1, 1]) oval(side * 16, 31, 14, 6, "#6fae3d");
-  pen.fillStyle = "#8a5a3b";
-  pen.fillRect(-20, -14, 40, 44);
-  oval(0, -14, 20, 8, "#d9a873");
-  oval(0, -14, 11, 4, "#b37f50");
-  eyes(0, 6, 9);
+
+function modelHopstump() { // a tree stump on frog feet
+  for (const side of [-1, 1]) shape3D("ball", side * 0.55, 0.15, 0.3, 0.42, 0.18, 0.6, "#6fae3d");
+  shape3D("tube", 0, 0.2, 0, 0.75, 1.4, 0.75, "#8a5a3b");
+  shape3D("tube", 0, 1.6, 0, 0.65, 0.04, 0.65, "#d9a873");
+  shape3D("tube", 0, 1.64, 0, 0.35, 0.03, 0.35, "#b37f50");
+  shape3D("ball", 0.75, 1.3, 0, 0.3, 0.12, 0.2, "#6fae3d");
+  eyes3D(1.05, 0.72, 0.28, 0.19);
 }
-function drawClamuncher() { // a clam with big teeth
-  oval(0, 16, 34, 16, "#b56fa8");
-  oval(0, 4, 30, 10, "#5c2f55");
-  for (let x = -20; x <= 20; x += 10) shape([[x - 5, 0], [x + 5, 0], [x, 11]], "white");
-  oval(0, -10, 34, 13, "#d88fca");
-  eyes(0, -22, 12);
+
+function modelClamuncher(time) { // a clam with big teeth
+  shape3D("ball", 0, 0.45, 0, 1.1, 0.42, 0.95, "#b56fa8");
+  shape3D("ball", 0, 0.65, 0, 0.95, 0.28, 0.82, "#5c2f55");
+  save3D(); // the top half opens and shuts
+  move3D(0, 0.75, -0.8);
+  turnX(-0.3 - Math.abs(Math.sin(time * 3)) * 0.35);
+  shape3D("ball", 0, 0.2, 0.8, 1.1, 0.4, 0.95, "#d88fca");
+  for (const x of [-0.6, -0.2, 0.2, 0.6]) {
+    save3D();
+    move3D(x, 0.1, 1.55 - Math.abs(x) * 0.35);
+    turnX(Math.PI); // teeth point down
+    shape3D("cone", 0, 0, 0, 0.14, 0.4, 0.14, "#ffffff");
+    restore3D();
+  }
+  eyes3D(0.65, 1, 0.35, 0.22);
+  restore3D();
 }
-function drawSandwitch() { // a sandwich who is also a witch
-  oval(0, 22, 32, 9, "#d9a860");
-  oval(0, 13, 35, 6, "#7cc04f");
-  oval(0, 7, 32, 5, "#e4572e");
-  oval(0, -4, 32, 13, "#e8bd78");
-  eyes(0, -3, 10);
-  oval(0, -16, 27, 5, "#49306b");
-  shape([[-15, -17], [15, -17], [9, -46]], "#49306b");
+
+function modelSandwitch() { // a sandwich who is also a witch
+  shape3D("tube", 0, 0.1, 0, 0.95, 0.3, 0.95, "#d9a860");
+  shape3D("tube", 0, 0.4, 0, 1.1, 0.13, 1.1, "#7cc04f");
+  shape3D("tube", 0, 0.53, 0, 0.98, 0.17, 0.98, "#e4572e");
+  shape3D("ball", 0, 0.75, 0, 0.98, 0.55, 0.98, "#e8bd78");
+  eyes3D(0.98, 0.82, 0.3);
+  shape3D("tube", 0, 1.22, 0, 0.85, 0.08, 0.85, "#49306b");
+  shape3D("cone", 0, 1.28, 0, 0.5, 1.2, 0.5, "#49306b");
+  shape3D("tube", 0, 1.3, 0, 0.5, 0.14, 0.5, "#ffd166");
 }
-function drawToastoad() { // a toad with a toast body
-  for (const side of [-1, 1]) oval(side * 24, 24, 13, 8, "#a3632c");
-  pen.fillStyle = "#a3632c";
-  pen.fillRect(-25, -16, 50, 44);
-  pen.fillStyle = "#f0c27b";
-  pen.fillRect(-19, -10, 38, 32);
-  for (const side of [-1, 1]) circle(side * 14, -18, 10, "#a3632c");
-  eyes(0, -19, 14);
-  oval(0, 5, 13, 3, "#6b3d17");
-}
-function drawEmbermoth() { // a moth with glowing wings
+
+function modelToastoad() { // a toad with a toast body
   for (const side of [-1, 1]) {
-    oval(side * 23, -8, 19, 16, "#ff8a3d");
-    oval(side * 19, 15, 13, 11, "#ffc93d");
-    circle(side * 24, -8, 6, "#7a2432");
+    shape3D("ball", side * 0.75, 0.25, 0.1, 0.4, 0.27, 0.6, "#a3632c");
+    shape3D("ball", side * 0.42, 1.6, 0.1, 0.32, 0.32, 0.32, "#a3632c");
   }
-  oval(0, 4, 9, 25, "#552633");
-  eyes(0, -10, 5);
+  shape3D("box", 0, 0.9, 0, 1.6, 1.4, 0.7, "#a3632c");
+  shape3D("box", 0, 0.9, 0.34, 1.3, 1.1, 0.08, "#f0c27b");
+  eyes3D(1.65, 0.35, 0.42, 0.19);
+  shape3D("box", 0, 0.8, 0.4, 0.8, 0.09, 0.05, "#6b3d17");
+}
+
+function modelEmbermoth(time) { // a moth with glowing wings
+  move3D(0, 0.5 + Math.sin(time * 4) * 0.15, 0); // it floats
+  for (const side of [-1, 1]) {
+    save3D();
+    turnY(side * Math.sin(time * 9) * 0.45); // flap!
+    shape3D("ball", side * 0.85, 1.25, -0.1, 0.75, 0.6, 0.08, "#ff8a3d", 0.6);
+    shape3D("ball", side * 0.7, 0.45, -0.1, 0.5, 0.42, 0.08, "#ffc93d", 0.6);
+    shape3D("ball", side * 0.9, 1.25, 0, 0.24, 0.24, 0.06, "#7a2432");
+    restore3D();
+    save3D();
+    move3D(side * 0.12, 1.6, 0.1);
+    turnZ(-side * 0.4);
+    shape3D("box", 0, 0.25, 0, 0.05, 0.55, 0.05, "#552633");
+    restore3D();
+  }
+  shape3D("ball", 0, 0.9, 0, 0.3, 0.85, 0.3, "#552633");
+  eyes3D(1.4, 0.24, 0.14, 0.13);
 }

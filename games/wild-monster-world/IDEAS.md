@@ -1,4 +1,4 @@
-# Ideas for Wild Monster World
+# Ideas for Monster Bash
 
 ## Next
 
@@ -20,3 +20,5 @@
 - Cutscene and tutorial
 - Wild monsters that start weak and go up to level 50
 - Battlers who ask if you're ready, and battles that use HP and levels
+- New name: Monster Bash
+- Made everything 3D

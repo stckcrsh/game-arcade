@@ -26,10 +26,10 @@ const shopItems = [
 
 // The monsters you can pick from at the start.
 const starters = [
-  { name: "Voltuft", type: "Electric", level: 10, hp: 100, color: "#8e7cff", moves: ["Static Boop", "Storm Stampede"], draw: drawVoltuft },
-  { name: "Cindersnail", type: "Fire", level: 10, hp: 100, color: "#ff6b3d", moves: ["Hot Slime", "Lava Roll"], draw: drawCindersnail },
-  { name: "Bloopaxo", type: "Water", level: 10, hp: 100, color: "#2fb5c9", moves: ["Tail Splash", "Giant Wave"], draw: drawBloopaxo },
-  { name: "Mossquatch", type: "Plant", level: 10, hp: 100, color: "#5a9e4b", moves: ["Moss Flick", "Mega Hug"], draw: drawMossquatch },
+  { name: "Voltuft", type: "Electric", level: 10, hp: 100, color: "#8e7cff", moves: ["Static Boop", "Storm Stampede"], model: modelVoltuft },
+  { name: "Cindersnail", type: "Fire", level: 10, hp: 100, color: "#ff6b3d", moves: ["Hot Slime", "Lava Roll"], model: modelCindersnail },
+  { name: "Bloopaxo", type: "Water", level: 10, hp: 100, color: "#2fb5c9", moves: ["Tail Splash", "Giant Wave"], model: modelBloopaxo },
+  { name: "Mossquatch", type: "Plant", level: 10, hp: 100, color: "#5a9e4b", moves: ["Moss Flick", "Mega Hug"], model: modelMossquatch },
 ];
 
 // lowLevel and highLevel are how strong the wild monsters are there.
@@ -43,10 +43,11 @@ const areas = [
 // ===== SETUP =====
 const canvas = document.getElementById("game");
 const pen = canvas.getContext("2d"); // we draw with this
-const saveName = "wild-monster-world";
+const saveName = "wild-monster-world"; // the old name, so nobody loses their saved game
 
-const player = { x: 400, y: 280 };
-const buddy = { x: 340, y: 290 }; // your monster, walking behind you
+// facing is which way they look. 0 means toward the camera.
+const player = { x: 400, y: 280, facing: 0, walking: false };
+const buddy = { x: 340, y: 290, facing: 0, walking: false }; // your monster, walking behind you
 let screen = "choose"; // "story", "choose", "walk", "map", "shop", "meet", "ask" or "battle"
 let areaNumber = 0; // lists count from 0, so 0 is the first area
 let unlocked = [true, false, false]; // one true or false for each area
@@ -254,29 +255,37 @@ function keepBetween(number, smallest, biggest) {
 }
 
 function update(seconds) {
+  worldTime += seconds;
   messageTime = Math.max(0, messageTime - seconds);
   sceneTime += seconds;
   if (screen === "meet") updateMeet(seconds);
   if (screen === "battle") updateBattle(seconds);
   if (screen !== "walk") return;
-  const oldX = player.x;
-  const oldY = player.y;
   const step = playerSpeed * seconds;
 
-  if (keysDown.ArrowLeft) player.x -= step;
-  if (keysDown.ArrowRight) player.x += step;
-  if (keysDown.ArrowUp) player.y -= step;
-  if (keysDown.ArrowDown) player.y += step;
+  // Which way do you want to go? Each key adds or takes away 1.
+  let goX = (keysDown.ArrowRight ? 1 : 0) - (keysDown.ArrowLeft ? 1 : 0);
+  let goY = (keysDown.ArrowDown ? 1 : 0) - (keysDown.ArrowUp ? 1 : 0);
   if (touchSpot) {
-    player.x += keepBetween(touchSpot.x - player.x, -step, step);
-    player.y += keepBetween(touchSpot.y - player.y, -step, step);
+    // Walk from where you are on the screen toward the finger.
+    const me = toScreen(to3DX(player.x), 1, to3DZ(player.y));
+    goX = touchSpot.x - me.x;
+    goY = touchSpot.y - me.y;
+    if (Math.hypot(goX, goY) < 20) goX = goY = 0;
+  }
+  const far = Math.hypot(goX, goY);
+  player.walking = far > 0;
+  if (player.walking) {
+    // Dividing by far keeps diagonal walking the same speed.
+    player.x += (goX / far) * step;
+    player.y += (goY / far) * step;
+    player.facing = Math.atan2(goX, goY);
+    finishStep("walk");
   }
 
   const half = playerSize / 2;
   player.x = keepBetween(player.x, half, canvas.width - half);
-  player.y = keepBetween(player.y, 150, 440);
-
-  if (player.x !== oldX || player.y !== oldY) finishStep("walk");
+  player.y = keepBetween(player.y, 20, 540);
   moveBuddy(seconds);
 
   // Near the side? Go to the next area, if there is one.
@@ -289,7 +298,9 @@ function update(seconds) {
 
 function moveBuddy(seconds) {
   const far = Math.hypot(player.x - buddy.x, player.y - buddy.y);
-  if (far < 65) return; // close enough, so wait
+  buddy.walking = far >= 65;
+  if (!buddy.walking) return; // close enough, so wait
+  buddy.facing = Math.atan2(player.x - buddy.x, player.y - buddy.y);
   const part = Math.min(1, seconds * 4);
   buddy.x += (player.x - buddy.x) * part;
   buddy.y += (player.y - buddy.y) * part;
@@ -305,105 +316,11 @@ function oval(x, y, wide, tall, color) {
   pen.ellipse(x, y, wide, tall, 0, 0, Math.PI * 2);
   pen.fill();
 }
-function shape(points, color) {
-  pen.fillStyle = color;
-  pen.beginPath();
-  for (const [x, y] of points) pen.lineTo(x, y);
-  pen.fill();
-}
 function words(text, x, y, size, color) {
   pen.fillStyle = color;
   pen.font = "bold " + size + "px system-ui, sans-serif";
   pen.textAlign = "center";
   pen.fillText(text, x, y);
-}
-function eyes(x, y, gap) {
-  for (const side of [-1, 1]) {
-    circle(x + side * gap, y, 5, "white");
-    circle(x + side * gap, y + 1, 2.5, "#222");
-  }
-}
-
-// Each monster is drawn around the spot 0, 0.
-function drawVoltuft() { // a sheep made of storm cloud
-  for (const x of [-16, 12]) { pen.fillStyle = "#37305c"; pen.fillRect(x, 14, 6, 18); }
-  for (const [x, y] of [[-20, 0], [-8, -14], [10, -14], [22, 0], [10, 11], [-8, 11], [0, 0]]) circle(x, y, 15, "#8e7cff");
-  shape([[-4, -44], [10, -44], [4, -33], [12, -33], [-5, -17], [0, -29], [-9, -29]], "#eaff5c");
-  oval(0, 2, 14, 12, "#37305c");
-  eyes(0, 0, 6);
-}
-function drawCindersnail() { // a snail with a lava shell
-  oval(2, 24, 36, 9, "#f2b98a");
-  oval(27, 8, 9, 20, "#f2b98a");
-  circle(-6, 2, 25, "#4b2c33");
-  circle(-6, 2, 18, "#ff6b3d");
-  circle(-6, 2, 11, "#4b2c33");
-  circle(-6, 2, 5, "#ffc93d");
-  eyes(27, -9, 6);
-}
-function drawBloopaxo() { // an axolotl with feathery gills
-  shape([[0, 12], [42, 4], [36, 26]], "#1f8798");
-  oval(6, 18, 24, 13, "#2fb5c9");
-  for (const side of [-1, 1]) for (const y of [-18, -8, 2]) oval(side * 27, y, 10, 3.5, "#ff9ecb");
-  oval(0, -6, 24, 18, "#2fb5c9");
-  eyes(0, -8, 12);
-  oval(0, 3, 7, 2, "#155e6b");
-}
-function drawMossquatch() { // a tiny shaggy bigfoot made of moss
-  for (const side of [-1, 1]) {
-    oval(side * 13, 30, 12, 6, "#76533a");
-    oval(side * 25, 6, 7, 18, "#477f3a");
-  }
-  oval(0, 2, 24, 30, "#5a9e4b");
-  oval(0, -8, 16, 11, "#d9b98c");
-  eyes(0, -9, 7);
-  circle(-8, -29, 5, "#ff7aa8");
-  circle(4, -32, 5, "#ffd166");
-}
-
-function drawMonster(monster, x, y, scale) {
-  pen.save();
-  pen.translate(x, y);
-  pen.scale(scale, scale);
-  monster.draw();
-  pen.restore();
-}
-
-function drawPlayer() {
-  oval(player.x, player.y + 22, 16, 5, "rgba(0,0,0,0.25)");
-  pen.fillStyle = "#34495e";
-  pen.fillRect(player.x - 10, player.y + 8, 8, 14);
-  pen.fillRect(player.x + 2, player.y + 8, 8, 14);
-  oval(player.x, player.y, 14, 16, "#e4572e");
-  circle(player.x, player.y - 20, 13, "#e8b98d");
-  oval(player.x, player.y - 28, 17, 6, "#2d6a6a"); // explorer hat
-  oval(player.x, player.y - 33, 10, 7, "#2d6a6a");
-  circle(player.x - 5, player.y - 18, 2, "#222");
-  circle(player.x + 5, player.y - 18, 2, "#222");
-}
-
-function drawArea() {
-  pen.fillStyle = areas[areaNumber].ground;
-  pen.fillRect(0, 0, canvas.width, canvas.height);
-  pen.fillStyle = areaNumber === 2 ? "#e59a6f" : "#9fdcf5"; // sky
-  pen.fillRect(0, 0, canvas.width, 120);
-
-  if (areaNumber === 0) {
-    for (let x = 40; x < 800; x += 120) { circle(x, 110, 34, "#4b9650"); circle(x + 45, 115, 26, "#5fae5c"); }
-    for (let i = 0; i < 22; i++) circle((i * 137) % 780 + 10, 170 + (i * 83) % 310, 5, i % 2 ? "white" : "#ffd166");
-  } else if (areaNumber === 1) {
-    pen.fillStyle = "#3aa7cf";
-    pen.fillRect(0, 70, canvas.width, 65);
-    for (let x = 30; x < 800; x += 90) oval(x, 135, 50, 7, "#d9f5fa");
-    for (let i = 0; i < 12; i++) oval((i * 173) % 760 + 20, 180 + (i * 97) % 290, 9, 6, i % 2 ? "#f7a8a0" : "white");
-  } else {
-    shape([[230, 125], [360, 25], [440, 25], [570, 125]], "#4a3234");
-    shape([[365, 25], [435, 25], [415, 125], [385, 80]], "#ff6b3d");
-    for (let i = 0; i < 9; i++) oval((i * 191) % 740 + 30, 190 + (i * 89) % 280, 26, 9, "#ff8a3d");
-  }
-
-  if (areas[areaNumber + 1]) words("➜", 775, 290, 34, "white");
-  if (areas[areaNumber - 1]) words("⬅", 25, 290, 34, "white");
 }
 
 function drawCard(box, color) {
@@ -412,18 +329,25 @@ function drawCard(box, color) {
 }
 
 function drawChoose() {
-  pen.fillStyle = "#263645";
-  pen.fillRect(0, 0, canvas.width, canvas.height);
+  startFrame([0, 4.3, 16], [0, 0.7, 0], "#5d86a8");
+  shape3D("box", 0, -0.6, 0, 400, 1, 400, "#6fae62");
+  starters.forEach((monster, i) => {
+    const box = cardBox(i, starters.length);
+    const x = (box.x + box.width / 2 - 400) / 36;
+    shape3D("tube", x, -0.1, 0, 1.6, 0.15, 1.6, "#f5efe0");
+    drawMonster3D(monster, x, 0, Math.sin(worldTime + i) * 0.6, 1.1, 0.06);
+  });
+  finishFrame();
+
   words("Pick your first monster!", 400, 65, 34, "white");
   starters.forEach((monster, i) => {
     const box = cardBox(i, starters.length);
     const middle = box.x + box.width / 2;
-    drawCard(box, "#f5efe0");
-    drawMonster(monster, middle, 210, 1.6);
-    words(monster.name, middle, 310, 23, "#222");
-    words(monster.type, middle, 340, 20, monster.color);
-    words("Level " + monster.level, middle, 368, 18, "#222");
-    words(monster.hp + " HP", middle, 394, 18, "#222");
+    drawCard({ x: box.x, y: 300, width: box.width, height: 115 }, "#f5efe0");
+    words(monster.name, middle, 326, 23, "#222");
+    words(monster.type, middle, 353, 20, "#555");
+    words("Level " + monster.level, middle, 379, 18, "#222");
+    words(monster.hp + " HP", middle, 403, 18, "#222");
   });
   words("Tap one, or press 1, 2, 3 or 4", 400, 455, 22, "white");
 }
@@ -450,7 +374,16 @@ function drawMessage() {
   words(message, 400, 56, 25, "white");
 }
 
+// A little name tag that floats over something in the 3D world.
+function nameTag(text, x, y, height) {
+  const spot = toScreen(to3DX(x), height, to3DZ(y));
+  pen.fillStyle = "rgba(16,24,31,0.75)";
+  pen.fillRect(spot.x - text.length * 5.5 - 6, spot.y - 17, text.length * 11 + 12, 24);
+  words(text, spot.x, spot.y + 1, 17, "white");
+}
+
 function draw() {
+  pen.clearRect(0, 0, canvas.width, canvas.height); // wipe off the old words
   if (screen === "story") return drawStory();
   if (screen === "choose") return drawChoose();
   if (screen === "meet") return drawMeet();
@@ -461,12 +394,9 @@ function draw() {
   } else if (screen === "shop") {
     drawShop();
   } else {
-    drawArea();
-    drawAreaThings();
-    drawBattler(battlerSpot.x, battlerSpot.y);
-    words("Battle?", battlerSpot.x, battlerSpot.y - 54, 17, "#222");
-    drawMonster(starter, buddy.x, buddy.y, 0.8);
-    drawPlayer();
+    drawWalk3D();
+    if (wild) nameTag("Lv " + wild.level, wild.x, wild.y, 3);
+    nameTag("Battle?", battlerSpot.x, battlerSpot.y, 3.6);
     drawTutorial();
     const total = Object.keys(wildMonsters).length;
     pen.fillStyle = "#10181f";
@@ -489,6 +419,11 @@ function gameLoop(now) {
 }
 // Wait until all the game files are loaded, then start.
 window.addEventListener("load", () => {
+  if (!gl) {
+    document.getElementById("help").textContent = "This game needs a browser that can show 3D. Try a newer one!";
+    return;
+  }
+  setUpWorld();
   loadGame();
   fillArea();
   if (!storySeen) startStory();

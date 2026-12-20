@@ -26,36 +26,47 @@ function nextScene() {
 }
 
 function drawStory() {
-  pen.fillStyle = "#1b2148";
-  pen.fillRect(0, 0, canvas.width, canvas.height);
-  for (let i = 0; i < 40; i++) circle((i * 197) % 800, (i * 89) % 300, 2, "white");
-  oval(400, 430, 600, 100, "#2f5d46");
+  startFrame([0, 5, 20], [0, 2.5, 0], "#1b2148");
+  for (let i = 0; i < 45; i++) { // stars
+    shape3D("ball", ((i * 197) % 600) / 10 - 30, 5 + ((i * 89) % 160) / 10, -25, 0.1, 0.1, 0.1, "#ffffff", 1);
+  }
+  shape3D("box", 0, -0.5, 0, 400, 1, 400, "#2f5d46");
 
   if (scene < 2) drawLibrary();
   if (scene === 1) {
     const part = Math.min(1, sceneTime / 1.2);
-    const x = 60 + 340 * part;
-    const y = 30 + 170 * part;
-    shape([[x - 110, y - 60], [x + 8, y - 12], [x - 8, y + 12]], "#ff9b3d");
-    circle(x, y, part === 1 ? 45 + Math.sin(sceneTime * 8) * 8 : 18, "#ffe66d");
+    const size = part === 1 ? 1.7 + Math.sin(sceneTime * 8) * 0.3 : 0.6;
+    for (let i = 0; i < 6; i++) { // the falling star and its tail
+      const spot = Math.max(0, part - i * 0.06);
+      const ball = size - i * 0.09;
+      shape3D("ball", -14 + 14 * spot, 12 - 6.5 * spot, 0, ball, ball, ball, i ? "#ff9b3d" : "#ffe66d", 1);
+    }
   }
   if (scene === 2) {
-    shape([[400, 355], [230, 325], [230, 385], [400, 415], [570, 385], [570, 325]], "#f5efe0");
+    for (const side of [-1, 1]) { // a big open book
+      save3D();
+      move3D(side * 2.2, 0.6, 2);
+      turnZ(side * 0.2);
+      shape3D("box", 0, 0, 0, 4.4, 0.3, 4, "#8a3b4a");
+      shape3D("box", 0, 0.2, 0, 4.1, 0.25, 3.7, "#f5efe0", 0.5);
+      restore3D();
+    }
     const rise = Math.min(1, sceneTime / 1.2);
     starters.forEach((monster, i) => {
-      const x = 400 + (i - 1.5) * 165 * rise;
-      const y = 340 - 160 * rise + Math.sin(sceneTime * 4 + i) * 10;
-      drawMonster(monster, x, y, 0.3 + rise);
+      const height = 1 + rise * 2.8 + Math.sin(sceneTime * 4 + i) * 0.25;
+      drawMonster3D(monster, (i - 1.5) * 4.6 * rise, 0.5, Math.sin(sceneTime * 2 + i) * 0.4, 0.3 + rise * 0.8, height);
     });
   }
   if (scene === 3) {
     Object.values(wildMonsters).forEach((monster, i) => {
-      const hop = Math.abs(Math.sin(sceneTime * 4 + i)) * 14;
-      drawMonster(monster, 90 + i * 100 + (i > 2 ? 120 : 0), 290 - hop, 0.9);
+      const hop = Math.abs(Math.sin(sceneTime * 4 + i)) * 0.7;
+      drawMonster3D(monster, (i - 2.5) * 3.1 + (i > 2 ? 1 : -1), 0, 0, 1, hop);
     });
-    drawPlayer();
+    drawPlayer3D(0, 1.5, 0, false);
   }
+  finishFrame();
 
+  if (scene === 0) words("MONSTER BASH", 400, 75, 58, "#ffd166");
   pen.fillStyle = "#10181f";
   pen.fillRect(0, 410, canvas.width, 90);
   words(storyWords[scene], 400, 448, 28, "white");
@@ -63,14 +74,16 @@ function drawStory() {
 }
 
 function drawLibrary() {
-  pen.fillStyle = "#a9755a";
-  pen.fillRect(280, 230, 240, 130);
-  shape([[260, 230], [400, 160], [540, 230]], "#71404a");
-  pen.fillStyle = "#ffd166";
-  for (const x of [305, 450]) pen.fillRect(x, 265, 45, 45);
-  pen.fillStyle = "#4b2c33";
-  pen.fillRect(378, 290, 44, 70);
-  words("LIBRARY", 400, 218, 20, "white");
+  shape3D("box", 0, 1.6, -1, 8, 3.2, 4, "#a9755a");
+  save3D();
+  move3D(0, 3.2, -1);
+  turnY(Math.PI / 14);
+  shape3D("cone", 0, 0, 0, 5.6, 2.4, 4, "#71404a");
+  restore3D();
+  for (const x of [-2.5, 2.5]) shape3D("box", x, 1.7, 1.05, 1.4, 1.4, 0.1, "#ffd166", 1);
+  shape3D("box", 0, 1.1, 1.05, 1.4, 2.2, 0.1, "#4b2c33");
+  for (const x of [-1.1, 1.1]) shape3D("tube", x, 0, 1.4, 0.2, 2.8, 0.2, "#f5efe0");
+  shape3D("box", 0, 2.9, 1.4, 3, 0.3, 0.6, "#f5efe0");
 }
 
 // ===== TUTORIAL: one little job at a time =====

@@ -8,7 +8,7 @@ let wildWait = 0; // seconds until another wild monster comes
 let meet = null; // what is happening while you try to catch one
 
 function randomSpot() {
-  return { x: 80 + Math.random() * 640, y: 170 + Math.random() * 240 };
+  return { x: 80 + Math.random() * 640, y: 50 + Math.random() * 460 };
 }
 
 function fillGroundCoins() {
@@ -52,6 +52,7 @@ function updateArea(seconds) {
   if (far < 10) {
     wild.goal = randomSpot();
   } else {
+    wild.facing = Math.atan2(wild.goal.x - wild.x, wild.goal.y - wild.y);
     wild.x += ((wild.goal.x - wild.x) / far) * wildSpeed * seconds;
     wild.y += ((wild.goal.y - wild.y) / far) * wildSpeed * seconds;
   }
@@ -153,16 +154,6 @@ function drawItem(number, x, y, size) {
   oval(x - size * 0.35, y - size * 0.4, size * 0.25, size * 0.16, "white");
 }
 
-function drawAreaThings() {
-  for (const coin of groundCoins) {
-    circle(coin.x, coin.y, 10, "#b97a10");
-    circle(coin.x, coin.y, 7, "#ffd23f");
-  }
-  if (wild) {
-    drawMonster(wild.monster, wild.x, wild.y, 0.8);
-    words("Lv " + wild.level, wild.x, wild.y - 44, 17, "#222");
-  }
-}
 
 function drawShop() {
   pen.fillStyle = "#5b3f63";
@@ -182,16 +173,19 @@ function drawShop() {
 }
 
 function drawMeet() {
-  drawArea();
-  oval(400, 255, 130, 24, "rgba(0,0,0,0.2)");
-  if (meet.step !== "gone") drawMonster(meet.monster, 400, 195, 1.8);
+  startCloseCamera();
+  if (meet.step !== "gone") drawMonster3D(meet.monster, 0, 0, Math.sin(worldTime * 2) * 0.3, 1.5);
+  const bubbleColor = meet.item === 1 ? "#ffbe32" : "#6ecdff";
   if (meet.step === "throw") {
     // The bubble flies for the first part, then wobbles around the monster.
     const flown = Math.min(1, (1.5 - meet.time) / 0.5);
-    const wobble = flown === 1 ? Math.sin(meet.time * 18) * 8 : 0;
-    drawItem(meet.item, 100 + 300 * flown + wobble, 320 - 125 * flown, 30 + 65 * flown);
+    const wobble = flown === 1 ? Math.sin(meet.time * 18) * 0.25 : 0;
+    const size = 0.5 + 2 * flown;
+    const arc = Math.sin(flown * Math.PI) * 2;
+    shape3D("ball", -6 + 6 * flown + wobble, 1.7 + arc, 8 - 8 * flown, size, size, size, bubbleColor, 0.5, 0.5);
   }
-  if (meet.step === "caught") drawItem(meet.item, 400, 195, 95);
+  if (meet.step === "caught") shape3D("ball", 0, 1.7, 0, 2.5, 2.5, 2.5, bubbleColor, 0.5, 0.5);
+  finishFrame();
   pen.fillStyle = "#10181f";
   pen.fillRect(100, 14, 600, 50);
   words(meet.text, 400, 48, 25, "white");

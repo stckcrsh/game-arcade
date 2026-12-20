@@ -46,6 +46,7 @@ function levelPower(attackLevel, defendLevel) {
 function battleMove(number) {
   if (battle.step !== "pick" || number < 0 || number > 2) return;
   battle.hurt = "";
+  battle.attacking = number !== 2; // resting does not jump forward
   if (number === 2) {
     if (battle.rests === 0) {
       battle.text = "No rests left! Pick another move.";
@@ -114,18 +115,6 @@ function winBattle() {
 }
 
 // ===== DRAWING THEM =====
-function drawBattler(x, y) {
-  const battler = battlers[areaNumber];
-  oval(x, y + 22, 16, 5, "rgba(0,0,0,0.25)");
-  pen.fillStyle = "#4a3b52";
-  pen.fillRect(x - 10, y + 8, 8, 14);
-  pen.fillRect(x + 2, y + 8, 8, 14);
-  oval(x, y, 14, 16, battler.shirt);
-  circle(x, y - 20, 13, "#b97f56");
-  shape([[x - 14, y - 25], [x + 14, y - 25], [x, y - 48]], battler.hat);
-  circle(x - 5, y - 18, 2, "#222");
-  circle(x + 5, y - 18, 2, "#222");
-}
 
 function drawTextBox(text) {
   pen.fillStyle = "#10181f";
@@ -135,15 +124,13 @@ function drawTextBox(text) {
 
 function drawAsk() {
   const battler = battlers[areaNumber];
-  drawArea();
+  startCloseCamera();
+  drawBattler3D(-3, 0, 0.3, 1.5);
+  drawMonster3D(battler.monster, 2.6, 0, -0.3, 1.4);
+  finishFrame();
   drawTextBox(battler.name + ": Are you ready to battle?");
-  pen.save();
-  pen.translate(290, 220);
-  pen.scale(2, 2);
-  drawBattler(0, 0);
-  pen.restore();
-  drawMonster(battler.monster, 490, 215, 1.4);
-  words(battler.monster.name + " Lv " + battler.level + "  (yours is Lv " + buddyLevel + ")", 400, 310, 22, "#222");
+  drawCard({ x: 200, y: 296, width: 400, height: 28 }, "#f5efe0");
+  words(battler.monster.name + " Lv " + battler.level + "  (yours is Lv " + buddyLevel + ")", 400, 317, 21, "#222");
   ["Yes!", "Not yet"].forEach((answer, i) => {
     const box = cardBox(i, 2);
     drawCard(box, i === 0 ? "#9be28a" : "#f5efe0");
@@ -164,14 +151,22 @@ function drawHealth(name, level, hp, most, x) {
 }
 
 function drawBattle() {
-  drawArea();
-  drawTextBox(battle.text);
-  const shake = Math.sin(battle.time * 50) * 8;
   const theirs = battle.battler;
-  oval(210, 290, 85, 15, "rgba(0,0,0,0.2)");
-  oval(590, 290, 85, 15, "rgba(0,0,0,0.2)");
-  if (battle.step !== "lost") drawMonster(starter, 210 + (battle.hurt === "me" ? shake : 0), 230, 1.7);
-  if (battle.step !== "won") drawMonster(theirs.monster, 590 + (battle.hurt === "them" ? shake : 0), 230, 1.7);
+  const shake = Math.sin(battle.time * 50) * 0.25;
+  // The attacker jumps forward at the start of its turn.
+  const part = keepBetween((1.3 - battle.time) / 0.5, 0, 1);
+  const jump = Math.sin(part * Math.PI);
+  const myJump = battle.step === "mine" && battle.attacking ? jump : 0;
+  const theirJump = battle.step === "theirs" ? jump : 0;
+  startCloseCamera();
+  if (battle.step !== "lost") {
+    drawMonster3D(starter, -5 + myJump * 5 + (battle.hurt === "me" ? shake : 0), 0, 1.1, 1.5, myJump * 1.2);
+  }
+  if (battle.step !== "won") {
+    drawMonster3D(theirs.monster, 5 - theirJump * 5 + (battle.hurt === "them" ? shake : 0), 0, -1.1, 1.5, theirJump * 1.2);
+  }
+  finishFrame();
+  drawTextBox(battle.text);
   drawHealth(starter.name, buddyLevel, battle.myHp, starter.hp, 85);
   drawHealth(theirs.monster.name, theirs.level, battle.theirHp, 100, 465);
 
