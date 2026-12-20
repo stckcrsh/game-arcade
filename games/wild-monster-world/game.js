@@ -1,6 +1,19 @@
 // ===== SETTINGS: change these numbers and words and see what happens! =====
 const playerSpeed = 260; // how far you move in one second
 const playerSize = 40;
+const startCoins = 20;
+const coinValue = 5; // how much each gold coin on the ground is worth
+const catchReward = 20; // coins you get for catching a monster
+const wildSpeed = 70; // how fast wild monsters walk
+const levelToughness = 0.005; // how much harder each level makes catching
+const runAwayChance = 0.25; // 0 means never, 1 means always
+
+// Things in the shop. catchChance 0.5 means it works about half the time.
+const shopItems = [
+  { name: "Bubble", price: 10, catchChance: 0.5, about: "Catches monsters" },
+  { name: "Mega Bubble", price: 30, catchChance: 0.85, about: "Catches much better" },
+  { name: "Cookie", price: 15, catchBonus: 0.3, about: "Makes catching easier" },
+];
 
 // The monsters you can pick from at the start.
 const starters = [
@@ -10,11 +23,12 @@ const starters = [
   { name: "Mossquatch", type: "Plant", level: 10, hp: 100, color: "#5a9e4b", draw: drawMossquatch },
 ];
 
+// lowLevel and highLevel are how strong the wild monsters are there.
 // The areas, from left to right. Walk off the side of one to reach the next.
 const areas = [
-  { name: "Breezy Meadow", ground: "#86c96b", picture: "🌼" },
-  { name: "Shell Beach", ground: "#ecd69a", picture: "🐚" },
-  { name: "Ember Volcano", ground: "#b5705f", picture: "🌋" },
+  { name: "Breezy Meadow", ground: "#86c96b", picture: "🌼", lowLevel: 1, highLevel: 10, wild: [wildMonsters.puffdandy, wildMonsters.hopstump] },
+  { name: "Shell Beach", ground: "#ecd69a", picture: "🐚", lowLevel: 10, highLevel: 25, wild: [wildMonsters.clamuncher, wildMonsters.sandwitch] },
+  { name: "Ember Volcano", ground: "#b5705f", picture: "🌋", lowLevel: 25, highLevel: 50, wild: [wildMonsters.toastoad, wildMonsters.embermoth] },
 ];
 
 // ===== SETUP =====
@@ -24,7 +38,7 @@ const saveName = "wild-monster-world";
 
 const player = { x: 400, y: 280 };
 const buddy = { x: 340, y: 290 }; // your monster, walking behind you
-let screen = "choose"; // "choose", "walk" or "map"
+let screen = "choose"; // "story", "choose", "walk", "map", "shop" or "meet"
 let areaNumber = 0; // lists count from 0, so 0 is the first area
 let unlocked = [true, false, false]; // one true or false for each area
 let starter = null;
@@ -33,7 +47,7 @@ let messageTime = 0;
 
 // ===== SAVING: remembered only in this browser =====
 function saveGame() {
-  const data = { unlocked, areaNumber, starter: starters.indexOf(starter) };
+  const data = { unlocked, areaNumber, starter: starters.indexOf(starter), coins, bag, caught, tutorialStep, storySeen };
   // Some browsers block saving. The game should still work then.
   try { localStorage.setItem(saveName, JSON.stringify(data)); } catch (error) {}
 }
@@ -45,6 +59,12 @@ function loadGame() {
     starter = starters[data.starter];
     areaNumber = data.areaNumber;
     unlocked = areas.map((area, i) => i === 0 || data.unlocked[i] === true);
+    // "??" means: if there is nothing saved, use this instead.
+    coins = data.coins ?? startCoins;
+    bag = data.bag ?? [0, 0, 0];
+    caught = data.caught ?? [];
+    tutorialStep = data.tutorialStep ?? 0;
+    storySeen = data.storySeen ?? false;
     screen = "walk";
   } catch (error) {}
 }
@@ -56,7 +76,14 @@ function startOver() {
   placePlayer(400);
   message = "";
   messageTime = 0;
-  screen = "choose";
+  coins = startCoins;
+  bag = [0, 0, 0];
+  caught = [];
+  tutorialStep = 0;
+  storySeen = false;
+  meet = null;
+  fillArea();
+  startStory();
   try { localStorage.removeItem(saveName); } catch (error) {}
 }
 
@@ -85,6 +112,8 @@ function chooseStarter(number) {
 function enterArea(number, x) {
   areaNumber = number;
   placePlayer(x);
+  fillArea();
+  finishStep("area");
   if (unlocked[number]) {
     showMessage(areas[number].name);
   } else {
@@ -100,6 +129,7 @@ function teleport(number) {
   if (unlocked[number]) {
     screen = "walk";
     enterArea(number, 400);
+    finishStep("teleport");
   } else {
     showMessage("Locked! Walk there first.");
   }
@@ -112,19 +142,35 @@ function toggleMap() {
   touchSpot = null;
 }
 
+function toggleShop() {
+  if (screen === "walk") screen = "shop";
+  else if (screen === "shop") screen = "walk";
+  messageTime = 0;
+  touchSpot = null;
+}
+
+// A number key or a tapped card does a different thing on each screen.
+function pickCard(number) {
+  if (screen === "choose") chooseStarter(number);
+  else if (screen === "map") teleport(number);
+  else if (screen === "shop") buy(number);
+  else if (screen === "meet") meetChoice(number);
+}
+
 // ===== CONTROLS =====
 const keysDown = {};
 let touchSpot = null; // where a finger or mouse is pressing
 
 window.addEventListener("keydown", (event) => {
   keysDown[event.key] = true;
-  if (event.key.startsWith("Arrow")) event.preventDefault(); // don't scroll the page
+  if (event.key.startsWith("Arrow") || event.key === " ") event.preventDefault(); // don't scroll the page
   if (event.repeat) return;
   if (event.key.toLowerCase() === "m") toggleMap();
+  if (event.key.toLowerCase() === "s") toggleShop();
   if (event.key === "Escape" && screen === "map") toggleMap();
-  const number = Number(event.key) - 1; // key 1 means the first thing, number 0
-  if (screen === "choose") chooseStarter(number);
-  else if (screen === "map") teleport(number);
+  if (event.key === "Escape" && screen === "shop") toggleShop();
+  if (screen === "story" && (event.key === " " || event.key === "Enter")) nextScene();
+  if (event.key >= "1" && event.key <= "9") pickCard(Number(event.key) - 1); // key 1 means card 0
 });
 window.addEventListener("keyup", (event) => { keysDown[event.key] = false; });
 // If you click away from the game, let go of everything.
@@ -144,9 +190,10 @@ function findSpot(event) {
 
 canvas.addEventListener("pointerdown", (event) => {
   const spot = findSpot(event);
-  if (screen === "choose") chooseStarter(findCard(spot, starters.length));
-  else if (screen === "map") teleport(findCard(spot, areas.length));
-  else touchSpot = spot;
+  const howMany = { choose: starters.length, map: areas.length, shop: shopItems.length, meet: 4 };
+  if (screen === "story") nextScene();
+  else if (screen === "walk") touchSpot = spot;
+  else pickCard(findCard(spot, howMany[screen]));
 });
 canvas.addEventListener("pointermove", (event) => { if (touchSpot) touchSpot = findSpot(event); });
 window.addEventListener("pointerup", () => { touchSpot = null; });
@@ -156,8 +203,12 @@ document.getElementById("mapButton").addEventListener("click", (event) => {
   toggleMap();
   event.target.blur(); // so the keyboard goes back to the game
 });
+document.getElementById("shopButton").addEventListener("click", (event) => {
+  toggleShop();
+  event.target.blur();
+});
 document.getElementById("startOver").addEventListener("click", (event) => {
-  if (confirm("Start over and lock the areas again?")) startOver();
+  if (confirm("Start over? You will lose your monsters, coins and areas.")) startOver();
   event.target.blur();
 });
 
@@ -165,6 +216,8 @@ document.getElementById("startOver").addEventListener("click", (event) => {
 function cardBox(number, howMany) {
   const gap = 16;
   const width = (canvas.width - gap * (howMany + 1)) / howMany;
+  // When you meet a monster, the cards are short so you can see it.
+  if (screen === "meet") return { x: gap + number * (width + gap), y: 330, width, height: 150 };
   return { x: gap + number * (width + gap), y: 110, width, height: 300 };
 }
 
@@ -186,7 +239,11 @@ function keepBetween(number, smallest, biggest) {
 
 function update(seconds) {
   messageTime = Math.max(0, messageTime - seconds);
+  sceneTime += seconds;
+  if (screen === "meet") updateMeet(seconds);
   if (screen !== "walk") return;
+  const oldX = player.x;
+  const oldY = player.y;
   const step = playerSpeed * seconds;
 
   if (keysDown.ArrowLeft) player.x -= step;
@@ -200,14 +257,16 @@ function update(seconds) {
 
   const half = playerSize / 2;
   player.x = keepBetween(player.x, half, canvas.width - half);
-  player.y = keepBetween(player.y, 150, canvas.height - half);
+  player.y = keepBetween(player.y, 150, 440);
 
+  if (player.x !== oldX || player.y !== oldY) finishStep("walk");
   moveBuddy(seconds);
 
   // Near the side? Go to the next area, if there is one.
   const edge = 35;
   if (player.x > canvas.width - edge && areas[areaNumber + 1]) enterArea(areaNumber + 1, 80);
   else if (player.x < edge && areas[areaNumber - 1]) enterArea(areaNumber - 1, canvas.width - 80);
+  else updateArea(seconds);
 }
 
 function moveBuddy(seconds) {
@@ -374,14 +433,23 @@ function drawMessage() {
 }
 
 function draw() {
+  if (screen === "story") return drawStory();
   if (screen === "choose") return drawChoose();
+  if (screen === "meet") return drawMeet();
   if (screen === "map") {
     drawMap();
+  } else if (screen === "shop") {
+    drawShop();
   } else {
     drawArea();
+    drawAreaThings();
     drawMonster(starter, buddy.x, buddy.y, 0.8);
     drawPlayer();
-    words(starter.name + "  Lv " + starter.level + "  HP " + starter.hp, 400, 488, 18, "white");
+    drawTutorial();
+    const total = Object.keys(wildMonsters).length;
+    pen.fillStyle = "#10181f";
+    pen.fillRect(0, 466, canvas.width, 34);
+    words(starter.name + " Lv " + starter.level + "   |   Coins " + coins + "   |   Bubbles " + (bag[0] + bag[1]) + "   |   Found " + caught.length + " of " + total, 400, 490, 19, "white");
   }
   drawMessage();
 }
@@ -397,5 +465,10 @@ function gameLoop(now) {
   draw();
   requestAnimationFrame(gameLoop);
 }
-loadGame();
-requestAnimationFrame(gameLoop);
+// Wait until all the game files are loaded, then start.
+window.addEventListener("load", () => {
+  loadGame();
+  fillArea();
+  if (!storySeen) startStory();
+  requestAnimationFrame(gameLoop);
+});
