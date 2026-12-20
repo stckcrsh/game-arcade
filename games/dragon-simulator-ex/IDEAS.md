@@ -21,3 +21,5 @@ Suggestions, he decides:
 - Config file for enemy stats
 - High scores saved on this device
 - Coins, a breath shop, and water, ice, electric, lava and black hole breaths
+- Esc or pause button opens a menu with PLAY and SHOP
+- The shop opens when you die

@@ -24,6 +24,7 @@
     .moves button:active { filter: brightness(1.4); }
     #breathButton { right: 26px; bottom: 26px; width: 104px; height: 104px; background: #e2531dcc; font-size: 15px; }
     #swapButton { right: 128px; bottom: 116px; width: 66px; height: 66px; background: #2f8f5bcc; font-size: 12px; }
+    #pauseButton { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); width: 48px; height: 48px; border: 2px solid #fff9; border-radius: 12px; background: #0007; color: white; font-size: 20px; }
     #tailButton { right: 140px; bottom: 22px; width: 80px; height: 80px; background: #7a3fc2cc; font-size: 14px; }
     #landButton { right: 34px; bottom: 142px; width: 80px; height: 80px; background: #2479b8cc; font-size: 14px; }
     #stick { position: fixed; width: 120px; height: 120px; margin: -62px 0 0 -62px; border-radius: 50%; background: #fff3; border: 2px solid #fff8; pointer-events: none; }
@@ -63,6 +64,7 @@
       <div id="coinText"></div>
     </div>
     <div id="points"><div id="scoreText">0</div><div id="waveText"></div></div>
+    <button id="pauseButton" tabindex="-1" aria-label="Pause">&#10074;&#10074;</button>
     <div id="banner"></div>
     <div id="stick" hidden><div id="knob"></div></div>
     <div class="moves">
@@ -78,7 +80,7 @@
       <h1>Dragon Simulator EX</h1>
       <p>Survive as many waves as you can!</p>
       <p><b>Touch:</b> slide your thumb to move, and use the buttons.</p>
-      <p><b>Keyboard:</b> arrows or WASD to move, Space = breath, E = tail whip, Q = land or fly, R = swap breath.</p>
+      <p><b>Keyboard:</b> arrows or WASD to move, Space = breath, E = tail whip, Q = land or fly, R = swap breath, Esc = menu.</p>
       <p>Breath is strongest when you're at the same height as the enemy. Landing makes a big stomp!</p>
       <button id="startButton">PLAY</button><button id="titleShopButton">🪙 SHOP</button>
     </div>
@@ -87,9 +89,17 @@
   <div id="shop" class="screen" hidden>
     <div class="card">
       <h1>Breath Shop</h1>
+      <p id="shopNote"></p>
       <div id="shopCoins"></div>
       <div id="shelf"></div>
-      <button id="backButton">BACK</button>
+      <button id="shopPlayButton">PLAY</button><button id="backButton">BACK</button>
+    </div>
+  </div>
+
+  <div id="paused" class="screen" hidden>
+    <div class="card">
+      <h1>Paused</h1>
+      <button id="resumeButton">PLAY</button><button id="pauseShopButton">🪙 SHOP</button>
     </div>
   </div>
 

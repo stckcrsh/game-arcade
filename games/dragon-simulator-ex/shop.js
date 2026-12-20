@@ -111,10 +111,20 @@ function openShop() {
   drawShop();
   showScreen("shop");
 }
-function closeShop() { showScreen(mode === "over" ? "over" : "title"); }
+// Go back to a paused game, or start a new one.
+function playFromShop() {
+  if (mode === "paused") resumeGame();
+  else startGame();
+}
+function closeShop() {
+  if (mode === "paused") showScreen("paused");
+  else showScreen(mode === "over" ? "over" : "title");
+}
 
 function drawShop() {
   find("shopCoins").textContent = "🪙 " + treasure.coins;
+  find("shopNote").textContent = mode === "over" ? find("finalScore").textContent : "";
+  find("backButton").textContent = mode === "over" ? "SCORES" : "BACK";
   const shelf = find("shelf");
   shelf.textContent = "";
   for (const id in BREATHS) shelf.append(makeShopCard(id));

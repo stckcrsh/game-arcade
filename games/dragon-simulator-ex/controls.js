@@ -44,14 +44,20 @@ function setUpControls() {
   find("titleShopButton").addEventListener("click", openShop);
   find("overShopButton").addEventListener("click", openShop);
   find("backButton").addEventListener("click", closeShop);
+  find("shopPlayButton").addEventListener("click", playFromShop);
+  find("pauseButton").addEventListener("click", pauseGame);
+  find("resumeButton").addEventListener("click", resumeGame);
+  find("pauseShopButton").addEventListener("click", openShop);
   find("nameForm").addEventListener("submit", (event) => {
     event.preventDefault();
     saveScore(find("nameBox").value.trim() || "Dragon");
+    openShop();
   });
 }
 
 function setUpKeyboard() {
   window.addEventListener("keydown", (event) => {
+    if (event.code === "Escape" && !event.repeat) escapeKey();
     if (mode !== "playing") return; // so you can type your dragon name
     if (event.code.startsWith("Arrow") || event.code === "Space") event.preventDefault();
     if (event.repeat) return;
@@ -108,6 +114,24 @@ function setUpTouch() {
   window.addEventListener("contextmenu", (event) => event.preventDefault());
 }
 
+// ===== PAUSING =====
+function pauseGame() {
+  if (mode !== "playing") return;
+  mode = "paused";
+  dragon.breathing = false;
+  showScreen("paused");
+}
+function resumeGame() {
+  mode = "playing";
+  showScreen(null);
+}
+// Esc opens the menu, and pressing it again goes back.
+function escapeKey() {
+  if (!find("shop").hidden) closeShop();
+  else if (mode === "paused") resumeGame();
+  else pauseGame();
+}
+
 // ===== BARS AND MESSAGES =====
 function updateHud() {
   find("healthFill").style.width = dragon.health / DRAGON.health * 100 + "%";
@@ -132,10 +156,11 @@ function showBanner(words) {
   banner.classList.add("pop");
 }
 
-// Show "title", "shop", "over", or null for no screen (while playing).
+// Show "title", "shop", "paused", "over", or null for no screen (while playing).
 function showScreen(name) {
   letGoOfEverything();
   find("shop").hidden = name !== "shop";
+  find("paused").hidden = name !== "paused";
   find("title").hidden = name !== "title";
   find("over").hidden = name !== "over";
   find("playing").hidden = name !== null;
@@ -188,5 +213,7 @@ function gameOver() {
   find("finalScore").textContent = `You got ${score} points and reached wave ${wave}!`;
   find("nameForm").hidden = !madeTheList;
   showScores(scores, null);
-  showScreen("over");
+  // Type your name first if you made the list. Then the shop opens.
+  if (madeTheList) showScreen("over");
+  else openShop();
 }

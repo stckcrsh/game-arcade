@@ -4,7 +4,7 @@
 // ============================================================
 
 const world = { patches: [], mountains: [], scenery: [] };
-let mode = "title";      // "title", "playing", "falling" or "over"
+let mode = "title";      // "title", "playing", "paused", "falling" or "over"
 let dragon = null;
 let enemies = [];
 let shots = [];
@@ -380,6 +380,7 @@ function updateWave(seconds) {
 
 // ===== UPDATE EVERYTHING =====
 function update(seconds) {
+  if (mode === "paused") return; // everything freezes
   time += seconds;
   if (mode === "playing") {
     updateDragon(seconds);
