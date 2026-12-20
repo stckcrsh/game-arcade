@@ -3,9 +3,9 @@
 // ============================================================
 
 const keysDown = {};
-const buttons = { fire: false };
+const buttons = { breath: false };
 const stick = { finger: null, startX: 0, startY: 0, x: 0, y: 0 };
-let fireFinger = null;
+let breathFinger = null;
 const stickReach = 55; // how far you slide your thumb for full speed
 const find = (id) => document.getElementById(id);
 
@@ -22,8 +22,8 @@ function readMoveControls() {
 
 function letGoOfEverything() {
   for (const key in keysDown) keysDown[key] = false;
-  fireFinger = null;
-  buttons.fire = false;
+  breathFinger = null;
+  buttons.breath = false;
   dropStick();
 }
 function dropStick() {
@@ -32,8 +32,8 @@ function dropStick() {
   stick.y = 0;
   find("stick").hidden = true;
 }
-function updateFireButton() {
-  buttons.fire = fireFinger !== null || Boolean(keysDown.Space);
+function updateBreathButton() {
+  buttons.breath = breathFinger !== null || Boolean(keysDown.Space);
 }
 
 function setUpControls() {
@@ -41,6 +41,9 @@ function setUpControls() {
   setUpTouch();
   find("startButton").addEventListener("click", startGame);
   find("againButton").addEventListener("click", startGame);
+  find("titleShopButton").addEventListener("click", openShop);
+  find("overShopButton").addEventListener("click", openShop);
+  find("backButton").addEventListener("click", closeShop);
   find("nameForm").addEventListener("submit", (event) => {
     event.preventDefault();
     saveScore(find("nameBox").value.trim() || "Dragon");
@@ -55,11 +58,12 @@ function setUpKeyboard() {
     keysDown[event.code] = true;
     if (event.code === "KeyE") tailWhip();
     if (event.code === "KeyQ") flyOrLand();
-    updateFireButton();
+    if (event.code === "KeyR") swapBreath();
+    updateBreathButton();
   });
   window.addEventListener("keyup", (event) => {
     keysDown[event.code] = false;
-    updateFireButton();
+    updateBreathButton();
   });
   window.addEventListener("blur", letGoOfEverything);
 }
@@ -87,18 +91,19 @@ function setUpTouch() {
   });
   const fingerUp = (event) => {
     if (event.pointerId === stick.finger) dropStick();
-    if (event.pointerId === fireFinger) fireFinger = null;
-    updateFireButton();
+    if (event.pointerId === breathFinger) breathFinger = null;
+    updateBreathButton();
   };
   window.addEventListener("pointerup", fingerUp);
   window.addEventListener("pointercancel", fingerUp);
 
-  find("fireButton").addEventListener("pointerdown", (event) => {
-    fireFinger = event.pointerId;
-    updateFireButton();
+  find("breathButton").addEventListener("pointerdown", (event) => {
+    breathFinger = event.pointerId;
+    updateBreathButton();
   });
   find("tailButton").addEventListener("pointerdown", tailWhip);
   find("landButton").addEventListener("pointerdown", flyOrLand);
+  find("swapButton").addEventListener("pointerdown", swapBreath);
   // Holding a finger down should not open a menu.
   window.addEventListener("contextmenu", (event) => event.preventDefault());
 }
@@ -106,8 +111,13 @@ function setUpTouch() {
 // ===== BARS AND MESSAGES =====
 function updateHud() {
   find("healthFill").style.width = dragon.health / DRAGON.health * 100 + "%";
-  find("fireFill").style.width = dragon.fire * 100 + "%";
-  find("fireFill").classList.toggle("tired", dragon.tired);
+  const breath = currentBreath();
+  find("breathFill").style.width = dragon.breath * 100 + "%";
+  find("breathFill").style.background = dragon.tired ? "#888888" : breath.colors[1];
+  find("breathText").textContent = breath.name.toUpperCase();
+  find("breathButton").textContent = breath.emoji + " " + breath.name.toUpperCase();
+  find("swapButton").hidden = ownedBreaths().length < 2;
+  find("coinText").textContent = "🪙 " + treasure.coins;
   find("scoreText").textContent = score;
   find("waveText").textContent = "Wave " + wave + " - " + (enemies.length + waitingEnemies.length) + " left";
   find("landButton").textContent = dragon.flying ? "⬇️ LAND" : "⬆️ FLY";
@@ -122,9 +132,10 @@ function showBanner(words) {
   banner.classList.add("pop");
 }
 
-// Show "title", "over", or null for no screen (while playing).
+// Show "title", "shop", "over", or null for no screen (while playing).
 function showScreen(name) {
   letGoOfEverything();
+  find("shop").hidden = name !== "shop";
   find("title").hidden = name !== "title";
   find("over").hidden = name !== "over";
   find("playing").hidden = name !== null;
@@ -171,6 +182,7 @@ function showScores(scores, mine) {
 }
 function gameOver() {
   mode = "over";
+  collectAllCoins();
   const scores = readScores();
   const madeTheList = score > 0 && (scores.length < scoresToKeep || score > scores[scoresToKeep - 1].score);
   find("finalScore").textContent = `You got ${score} points and reached wave ${wave}!`;

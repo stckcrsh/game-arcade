@@ -2,7 +2,6 @@
 
 ## Next (his ideas)
 
-- Ice, water and electric breath
 - Enemy dragons
 - Play with a controller
 
@@ -21,3 +20,4 @@ Suggestions, he decides:
 - First version: fly, land, fire breath, tail whip, police, helicopters, waves
 - Config file for enemy stats
 - High scores saved on this device
+- Coins, a breath shop, and water, ice, electric, lava and black hole breaths

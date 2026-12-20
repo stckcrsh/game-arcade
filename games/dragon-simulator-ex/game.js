@@ -68,7 +68,8 @@ function newDragon() {
     facing: degrees(WORLD.cameraTurn), lean: 0, moving: 0,
     flying: true, canStomp: false,
     health: DRAGON.health, hurtFlash: 0, safeTime: 0,
-    fire: 1, tired: false, breathing: false, target: null, flameCount: 0, // fire goes from 0 (empty) to 1 (full)
+    breath: 1, // goes from 0 (empty) to 1 (full)
+    tired: false, breathing: false, target: null, hole: null, flameCount: 0,
     tailTimer: 0, tailSpin: 0, fallen: 0,
   };
 }
@@ -79,6 +80,7 @@ function startGame() {
   enemies = [];
   shots = [];
   puffs = [];
+  coins = [];
   score = 0;
   mode = "playing";
   showScreen(null);
@@ -107,6 +109,7 @@ function addEnemy(kind) {
     kind, x: 0, y: stats.flies ? DRAGON.flyHeight : 0, z: 0, facing: 0,
     health, fullHealth: health, hurtFlash: 0,
     shootTimer: stats.secondsBetweenShots * randomBetween(0.6, 1.2),
+    slowTime: 0, slowTo: 1, burnTime: 0, burnDamage: 0,
     wobble: randomBetween(0, 6), circleWay: Math.random() < 0.5 ? -1 : 1,
   };
   // Arrive far from the dragon, but inside the world.
@@ -123,6 +126,15 @@ function addEnemy(kind) {
 function updateEnemy(enemy, seconds) {
   const stats = ENEMIES[enemy.kind];
   enemy.hurtFlash -= seconds;
+  if (enemy.burnTime > 0) {
+    enemy.burnTime -= seconds;
+    hurtEnemy(enemy, enemy.burnDamage * seconds, false);
+    if (enemy.health <= 0) return;
+  }
+  if (enemy.slowTime > 0) {
+    enemy.slowTime -= seconds;
+    seconds *= enemy.slowTo; // for a frozen enemy, time goes slower
+  }
   enemy.facing += angleGap(enemy.facing, angleTo(enemy, dragon)) * Math.min(1, seconds * 5);
   moveEnemy(enemy, stats, seconds);
 
@@ -195,12 +207,13 @@ function updateShots(seconds) {
   shots = shots.filter((shot) => shot.life > 0);
 }
 
-function hurtEnemy(enemy, damage) {
+function hurtEnemy(enemy, damage, flash = true) {
   if (enemy.health <= 0) return;
   enemy.health -= damage;
-  enemy.hurtFlash = 0.08;
+  if (flash) enemy.hurtFlash = 0.08;
   if (enemy.health <= 0) {
     score += ENEMIES[enemy.kind].points;
+    dropCoins(enemy, ENEMIES[enemy.kind].coins);
     poof(enemy.x, enemy.y + 1, enemy.z, 14, ["#ffffff", "#ffd84a", "#c9c9c9"], 6);
   }
 }
@@ -258,73 +271,6 @@ function updateHeight(seconds) {
   if (dragon.y > DRAGON.flyHeight * 0.8) dragon.canStomp = true;
   if (dragon.y <= 0.01 && dragon.canStomp) landingStomp();
   if (dragon.y < 1) smashScenery(2.6);
-}
-
-function findBreathTarget() {
-  let best = null;
-  let bestDistance = FIRE_BREATH.range + 2;
-  for (const enemy of enemies) {
-    const distance = flatDistance(dragon, enemy);
-    const gap = Math.abs(angleGap(dragon.facing, angleTo(dragon, enemy)));
-    if (distance < bestDistance && gap < degrees(FIRE_BREATH.aimHelp)) {
-      best = enemy;
-      bestDistance = distance;
-    }
-  }
-  return best;
-}
-
-function isInFire(thing, range) {
-  const gap = Math.abs(angleGap(dragon.facing, angleTo(dragon, thing)));
-  return flatDistance(dragon, thing) < range && gap < degrees(FIRE_BREATH.width);
-}
-
-function updateBreath(seconds) {
-  if (dragon.fire <= 0) dragon.tired = true;
-  if (dragon.fire > 0.2) dragon.tired = false; // must catch its breath first
-  dragon.breathing = buttons.fire && !dragon.tired;
-
-  if (!dragon.breathing) {
-    dragon.fire = Math.min(1, dragon.fire + seconds / FIRE_BREATH.secondsToRefill);
-    return;
-  }
-  dragon.fire = Math.max(0, dragon.fire - seconds / FIRE_BREATH.secondsOfFire);
-  dragon.target = findBreathTarget();
-
-  for (const enemy of enemies) {
-    if (!isInFire(enemy, FIRE_BREATH.range)) continue;
-    const sameHeight = ENEMIES[enemy.kind].flies === dragon.flying;
-    const power = sameHeight ? 1 : FIRE_BREATH.wrongHeightPower;
-    hurtEnemy(enemy, FIRE_BREATH.damage * power * seconds);
-  }
-  if (!dragon.flying) {
-    for (const thing of world.scenery) {
-      if (isInFire(thing, FIRE_BREATH.range * 0.7)) smash(thing);
-    }
-  }
-  addFlames(seconds);
-}
-
-function addFlames(seconds) {
-  const mouth = {
-    x: dragon.x + Math.sin(dragon.facing) * 3.6,
-    y: dragon.y + 2.7,
-    z: dragon.z + Math.cos(dragon.facing) * 3.6,
-  };
-  const life = 0.5;
-  const speed = (FIRE_BREATH.range - 3.6) / life;
-  let targetY = dragon.flying ? dragon.y : 1.5;
-  if (dragon.target) targetY = dragon.target.y + 1.2;
-  dragon.flameCount += seconds * 70;
-  while (dragon.flameCount >= 1) {
-    dragon.flameCount--;
-    const angle = dragon.facing + randomBetween(-0.5, 0.5) * degrees(FIRE_BREATH.width);
-    addPuff({
-      ...mouth, speedX: Math.sin(angle) * speed, speedZ: Math.cos(angle) * speed,
-      speedY: (targetY - mouth.y) / life + randomBetween(-2, 2),
-      life, size: 0.35, grow: 2.2, color: ["#ffec70", "#ff9b21", "#ff5a1f"][Math.floor(Math.random() * 3)],
-    });
-  }
 }
 
 function tailWhip() {
@@ -424,6 +370,7 @@ function updateWave(seconds) {
   }
   if (waitingEnemies.length === 0 && enemies.length === 0) {
     score += WAVES.bonusPoints * wave;
+    earnCoins(COINS.waveBonus * wave);
     dragon.health = Math.min(DRAGON.health, dragon.health + WAVES.healAfterWave);
     shots = [];
     waveBreak = 3;
@@ -439,6 +386,7 @@ function update(seconds) {
     enemies = enemies.filter((enemy) => enemy.health > 0);
     for (const enemy of enemies) updateEnemy(enemy, seconds);
     updateShots(seconds);
+    updateCoins(seconds);
     if (mode === "playing") updateWave(seconds);
   } else if (mode === "falling") {
     dragon.y = Math.max(0, dragon.y - 7 * seconds);
@@ -472,7 +420,9 @@ function draw() {
     if (flatDistance(thing, dragon) < 50) drawScenery(thing);
   }
   for (const enemy of enemies) drawEnemy(enemy, time);
+  for (const coin of coins) drawCoin(coin, time);
   drawDragon(dragon, time);
+  if (dragon.breathing && currentBreath().hole) drawBlackHole(dragon.hole, time);
   for (const shot of shots) {
     shape3D("ball", shot.x, shot.y, shot.z, 0.4, 0.4, 0.4, "#fff04a", 1);
     shape3D("disc", shot.x, 0.1, shot.z, 0.35, 1, 0.35, "#000000", 1, 0.3);
@@ -506,6 +456,7 @@ function openGame() {
     return;
   }
   setUp3D();
+  loadTreasure();
   buildWorld();
   dragon = newDragon();
   setUpControls();

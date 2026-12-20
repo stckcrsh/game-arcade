@@ -1,0 +1,146 @@
+// ============================================================
+//  COINS AND THE BREATH SHOP
+//  Your coins and breaths are saved only in this browser.
+// ============================================================
+
+const treasureSpot = "dragon-simulator-ex-treasure";
+const treasure = { coins: 0, owned: [], using: "" };
+let coins = []; // coins lying on the ground
+
+// ===== SAVING =====
+function loadTreasure() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(treasureSpot)) || {};
+    if (saved.coins > 0) treasure.coins = Math.floor(saved.coins);
+    if (Array.isArray(saved.owned)) treasure.owned = saved.owned;
+    if (typeof saved.using === "string") treasure.using = saved.using;
+  } catch {
+    // Nothing saved yet, so start with an empty treasure chest.
+  }
+  if (!BREATHS[treasure.using] || !ownsBreath(treasure.using)) treasure.using = Object.keys(BREATHS)[0];
+}
+function saveTreasure() {
+  try {
+    localStorage.setItem(treasureSpot, JSON.stringify(treasure));
+  } catch {
+    // Some browsers block saving. The game still works.
+  }
+}
+
+// ===== BREATHS YOU OWN =====
+function currentBreath() { return BREATHS[treasure.using]; }
+function ownsBreath(id) {
+  return COINS.everythingFree || BREATHS[id].price === 0 || treasure.owned.includes(id);
+}
+function ownedBreaths() { return Object.keys(BREATHS).filter(ownsBreath); }
+
+function useBreath(id) {
+  treasure.using = id;
+  saveTreasure();
+}
+function buyBreath(id) {
+  const price = BREATHS[id].price;
+  if (ownsBreath(id) || treasure.coins < price) return;
+  treasure.coins -= price;
+  treasure.owned.push(id);
+  useBreath(id);
+}
+function swapBreath() {
+  if (mode !== "playing") return;
+  const list = ownedBreaths();
+  if (list.length < 2) return;
+  useBreath(list[(list.indexOf(treasure.using) + 1) % list.length]);
+  showBanner(currentBreath().emoji + " " + currentBreath().name);
+}
+
+// ===== COINS =====
+function earnCoins(amount) {
+  treasure.coins += amount;
+  saveTreasure();
+}
+
+function dropCoins(enemy, amount) {
+  const pieces = Math.min(amount, 12); // big treasures use coins that are worth more
+  for (let i = 0; i < pieces; i++) {
+    const angle = randomBetween(0, Math.PI * 2);
+    const fast = randomBetween(1, 5);
+    const worth = Math.floor(amount / pieces) + (i < amount % pieces ? 1 : 0);
+    coins.push({
+      x: enemy.x, y: enemy.y + 1, z: enemy.z, worth, age: 0,
+      speedX: Math.sin(angle) * fast, speedY: 7, speedZ: Math.cos(angle) * fast,
+    });
+  }
+}
+
+function updateCoins(seconds) {
+  const flySpeed = DRAGON.flySpeed * 2; // always faster than the dragon, so they catch up
+  for (const coin of coins) {
+    coin.age += seconds;
+    // Coins close to you fly to you. When a wave is over, they all do.
+    const pulled = coin.age > 0.5 && (waveBreak > 0 || flatDistance(coin, dragon) < COINS.magnet);
+    if (pulled) {
+      const dx = dragon.x - coin.x, dy = dragon.y + 1.4 - coin.y, dz = dragon.z - coin.z;
+      const distance = Math.hypot(dx, dy, dz);
+      const step = flySpeed * seconds;
+      if (distance < step + 1.2) {
+        coin.taken = true;
+        earnCoins(coin.worth);
+      } else {
+        coin.x += dx / distance * step;
+        coin.y += dy / distance * step;
+        coin.z += dz / distance * step;
+      }
+    } else if (coin.y > 0.5 || coin.speedY > 0) {
+      coin.speedY -= 22 * seconds; // gravity
+      coin.x += coin.speedX * seconds;
+      coin.y = Math.max(0.5, coin.y + coin.speedY * seconds);
+      coin.z += coin.speedZ * seconds;
+      stayInWorld(coin);
+    }
+  }
+  coins = coins.filter((coin) => !coin.taken);
+}
+
+function collectAllCoins() {
+  earnCoins(coins.reduce((total, coin) => total + coin.worth, 0));
+  coins = [];
+}
+
+// ===== THE SHOP SCREEN =====
+function openShop() {
+  drawShop();
+  showScreen("shop");
+}
+function closeShop() { showScreen(mode === "over" ? "over" : "title"); }
+
+function drawShop() {
+  find("shopCoins").textContent = "🪙 " + treasure.coins;
+  const shelf = find("shelf");
+  shelf.textContent = "";
+  for (const id in BREATHS) shelf.append(makeShopCard(id));
+}
+
+function makeShopCard(id) {
+  const breath = BREATHS[id];
+  const card = document.createElement("div");
+  card.className = "breathCard";
+  const name = document.createElement("b");
+  name.textContent = breath.emoji + " " + breath.name;
+  const about = document.createElement("p");
+  about.textContent = breath.about + " Power " + breath.damage + ".";
+
+  const button = document.createElement("button");
+  if (treasure.using === id) {
+    button.textContent = "USING";
+    button.disabled = true;
+  } else if (ownsBreath(id)) {
+    button.textContent = "USE";
+    button.addEventListener("click", () => { useBreath(id); drawShop(); });
+  } else {
+    button.textContent = "🪙 " + breath.price;
+    button.disabled = treasure.coins < breath.price;
+    button.addEventListener("click", () => { buyBreath(id); drawShop(); });
+  }
+  card.append(name, about, button);
+  return card;
+}

@@ -119,6 +119,35 @@ const enemyModels = {
   },
 };
 
+function drawCoin(coin, time) {
+  save3D();
+  move3D(coin.x, coin.y, coin.z);
+  turnY(time * 5 + coin.speedX); // each coin spins a bit differently
+  const size = coin.worth > 1 ? 0.6 : 0.45;
+  shape3D("ball", 0, 0, 0, size, size, 0.12, "#ffd21f", 0.7);
+  shape3D("box", 0, 0, 0, size * 0.35, size * 0.9, 0.28, "#d99a00", 0.7);
+  restore3D();
+}
+
+function drawBlackHole(hole, time) {
+  const size = 1.7 + Math.sin(time * 12) * 0.15;
+  shape3D("ball", hole.x, hole.y, hole.z, size, size, size, "#08000f", 1);
+  save3D();
+  move3D(hole.x, hole.y, hole.z);
+  turnY(time * 6);
+  turnX(0.25);
+  shape3D("disc", 0, 0, 0, size * 2, 1, size * 2, "#b46bff", 1, 0.5);
+  shape3D("disc", 0, 0.02, 0, size * 1.45, 1, size * 1.45, "#ffd9ff", 1, 0.6);
+  restore3D();
+}
+
+function enemyColor(enemy, stats) {
+  if (enemy.hurtFlash > 0) return "#ffffff";
+  if (enemy.burnTime > 0) return "#ff6a1f";
+  if (enemy.slowTime > 0) return "#a8ecff";
+  return stats.color;
+}
+
 function drawEnemy(enemy, time) {
   const stats = ENEMIES[enemy.kind];
   drawShadow(enemy.x, enemy.z, (stats.flies ? 1.6 : 0.7) * stats.size);
@@ -128,7 +157,7 @@ function drawEnemy(enemy, time) {
   stretch3D(stats.size, stats.size, stats.size);
   // A little red light means it is about to shoot!
   if (enemy.shootTimer < 0.45) shape3D("ball", 0, 3.2, 0, 0.3, 0.3, 0.3, "#ff2b2b", 1);
-  enemyModels[enemy.kind](enemy, enemy.hurtFlash > 0 ? "#ffffff" : stats.color, time);
+  enemyModels[enemy.kind](enemy, enemyColor(enemy, stats), time);
   restore3D();
 
   if (enemy.health < enemy.fullHealth) drawHealthBar(enemy, stats);
