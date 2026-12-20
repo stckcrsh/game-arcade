@@ -10,7 +10,7 @@
 - Knock into your friends' balls
 - Power-ups, or bopping all the goofy guys to make the cup appear
 - Sound effects
-- More holes and more goofy obstacles
+- More goofy obstacles
 - Save your best score
 
 ## Done
@@ -22,3 +22,4 @@
 - Builder noodles and chickens, and beat your hole to prove it is possible
 - Builder hills and ramps
 - Save builds and a My builds button
+- 3 more holes: Noodle Party, Hopper Islands, Chicken Stairs

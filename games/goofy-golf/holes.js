@@ -71,4 +71,68 @@ const holes = [
       { type: "jelly", x: 5, y: 0 },
     ],
   },
+  {
+    name: "Noodle Party",
+    fence: true,
+    // A pond in the middle. Go left or right, past a spinning noodle.
+    map: [
+      "00000",
+      "00000",
+      "0...0",
+      "0...0",
+      "0...0",
+      "00000",
+      "00000",
+    ],
+    start: { x: 2, y: 6 },
+    cup: { x: 2, y: 0 },
+    things: [
+      { type: "noodle", x: 0, y: 3 },
+      { type: "noodle", x: 4, y: 3 },
+      { type: "jelly", x: 2, y: 1 },
+    ],
+  },
+  {
+    name: "Hopper Islands",
+    fence: true, // the fence stops rolling shots, so you have to Hop over the water!
+    map: [
+      "00000",
+      "00000",
+      ".....",
+      "00000",
+      "00000",
+      ".....",
+      "00000",
+      "00000",
+    ],
+    start: { x: 2, y: 7 },
+    cup: { x: 2, y: 0 },
+    things: [
+      { type: "jelly", x: 0, y: 3 },
+      { type: "jelly", x: 4, y: 4 },
+    ],
+  },
+  {
+    name: "Chicken Stairs",
+    fence: true,
+    map: [
+      "2222222",
+      "2222222",
+      "..^^^..",
+      "1111111",
+      "1111111",
+      "1111111",
+      "^^...^^",
+      "0000000",
+      "0000000",
+      "0000000",
+    ],
+    start: { x: 3, y: 9 },
+    cup: { x: 3, y: 0 },
+    things: [
+      { type: "chicken", x: 3, y: 4, walk: 2.5 },
+      { type: "jelly", x: 1, y: 1 },
+      { type: "jelly", x: 5, y: 1 },
+    ],
+  },
 ];
