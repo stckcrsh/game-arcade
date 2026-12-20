@@ -15,3 +15,5 @@
 ## Done
 
 - First version: 3 holes, 3 obstacles, 1-4 players
+- Put it online
+- Pick your own icon and nickname

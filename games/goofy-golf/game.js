@@ -9,11 +9,20 @@ const chickenKick = 5;    // how high chickens kick the ball
 const shotsPerTurn = 1;   // shots you get before passing the phone
 const mostShots = 10;     // after this many shots, the hole is over for you
 
-const animals = [
-  { name: "Red Fox", face: "🦊", color: "#ff6b4a" },
-  { name: "Green Frog", face: "🐸", color: "#58d05e" },
-  { name: "Purple Octopus", face: "🐙", color: "#b47cff" },
-  { name: "Yellow Chick", face: "🐤", color: "#ffd83d" },
+// The icons players can pick. Add your own!
+const icons = {
+  "🦊": "Fox", "🐸": "Frog", "🐙": "Octopus", "🐤": "Chick", "🍕": "Pizza",
+  "🤖": "Robot", "👽": "Alien", "🦖": "Dino", "🦄": "Unicorn", "🐼": "Panda",
+  "🌮": "Taco", "👻": "Ghost", "🐢": "Turtle", "🍩": "Donut", "🚀": "Rocket",
+  "🦈": "Shark", "🐝": "Bee", "🥑": "Avocado", "🧀": "Cheese", "🐵": "Monkey",
+};
+
+// What each player starts with. The color is the edge of their ball.
+const allPlayers = [
+  { face: "🦊", nickname: "", color: "#ff6b4a" },
+  { face: "🐸", nickname: "", color: "#58d05e" },
+  { face: "🐙", nickname: "", color: "#b47cff" },
+  { face: "🐤", nickname: "", color: "#ffd83d" },
 ];
 
 // ===== SETUP =====
@@ -43,6 +52,9 @@ const camera = { x: 0, y: 0 };
 const aim = { showing: false, angle: -0.5, power: 0.5 }; // angle is on the screen
 
 const currentPlayer = () => players[playerNumber];
+
+// If you don't type a nickname, you get your icon's name.
+const nameOf = (player) => player.nickname.trim() || icons[player.face];
 
 function keepBetween(number, smallest, biggest) {
   return Math.max(smallest, Math.min(biggest, number));
@@ -299,8 +311,10 @@ function rollBall(seconds) {
 
 // ===== TAKING TURNS =====
 function startGame(howMany) {
-  players = animals.slice(0, howMany).map((animal) => ({ ...animal, shots: [] }));
-  startHole(0);
+  players = allPlayers.slice(0, howMany);
+  playerNumber = 0;
+  for (const player of players) player.shots = [];
+  showPlayerPicker(0, "Let's golf!", () => startHole(0));
 }
 
 function startHole(number) {
@@ -332,7 +346,7 @@ function startTurn(needsPass) {
   const player = currentPlayer();
   openPanel(`
     <div class="big">${player.face}</div>
-    <h1>Pass the phone to ${player.name}!</h1>
+    <h1>Pass the phone to ${safeText(nameOf(player))}!</h1>
     <p>Hole ${holeNumber + 1}: ${hole.name}</p>`,
     [["I'm ready!", () => startTurn(false)]]);
 }
@@ -370,7 +384,64 @@ function openPanel(words, buttons) {
     panel.append(button);
   }
   panel.hidden = false;
+  panel.scrollTop = 0;
   panel.querySelector("button").focus();
+}
+
+// Typed names go inside the page, so make sure they can't act like HTML code.
+function safeText(words) {
+  const box = document.createElement("div");
+  box.textContent = words;
+  return box.innerHTML.replaceAll('"', "&quot;");
+}
+
+// The screen for changing icons and nicknames. "picking" is whose icon we're changing.
+function showPlayerPicker(picking, doneLabel, whenDone) {
+  const scrolled = panel.scrollTop; // stay in the same spot after tapping an icon
+  const showAgain = (who) => showPlayerPicker(who, doneLabel, whenDone);
+  const rows = players.map((player, i) => `
+    <div class="playerRow ${i === picking ? "picked" : ""}" style="border-color: ${player.color}">
+      <button class="icon" aria-label="Change icon for player ${i + 1}">${player.face}</button>
+      <input maxlength="12" autocomplete="off" aria-label="Nickname for player ${i + 1}"
+        placeholder="${icons[player.face]}" value="${safeText(player.nickname)}">
+    </div>`).join("");
+  const choices = Object.keys(icons).map((face) => {
+    const taken = players.some((player, i) => i !== picking && player.face === face);
+    const mine = players[picking].face === face;
+    return `<button class="icon ${mine ? "picked" : ""}" aria-label="${icons[face]}"
+      ${taken ? "disabled" : ""}>${face}</button>`;
+  }).join("");
+
+  openPanel(`
+    <h1>Who's playing?</h1>
+    <p>Type a silly nickname (not your real name).</p>
+    <div>${rows}</div>
+    <p>Pick an icon for <b id="pickingName">${safeText(nameOf(players[picking]))}</b>:</p>
+    <div id="iconChoices">${choices}</div>`,
+    [[doneLabel, whenDone]]);
+
+  panel.querySelectorAll(".playerRow").forEach((row, i) => {
+    row.querySelector("button").addEventListener("click", () => showAgain(i));
+    row.querySelector("input").addEventListener("input", (event) => {
+      players[i].nickname = event.target.value;
+      if (i === picking) document.getElementById("pickingName").textContent = nameOf(players[i]);
+    });
+  });
+  panel.querySelectorAll("#iconChoices button").forEach((button) => {
+    button.addEventListener("click", () => {
+      chooseIcon(players[picking], button.textContent);
+      showAgain(picking);
+    });
+  });
+  panel.querySelector("#iconChoices .picked").focus({ preventScroll: true });
+  panel.scrollTop = scrolled;
+}
+
+function chooseIcon(player, face) {
+  // Someone who isn't playing right now might have this icon. If so, trade with them.
+  const owner = allPlayers.find((other) => other.face === face);
+  if (owner) owner.face = player.face;
+  player.face = face;
 }
 
 function showMenu() {
@@ -378,8 +449,8 @@ function showMenu() {
     <div class="big">⛳</div>
     <h1>Goofy Golf</h1>
     <p>Pull back, let go, and dodge the silly stuff.<br>How many players?</p>`,
-    animals.map((animal, i) => [
-      `${i + 1} ${animals.slice(0, i + 1).map((a) => a.face).join("")}`,
+    allPlayers.map((_, i) => [
+      `${i + 1} ${allPlayers.slice(0, i + 1).map((player) => player.face).join("")}`,
       () => startGame(i + 1),
     ]));
 }
@@ -390,7 +461,7 @@ function scoreTitle(lastHole, best, winners) {
   if (!lastHole) return "Scores";
   if (players.length === 1) return `You finished in ${best} shots!`;
   if (winners.length > 1) return "It's a tie!";
-  return `${winners[0].name} wins!`;
+  return `${safeText(nameOf(winners[0]))} wins!`;
 }
 
 function showScores() {
@@ -400,20 +471,23 @@ function showScores() {
   const heads = holes.map((_, i) => `<th>${i + 1}</th>`).join("");
   const rows = players.map((player) => {
     const cells = holes.map((_, i) => `<td>${player.shots[i] ?? "-"}</td>`).join("");
-    return `<tr><td>${player.face} ${player.name}</td>${cells}<td><b>${total(player)}</b></td></tr>`;
+    return `<tr><td>${player.face} ${safeText(nameOf(player))}</td>${cells}<td><b>${total(player)}</b></td></tr>`;
   }).join("");
   openPanel(`
     <div class="big">${lastHole ? winners.map((w) => w.face).join("") : "⛳"}</div>
     <h1>${scoreTitle(lastHole, best, winners)}</h1>
     <table><tr><th>Hole</th>${heads}<th>All</th></tr>${rows}</table>
     <p>Fewest shots wins.</p>`,
-    [lastHole ? ["Play again", showMenu] : ["Next hole", () => startHole(holeNumber + 1)]]);
+    lastHole
+      ? [["Play again", showMenu]]
+      : [["Next hole", () => startHole(holeNumber + 1)],
+         ["Change players", () => showPlayerPicker(0, "Done", showScores)]]);
 }
 
 function showInfo() {
   const player = currentPlayer();
   document.getElementById("infoText").textContent =
-    `${player.face} ${player.name} · Hole ${holeNumber + 1} · Shots: ${player.shots[holeNumber]}`;
+    `${player.face} ${nameOf(player)} · Hole ${holeNumber + 1} · Shots: ${player.shots[holeNumber]}`;
 }
 
 let messageTimer;
@@ -623,9 +697,13 @@ function drawBall(player) {
     oval("rgba(0,0,0,0.3)", shadow.x, shadow.y, 13, 7);
   }
   const spot = onMap(ball.x, ball.y, ball.z);
-  oval("#2b2350", spot.x, spot.y - 13, 16, 16);
-  oval(player.color, spot.x, spot.y - 13, 14, 14);
-  drawEyes(spot.x, spot.y - 15, 4.5);
+  oval("#2b2350", spot.x, spot.y - 13, 18, 18);
+  oval(player.color, spot.x, spot.y - 13, 16.5, 16.5);
+  oval("white", spot.x, spot.y - 13, 12.5, 12.5);
+  pen.font = "19px sans-serif";
+  pen.textAlign = "center";
+  pen.fillStyle = "black";
+  pen.fillText(player.face, spot.x, spot.y - 6);
 }
 
 function drawAim() {
@@ -726,7 +804,7 @@ function draw() {
   pen.setTransform(sharp, 0, 0, sharp, 0, 0);
   pen.fillStyle = "#6fc8f0";
   pen.fillRect(0, 0, wide, tall);
-  if (players.length === 0) return;
+  if (!panel.hidden) return; // a menu is covering the course
 
   pen.translate(wide / 2, tall / 2);
   pen.scale(zoom, zoom);
