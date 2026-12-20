@@ -1,0 +1,8 @@
+# Ideas for Make a Snowman
+
+## Next
+
+## Someday
+
+## Done
+- Roll three balls down a hill and stack them into a snowman with a score
