@@ -81,6 +81,7 @@ const tutorial = [
   { job: "catch", text: "Touch a wild monster, then throw a Bubble" },
   { job: "area", text: "Walk off the side to find a new area" },
   { job: "teleport", text: "Open the Map and teleport" },
+  { job: "battle", text: "Find a battler, say Yes, and battle!" },
 ];
 let tutorialStep = 0;
 

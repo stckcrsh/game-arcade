@@ -8,6 +8,15 @@ const wildSpeed = 70; // how fast wild monsters walk
 const levelToughness = 0.005; // how much harder each level makes catching
 const runAwayChance = 0.25; // 0 means never, 1 means always
 
+// Battles. hitChance 1 means it always hits.
+const quickMove = { damage: 18, hitChance: 1 };
+const bigMove = { damage: 38, hitChance: 0.55 };
+const restHeal = 30;
+const restTimes = 2; // how many rests you get in one battle
+const winLevels = 3; // levels your buddy gains for winning
+const winCoins = 30;
+const highestLevel = 50;
+
 // Things in the shop. catchChance 0.5 means it works about half the time.
 const shopItems = [
   { name: "Bubble", price: 10, catchChance: 0.5, about: "Catches monsters" },
@@ -17,10 +26,10 @@ const shopItems = [
 
 // The monsters you can pick from at the start.
 const starters = [
-  { name: "Voltuft", type: "Electric", level: 10, hp: 100, color: "#8e7cff", draw: drawVoltuft },
-  { name: "Cindersnail", type: "Fire", level: 10, hp: 100, color: "#ff6b3d", draw: drawCindersnail },
-  { name: "Bloopaxo", type: "Water", level: 10, hp: 100, color: "#2fb5c9", draw: drawBloopaxo },
-  { name: "Mossquatch", type: "Plant", level: 10, hp: 100, color: "#5a9e4b", draw: drawMossquatch },
+  { name: "Voltuft", type: "Electric", level: 10, hp: 100, color: "#8e7cff", moves: ["Static Boop", "Storm Stampede"], draw: drawVoltuft },
+  { name: "Cindersnail", type: "Fire", level: 10, hp: 100, color: "#ff6b3d", moves: ["Hot Slime", "Lava Roll"], draw: drawCindersnail },
+  { name: "Bloopaxo", type: "Water", level: 10, hp: 100, color: "#2fb5c9", moves: ["Tail Splash", "Giant Wave"], draw: drawBloopaxo },
+  { name: "Mossquatch", type: "Plant", level: 10, hp: 100, color: "#5a9e4b", moves: ["Moss Flick", "Mega Hug"], draw: drawMossquatch },
 ];
 
 // lowLevel and highLevel are how strong the wild monsters are there.
@@ -38,7 +47,7 @@ const saveName = "wild-monster-world";
 
 const player = { x: 400, y: 280 };
 const buddy = { x: 340, y: 290 }; // your monster, walking behind you
-let screen = "choose"; // "story", "choose", "walk", "map", "shop" or "meet"
+let screen = "choose"; // "story", "choose", "walk", "map", "shop", "meet", "ask" or "battle"
 let areaNumber = 0; // lists count from 0, so 0 is the first area
 let unlocked = [true, false, false]; // one true or false for each area
 let starter = null;
@@ -47,7 +56,7 @@ let messageTime = 0;
 
 // ===== SAVING: remembered only in this browser =====
 function saveGame() {
-  const data = { unlocked, areaNumber, starter: starters.indexOf(starter), coins, bag, caught, tutorialStep, storySeen };
+  const data = { unlocked, areaNumber, starter: starters.indexOf(starter), coins, bag, caught, tutorialStep, storySeen, buddyLevel };
   // Some browsers block saving. The game should still work then.
   try { localStorage.setItem(saveName, JSON.stringify(data)); } catch (error) {}
 }
@@ -60,6 +69,7 @@ function loadGame() {
     areaNumber = data.areaNumber;
     unlocked = areas.map((area, i) => i === 0 || data.unlocked[i] === true);
     // "??" means: if there is nothing saved, use this instead.
+    buddyLevel = data.buddyLevel ?? starter.level;
     coins = data.coins ?? startCoins;
     bag = data.bag ?? [0, 0, 0];
     caught = data.caught ?? [];
@@ -82,6 +92,7 @@ function startOver() {
   tutorialStep = 0;
   storySeen = false;
   meet = null;
+  battle = null;
   fillArea();
   startStory();
   try { localStorage.removeItem(saveName); } catch (error) {}
@@ -104,6 +115,7 @@ function placePlayer(x) {
 function chooseStarter(number) {
   if (!starters[number]) return;
   starter = starters[number];
+  buddyLevel = starter.level;
   screen = "walk";
   showMessage(starter.name + " is your buddy!");
   saveGame();
@@ -155,6 +167,8 @@ function pickCard(number) {
   else if (screen === "map") teleport(number);
   else if (screen === "shop") buy(number);
   else if (screen === "meet") meetChoice(number);
+  else if (screen === "ask") answerBattler(number);
+  else if (screen === "battle") battleMove(number);
 }
 
 // ===== CONTROLS =====
@@ -169,6 +183,8 @@ window.addEventListener("keydown", (event) => {
   if (event.key.toLowerCase() === "s") toggleShop();
   if (event.key === "Escape" && screen === "map") toggleMap();
   if (event.key === "Escape" && screen === "shop") toggleShop();
+  if (screen === "ask" && event.key.toLowerCase() === "y") answerBattler(0);
+  else if (screen === "ask" && event.key.toLowerCase() === "n") answerBattler(1);
   if (screen === "story" && (event.key === " " || event.key === "Enter")) nextScene();
   if (event.key >= "1" && event.key <= "9") pickCard(Number(event.key) - 1); // key 1 means card 0
 });
@@ -190,7 +206,7 @@ function findSpot(event) {
 
 canvas.addEventListener("pointerdown", (event) => {
   const spot = findSpot(event);
-  const howMany = { choose: starters.length, map: areas.length, shop: shopItems.length, meet: 4 };
+  const howMany = { choose: starters.length, map: areas.length, shop: shopItems.length, meet: 4, ask: 2, battle: 3 };
   if (screen === "story") nextScene();
   else if (screen === "walk") touchSpot = spot;
   else pickCard(findCard(spot, howMany[screen]));
@@ -216,8 +232,8 @@ document.getElementById("startOver").addEventListener("click", (event) => {
 function cardBox(number, howMany) {
   const gap = 16;
   const width = (canvas.width - gap * (howMany + 1)) / howMany;
-  // When you meet a monster, the cards are short so you can see it.
-  if (screen === "meet") return { x: gap + number * (width + gap), y: 330, width, height: 150 };
+  // On these screens the cards are short so you can see the monsters.
+  if (["meet", "ask", "battle"].includes(screen)) return { x: gap + number * (width + gap), y: 330, width, height: 150 };
   return { x: gap + number * (width + gap), y: 110, width, height: 300 };
 }
 
@@ -241,6 +257,7 @@ function update(seconds) {
   messageTime = Math.max(0, messageTime - seconds);
   sceneTime += seconds;
   if (screen === "meet") updateMeet(seconds);
+  if (screen === "battle") updateBattle(seconds);
   if (screen !== "walk") return;
   const oldX = player.x;
   const oldY = player.y;
@@ -267,6 +284,7 @@ function update(seconds) {
   if (player.x > canvas.width - edge && areas[areaNumber + 1]) enterArea(areaNumber + 1, 80);
   else if (player.x < edge && areas[areaNumber - 1]) enterArea(areaNumber - 1, canvas.width - 80);
   else updateArea(seconds);
+  if (screen === "walk") checkBattler();
 }
 
 function moveBuddy(seconds) {
@@ -436,6 +454,8 @@ function draw() {
   if (screen === "story") return drawStory();
   if (screen === "choose") return drawChoose();
   if (screen === "meet") return drawMeet();
+  if (screen === "ask") return drawAsk();
+  if (screen === "battle") return drawBattle();
   if (screen === "map") {
     drawMap();
   } else if (screen === "shop") {
@@ -443,13 +463,15 @@ function draw() {
   } else {
     drawArea();
     drawAreaThings();
+    drawBattler(battlerSpot.x, battlerSpot.y);
+    words("Battle?", battlerSpot.x, battlerSpot.y - 54, 17, "#222");
     drawMonster(starter, buddy.x, buddy.y, 0.8);
     drawPlayer();
     drawTutorial();
     const total = Object.keys(wildMonsters).length;
     pen.fillStyle = "#10181f";
     pen.fillRect(0, 466, canvas.width, 34);
-    words(starter.name + " Lv " + starter.level + "   |   Coins " + coins + "   |   Bubbles " + (bag[0] + bag[1]) + "   |   Found " + caught.length + " of " + total, 400, 490, 19, "white");
+    words(starter.name + " Lv " + buddyLevel + "   |   Coins " + coins + "   |   Bubbles " + (bag[0] + bag[1]) + "   |   Found " + caught.length + " of " + total, 400, 490, 19, "white");
   }
   drawMessage();
 }

@@ -3,7 +3,7 @@
 ## Next
 
 - A page showing the monsters you caught
-- Battles that use HP and levels
+- Use caught monsters in battles
 
 ## Someday
 
@@ -19,3 +19,4 @@
 - Wild monsters to find around the map
 - Cutscene and tutorial
 - Wild monsters that start weak and go up to level 50
+- Battlers who ask if you're ready, and battles that use HP and levels
