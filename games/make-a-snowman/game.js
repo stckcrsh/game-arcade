@@ -1,28 +1,37 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
-const playerSpeed = 300;   // how fast the snowball steers left and right
-const rollSpeed = 220;     // how fast the hill goes by
-const hillLength = 4000;   // how long one roll down the hill is
-const startSize = 12;      // how big a new snowball starts
-const growPerSecond = 3;   // the ball grows a little just from rolling
-const powderGrow = 6;      // extra size from a fresh powder patch
-const rockShrink = 10;     // how much size a rock knocks off
-const ballsInSnowman = 3;  // bottom, middle and head
-const snowColor = "#eef6ff";
-const ballColor = "white";
+const playerSpeed = 300;    // how fast the snowball steers left and right
+const rollSpeed = 220;      // how fast the hill goes by
+const hillLength = 4000;    // how long one roll down the hill is
+const hillSteepness = 0.3;  // 0 is flat, 1 is super steep
+const startSize = 12;       // how big a new snowball starts
+const growPerSecond = 3;    // the ball grows a little just from rolling
+const powderGrow = 6;       // extra size from a fresh powder patch
+const rockShrink = 10;      // how much size a rock knocks off
+const ballsInSnowman = 3;   // bottom, middle and head
+const skyColor = "#bcd7f0";
+const snowColor = "#f4f9ff";
+const ballColor = "#ffffff";
 
 // ===== SETUP =====
+// There are two canvases: "world" for 3D at the back, "game" for words on top.
 const canvas = document.getElementById("game");
-const pen = canvas.getContext("2d"); // we draw with this
+const pen = canvas.getContext("2d"); // we draw words with this
+setUp3D();
+
+// The game keeps track of things in flat "pixel" spots, like a map.
+// pixelsPerStep turns those spots into 3D steps when we draw.
+const pixelsPerStep = 40;
 
 // mode is "rolling" (going down the hill), "between" (ball done) or "finished"
 let mode = "rolling";
 let ball = { x: canvas.width / 2, y: 120, size: startSize, spin: 0 };
 let distance = 0;          // how far down the hill we are
-let things = [];           // powder patches and rocks on the hill
+let things = [];           // powder patches, rocks and trees on the hill
 let snowmanBalls = [];     // sizes of the balls we have made so far
 let message = "";
+let showTime = 0;          // makes the camera circle around the snowman
 
-// Put powder patches and rocks all the way down the hill.
+// Put powder patches and rocks all the way down the hill, and trees along the sides.
 function makeHill() {
   things = [];
   for (let y = 400; y < hillLength; y += 70) {
@@ -34,6 +43,10 @@ function makeHill() {
       kind: isRock ? "rock" : "powder",
       used: false,
     });
+  }
+  for (let y = 0; y < hillLength + 2000; y += 120) {
+    things.push({ x: -80 - Math.random() * 300, y: y, size: 0, kind: "tree", used: false });
+    things.push({ x: canvas.width + 80 + Math.random() * 300, y: y, size: 0, kind: "tree", used: false });
   }
 }
 
@@ -95,6 +108,7 @@ function keepBetween(number, smallest, biggest) {
 }
 
 function update(seconds) {
+  showTime += seconds;
   if (mode !== "rolling") return;
 
   // Steer left and right.
@@ -117,7 +131,7 @@ function update(seconds) {
 // Did the ball touch a powder patch or a rock?
 function checkBumps() {
   for (const thing of things) {
-    if (thing.used) continue;
+    if (thing.used || thing.kind === "tree") continue;
     const screenY = thing.y - distance;
     const gap = Math.hypot(thing.x - ball.x, screenY - ball.y);
     if (gap < thing.size + ball.size) {
@@ -130,6 +144,7 @@ function checkBumps() {
 
 function finishBall() {
   snowmanBalls.push(Math.round(ball.size));
+  showTime = 0;
   if (snowmanBalls.length < ballsInSnowman) {
     mode = "between";
     message = "Nice ball! Size " + Math.round(ball.size) + ". Tap or press Space for the next one.";
@@ -151,98 +166,185 @@ function scoreSnowman() {
   return { points: points, bonus: stacksWell ? 50 : 0 };
 }
 
-// ===== DRAW: show things =====
-function drawBall(x, y, size, spin) {
-  pen.fillStyle = ballColor;
-  pen.strokeStyle = "#9bb";
-  pen.lineWidth = 2;
-  pen.beginPath();
-  pen.arc(x, y, size, 0, Math.PI * 2);
-  pen.fill();
-  pen.stroke();
-  // A little line that turns, so you can see it rolling.
-  pen.beginPath();
-  pen.moveTo(x, y);
-  pen.lineTo(x + Math.cos(spin) * size * 0.7, y + Math.sin(spin) * size * 0.7);
-  pen.stroke();
+// ===== DRAW 3D: the hill =====
+// The hill tilts down as it goes away from you, so things far ahead sit lower.
+function groundHeight(z) {
+  return hillSteepness * z;
 }
 
-function drawHill() {
-  pen.fillStyle = snowColor;
-  pen.fillRect(0, 0, canvas.width, canvas.height);
+// Stand on the sloped ground at x, z (so flat things lie flat on the hill).
+function standOnHill(x, z) {
+  move3D(x, groundHeight(z), z);
+  turnX(-Math.atan(hillSteepness));
+}
+
+function drawTree(x, z) {
+  save3D();
+  if (mode === "rolling") standOnHill(x, z);
+  else move3D(x, 0, z); // the bottom of the hill is flat
+  shape3D("box", 0, 0.5, 0, 0.4, 1, 0.4, "#6b4226");
+  shape3D("cone", 0, 1, 0, 1.4, 3, 1.4, "#2f6b3a");
+  shape3D("cone", 0, 2.6, 0, 1, 2.2, 1, "#3c8248");
+  restore3D();
+}
+
+function drawRollingBall(x, r) {
+  save3D();
+  move3D(x, r, 0);
+  turnX(-ball.spin); // tip forward, so it looks like it's rolling down
+  shape3D("ball", 0, 0, 0, r, r, r, ballColor);
+  // A few lumps of snow stuck on it, so you can see it turn.
+  shape3D("ball", 0, r * 0.85, 0, r * 0.3, r * 0.3, r * 0.3, "#dbe8f5");
+  shape3D("ball", r * 0.6, 0, r * 0.6, r * 0.3, r * 0.3, r * 0.3, "#dbe8f5");
+  shape3D("ball", -r * 0.6, -r * 0.5, -r * 0.4, r * 0.3, r * 0.3, r * 0.3, "#dbe8f5");
+  restore3D();
+}
+
+function drawHill3D() {
+  const r = ball.size / pixelsPerStep;
+  const bx = (ball.x - canvas.width / 2) / pixelsPerStep;
+  // The camera floats behind and above the ball, looking down the hill.
+  startFrame([bx * 0.6, 2.5 + r * 2.5, 5.5 + r * 3], [bx * 0.8, -1.5, -8], skyColor);
+
+  save3D();
+  standOnHill(0, 0);
+  shape3D("box", 0, -0.1, -40, 80, 0.2, 160, snowColor);
+  restore3D();
+
   for (const thing of things) {
-    const screenY = thing.y - distance;
-    if (thing.used || screenY < -40 || screenY > canvas.height + 40) continue;
-    pen.fillStyle = thing.kind === "rock" ? "#777" : "#bfe3ff";
-    pen.beginPath();
-    pen.arc(thing.x, screenY, thing.size, 0, Math.PI * 2);
-    pen.fill();
-    if (thing.kind === "powder") {
-      pen.fillStyle = "white";
-      pen.fillText("✨", thing.x - 8, screenY + 6);
+    if (thing.used) continue;
+    const ahead = (thing.y - distance - ball.y) / pixelsPerStep;
+    if (ahead < -8 || ahead > 75) continue; // too far to see
+    const x = (thing.x - canvas.width / 2) / pixelsPerStep;
+    const z = -ahead;
+    const size = thing.size / pixelsPerStep;
+    if (thing.kind === "tree") {
+      drawTree(x, z);
+    } else if (thing.kind === "rock") {
+      save3D();
+      standOnHill(x, z);
+      shape3D("ball", 0, size * 0.3, 0, size, size * 0.7, size, "#7a7f87");
+      restore3D();
+    } else {
+      save3D();
+      standOnHill(x, z);
+      shape3D("disc", 0, 0.03, 0, size, 1, size, "#7cc4ff");
+      shape3D("ball", 0, 0, 0, size * 0.7, size * 0.35, size * 0.7, "#e6f4ff"); // a fluffy pile
+      // Sparkles bob up and down.
+      const bob = Math.sin(showTime * 4 + thing.y) * 0.1;
+      shape3D("ball", 0, 0.35 + bob, 0, 0.1, 0.1, 0.1, "#ffffff", 1);
+      shape3D("ball", size * 0.5, 0.25 - bob, size * 0.3, 0.07, 0.07, 0.07, "#ffffff", 1);
+      restore3D();
     }
   }
+
+  drawRollingBall(bx, r);
+  finishFrame();
 }
 
-// Draw the snowman so far, stacked from the bottom up.
-function drawSnowman(centerX, groundY, scale, finished) {
-  let y = groundY;
-  let headY = y;
+// ===== DRAW 3D: the snowman at the bottom =====
+function drawSnowman3D() {
+  // Work out where each ball goes, stacked from the bottom up.
+  const places = [];
+  let top = 0;
   for (const size of snowmanBalls) {
-    const r = size * scale;
-    drawBall(centerX, y - r, r, 0);
-    headY = y - r;
-    y -= r * 1.8; // balls squish into each other a bit
+    const r = size / pixelsPerStep;
+    const y = places.length === 0 ? r : top + r * 0.75; // balls squish together a bit
+    places.push({ y: y, r: r });
+    top = y + r;
   }
-  if (finished && snowmanBalls.length > 0) {
-    const r = snowmanBalls[snowmanBalls.length - 1] * scale;
-    pen.fillStyle = "black";
-    pen.beginPath(); pen.arc(centerX - r * 0.35, headY - r * 0.2, r * 0.1, 0, Math.PI * 2); pen.fill();
-    pen.beginPath(); pen.arc(centerX + r * 0.35, headY - r * 0.2, r * 0.1, 0, Math.PI * 2); pen.fill();
-    pen.fillStyle = "orange"; // carrot nose
+
+  // The camera slowly walks around the snowman.
+  const distanceAway = top * 2.2 + 4;
+  const angle = Math.sin(showTime * 0.5) * 0.7;
+  startFrame([Math.sin(angle) * distanceAway, top * 0.6 + 1, Math.cos(angle) * distanceAway], [0, top * 0.62, 0], skyColor);
+
+  shape3D("disc", 0, 0, 0, 30, 1, 30, snowColor);
+  for (let i = -2; i <= 2; i++) drawTree(i * 5, -14 - Math.abs(i) * 2);
+
+  for (const place of places) {
+    shape3D("ball", 0, place.y, 0, place.r, place.r, place.r, ballColor);
+  }
+
+  if (mode === "finished" && places.length > 0) {
+    const head = places[places.length - 1];
+    const r = head.r;
+    shape3D("ball", -r * 0.35, head.y + r * 0.25, r * 0.85, r * 0.1, r * 0.1, r * 0.1, "#111111");
+    shape3D("ball", r * 0.35, head.y + r * 0.25, r * 0.85, r * 0.1, r * 0.1, r * 0.1, "#111111");
+    // Carrot nose: a cone tipped over to point at you.
+    save3D();
+    move3D(0, head.y, r * 0.9);
+    turnX(Math.PI / 2);
+    shape3D("cone", 0, 0, 0, r * 0.15, r * 0.9, r * 0.15, "#ff8c1a");
+    restore3D();
+    // Coal buttons on the middle ball.
+    if (places.length >= 2) {
+      const middle = places[places.length - 2];
+      for (const up of [-0.35, 0, 0.35]) {
+        const bump = Math.sqrt(1 - up * up) * middle.r;
+        shape3D("ball", 0, middle.y + up * middle.r, bump, 0.08, 0.08, 0.08, "#111111");
+      }
+    }
+  }
+  finishFrame();
+}
+
+// ===== DRAW WORDS: on the top canvas =====
+// A see-through white box behind words, so they're easy to read.
+function wordBox(y, height) {
+  pen.fillStyle = "rgba(255, 255, 255, 0.7)";
+  pen.fillRect(0, y, canvas.width, height);
+  pen.fillStyle = "#234";
+}
+
+// A tiny flat snowman in the corner shows the balls you've made so far.
+function drawMiniSnowman() {
+  let y = canvas.height - 20;
+  for (const size of snowmanBalls) {
+    const r = size * 0.5;
+    pen.fillStyle = "white";
+    pen.strokeStyle = "#89a";
     pen.beginPath();
-    pen.moveTo(centerX, headY);
-    pen.lineTo(centerX + r * 0.7, headY + r * 0.1);
-    pen.lineTo(centerX, headY + r * 0.2);
+    pen.arc(canvas.width - 60, y - r, r, 0, Math.PI * 2);
     pen.fill();
+    pen.stroke();
+    y -= r * 1.8;
   }
 }
 
-function draw() {
+function drawWords() {
+  pen.clearRect(0, 0, canvas.width, canvas.height);
   pen.font = "20px system-ui, sans-serif";
-  drawHill();
 
   if (mode === "rolling") {
-    drawBall(ball.x, ball.y, ball.size, ball.spin);
-    pen.fillStyle = "#234";
+    wordBox(0, 66);
     pen.textAlign = "left";
     pen.fillText("Ball " + (snowmanBalls.length + 1) + " of " + ballsInSnowman + "   Size: " + Math.round(ball.size), 12, 28);
     const left = Math.max(0, Math.ceil((hillLength - distance) / rollSpeed));
     pen.fillText("Bottom of the hill in " + left + "s", 12, 54);
+    drawMiniSnowman();
   }
-
-  // The snowman you are building stands in the corner.
-  // When it's done, make it as big as fits on the screen.
-  let total = 0;
-  for (const size of snowmanBalls) total += size * 1.8;
-  const scale = mode === "finished" ? Math.min(2, 360 / total) : 0.6;
-  const x = mode === "finished" ? canvas.width / 2 : canvas.width - 70;
-  drawSnowman(x, canvas.height - 20, scale, mode === "finished");
-
-  pen.fillStyle = "#234";
   pen.textAlign = "center";
   if (mode === "between") {
-    pen.fillText(message, canvas.width / 2, 40);
+    wordBox(0, 60);
+    pen.fillText(message, canvas.width / 2, 38);
   }
   if (mode === "finished") {
+    wordBox(0, 106);
     const score = scoreSnowman();
     pen.font = "28px system-ui, sans-serif";
-    pen.fillText("Your snowman scored " + (score.points + score.bonus) + " points!", canvas.width / 2, 40);
+    pen.fillText("Your snowman scored " + (score.points + score.bonus) + " points!", canvas.width / 2, 36);
     pen.font = "18px system-ui, sans-serif";
     const bonusText = score.bonus > 0 ? "Stacks perfectly! +" + score.bonus + " bonus" : "Tip: make each ball smaller than the one under it for a bonus";
-    pen.fillText(bonusText, canvas.width / 2, 68);
-    pen.fillText("Tap or press Space to build another", canvas.width / 2, 94);
+    pen.fillText(bonusText, canvas.width / 2, 64);
+    pen.fillText("Tap or press Space to build another", canvas.width / 2, 90);
   }
+}
+
+function draw() {
+  if (mode === "rolling") drawHill3D();
+  else drawSnowman3D();
+  drawWords();
 }
 
 // ===== GAME LOOP: update and draw, over and over =====
