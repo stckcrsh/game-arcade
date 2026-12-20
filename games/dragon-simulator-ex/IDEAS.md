@@ -2,7 +2,6 @@
 
 ## Next (his ideas)
 
-- Enemy dragons
 - Play with a controller
 
 ## Someday
@@ -22,4 +21,8 @@ Suggestions, he decides:
 - High scores saved on this device
 - Coins, a breath shop, and water, ice, electric, lava and black hole breaths
 - Esc or pause button opens a menu with PLAY and SHOP
+- Enemy dragons with fire, ice, electric and poison breath
+- Wind, poison and sun beam breaths
+- Four worlds: Green Town, Sandy Desert, Frozen North, Volcano Island
+- Rebirth: start over, stronger
 - The shop opens when you die

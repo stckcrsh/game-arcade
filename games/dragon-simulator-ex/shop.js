@@ -4,7 +4,7 @@
 // ============================================================
 
 const treasureSpot = "dragon-simulator-ex-treasure";
-const treasure = { coins: 0, owned: [], using: "" };
+const treasure = { coins: 0, owned: [], using: "", rebirths: 0 };
 let coins = []; // coins lying on the ground
 
 // ===== SAVING =====
@@ -14,6 +14,7 @@ function loadTreasure() {
     if (saved.coins > 0) treasure.coins = Math.floor(saved.coins);
     if (Array.isArray(saved.owned)) treasure.owned = saved.owned;
     if (typeof saved.using === "string") treasure.using = saved.using;
+    if (saved.rebirths > 0) treasure.rebirths = Math.floor(saved.rebirths);
   } catch {
     // Nothing saved yet, so start with an empty treasure chest.
   }
@@ -128,6 +129,7 @@ function drawShop() {
   const shelf = find("shelf");
   shelf.textContent = "";
   for (const id in BREATHS) shelf.append(makeShopCard(id));
+  shelf.append(makeRebirthCard());
 }
 
 function makeShopCard(id) {
@@ -152,5 +154,47 @@ function makeShopCard(id) {
     button.addEventListener("click", () => { buyBreath(id); drawShop(); });
   }
   card.append(name, about, button);
+  return card;
+}
+
+// ===== REBIRTH: start over, but stronger =====
+function rebirthCoins(amount) { return Math.round(amount * (1 + treasure.rebirths * REBIRTH.coinBonus)); }
+function rebirthPower() { return 1 + treasure.rebirths * REBIRTH.powerBonus; }
+
+// You can rebirth once you have bought every breath.
+function canRebirth() {
+  return Object.keys(BREATHS).every((id) => BREATHS[id].price === 0 || treasure.owned.includes(id));
+}
+
+function rebirth() {
+  if (!canRebirth()) return;
+  treasure.rebirths++;
+  treasure.coins = 0;
+  treasure.owned = [];
+  treasure.using = Object.keys(BREATHS)[0];
+  saveTreasure();
+}
+
+function makeRebirthCard() {
+  const card = document.createElement("div");
+  card.className = "breathCard rebirthCard";
+  const title = document.createElement("b");
+  title.textContent = "🔁 Rebirth (you have " + treasure.rebirths + ")";
+  const about = document.createElement("p");
+  about.textContent = `Start over with 0 coins and only your first breath, but get +${REBIRTH.coinBonus * 100}% coins ` +
+    `and +${REBIRTH.powerBonus * 100}% power forever. Each rebirth adds more! You need every breath first.`;
+  const button = document.createElement("button");
+  button.textContent = "REBIRTH";
+  button.disabled = !canRebirth();
+  // Ask twice, so nobody restarts by accident.
+  button.addEventListener("click", () => {
+    if (button.textContent === "REBIRTH") {
+      button.textContent = "ARE YOU SURE?";
+      return;
+    }
+    rebirth();
+    drawShop();
+  });
+  card.append(title, about, button);
   return card;
 }

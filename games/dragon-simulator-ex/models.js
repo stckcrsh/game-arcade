@@ -17,17 +17,29 @@ function drawDragon(dragon, time) {
   turnY(dragon.facing + dragon.tailSpin);
   turnZ(-dragon.lean * 0.5 * inAir);
   turnX(dragon.fallen * 0.6);
+  const white = dragon.hurtFlash > 0;
+  const colors = {
+    skin: white ? "#ffffff" : DRAGON.color,
+    belly: DRAGON.bellyColor,
+    wing: white ? "#ffffff" : DRAGON.wingColor,
+  };
+  drawDragonBody(colors, inAir, dragon.moving, time);
+  restore3D();
+}
 
-  const skin = dragon.hurtFlash > 0 ? "#ffffff" : DRAGON.color;
+// Draws a dragon standing at the hand. Enemy dragons use this too.
+// inAir is 0 on the ground and 1 up high.
+function drawDragonBody(colors, inAir, moving, time) {
+  const skin = colors.skin, belly = colors.belly;
   shape3D("ball", 0, 0, 0, 1.05, 0.9, 1.7, skin);
-  shape3D("ball", 0, -0.25, 0.1, 0.85, 0.78, 1.5, DRAGON.bellyColor);
+  shape3D("ball", 0, -0.25, 0.1, 0.85, 0.78, 1.5, belly);
 
   // Neck and head
   shape3D("ball", 0, 0.5, 1.5, 0.55, 0.6, 0.6, skin);
   shape3D("ball", 0, 0.95, 2, 0.48, 0.55, 0.5, skin);
   shape3D("box", 0, 1.4, 2.5, 0.95, 0.75, 1, skin);
   shape3D("box", 0, 1.3, 3.2, 0.7, 0.4, 0.8, skin);
-  shape3D("box", 0, 1.02, 3.05, 0.6, 0.15, 0.9, DRAGON.bellyColor);
+  shape3D("box", 0, 1.02, 3.05, 0.6, 0.15, 0.9, belly);
   for (const side of [-1, 1]) {
     shape3D("ball", side * 0.42, 1.62, 2.8, 0.2, 0.24, 0.2, "#ffffff", 1);
     shape3D("ball", side * 0.5, 1.64, 2.92, 0.11, 0.14, 0.11, "#111111", 1);
@@ -40,7 +52,7 @@ function drawDragon(dragon, time) {
 
   // Back spikes
   for (let i = 0; i < 5; i++) {
-    shape3D("cone", 0, 0.65 - Math.abs(i - 2) * 0.1, 1 - i * 0.55, 0.16, 0.6, 0.25, DRAGON.bellyColor);
+    shape3D("cone", 0, 0.65 - Math.abs(i - 2) * 0.1, 1 - i * 0.55, 0.16, 0.6, 0.25, belly);
   }
 
   // Tail: each piece sticks to the one before it, so it wiggles like a snake
@@ -53,16 +65,16 @@ function drawDragon(dragon, time) {
     shape3D("ball", 0, 0, 0, size, size, 0.55, skin);
   }
   turnX(-Math.PI / 2);
-  shape3D("cone", 0, 0.2, 0, 0.5, 0.9, 0.2, DRAGON.bellyColor);
+  shape3D("cone", 0, 0.2, 0, 0.5, 0.9, 0.2, belly);
   restore3D();
 
   // Legs swing when walking and tuck in when flying
   for (const [sideX, sideZ, beat] of [[-1, 0.9, 0], [1, 0.9, Math.PI], [-1, -0.9, Math.PI], [1, -0.9, 0]]) {
     save3D();
     move3D(sideX * 0.75, -0.4, sideZ);
-    turnX(inAir + (1 - inAir) * Math.sin(time * 11 + beat) * 0.5 * dragon.moving);
+    turnX(inAir + (1 - inAir) * Math.sin(time * 11 + beat) * 0.5 * moving);
     shape3D("box", 0, -0.5, 0, 0.42, 1.1, 0.5, skin);
-    shape3D("box", 0, -1, 0.15, 0.5, 0.2, 0.75, DRAGON.bellyColor);
+    shape3D("box", 0, -1, 0.15, 0.5, 0.2, 0.75, belly);
     restore3D();
   }
 
@@ -73,10 +85,9 @@ function drawDragon(dragon, time) {
     move3D(side * 0.6, 0.5, 0.3);
     stretch3D(side * (0.65 + 0.45 * inAir), 1, 1.2);
     turnZ(flap);
-    shape3D("wing", 0, 0, 0, 1, 1, 1, dragon.hurtFlash > 0 ? "#ffffff" : DRAGON.wingColor);
+    shape3D("wing", 0, 0, 0, 1, 1, 1, colors.wing);
     restore3D();
   }
-  restore3D();
 }
 
 const enemyModels = {
@@ -117,7 +128,20 @@ const enemyModels = {
     shape3D("box", 0, 0, 0, 0.3, 0.08, 5.4, "#222222");
     restore3D();
   },
+
+  dragon(enemy, color, time) {
+    move3D(0, 1.5, 0);
+    const colors = { skin: color, belly: enemy.look.belly, wing: enemy.look.wing };
+    drawDragonBody(colors, 1, 0, time + enemy.wobble);
+  },
 };
+
+function drawCloud(cloud, time) {
+  const fade = Math.min(1, cloud.life) * 0.35;
+  const puff = cloud.size * (0.8 + Math.sin(time * 4 + cloud.x) * 0.05);
+  shape3D("ball", cloud.x, 1, cloud.z, puff, puff * 0.45, puff, "#7bd13a", 1, fade);
+  shape3D("ball", cloud.x, 1.6, cloud.z, puff * 0.6, puff * 0.4, puff * 0.6, "#a35ad6", 1, fade);
+}
 
 function drawCoin(coin, time) {
   save3D();
@@ -145,7 +169,7 @@ function enemyColor(enemy, stats) {
   if (enemy.hurtFlash > 0) return "#ffffff";
   if (enemy.burnTime > 0) return "#ff6a1f";
   if (enemy.slowTime > 0) return "#a8ecff";
-  return stats.color;
+  return enemy.look ? enemy.look.skin : stats.color;
 }
 
 function drawEnemy(enemy, time) {
@@ -156,7 +180,8 @@ function drawEnemy(enemy, time) {
   turnY(enemy.facing);
   stretch3D(stats.size, stats.size, stats.size);
   // A little red light means it is about to shoot!
-  if (enemy.shootTimer < 0.45) shape3D("ball", 0, 3.2, 0, 0.3, 0.3, 0.3, "#ff2b2b", 1);
+  const lightHeight = enemy.look ? 5 : 3.2; // dragons are taller
+  if (enemy.shootTimer < 0.45) shape3D("ball", 0, lightHeight, 0, 0.3, 0.3, 0.3, "#ff2b2b", 1);
   enemyModels[enemy.kind](enemy, enemyColor(enemy, stats), time);
   restore3D();
 
@@ -181,35 +206,63 @@ function drawScenery(thing) {
   save3D();
   move3D(thing.x, 0, thing.z);
   turnY(thing.turn);
+  const look = world.look;
   if (thing.kind === "tree") {
-    shape3D("box", 0, 0.6, 0, 0.5, 1.2, 0.5, "#7a5230");
-    shape3D("cone", 0, 1, 0, 1.6, 2.2 * thing.size, 1.6, "#2f7d3b");
-    shape3D("cone", 0, 2.1 * thing.size, 0, 1.15, 1.9 * thing.size, 1.15, "#3f9a4a");
+    treeModels[look.tree](thing.size, look);
   } else {
     shape3D("box", 0, 1, 0, 3, 2, 2.6, thing.color);
-    shape3D("cone", 0, 2, 0, 2.5, 1.6, 2.5, "#b5493a");
+    shape3D("cone", 0, 2, 0, 2.5, 1.6, 2.5, look.roof);
     shape3D("box", 0, 0.6, 1.31, 0.6, 1.2, 0.06, "#5a3a22");
     shape3D("box", 0.95, 1.1, 1.31, 0.55, 0.55, 0.06, "#ffe9a0", 1);
   }
   restore3D();
 }
 
+// Each kind of tree, for the different worlds. "size" makes some taller.
+const treeModels = {
+  pine(size, look) {
+    shape3D("box", 0, 0.6, 0, 0.5, 1.2, 0.5, look.trunk);
+    shape3D("cone", 0, 1, 0, 1.6, 2.2 * size, 1.6, look.leaves);
+    shape3D("cone", 0, 2.1 * size, 0, 1.15, 1.9 * size, 1.15, look.leaves2);
+  },
+  cactus(size, look) {
+    shape3D("box", 0, 1.3 * size, 0, 0.7, 2.6 * size, 0.7, look.leaves);
+    for (const [side, height] of [[-1, 1.1], [1, 1.6]]) {
+      shape3D("box", side * 0.6, height * size, 0, 0.9, 0.45, 0.45, look.leaves);
+      shape3D("box", side * 1, (height + 0.45) * size, 0, 0.45, 1, 0.45, look.leaves);
+    }
+    shape3D("ball", 0, 2.65 * size, 0, 0.3, 0.2, 0.3, look.leaves2); // a flower on top
+  },
+  dead(size, look) {
+    shape3D("box", 0, 1.2 * size, 0, 0.4, 2.4 * size, 0.4, look.trunk);
+    for (const [turn, height] of [[0.8, 1.6], [-0.7, 2.1]]) {
+      save3D();
+      move3D(0, height * size, 0);
+      turnZ(turn);
+      shape3D("box", 0, 0.6, 0, 0.25, 1.2, 0.25, look.trunk);
+      restore3D();
+    }
+  },
+};
+
 function drawGround(world) {
+  const look = world.look;
+  const shine = look.glows ? 1 : 0;
   const edge = WORLD.size + 4;
-  shape3D("box", 0, -0.55, 0, 400, 1, 400, "#4c8a4a");
-  shape3D("box", 0, -0.5, 0, edge * 2, 1, edge * 2, "#67b35a");
+  shape3D("box", 0, -0.55, 0, 400, 1, 400, look.outside);
+  shape3D("box", 0, -0.5, 0, edge * 2, 1, edge * 2, look.ground);
   for (const patch of world.patches) {
-    shape3D("disc", patch.x, 0.03, patch.z, patch.size, 1, patch.size, "#5da651");
+    shape3D("disc", patch.x, 0.03, patch.z, patch.size, 1, patch.size, look.patches, shine);
   }
   // Roads
-  shape3D("box", 0, 0, 0, edge * 2, 0.1, 5, "#6b6b70");
-  shape3D("box", 0, 0, 0, 5, 0.1, edge * 2, "#6b6b70");
+  shape3D("box", 0, 0, 0, edge * 2, 0.1, 5, look.road);
+  shape3D("box", 0, 0, 0, 5, 0.1, edge * 2, look.road);
   for (let i = -edge + 2; i < edge; i += 6) {
-    shape3D("box", i, 0.01, 0, 2.5, 0.12, 0.3, "#f4e9a6");
-    shape3D("box", 0, 0.01, i, 0.3, 0.12, 2.5, "#f4e9a6");
+    shape3D("box", i, 0.01, 0, 2.5, 0.12, 0.3, look.roadLines);
+    shape3D("box", 0, 0.01, i, 0.3, 0.12, 2.5, look.roadLines);
   }
   for (const hill of world.mountains) {
-    shape3D("cone", hill.x, 0, hill.z, hill.size, hill.size * 1.3, hill.size, "#7d7a86");
-    shape3D("cone", hill.x, hill.size * 0.93, hill.z, hill.size * 0.31, hill.size * 0.42, hill.size * 0.31, "#f2f4f8");
+    shape3D("cone", hill.x, 0, hill.z, hill.size, hill.size * 1.3, hill.size, look.mountains);
+    shape3D("cone", hill.x, hill.size * 0.93, hill.z, hill.size * 0.31, hill.size * 0.42, hill.size * 0.31, look.mountainTops, shine);
   }
 }

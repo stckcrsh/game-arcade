@@ -48,6 +48,8 @@ function updateNormalBreath(breath, seconds) {
     hurtEnemy(enemy, breath.damage * power * seconds);
   }
   if (breath.jumps && hit.length > 0) zapNearby(hit, breath, seconds);
+  if (breath.blowsShots) shots = shots.filter((shot) => !isInBreath(shot, breath, breath.range));
+  if (breath.cloud) dropPoisonCloud(breath, seconds);
   if (!dragon.flying) {
     for (const thing of world.scenery) {
       if (isInBreath(thing, breath, breath.range * 0.7)) smash(thing);
@@ -90,6 +92,31 @@ function zapNearby(hit, breath, seconds) {
   }
 }
 
+// Poison breath leaves clouds behind that keep hurting enemies inside them.
+let clouds = [];
+
+function dropPoisonCloud(breath, seconds) {
+  dragon.cloudTimer = (dragon.cloudTimer || 0) - seconds;
+  if (dragon.cloudTimer > 0) return;
+  dragon.cloudTimer = 0.3; // a new cloud this often
+  const far = breath.range * 0.6;
+  const spot = dragon.target || {
+    x: dragon.x + Math.sin(dragon.facing) * far,
+    z: dragon.z + Math.cos(dragon.facing) * far,
+  };
+  clouds.push({ x: spot.x, z: spot.z, ...breath.cloud, life: breath.cloud.seconds });
+}
+
+function updateClouds(seconds) {
+  for (const cloud of clouds) cloud.life -= seconds;
+  clouds = clouds.filter((cloud) => cloud.life > 0);
+  for (const enemy of enemies) {
+    // Being in two clouds at once doesn't hurt twice.
+    const cloud = clouds.find((c) => flatDistance(c, enemy) < c.size);
+    if (cloud) hurtEnemy(enemy, cloud.damage * seconds, false);
+  }
+}
+
 // The black hole floats in front of the dragon and pulls in everything near it.
 function updateBlackHole(breath, seconds) {
   const hole = breath.hole;
@@ -120,23 +147,28 @@ function updateBlackHole(breath, seconds) {
 function pickColor(colors) { return colors[Math.floor(Math.random() * colors.length)]; }
 
 function addFlames(breath, seconds) {
-  const mouth = {
-    x: dragon.x + Math.sin(dragon.facing) * 3.6,
-    y: dragon.y + 2.7,
-    z: dragon.z + Math.cos(dragon.facing) * 3.6,
-  };
-  const life = 0.5;
-  const speed = (breath.range - 3.6) / life;
   let targetY = dragon.flying ? dragon.y : 1.5;
   if (dragon.target) targetY = dragon.target.y + 1.2;
-  dragon.flameCount += seconds * 70;
-  while (dragon.flameCount >= 1) {
-    dragon.flameCount--;
-    const angle = dragon.facing + randomBetween(-0.5, 0.5) * degrees(breath.width);
+  sprayBreath(dragon, 1, breath.range, breath.width, breath.colors, targetY, seconds);
+}
+
+// Any dragon can use this: you, or an enemy dragon. size is how big it is.
+function sprayBreath(who, size, range, width, colors, targetY, seconds) {
+  const mouth = {
+    x: who.x + Math.sin(who.facing) * 3.6 * size,
+    y: who.y + 2.7 * size,
+    z: who.z + Math.cos(who.facing) * 3.6 * size,
+  };
+  const life = 0.5;
+  const speed = (range - 3.6 * size) / life;
+  who.flameCount += seconds * 70;
+  while (who.flameCount >= 1) {
+    who.flameCount--;
+    const angle = who.facing + randomBetween(-0.5, 0.5) * degrees(width);
     addPuff({
       ...mouth, speedX: Math.sin(angle) * speed, speedZ: Math.cos(angle) * speed,
       speedY: (targetY - mouth.y) / life + randomBetween(-2, 2),
-      life, size: 0.35, grow: 2.2, color: pickColor(breath.colors),
+      life, size: 0.35, grow: 2.2, color: pickColor(colors),
     });
   }
 }

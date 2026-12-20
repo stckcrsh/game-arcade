@@ -3,7 +3,7 @@
 //  The numbers to play with are in config.js!
 // ============================================================
 
-const world = { patches: [], mountains: [], scenery: [] };
+const world = { number: 0, look: null, patches: [], mountains: [], scenery: [] };
 let mode = "title";      // "title", "playing", "paused", "falling" or "over"
 let dragon = null;
 let enemies = [];
@@ -35,7 +35,10 @@ function stayInWorld(thing) {
 }
 
 // ===== BUILD THE WORLD =====
-function buildWorld() {
+// number 0 is the first world in WORLDS. After the last one, it starts again.
+function buildWorld(number) {
+  world.number = number;
+  world.look = WORLDS[number % WORLDS.length];
   const spot = () => randomBetween(-WORLD.size, WORLD.size);
   world.patches = Array.from({ length: 25 }, () => ({ x: spot(), z: spot(), size: randomBetween(3, 8) }));
 
@@ -48,7 +51,7 @@ function buildWorld() {
   }
 
   world.scenery = [];
-  const wallColors = ["#f0dfc0", "#d9e6ef", "#f2c9a8", "#cfe3c0"];
+  const wallColors = world.look.walls;
   for (let tries = 0; tries < 3000 && world.scenery.length < WORLD.trees + WORLD.houses; tries++) {
     const thing = {
       kind: world.scenery.length < WORLD.houses ? "house" : "tree",
@@ -75,12 +78,13 @@ function newDragon() {
 }
 
 function startGame() {
-  buildWorld();
+  buildWorld(0);
   dragon = newDragon();
   enemies = [];
   shots = [];
   puffs = [];
   coins = [];
+  clouds = [];
   score = 0;
   mode = "playing";
   showScreen(null);
@@ -91,14 +95,27 @@ function startWave(number) {
   wave = number;
   waitingEnemies = [];
   const police = WAVES.firstWavePolice + WAVES.extraPoliceEachWave * (wave - 1);
-  const helicopterWaves = Math.max(0, wave - WAVES.helicoptersStartOnWave + 1);
-  const helicopters = helicopterWaves * WAVES.extraHelicoptersEachWave;
+  const helicopters = enemyCount(WAVES.helicoptersStartOnWave, WAVES.extraHelicoptersEachWave);
+  const dragons = enemyCount(WAVES.dragonsStartOnWave, WAVES.extraDragonsEachWave);
   for (let i = 0; i < police; i++) waitingEnemies.push("police");
   for (let i = 0; i < helicopters; i++) waitingEnemies.push("helicopter");
+  for (let i = 0; i < dragons; i++) waitingEnemies.push("dragon");
   waitingEnemies.sort(() => Math.random() - 0.5); // mix them up
   spawnTimer = 1;
   waveBreak = 0;
-  showBanner("WAVE " + wave);
+
+  // Every few waves, fly to a new world.
+  const worldNumber = Math.floor((wave - 1) / WORLD.wavesPerWorld);
+  if (worldNumber !== world.number) buildWorld(worldNumber);
+  const newWorld = wave === 1 || (wave - 1) % WORLD.wavesPerWorld === 0;
+  const look = world.look;
+  showBanner("WAVE " + wave + (newWorld ? "\n" + look.emoji + " " + look.name : ""));
+}
+
+// How many of an enemy come this wave. None before startWave, then more and more.
+function enemyCount(startWave, extraEachWave) {
+  if (wave < startWave) return 0;
+  return Math.ceil((wave - startWave + 1) * extraEachWave);
 }
 
 // ===== ENEMIES =====
@@ -111,6 +128,8 @@ function addEnemy(kind) {
     shootTimer: stats.secondsBetweenShots * randomBetween(0.6, 1.2),
     slowTime: 0, slowTo: 1, burnTime: 0, burnDamage: 0,
     wobble: randomBetween(0, 6), circleWay: Math.random() < 0.5 ? -1 : 1,
+    breathTime: 0, flameCount: 0,
+    look: stats.looks ? stats.looks[Math.floor(Math.random() * stats.looks.length)] : null,
   };
   // Arrive far from the dragon, but inside the world.
   for (let i = 0; i < 50; i++) {
@@ -135,14 +154,21 @@ function updateEnemy(enemy, seconds) {
     enemy.slowTime -= seconds;
     seconds *= enemy.slowTo; // for a frozen enemy, time goes slower
   }
-  enemy.facing += angleGap(enemy.facing, angleTo(enemy, dragon)) * Math.min(1, seconds * 5);
+  // While breathing, enemies turn slowly, so you can fly out of the way.
+  const turnSpeed = enemy.breathTime > 0 ? 1.2 : 5;
+  enemy.facing += angleGap(enemy.facing, angleTo(enemy, dragon)) * Math.min(1, seconds * turnSpeed);
+  if (enemy.breathTime > 0) {
+    enemyBreath(enemy, stats, seconds);
+    return;
+  }
   moveEnemy(enemy, stats, seconds);
 
   if (flatDistance(enemy, dragon) < stats.range) {
     enemy.shootTimer -= seconds;
     if (enemy.shootTimer <= 0) {
       enemy.shootTimer = stats.secondsBetweenShots * randomBetween(0.85, 1.15);
-      shoot(enemy, stats);
+      if (stats.breathes) enemy.breathTime = stats.breathSeconds;
+      else shoot(enemy, stats);
     }
   } else {
     enemy.shootTimer = Math.max(enemy.shootTimer, 0.5);
@@ -181,14 +207,30 @@ function pushApart(thing, other, room) {
   thing.z = other.z + Math.cos(angle) * newDistance;
 }
 
+// Enemies hurt more on later waves.
+function waveDamage(stats) {
+  return stats.damage * (1 + WAVES.damageGrowsEachWave * (wave - 1));
+}
+
 function shoot(enemy, stats) {
   const from = { x: enemy.x, y: enemy.y + 1.4, z: enemy.z };
   const dx = dragon.x - from.x, dy = dragon.y + 1.4 - from.y, dz = dragon.z - from.z;
   const push = stats.shotSpeed / (Math.hypot(dx, dy, dz) || 1);
   shots.push({
     ...from, speedX: dx * push, speedY: dy * push, speedZ: dz * push, life: 3,
-    damage: stats.damage * (1 + WAVES.damageGrowsEachWave * (wave - 1)),
+    damage: waveDamage(stats),
   });
+}
+
+// Enemy dragons breathe at you for a moment, like you do.
+function enemyBreath(enemy, stats, seconds) {
+  enemy.breathTime -= seconds;
+  const gap = Math.abs(angleGap(enemy.facing, angleTo(enemy, dragon)));
+  if (flatDistance(enemy, dragon) < stats.breathRange && gap < degrees(stats.breathWidth)) {
+    hurtDragon(waveDamage(stats) * seconds, true);
+  }
+  const breath = BREATHS[enemy.look.breath] || BREATHS.fire;
+  sprayBreath(enemy, stats.size, stats.breathRange, stats.breathWidth, breath.colors, dragon.y + 1.4, seconds);
 }
 
 function updateShots(seconds) {
@@ -209,21 +251,22 @@ function updateShots(seconds) {
 
 function hurtEnemy(enemy, damage, flash = true) {
   if (enemy.health <= 0) return;
-  enemy.health -= damage;
+  enemy.health -= damage * rebirthPower(); // every rebirth makes you stronger
   if (flash) enemy.hurtFlash = 0.08;
   if (enemy.health <= 0) {
     score += ENEMIES[enemy.kind].points;
-    dropCoins(enemy, ENEMIES[enemy.kind].coins);
+    dropCoins(enemy, rebirthCoins(ENEMIES[enemy.kind].coins));
     poof(enemy.x, enemy.y + 1, enemy.z, 14, ["#ffffff", "#ffd84a", "#c9c9c9"], 6);
   }
 }
 
 // ===== DRAGON =====
-function hurtDragon(damage) {
-  if (dragon.safeTime > 0 || mode !== "playing") return;
+// steady is for breath that hurts a little bit every moment.
+function hurtDragon(damage, steady = false) {
+  if (mode !== "playing" || (dragon.safeTime > 0 && !steady)) return;
   dragon.health -= damage;
   dragon.hurtFlash = 0.12;
-  dragon.safeTime = 0.25; // a tiny rest so lots of shots can't all hit at once
+  if (!steady) dragon.safeTime = 0.25; // a tiny rest so lots of shots can't all hit at once
   if (dragon.health <= 0) {
     dragon.health = 0;
     dragon.breathing = false;
@@ -370,7 +413,7 @@ function updateWave(seconds) {
   }
   if (waitingEnemies.length === 0 && enemies.length === 0) {
     score += WAVES.bonusPoints * wave;
-    earnCoins(COINS.waveBonus * wave);
+    earnCoins(rebirthCoins(COINS.waveBonus * wave));
     dragon.health = Math.min(DRAGON.health, dragon.health + WAVES.healAfterWave);
     shots = [];
     waveBreak = 3;
@@ -387,6 +430,7 @@ function update(seconds) {
     enemies = enemies.filter((enemy) => enemy.health > 0);
     for (const enemy of enemies) updateEnemy(enemy, seconds);
     updateShots(seconds);
+    updateClouds(seconds);
     updateCoins(seconds);
     if (mode === "playing") updateWave(seconds);
   } else if (mode === "falling") {
@@ -411,7 +455,7 @@ function pointCamera() {
     3 + distance * 0.75,
     dragon.z + Math.cos(turn) * distance * 0.66,
   ];
-  startFrame(eye, target, "#a9dcf5");
+  startFrame(eye, target, world.look.sky);
 }
 
 function draw() {
@@ -422,6 +466,7 @@ function draw() {
   }
   for (const enemy of enemies) drawEnemy(enemy, time);
   for (const coin of coins) drawCoin(coin, time);
+  for (const cloud of clouds) drawCloud(cloud, time);
   drawDragon(dragon, time);
   if (dragon.breathing && currentBreath().hole) drawBlackHole(dragon.hole, time);
   for (const shot of shots) {
@@ -458,7 +503,7 @@ function openGame() {
   }
   setUp3D();
   loadTreasure();
-  buildWorld();
+  buildWorld(0);
   dragon = newDragon();
   setUpControls();
   showScreen("title");
