@@ -3,6 +3,7 @@
 ## Next
 
 - Pick the real name
+- Course builder: delete a build, warn before leaving without saving
 
 ## Someday (suggestions, he decides)
 
@@ -17,3 +18,7 @@
 - First version: 3 holes, 3 obstacles, 1-4 players
 - Put it online
 - Pick your own icon and nickname
+- Course builder, first piece (grass, water, start, cup, jelly)
+- Builder noodles and chickens, and beat your hole to prove it is possible
+- Builder hills and ramps
+- Save builds and a My builds button

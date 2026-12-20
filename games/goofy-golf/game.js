@@ -8,6 +8,10 @@ const noodleSpeed = 1.6;  // how fast the noodle spins
 const chickenKick = 5;    // how high chickens kick the ball
 const shotsPerTurn = 1;   // shots you get before passing the phone
 const mostShots = 10;     // after this many shots, the hole is over for you
+const builderWide = 7;    // how many squares across the course builder has
+const builderTall = 9;    // how many squares down
+const chickenWalk = 1;    // how far chickens in the builder walk to each side
+const tallestHill = 3;    // how many steps up the builder lets you go (9 at most)
 
 // The icons players can pick. Add your own!
 const icons = {
@@ -42,6 +46,7 @@ const longestPull = 170; // how far to drag for full power
 let players = [];
 let playerNumber = 0; // whose turn it is
 let holeNumber = 0;
+let course = holes; // the holes we are playing right now
 let hole = holes[0];
 let shotsThisTurn = 0;
 let mode = "menu"; // menu, aim, rolling or waiting
@@ -68,13 +73,14 @@ function tileAt(column, row) {
 const uphill = { "^": [0, -1], "v": [0, 1], "<": [-1, 0], ">": [1, 0] };
 
 // How high the bottom of a tile is. A ramp starts at the height of the tile below it.
-function lowHeight(column, row) {
+// "steps" stops two ramps that point at each other from asking each other forever.
+function lowHeight(column, row, steps = 0) {
   const tile = tileAt(column, row);
   if (!uphill[tile]) return tile === "." ? water : Number(tile);
   const [dx, dy] = uphill[tile];
   const below = tileAt(column - dx, row - dy);
-  if (below === ".") return 0;
-  return lowHeight(column - dx, row - dy) + (below === tile ? 1 : 0);
+  if (below === "." || steps > 20) return 0;
+  return lowHeight(column - dx, row - dy, steps + 1) + (below === tile ? 1 : 0);
 }
 
 // The height inside one tile. acrossX and acrossY go from 0 to 1.
@@ -297,6 +303,10 @@ function rollBall(seconds) {
   const speed = Math.hypot(ball.vx, ball.vy);
   if (isInCup(ball)) {
     player.done = true;
+    if (course !== holes) {
+      myHole.beaten = true; // proof that your built hole can be done
+      if (buildNumber !== null) storeBuild(); // remember the ✅ for a saved build
+    }
     showMessage(player.shots[holeNumber] === 1 ? "HOLE IN ONE!" : "PLOP! It's in!");
     endShot();
   } else if (ball.z < -4) {
@@ -319,7 +329,7 @@ function startGame(howMany) {
 
 function startHole(number) {
   holeNumber = number;
-  hole = holes[number];
+  hole = course[number];
   for (const player of players) {
     player.ball = newBall();
     player.shots[number] = 0;
@@ -444,15 +454,229 @@ function chooseIcon(player, face) {
   player.face = face;
 }
 
+// One button for each number of players.
+function howManyButtons() {
+  return allPlayers.map((_, i) => [
+    `${i + 1} ${allPlayers.slice(0, i + 1).map((player) => player.face).join("")}`,
+    () => startGame(i + 1),
+  ]);
+}
+
 function showMenu() {
+  course = holes; // the normal holes from holes.js
   openPanel(`
     <div class="big">⛳</div>
     <h1>Goofy Golf</h1>
     <p>Pull back, let go, and dodge the silly stuff.<br>How many players?</p>`,
-    allPlayers.map((_, i) => [
-      `${i + 1} ${allPlayers.slice(0, i + 1).map((player) => player.face).join("")}`,
-      () => startGame(i + 1),
-    ]));
+    [...howManyButtons(), ["🛠️ Build a course", showBuilder], ["📂 My builds", showMyBuilds]]);
+}
+
+// ===== COURSE BUILDER =====
+// The tools you can paint with. Add more later!
+const tools = {
+  grass: { emoji: "🟩", name: "Grass" },
+  water: { emoji: "🌊", name: "Water" },
+  higher: { emoji: "⬆️", name: "Higher" },
+  lower:  { emoji: "⬇️", name: "Lower" },
+  ramp:   { emoji: "🛝", name: "Ramp (tap again to turn it)" },
+  start: { emoji: "🏌️", name: "Start" },
+  cup:   { emoji: "⛳", name: "Cup" },
+  jelly: { emoji: "🍮", name: "Jelly" },
+  noodle:  { emoji: "🍝", name: "Noodle" },
+  chicken: { emoji: "🐔", name: "Chicken" },
+};
+const obstacles = ["jelly", "noodle", "chicken"]; // the tools that put a goofy thing down
+let tool = "grass";
+let myHole = null; // the hole you are building right now
+let buildNumber = null; // which saved build myHole is, or null if it's not saved yet
+const saveName = "goofyGolfBuilds"; // the name of our box in the browser's memory
+
+// Saved builds live only in this browser, in localStorage. Nothing gets sent anywhere.
+function loadBuilds() {
+  try {
+    const builds = JSON.parse(localStorage.getItem(saveName));
+    return Array.isArray(builds) ? builds : [];
+  } catch {
+    return []; // the box was empty or broken, so start fresh
+  }
+}
+
+// JSON turns the hole into text, so we can save it, and later turn it back.
+const copyOf = (hole) => JSON.parse(JSON.stringify(hole));
+
+// Puts myHole in the browser's memory. Gives back true if it worked.
+function storeBuild() {
+  const builds = loadBuilds();
+  if (buildNumber === null) buildNumber = builds.length; // a new build goes at the end
+  myHole.name = `Build ${buildNumber + 1}`;
+  builds[buildNumber] = copyOf(myHole);
+  try {
+    localStorage.setItem(saveName, JSON.stringify(builds));
+    return true;
+  } catch {
+    return false; // some browsers don't allow saving
+  }
+}
+
+function saveBuild() {
+  document.getElementById("builderTip").textContent = storeBuild()
+    ? `💾 Saved as ${myHole.name}!`
+    : "Oops, this browser won't let us save.";
+}
+
+function showMyBuilds() {
+  const builds = loadBuilds();
+  const words = builds.length
+    ? "Tap a build to open it."
+    : "No builds yet! Make one and press 💾 Save.";
+  openPanel(`
+    <div class="big">📂</div>
+    <h1>My builds</h1>
+    <p>${words}</p>`,
+    [...builds.map((build, i) => [
+      `Build ${i + 1} ${build.beaten ? "✅" : "❓"}`,
+      () => { myHole = copyOf(build); buildNumber = i; showBuilder(); },
+    ]), ["Menu", showMenu]]);
+}
+
+function newBuiltHole() {
+  const middle = Math.floor(builderWide / 2);
+  return {
+    name: "My Hole",
+    fence: true,
+    map: Array.from({ length: builderTall }, () => "0".repeat(builderWide)),
+    start: { x: middle, y: builderTall - 1 },
+    cup: { x: middle, y: 0 },
+    things: [],
+  };
+}
+
+// Map rows are words like "00.00", so change one letter of the word.
+function setTile(x, y, letter) {
+  const row = myHole.map[y];
+  myHole.map[y] = row.slice(0, x) + letter + row.slice(x + 1);
+}
+
+const isAt = (place, x, y) => place.x === x && place.y === y;
+const thingAt = (x, y) => myHole.things.find((thing) => isAt(thing, x, y));
+
+function removeThing(x, y) {
+  myHole.things = myHole.things.filter((thing) => !isAt(thing, x, y));
+}
+
+function useTool(x, y) {
+  const tip = document.getElementById("builderTip");
+  tip.textContent = "";
+  // The start and the cup need ground, and only one thing fits on a square.
+  const covers = ["water", "start", "cup", ...obstacles];
+  const blocks = (what) => isAt(myHole[what], x, y) && tool !== what && covers.includes(tool);
+  if (blocks("start") || blocks("cup")) {
+    tip.textContent = "The start or the cup is there. Move it first!";
+    return;
+  }
+  myHole.beaten = false; // you changed it, so you have to prove it again
+  const tile = myHole.map[y][x];
+  const height = Number(tile) || 0; // ramps and water count as 0 here
+
+  if (tool === "higher") setTile(x, y, tile === "." ? "0" : String(Math.min(tallestHill, height + 1)));
+  if (tool === "lower" && tile !== ".") setTile(x, y, String(Math.max(0, height - 1)));
+  if (tool === "ramp") setTile(x, y, rampTurns[tile] || "^");
+  if (tool === "grass" || tool === "water") {
+    removeThing(x, y);
+    setTile(x, y, tool === "water" ? "." : "0");
+  }
+  if (covers.includes(tool) && tool !== "water") {
+    const old = thingAt(x, y);
+    removeThing(x, y);
+    if (tile === ".") setTile(x, y, "0"); // things can't stand on water
+    if (tool === "start" || tool === "cup") myHole[tool] = { x, y }; // there's only one, so it moves
+    // Tapping the same obstacle again takes it away.
+    if (obstacles.includes(tool) && !(old && old.type === tool)) {
+      myHole.things.push({ type: tool, x, y, walk: chickenWalk });
+    }
+  }
+  paintTiles();
+}
+
+// You have to get it in the cup yourself, so everyone knows it can be done.
+function showProof() {
+  document.getElementById("proof").textContent = myHole.beaten
+    ? "✅ You beat it! This hole is possible."
+    : "❓ Not beaten yet. Get it in the cup to prove it's possible!";
+}
+
+const rampTurns = { "^": ">", ">": "v", "v": "<", "<": "^" }; // which way a ramp turns next
+const rampArrows = { "^": "▲", ">": "▶", "v": "▼", "<": "◀" }; // the arrow points uphill
+const hillColors = ["#7ddb6c", "#5cc04d", "#43a535", "#2f8a24"]; // taller is darker
+
+// Make every square on the grid look like the map.
+function paintTiles() {
+  document.querySelectorAll("#builderGrid button").forEach((square) => {
+    const x = Number(square.dataset.x);
+    const y = Number(square.dataset.y);
+    const tile = myHole.map[y][x];
+    // Show the arrow for a ramp, or how tall a hill is.
+    let label = rampArrows[tile] || (/[1-9]/.test(tile) ? tile : "");
+    const thing = thingAt(x, y);
+    if (thing) label = tools[thing.type].emoji;
+    if (isAt(myHole.start, x, y)) label = tools.start.emoji;
+    if (isAt(myHole.cup, x, y)) label = tools.cup.emoji;
+    square.textContent = label;
+    square.className = tile === "." ? "tile water" : "tile";
+    const color = rampArrows[tile] ? "#d6ee72" : hillColors[Math.min(Number(tile), hillColors.length - 1)];
+    square.style.background = tile === "." ? "" : color;
+    square.style.color = rampArrows[tile] ? "#2b2350" : "white";
+  });
+  showProof();
+}
+
+function showBuilder() {
+  if (!myHole) myHole = newBuiltHole();
+  const toolButtons = Object.entries(tools).map(([key, info]) =>
+    `<button class="icon ${key === tool ? "picked" : ""}" data-tool="${key}"
+      aria-label="${info.name}">${info.emoji}</button>`).join("");
+  // Use the hole's own size, so old builds still fit if the settings change.
+  const tall = myHole.map.length;
+  const wide = myHole.map[0].length;
+  let squares = "";
+  for (let y = 0; y < tall; y++) {
+    for (let x = 0; x < wide; x++) {
+      squares += `<button class="tile" data-x="${x}" data-y="${y}" aria-label="Square ${x}, ${y}"></button>`;
+    }
+  }
+  openPanel(`
+    <h1>🛠️ ${buildNumber === null ? "New build" : `Build ${buildNumber + 1}`}</h1>
+    <p>Pick a tool, then tap squares. Tool: <b id="toolName">${tools[tool].name}</b></p>
+    <div id="tools">${toolButtons}</div>
+    <div id="builderGrid" style="grid-template-columns: repeat(${wide}, 38px)">${squares}</div>
+    <p id="builderTip"></p>
+    <p id="proof"></p>`,
+    [["Test it!", playMyHole],
+     ["💾 Save", saveBuild],
+     ["📂 My builds", showMyBuilds],
+     ["New hole", () => { myHole = newBuiltHole(); buildNumber = null; showBuilder(); }],
+     ["Menu", showMenu]]);
+
+  panel.querySelectorAll("#tools button").forEach((button) => {
+    button.addEventListener("click", () => {
+      tool = button.dataset.tool;
+      panel.querySelectorAll("#tools button").forEach((b) => b.classList.toggle("picked", b === button));
+      document.getElementById("toolName").textContent = tools[tool].name;
+    });
+  });
+  panel.querySelectorAll("#builderGrid button").forEach((square) => {
+    square.addEventListener("click", () => useTool(Number(square.dataset.x), Number(square.dataset.y)));
+  });
+  paintTiles();
+}
+
+function playMyHole() {
+  course = [myHole];
+  openPanel(`
+    <div class="big">🛠️</div>
+    <h1>Test your hole!</h1>
+    <p>How many players?</p>`,
+    howManyButtons());
 }
 
 const total = (player) => player.shots.reduce((sum, shots) => sum + shots, 0);
@@ -465,12 +689,12 @@ function scoreTitle(lastHole, best, winners) {
 }
 
 function showScores() {
-  const lastHole = holeNumber === holes.length - 1;
+  const lastHole = holeNumber === course.length - 1;
   const best = Math.min(...players.map(total));
   const winners = players.filter((player) => total(player) === best);
-  const heads = holes.map((_, i) => `<th>${i + 1}</th>`).join("");
+  const heads = course.map((_, i) => `<th>${i + 1}</th>`).join("");
   const rows = players.map((player) => {
-    const cells = holes.map((_, i) => `<td>${player.shots[i] ?? "-"}</td>`).join("");
+    const cells = course.map((_, i) => `<td>${player.shots[i] ?? "-"}</td>`).join("");
     return `<tr><td>${player.face} ${safeText(nameOf(player))}</td>${cells}<td><b>${total(player)}</b></td></tr>`;
   }).join("");
   openPanel(`
@@ -479,7 +703,7 @@ function showScores() {
     <table><tr><th>Hole</th>${heads}<th>All</th></tr>${rows}</table>
     <p>Fewest shots wins.</p>`,
     lastHole
-      ? [["Play again", showMenu]]
+      ? (course === holes ? [["Play again", showMenu]] : [["Back to builder", showBuilder], ["Menu", showMenu]])
       : [["Next hole", () => startHole(holeNumber + 1)],
          ["Change players", () => showPlayerPicker(0, "Done", showScores)]]);
 }
