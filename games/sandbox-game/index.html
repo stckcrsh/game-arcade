@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Sandbox Game</title>
+  <style>
+    body { margin: 0; background: #111; overflow: hidden; overscroll-behavior: none; font-family: system-ui, sans-serif; }
+    /* Two layers fill the whole screen: the 3D world at the back, and words on top. */
+    #layers { position: fixed; inset: 0; }
+    /* touch-action stops phones from scrolling while you play. */
+    canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+  </style>
+</head>
+<body>
+  <div id="layers">
+    <canvas id="world"></canvas>
+    <canvas id="game"></canvas>
+  </div>
+  <script src="engine3d.js?v=1"></script>
+  <script src="game.js?v=1"></script>
+</body>
+</html>
