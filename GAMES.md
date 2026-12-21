@@ -11,4 +11,5 @@ Status is one of: building, playable, shared.
 | Beast Legends | `beast-legends` | Top-down beast catching: pick a starter, walk in tall grass, pick powers and catch 12 made-up beasts | shared |
 | Dance Battle Studio | `dance-battle-studio` | Kick trees for points, sell them at the shelter, and build your dance studio; dance battles coming next | shared |
 | Snowy Races | `snowy-races` | 3D: snowboard down a mountain, dodge trees, and (soon) race computer riders for points | shared |
+| Mushroom Links | `mushroom-links` | Solo playtest of the real-time hex golf board game: roll dice to walk or build club shots, 3 mushroom-forest holes, fewest strokes then fastest time | building |
 | Periscope Putt | `periscope-putt` | 3D mini golf where you don't know where your ball is: guess on the map, then stand the phone up and look through a periscope | shared |

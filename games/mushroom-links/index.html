@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mushroom Links</title>
+  <style>
+    body { margin: 0; background: #1d2b22; color: #f3f1e6; font-family: system-ui, sans-serif; }
+    h1 { margin: 8px 12px; font-size: 1.3rem; }
+    #app { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: flex-start; padding: 0 8px 16px; }
+    /* touch-action stops phones from scrolling while you tap the board. */
+    #board { display: block; max-width: 100%; max-height: 88vh; touch-action: none; background: #24452f; border-radius: 10px; }
+    #panel { width: 360px; max-width: 100%; display: flex; flex-direction: column; gap: 8px; }
+    #topBar { display: flex; flex-wrap: wrap; gap: 6px 14px; background: #2c4a36; padding: 8px 10px; border-radius: 8px; font-weight: 600; }
+    #message { min-height: 2.6em; background: #f6efd9; color: #2b2b2b; padding: 6px 10px; border-radius: 8px; font-size: 0.95rem; }
+    #clubPicker { display: flex; flex-wrap: wrap; gap: 4px; }
+    #clubPicker button { font-size: 0.8rem; padding: 5px 7px; border-radius: 6px; border: 1px solid #6f8f78; background: #2c4a36; color: #f3f1e6; cursor: pointer; }
+    #clubPicker button.on { background: #f3d36b; color: #222; border-color: #f3d36b; }
+    #clubCard { background: #f6efd9; color: #233; border-radius: 10px; padding: 8px 10px; }
+    .clubName { font-weight: 700; display: flex; justify-content: space-between; }
+    .loft { font-size: 0.75rem; color: #567; }
+    .slots { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; align-items: flex-start; }
+    .slotCol { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 0.75rem; }
+    .slot { width: 52px; height: 52px; border-radius: 8px; border: 2px dashed #8a8; background: #fff; cursor: pointer; font-weight: 700; color: #889; padding: 0; }
+    .slot.skill { border-color: #5b8fc9; }
+    .slot.fits { border-style: solid; border-color: #e0a800; background: #fff6cf; }
+    .slot.full { border-style: solid; }
+    .gap { width: 10px; }
+    .mini { font-size: 0.72rem; padding: 2px 5px; border-radius: 5px; border: 1px solid #889; background: #fff; cursor: pointer; }
+    .recipe { font-size: 0.8rem; color: #345; margin-top: 4px; }
+    .note { font-size: 0.78rem; color: #567; }
+    .die { display: inline-flex; flex-direction: column; justify-content: center; align-items: center; width: 46px; height: 46px; border-radius: 8px; color: white; font-weight: 800; font-size: 1.15rem; line-height: 1; vertical-align: middle; }
+    .die i { font-style: normal; font-size: 0.62rem; color: #ffe27a; margin-top: 3px; letter-spacing: 1px; }
+    .die.P { background: #b94a44; } .die.T { background: #3f8a56; } .die.S { background: #3a7cb8; }
+    .die.unrolled { opacity: 0.45; }
+    .die.rolling { transform: rotate(12deg); }
+    .die.sel { outline: 4px solid #ffd84a; }
+    #tray { display: flex; flex-wrap: wrap; gap: 6px; min-height: 52px; background: #2c4a36; padding: 6px; border-radius: 8px; }
+    #tray button { padding: 0; border: none; background: none; cursor: pointer; }
+    #buttons { display: flex; gap: 8px; }
+    #buttons button { flex: 1; font-size: 1.15rem; font-weight: 800; padding: 12px; border-radius: 10px; border: none; cursor: pointer; }
+    #rollBtn { background: #f3d36b; color: #222; }
+    #shotBtn { background: #d94a3d; color: white; }
+    #shotBtn.off { opacity: 0.45; }
+    details { font-size: 0.85rem; background: #2c4a36; border-radius: 8px; padding: 6px 10px; }
+    details li { margin: 3px 0; }
+    #overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; }
+    #overlay[hidden] { display: none; }
+    .card { background: #f6efd9; color: #222; padding: 18px 22px; border-radius: 14px; max-width: 90vw; text-align: center; }
+    .card table { margin: 10px auto; border-collapse: collapse; }
+    .card td, .card th { padding: 3px 10px; border-bottom: 1px solid #ccb; }
+    .card button { font-size: 1.05rem; padding: 10px 18px; border-radius: 10px; border: none; background: #d94a3d; color: white; font-weight: 700; margin: 4px; cursor: pointer; }
+    #error { background: #b22; color: white; padding: 12px; margin: 10px; border-radius: 8px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>🍄 Mushroom Links <small style="font-weight:400;font-size:0.8rem">real-time golf playtest</small></h1>
+  <div id="error" hidden></div>
+  <div id="app">
+    <canvas id="board" width="440" height="660"></canvas>
+    <div id="panel">
+      <div id="topBar"></div>
+      <div id="message"></div>
+      <div id="clubPicker"></div>
+      <div id="clubCard"></div>
+      <div id="tray"></div>
+      <div id="buttons">
+        <button id="rollBtn" data-act="roll">ROLL 🎲</button>
+        <button id="shotBtn" data-act="shot">SHOT! ⛳</button>
+      </div>
+      <details>
+        <summary>How to play</summary>
+        <ul>
+          <li><b>ROLL</b> (Space) rolls every die that is not on your club. The clock starts on your first roll.</li>
+          <li><b>Walk:</b> each die showing <b>M</b> is one step. Tap a dotted hex to walk there, or use Q W E / A S D. Sand costs 2. Used dice must be rolled again.</li>
+          <li><b>Bank:</b> tap a die, then tap a club slot (or press its number key to drop it in the first slot that fits). Tap a banked die to pick it up again and move it.</li>
+          <li><b>Aim:</b> stand next to your ball. The shot heads from you, through the ball.</li>
+          <li><b>Tricky</b> dice turn 60° left or right for their part only. <b>Skill</b> dice change one flight die by up to their number.</li>
+          <li><b>SHOT!</b> (Enter) when every flight slot is full. Your dice come back and need rolling.</li>
+          <li>Z / X change club. Score: fewest strokes wins; time breaks ties.</li>
+          <li>All rules and numbers are in <b>config.js</b>.</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+  <div id="overlay" hidden></div>
+
+  <script>
+    // Show mistakes on the page, so a typo in config.js is easy to find.
+    window.addEventListener("error", (event) => {
+      const box = document.getElementById("error");
+      box.hidden = false;
+      box.textContent = "Something went wrong: " + event.message +
+        (event.filename ? "\nFile: " + event.filename.split("/").pop() + " line " + event.lineno : "");
+    });
+  </script>
+  <script src="config.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
