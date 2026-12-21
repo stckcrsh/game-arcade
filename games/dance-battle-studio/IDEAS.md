@@ -3,11 +3,13 @@
 These are all her ideas, from her first idea list.
 
 ## Next
-- Dance battles: when you dance, you fight. Every hit gets points.
+- 3D dance battles (her idea: "3D battle people"). Reuse the small 3D engine from make-a-snowman or beast-legends. When you dance, you fight. Every hit gets points.
 - Battle on iPad: tap the buttons floating in the sky as they come. Miss one and you lose; if the other dancer misses, you win.
 - Battle on phone: press two fingers at the same time to do a move; tap one finger twice fast to kick.
 - Rhythm battles get harder each level, with different kinds of dance.
 - Save points, money and level in the browser (localStorage).
+
+- Upgrades for the inside of the studio, and what the next levels build (the studio now stays after level 2).
 
 ## Someday
 - Get items from battles.
@@ -24,3 +26,5 @@ These are all her ideas, from her first idea list.
 ## Done
 - Kick trees for points, sell at the shelter, build the dance studio, go up a level.
 - The game's season matches the real season.
+- A cooler dancer with more details.
+- Go inside the studio.

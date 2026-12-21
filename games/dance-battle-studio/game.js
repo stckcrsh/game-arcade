@@ -1,6 +1,10 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
 const playerSpeed = 300;      // how far the dancer walks in one second
-const playerColor = "hotpink";
+const hairColor = "#5a3214";   // try "gold", "black" or "purple"
+const skinColor = "#f1c27d";
+const shirtColor = "hotpink";
+const pantsColor = "#4b2a8a";
+const shoeColor = "white";
 const pointsPerKick = 1;      // points you get each time you kick a tree
 const moneyPerPoint = 1;      // how many dollars one point sells for at the shelter
 const studioPieceCost = 10;   // dollars for each piece of the dance studio
@@ -11,12 +15,14 @@ const canvas = document.getElementById("game");
 const pen = canvas.getContext("2d"); // we draw with this
 const groundY = 420;                 // where the ground starts
 
-const player = { x: 200, facing: 1, kickTimer: 0 }; // facing: 1 = right, -1 = left
+const player = { x: 200, facing: 1, kickTimer: 0, walkTime: 0 }; // facing: 1 = right, -1 = left
 let points = 0;
 let money = 0;
 let level = 1;
 let piecesBuilt = 0;     // the studio has 4 pieces: floor, walls, roof, sign
 let buildWait = 0;       // a short pause so pieces get built one at a time
+let scene = "outside";   // "outside" or "inside" the studio
+let discoSpin = 0;       // how far the disco ball lights have turned
 let message = "Kick the trees to get points!";
 let messageTimer = 4;
 const popups = [];       // little floating words like "+1"
@@ -80,6 +86,11 @@ canvas.addEventListener("pointerdown", (event) => {
     touchSpot = null;
   } else {
     touchSpot = findSpot(event);
+    // Tapping the finished studio walks you inside.
+    if (scene === "outside" && studioDone() && Math.abs(touchSpot.x - studio.x) < 80 && touchSpot.y > groundY - 160) {
+      enterStudio();
+      touchSpot = null;
+    }
   }
   lastTapTime = now;
 });
@@ -100,6 +111,7 @@ function addPopup(text, x, y, color) {
 function kick() {
   if (player.kickTimer > 0) return; // still finishing the last kick
   player.kickTimer = kickTime;
+  if (scene !== "outside") return; // no trees inside the studio
   for (const tree of trees) {
     if (Math.abs(tree.x - player.x) < 70) {
       tree.shake = 0.3;
@@ -129,15 +141,25 @@ function buildStudio() {
   piecesBuilt += 1;
   buildWait = 0.6;
   addPopup("-$" + studioPieceCost, studio.x, groundY - 160, "tomato");
-  if (piecesBuilt === 4) {
-    say("Your dance studio is done! Level " + (level + 1) + "!");
-    buildWait = 2.5; // let her see the finished studio before the next level
+  if (studioDone()) {
+    level += 1;
+    say("Studio done! Level " + level + "! Press ↑ or tap it to go in.");
   }
 }
 
-function nextLevel() {
-  level += 1;
-  piecesBuilt = 0;
+function studioDone() {
+  return piecesBuilt === 4;
+}
+
+function enterStudio() {
+  scene = "inside";
+  player.x = 110; // just inside the door
+  say("Welcome to your dance studio!");
+}
+
+function leaveStudio() {
+  scene = "outside";
+  player.x = studio.x - 80; // just outside, so you don't walk right back in
 }
 
 // ===== UPDATE: move things =====
@@ -151,21 +173,25 @@ function update(seconds) {
   if (keysDown.ArrowLeft) move -= step;
   if (keysDown.ArrowRight) move += step;
   if (touchSpot) move += keepBetween(touchSpot.x - player.x, -step, step);
-  if (move !== 0) player.facing = Math.sign(move);
+  if (move !== 0) { player.facing = Math.sign(move); player.walkTime += seconds; }
   player.x = keepBetween(player.x + move, 30, canvas.width - 30);
 
   player.kickTimer -= seconds;
   messageTimer -= seconds;
   for (const tree of trees) tree.shake -= seconds;
 
-  // Studio pause: when the studio is finished and the pause ends, go to the next level.
-  if (buildWait > 0) {
-    buildWait -= seconds;
-    if (buildWait <= 0 && piecesBuilt === 4) nextLevel();
-  }
+  buildWait -= seconds;
+  discoSpin += seconds;
 
-  if (Math.abs(player.x - shelter.x) < 50) sellPoints();
-  if (Math.abs(player.x - studio.x) < 60 && piecesBuilt < 4) buildStudio();
+  if (scene === "outside") {
+    if (Math.abs(player.x - shelter.x) < 50) sellPoints();
+    const atStudio = Math.abs(player.x - studio.x) < 60;
+    if (atStudio && !studioDone()) buildStudio();
+    if (atStudio && studioDone() && keysDown.ArrowUp) enterStudio();
+  } else {
+    // Walk out the door on the left to leave.
+    if (player.x <= 40) leaveStudio();
+  }
 
   for (const popup of popups) { popup.y -= 40 * seconds; popup.life -= seconds; }
   while (popups.length > 0 && popups[0].life <= 0) popups.shift();
@@ -232,39 +258,136 @@ function drawStudio() {
     pen.font = "bold 14px system-ui";
     pen.textAlign = "center";
     pen.fillText("DANCE STUDIO", x, groundY - 77);
+    pen.fillStyle = "#3b2416";
+    pen.fillRect(x - 15, groundY - 55, 30, 55); // door
   }
   pen.fillStyle = "#222";
   pen.font = "13px system-ui";
   pen.textAlign = "center";
-  pen.fillText("Studio " + piecesBuilt + "/4  ($" + studioPieceCost + " each)", x, groundY + 22);
+  const label = studioDone() ? "Press ↑ or tap to go in" : "Studio " + piecesBuilt + "/4  ($" + studioPieceCost + " each)";
+  pen.fillText(label, x, groundY + 22);
+}
+
+// Draws one limb (arm or leg) as a thick rounded line.
+function drawLimb(fromX, fromY, toX, toY, color, width) {
+  pen.strokeStyle = color;
+  pen.lineWidth = width;
+  pen.lineCap = "round";
+  pen.beginPath();
+  pen.moveTo(fromX, fromY);
+  pen.lineTo(toX, toY);
+  pen.stroke();
+}
+
+function drawStar(x, y, size, color) {
+  pen.fillStyle = color;
+  pen.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? size : size / 2.3;
+    const angle = (i * Math.PI) / 5 - Math.PI / 2;
+    pen.lineTo(x + Math.cos(angle) * r, y + Math.sin(angle) * r);
+  }
+  pen.fill();
 }
 
 function drawDancer() {
   const x = player.x;
-  const hips = groundY - 40;
-  pen.strokeStyle = playerColor;
-  pen.lineWidth = 6;
-  pen.lineCap = "round";
-  pen.beginPath();
-  pen.moveTo(x, hips); pen.lineTo(x, hips - 40);                         // body
-  pen.moveTo(x - 22, hips - 45); pen.lineTo(x + 22, hips - 45);           // arms
-  if (player.kickTimer > 0) {
-    pen.moveTo(x, hips); pen.lineTo(x + player.facing * 45, hips - 10);  // kicking leg
-    pen.moveTo(x, hips); pen.lineTo(x - player.facing * 8, groundY);     // standing leg
+  const f = player.facing;
+  const bounce = Math.abs(Math.sin(player.walkTime * 10)) * 3; // little hop while walking
+  const swing = Math.sin(player.walkTime * 10) * 14;           // legs and arms swing
+  const hips = groundY - 46 - bounce;
+  const shoulders = hips - 44;
+  const kicking = player.kickTimer > 0;
+
+  // Legs (pants) and shoes. The back leg is drawn first so it looks behind.
+  let frontFoot, backFoot;
+  if (kicking) {
+    frontFoot = { x: x + f * 50, y: hips - 14 };
+    backFoot = { x: x - f * 8, y: groundY - 6 };
   } else {
-    pen.moveTo(x, hips); pen.lineTo(x - 12, groundY);
-    pen.moveTo(x, hips); pen.lineTo(x + 12, groundY);
+    frontFoot = { x: x + swing, y: groundY - 6 };
+    backFoot = { x: x - swing, y: groundY - 6 };
   }
-  pen.stroke();
-  pen.fillStyle = playerColor;
+  drawLimb(x, hips, backFoot.x, backFoot.y, pantsColor, 11);
+  drawLimb(x, hips, frontFoot.x, frontFoot.y, pantsColor, 11);
+  pen.fillStyle = shoeColor;
+  for (const foot of [backFoot, frontFoot]) {
+    pen.beginPath();
+    pen.ellipse(foot.x + f * 5, foot.y + 2, 10, 6, 0, 0, Math.PI * 2);
+    pen.fill();
+  }
+
+  // Back arm, then body, then front arm.
+  const armSwing = kicking ? 0 : -swing;
+  const backHand = kicking ? { x: x - f * 30, y: shoulders - 18 } : { x: x - f * 14 - armSwing, y: hips - 2 };
+  const frontHand = kicking ? { x: x + f * 30, y: shoulders - 22 } : { x: x + f * 16 + armSwing, y: hips - 2 };
+  drawLimb(x, shoulders + 6, backHand.x, backHand.y, skinColor, 8);
+
+  // Shirt with a star on it.
+  pen.fillStyle = shirtColor;
   pen.beginPath();
-  pen.arc(x, hips - 55, 13, 0, Math.PI * 2); // head
+  pen.roundRect(x - 15, shoulders, 30, hips - shoulders + 4, 8);
   pen.fill();
+  drawStar(x, shoulders + 20, 8, "gold");
+
+  drawLimb(x, shoulders + 6, frontHand.x, frontHand.y, skinColor, 8);
+  pen.fillStyle = skinColor;
+  for (const hand of [backHand, frontHand]) {
+    pen.beginPath();
+    pen.arc(hand.x, hand.y, 5, 0, Math.PI * 2);
+    pen.fill();
+  }
+
+  // Head.
+  const headY = shoulders - 18;
+  pen.fillStyle = skinColor;
+  pen.beginPath();
+  pen.arc(x, headY, 16, 0, Math.PI * 2);
+  pen.fill();
+
+  // Hair on top and a ponytail that swings behind.
+  pen.fillStyle = hairColor;
+  pen.beginPath();
+  pen.arc(x, headY - 3, 17, Math.PI, Math.PI * 2);
+  pen.fill();
+  pen.beginPath();
+  pen.ellipse(x - f * 20, headY + 2 + swing / 4, 7, 15, -f * 0.5, 0, Math.PI * 2);
+  pen.fill();
+  pen.fillStyle = "hotpink"; // hair bow
+  pen.beginPath();
+  pen.arc(x - f * 15, headY - 10, 5, 0, Math.PI * 2);
+  pen.fill();
+
+  // Face: eye, smile, blush. It looks the way she is facing.
+  pen.fillStyle = "#222";
+  pen.beginPath();
+  pen.arc(x + f * 7, headY, 2.5, 0, Math.PI * 2);
+  pen.fill();
+  pen.strokeStyle = "#222";
+  pen.lineWidth = 2;
+  pen.beginPath();
+  pen.arc(x + f * 6, headY + 5, 5, 0.2, Math.PI - 0.2);
+  pen.stroke();
+  pen.fillStyle = "rgba(255, 100, 150, 0.5)";
+  pen.beginPath();
+  pen.arc(x + f * 11, headY + 5, 3, 0, Math.PI * 2);
+  pen.fill();
+
+  // Sparkles when kicking.
+  if (kicking) {
+    drawStar(frontFoot.x + f * 12, frontFoot.y - 10, 7, "white");
+    drawStar(frontFoot.x + f * 4, frontFoot.y + 12, 5, "gold");
+  }
+}
+
+// Dark words outside, light words on the dark studio wall.
+function textColor() {
+  return scene === "inside" ? "white" : "#222";
 }
 
 function drawWords() {
   pen.textAlign = "left";
-  pen.fillStyle = "#222";
+  pen.fillStyle = textColor();
   pen.font = "bold 20px system-ui";
   pen.fillText("Points: " + points + "    Money: $" + money + "    Level: " + level, 16, 32);
   pen.textAlign = "right";
@@ -280,13 +403,83 @@ function drawWords() {
   pen.globalAlpha = 1;
 
   if (messageTimer > 0) {
-    pen.fillStyle = "#222";
+    pen.fillStyle = textColor();
     pen.font = "bold 24px system-ui";
     pen.fillText(message, canvas.width / 2, 80);
   }
 }
 
+// ===== INSIDE THE STUDIO =====
+const floorColors = ["#ff4fa3", "#4fc3ff", "#ffe04f", "#7dff6a", "#c77dff"];
+
+function drawInside() {
+  // Back wall.
+  pen.fillStyle = "#3a1a5e";
+  pen.fillRect(0, 0, canvas.width, groundY);
+
+  // Big mirror, like a real dance studio.
+  pen.fillStyle = "#cfe8ff";
+  pen.fillRect(220, 140, 520, 200);
+  pen.fillStyle = "rgba(255, 255, 255, 0.5)";
+  pen.fillRect(260, 150, 30, 180);
+  pen.strokeStyle = "silver";
+  pen.lineWidth = 6;
+  pen.strokeRect(220, 140, 520, 200);
+  pen.fillStyle = "#8b5a2b"; // ballet bar
+  pen.fillRect(220, 360, 520, 8);
+
+  // Light-up dance floor. The tile you stand on glows brighter.
+  const tileSize = 80;
+  for (let col = 0; col * tileSize < canvas.width; col++) {
+    const color = floorColors[(col + Math.floor(discoSpin * 2)) % floorColors.length];
+    const under = Math.floor(player.x / tileSize) === col;
+    pen.fillStyle = color;
+    pen.globalAlpha = under || player.kickTimer > 0 ? 1 : 0.55;
+    pen.fillRect(col * tileSize, groundY, tileSize - 3, canvas.height - groundY);
+  }
+  pen.globalAlpha = 1;
+
+  // Exit door on the left.
+  pen.fillStyle = "#6b4226";
+  pen.fillRect(10, groundY - 110, 60, 110);
+  pen.fillStyle = "white";
+  pen.font = "bold 14px system-ui";
+  pen.textAlign = "center";
+  pen.fillText("EXIT", 40, groundY - 118);
+
+  // Spinning disco ball with colored light beams.
+  const ballX = 680; // off to the side so it does not cover messages
+  const ballY = 70;
+  pen.strokeStyle = "#ccc";
+  pen.lineWidth = 2;
+  pen.beginPath(); pen.moveTo(ballX, 0); pen.lineTo(ballX, ballY - 22); pen.stroke();
+  pen.globalAlpha = 0.25;
+  for (let i = 0; i < 6; i++) {
+    const angle = discoSpin + (i * Math.PI) / 3;
+    pen.strokeStyle = floorColors[i % floorColors.length];
+    pen.lineWidth = 14;
+    pen.beginPath();
+    pen.moveTo(ballX, ballY);
+    pen.lineTo(ballX + Math.cos(angle) * 500, ballY + Math.abs(Math.sin(angle)) * 400);
+    pen.stroke();
+  }
+  pen.globalAlpha = 1;
+  pen.fillStyle = "silver";
+  pen.beginPath(); pen.arc(ballX, ballY, 22, 0, Math.PI * 2); pen.fill();
+  drawStar(ballX - 8 + Math.sin(discoSpin * 3) * 6, ballY - 6, 5, "white");
+
+  pen.fillStyle = "gold";
+  pen.font = "bold 26px system-ui";
+  pen.fillText("MY DANCE STUDIO", canvas.width / 2, 125);
+}
+
 function draw() {
+  if (scene === "inside") {
+    drawInside();
+    drawDancer();
+    drawWords();
+    return;
+  }
   pen.fillStyle = look.sky;
   pen.fillRect(0, 0, canvas.width, canvas.height);
   pen.fillStyle = look.ground;
