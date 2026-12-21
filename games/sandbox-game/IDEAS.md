@@ -22,3 +22,5 @@
 - Cars explode when rammed hard and leave burning wrecks
 - Health and food bars, an inventory, gold coins to find
 - Food markets and toy blaster shops, decorated inside, with stands to buy from
+- Coins for smashing things (bigger = more), Rocket Blaster, giant signs on shops
+- Double jump backflips

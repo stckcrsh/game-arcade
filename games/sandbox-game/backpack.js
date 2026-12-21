@@ -12,9 +12,10 @@ const itemTypes = {
   foam:  { name: "Foam Blaster",  icon: "🔫", price: 10, blaster: true, color: "#ff9f1c", tip: "#3a86ff", speed: 32, size: 0.1, wait: 0.2, knock: 4, weight: 0.3 },
   splat: { name: "Splat Blaster", icon: "🎨", price: 18, blaster: true, color: "#8338ec", tip: "#06d6a0", speed: 24, size: 0.16, wait: 0.3, knock: 0, weight: 0.3, paint: true },
   mega:  { name: "Mega Blaster",  icon: "💥", price: 30, blaster: true, color: "#e63946", tip: "#ffd23f", speed: 22, size: 0.35, wait: 0.8, knock: 10, weight: 3 },
+  rocket: { name: "Rocket Blaster", icon: "🚀", price: 45, blaster: true, color: "#2a9d8f", tip: "#ffffff", speed: 26, size: 0.15, wait: 1.2, knock: 0, weight: 1, boom: true }, // a firework that goes BOOM
 };
 for (const key in itemTypes) itemTypes[key].key = key;
-const shopItems = { food: ["apple", "sandwich", "pizza", "juice"], blaster: ["foam", "splat", "mega"] };
+const shopItems = { food: ["apple", "sandwich", "pizza", "juice"], blaster: ["foam", "splat", "mega", "rocket"] };
 const paintColors = ["#ff006e", "#3a86ff", "#ffbe0b", "#06d6a0", "#8338ec", "#fb5607"];
 
 let health = 100, food = 100, coins = 0;
@@ -26,6 +27,7 @@ let noteText = "", noteTime = 0, hurtFlash = 0;
 const shots = [];     // foam darts and paint balls flying through the air
 const splats = [];    // paint on the ground
 const goldCoins = []; // coins to find around the city
+const coinPopups = []; // "+5" numbers that float up when you earn coins
 
 function setUpBackpack() {
   coins = startCoins;
@@ -59,6 +61,13 @@ function beep(pitches, length, wave = "sine") {
       tone.stop(sound.currentTime + (n + 1) * length);
     });
   } catch (error) { /* no sound on this computer: that's ok */ }
+}
+
+// Get coins for something, and show how many floating up from where it happened.
+function earn(amount, x, y, z) {
+  coins += amount;
+  coinPopups.push({ x, y, z, amount, time: 0 });
+  if (coinPopups.length > 30) coinPopups.shift();
 }
 
 function heldItem() {
@@ -177,6 +186,8 @@ function updateBackpack(seconds) {
   }
   updateCoins(seconds);
   updateShots(seconds);
+  for (const popup of coinPopups) popup.time += seconds;
+  while (coinPopups.length > 0 && coinPopups[0].time > 1.5) coinPopups.shift();
   for (const splat of splats) splat.age += seconds;
   while (splats.length > 0 && splats[0].age > 60) splats.shift(); // old paint washes away
 }
@@ -231,6 +242,10 @@ function updateShots(seconds) {
     shot.life -= seconds;
     if (shot.landed) continue;
     shot.vy -= gravity * (shot.dropping ? 1 : 0.4) * seconds; // foam is light, so it falls slowly
+    if (shot.item.boom) { // rockets fly straight and leave a trail of sparks
+      shot.vy += gravity * 0.35 * seconds;
+      addParticle({ x: shot.x, y: shot.y, z: shot.z, vx: wobble(1), vy: wobble(1), vz: wobble(1), drag: 2, size: 0.12, grow: 0.8, color: pickWith(Math.random, ["#ffd23f", "#ff9f1c", "#dddddd"]), glow: 1, alpha: 0.8, life: 0.4 });
+    }
     shot.x += shot.vx * seconds;
     shot.y += shot.vy * seconds;
     shot.z += shot.vz * seconds;
@@ -247,6 +262,11 @@ function updateShots(seconds) {
 
 // Paint goes splat. Foam drops to the ground and lies there for a bit.
 function land(shot, onGround) {
+  if (shot.item.boom) { // rockets explode when they hit anything
+    shot.life = 0;
+    explosion(shot.x, Math.max(shot.y, 0.5), shot.z, 0.6, "rocket");
+    return;
+  }
   if (shot.item.paint) {
     shot.life = 0;
     if (onGround) {
@@ -335,7 +355,13 @@ function drawShot(shot) {
   save3D();
   move3D(shot.x, shot.y, shot.z);
   turnY(shot.landed || shot.dropping ? shot.angle : Math.atan2(shot.vx, shot.vz));
-  if (shot.item.key === "mega") { // a giant foam ball with a stripe
+  if (shot.item.boom) { // a little rocket: body, white nose, fins
+    shape3D("box", 0, 0, 0, 0.14, 0.14, 0.45, shot.color);
+    shape3D("cone", 0, 0, 0.3, 0.08, 0.15, 0.08, "#ffffff");
+    shape3D("box", 0, 0, -0.2, 0.3, 0.03, 0.12, "#e63946");
+    shape3D("box", 0, 0, -0.2, 0.03, 0.3, 0.12, "#e63946");
+    shape3D("ball", 0, 0, -0.27, 0.07, 0.07, 0.07, "#ffd23f", 1); // flame
+  } else   if (shot.item.key === "mega") { // a giant foam ball with a stripe
     shape3D("ball", 0, 0, 0, shot.r, shot.r, shot.r, shot.color);
     shape3D("ball", 0, 0, 0, shot.r * 1.02, shot.r * 0.3, shot.r * 1.02, shot.item.tip);
   } else { // a foam dart with a soft tip
@@ -375,7 +401,13 @@ function drawItemModel(key) {
 
 function drawBlasterModel(key) {
   const item = itemTypes[key];
-  if (key === "mega") {
+  if (key === "rocket") { // a tube on your shoulder, with a rocket peeking out
+    shape3D("box", 0, 0.05, 0.05, 0.18, 0.18, 0.7, item.color);
+    shape3D("box", 0, 0.05, 0.41, 0.21, 0.21, 0.04, "#ffd23f");
+    shape3D("cone", 0, 0.05, 0.47, 0.07, 0.12, 0.07, "#ffffff");
+    shape3D("box", 0, -0.16, -0.05, 0.09, 0.2, 0.11, "#333333");
+    shape3D("box", 0.1, 0.15, 0.1, 0.03, 0.08, 0.1, "#333333"); // sight
+  } else   if (key === "mega") {
     shape3D("box", 0, 0, 0, 0.2, 0.22, 0.55, item.color);
     shape3D("ball", 0, 0.05, 0.05, 0.17, 0.17, 0.17, item.tip);            // the ball drum
     shape3D("box", 0, 0.02, 0.38, 0.15, 0.15, 0.25, item.tip);             // fat barrel
@@ -486,6 +518,21 @@ function drawBackpackHud(time) {
     pen.fillText(noteText, canvas.width / 2, l.barsY - 40);
     pen.textAlign = "left";
   }
+  // Coins you earned float up from the spot. More coins = bigger numbers!
+  pen.textAlign = "center";
+  pen.strokeStyle = "rgba(0,0,0,0.6)";
+  pen.lineWidth = 4;
+  for (const popup of coinPopups) {
+    const spot = toScreen(popup.x, popup.y + popup.time * 1.5, popup.z);
+    if (!spot) continue;
+    pen.globalAlpha = Math.max(0, 1 - popup.time / 1.5);
+    pen.font = "bold " + (18 + Math.min(popup.amount, 20)) + "px system-ui";
+    pen.strokeText("+" + popup.amount + " 🪙", spot.x, spot.y);
+    pen.fillStyle = "#ffd23f";
+    pen.fillText("+" + popup.amount + " 🪙", spot.x, spot.y);
+  }
+  pen.globalAlpha = 1;
+  pen.textAlign = "left";
   if (hurtFlash > 0) { // the screen flashes red when you get hurt
     pen.fillStyle = "rgba(255,0,0," + (hurtFlash * 0.5) + ")";
     pen.fillRect(0, 0, canvas.width, canvas.height);

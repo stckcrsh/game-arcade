@@ -214,6 +214,21 @@ function drawShopFront(b, distance) {
   shape3D("box", b.x + 0.4, 3.85, front - 0.3, 2, 0.12, 0.04, "#ffffff", 0.8); // pretend writing
   shape3D("box", b.x + 0.2, 3.62, front - 0.3, 1.6, 0.12, 0.04, "#ffffff", 0.8);
   shape3D("box", b.x, 0.12, front - 0.4, 2.2, 0.25, 0.8, "#b5b0a5");           // front step
+  // Shops show what they sell on top of the sign: a giant blaster or a giant apple.
+  if (b.room && (b.room.type === "blaster" || b.room.type === "food")) {
+    save3D();
+    if (b.room.type === "blaster") {
+      move3D(b.x, 5.4, front - 0.3);
+      turnY(Math.PI / 2);
+      stretch3D(4, 4, 4);
+      drawBlasterModel("mega");
+    } else {
+      move3D(b.x, 4.75, front - 0.3);
+      stretch3D(3, 3, 3);
+      drawItemModel("apple");
+    }
+    restore3D();
+  }
 }
 
 function drawBalconies(b) {

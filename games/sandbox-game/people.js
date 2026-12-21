@@ -109,6 +109,11 @@ function drawPerson(look, pose) {
   } else {
     turnX(0.12 * run); // lean forward when running
   }
+  if (pose.flip) { // a backflip: spin backwards around the middle of the body
+    move3D(0, 0.9, 0);
+    turnX(-pose.flip);
+    move3D(0, -0.9, 0);
+  }
 
   if (pose.ragdoll) { // floppy arms and legs, waving around
     for (const side of [-1, 1]) {

@@ -10,6 +10,9 @@ const later = [];       // things that happen a moment from now, like a chain of
 let shake = 0;          // how much the camera shakes
 let boomClock = 0;      // seconds since the game started
 const breakable = ["lamp", "hydrant", "trash", "mailbox", "fence", "bench", "busStop", "trafficLight"];
+// How many coins you get for smashing each thing. Bigger things give more!
+const smashCoins = { trash: 2, fence: 2, hydrant: 3, mailbox: 3, bench: 4, lamp: 5, busStop: 8, trafficLight: 10 };
+const tntCoins = 5, carCoins = 20;
 
 function addTNT(cell, x, z) {
   const tnt = { kind: "tnt", x, z, w: 0.8, d: 0.8, h: 1.1, cell, gone: false, goneTime: 0 };
@@ -48,6 +51,7 @@ function explodeTNT(tnt) {
   tnt.gone = true;
   tnt.goneTime = 0;
   removeSolid(tnt);
+  earn(tntCoins, tnt.x, 1.5, tnt.z);
   for (let n = 0; n < 8; n++) addPiece(tnt.x, 0.6, tnt.z, 0.15, 0.9, 0.3, n % 2 ? "#c62828" : "#8b1a1a", 0, 0, 9);
   explosion(tnt.x, 0.6, tnt.z, 1, "tnt");
 }
@@ -132,7 +136,8 @@ function blastBody(body, x, y, z, reach, strength, isPlayer) {
 }
 
 // ----- Cars blowing up -----
-function makeWreck(car) {
+function makeWreck(car, reward = carCoins) {
+  if (reward > 0) earn(reward, car.x, 2, car.z);
   wrecks.push({ x: car.x, z: car.z, facing: car.facing, y: 0, vy: 9, flip: 0, flipSpeed: (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 3),
     time: 0, puff: 0, vx: 0, vz: 0 });
   for (let n = 0; n < 6; n++) { // doors, wheels and bits fly off
@@ -169,7 +174,7 @@ function explodeMyCar() {
   const car = myCar;
   getOutOfCar();        // you get thrown out...
   leftCars.pop();       // ...and the car doesn't stay behind, it becomes a wreck
-  makeWreck(car);
+  makeWreck(car, 0); // no coins for blowing up your own car!
 }
 
 // Did your car ram another car hard enough to blow it up?
@@ -194,6 +199,7 @@ function checkRam(point, car) {
 function breakSolid(solid, vx, vz) {
   removeSolid(solid);
   const { x, z } = solid;
+  earn(smashCoins[solid.kind] || 1, x, 1.5, z);
   const add = (w, h, d, color, y = 0.5) => addPiece(x, y, z, w, h, d, color, vx, vz, 6);
   if (solid.kind === "lamp") { add(0.25, 4, 0.25, "#3c4048", 2); add(1.3, 0.15, 0.15, "#3c4048", 5); add(0.7, 0.18, 0.45, "#3c4048", 5); add(0.5, 0.5, 0.5, "#2c2f35"); }
   else if (solid.kind === "hydrant") { add(0.4, 0.4, 0.4, "#d62828"); add(0.3, 0.3, 0.3, "#d62828", 0.8); add(0.6, 0.12, 0.12, "#b01e1e"); spouts.push({ x, z, time: 0 }); }

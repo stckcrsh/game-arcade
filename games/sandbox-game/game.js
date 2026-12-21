@@ -2,6 +2,8 @@
 const playerSpeed = 7;        // how fast you run
 const turnSpeed = 2.5;        // how fast you turn
 const jumpPower = 8;          // how hard you jump up
+const doubleJump = true;      // press jump again in the air for a backflip!
+const flipTime = 0.6;         // how many seconds one backflip takes. Smaller = faster flips
 const gravity = 20;           // how hard everything falls. Try 4 for the moon!
 const playerWeight = 1;       // heavier = you shove balls harder
 const bounciness = 0.6;       // 1 = balls bounce forever, 0 = no bounce at all
@@ -95,6 +97,9 @@ const startSpot = startCell * blockSize;
 const player = makeBody(startSpot, 2, startSpot, 0.7, playerWeight);
 player.turn = 0;   // which way you face
 player.walk = 0;   // swings your legs
+player.flip = 0;   // how far round a backflip you are (0 = not flipping)
+player.canFlip = false;
+let jumpWasDown = false; // so a double jump needs a new press, not just holding the key
 const balls = [];
 
 function addBall(x, z, size) {
@@ -327,8 +332,23 @@ function update(seconds) {
     const grip = Math.min(1, (player.onGround ? 10 : 2) * seconds);
     player.vx += (wantX - player.vx) * grip;
     player.vz += (wantZ - player.vz) * grip;
-    if (controls.jump && player.onGround) player.vy = jumpPower;
+    const newPress = controls.jump && !jumpWasDown;
+    if (player.onGround) player.canFlip = true;
+    if (controls.jump && player.onGround) {
+      player.vy = jumpPower;
+    } else if (newPress && doubleJump && player.canFlip) { // the second jump, in the air: a backflip!
+      player.vy = jumpPower;
+      player.canFlip = false;
+      player.flip = 0.001;
+    }
     if (keysDown.f || shootFinger !== null) shoot(); // hold to keep shooting
+  }
+
+  jumpWasDown = controls.jump;
+  // Spin all the way round once, then stop. Landing early ends the flip too.
+  if (player.flip > 0) {
+    player.flip += seconds * Math.PI * 2 / flipTime;
+    if (player.flip >= Math.PI * 2 || (player.onGround && player.flip > 1) || player.rag) player.flip = 0;
   }
 
   updateTraffic(seconds);
@@ -437,7 +457,7 @@ function drawHud() {
   pen.fillText("Sandbox Game", 16, 34);
   pen.font = "15px system-ui";
   const nearCar = !myCar && nearestCar();
-  let hint = "Arrows or WASD to move, Space to jump. Kick the balls! Phone: drag to walk.";
+  let hint = "Arrows or WASD to move, Space to jump (twice for a backflip!). Smash things for coins! Phone: drag to walk.";
   const stand = standNearby();
   if (faintTime > 0) hint = "You fainted...";
   else if (player.rag) hint = "Whoaaa! You went flying! Getting back up...";
@@ -514,6 +534,7 @@ function draw(seconds) {
       run: keepBetween(Math.hypot(player.vx, player.vz) / playerSpeed, 0, 1), // 0 = standing, 1 = full speed
       onGround: player.onGround, time, blinkOffset: 0, closeUp: true,
       holding: heldItem() ? heldItem().key : null, // the blaster in your hand
+      flip: player.flip, // backflip spin
     });
   }
   finishFrame();
