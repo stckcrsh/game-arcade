@@ -18,6 +18,10 @@ const shirtColor = "#e0443e";
 const pantsColor = "#2f4f9e";
 const skinColor = "#f1c27d";
 const hairColor = "#4a2b12";
+const shoeColor = "#f2f2f2";
+const eyeColor = "#3a6fd8";
+const wearCap = false;        // true = your person wears a cap
+const capColor = "#1d6fd1";
 const skyColor = "#9fd3ff";
 const roadColor = "#4a4d55";
 const sidewalkColor = "#b9b9b0";
@@ -95,8 +99,10 @@ function makePark(cell) {
 function addParkedCar(cell, x, z, alongZ) {
   const color = pickWith(detailRandom, carColors);
   const long = 4, wide = 1.9;
-  cell.solids.push({ kind: "car", x, z, w: alongZ ? wide : long, d: alongZ ? long : wide, h: 1, color, alongZ });
-  cell.solids.push({ kind: "cabin", x, z, w: alongZ ? wide - 0.2 : 2.2, d: alongZ ? 2.2 : wide - 0.2, h: 1.7, color });
+  // Which way the car points: some face one way, some the other.
+  const facing = (alongZ ? 0 : Math.PI / 2) + (detailRandom() < 0.5 ? Math.PI : 0);
+  cell.solids.push({ kind: "car", x, z, w: alongZ ? wide : long, d: alongZ ? long : wide, h: 1, color, facing });
+  cell.solids.push({ kind: "cabin", x, z, w: alongZ ? wide - 0.2 : 2.2, d: alongZ ? 2.2 : wide - 0.2, h: 1.7 });
 }
 
 // Street lamps, fire hydrants, trash cans and parked cars.
@@ -164,6 +170,8 @@ const balls = [];
 function addBall(x, z, size) {
   const ball = makeBody(x, size + random() * 3, z, size, size * size * size * 2);
   ball.color = pick(ballColors);
+  // Three kinds of ball, each with its own pattern.
+  ball.kind = size > 1.2 ? "beach" : pickWith(detailRandom, ["beach", "soccer", "basketball"]);
   balls.push(ball);
 }
 
@@ -398,19 +406,55 @@ function drawBuilding(b, distance) {
   }
 }
 
+// The car is drawn as if it points along z, then turned to face the right way.
+// That way every part only needs one set of numbers.
 function drawCar(car) {
-  const long = car.alongZ ? car.d : car.w;
-  shape3D("box", car.x, 0.65, car.z, car.w, 0.7, car.d, car.color);
-  for (const front of [-1, 1]) {
-    for (const side of [-1, 1]) {
-      const along = front * long * 0.32, across = side * 0.85;
-      const wx = car.alongZ ? across : along, wz = car.alongZ ? along : across;
-      shape3D("box", car.x + wx, 0.35, car.z + wz, car.alongZ ? 0.3 : 0.7, 0.7, car.alongZ ? 0.7 : 0.3, "#1a1a1a");
+  save3D();
+  move3D(car.x, 0, car.z);
+  turnY(car.facing);
+  shape3D("box", 0, 0.65, 0, 1.9, 0.7, 4, car.color);                 // body
+  shape3D("box", 0, 0.75, 0.1, 1.92, 0.5, 0.03, "#222222");          // door gap
+  shape3D("box", 0, 0.92, -0.5, 1.92, 0.04, 2.4, "#222222");         // where the windows start
+  // Cabin: painted frame, then glass sticking out of the sides, front and back.
+  shape3D("box", 0, 1.35, -0.2, 1.7, 0.7, 2.2, car.color);
+  shape3D("box", 0, 1.33, -0.2, 1.72, 0.45, 1.8, "#2a3644");
+  shape3D("box", 0, 1.33, -0.2, 1.45, 0.45, 2.22, "#2a3644");
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      shape3D("box", side * 0.87, 0.35, end * 1.3, 0.3, 0.7, 0.7, "#1a1a1a"); // tire
+      shape3D("box", side * 1.03, 0.35, end * 1.3, 0.04, 0.35, 0.35, "#c0c0c0"); // hubcap
     }
-    // Headlights at one end, red taillights at the other.
-    const lx = car.alongZ ? 0 : front * (long / 2 + 0.01), lz = car.alongZ ? front * (long / 2 + 0.01) : 0;
-    shape3D("box", car.x + lx, 0.75, car.z + lz, car.alongZ ? 1.4 : 0.05, 0.2, car.alongZ ? 0.05 : 1.4,
-      front > 0 ? "#fff6c0" : "#d01010", 0.8);
+    shape3D("box", side * 1.02, 1.15, 0.75, 0.18, 0.13, 0.22, car.color);      // side mirror
+    shape3D("box", side * 0.6, 0.75, 2.01, 0.4, 0.18, 0.04, "#fff6c0", 0.9);   // headlight
+    shape3D("box", side * 0.65, 0.75, -2.01, 0.35, 0.18, 0.04, "#d01010", 0.8); // taillight
+  }
+  for (const end of [-1, 1]) {
+    shape3D("box", 0, 0.4, end * 2.04, 1.95, 0.2, 0.1, "#8a8f96");      // bumper
+    shape3D("box", 0, 0.45, end * 2.1, 0.5, 0.15, 0.02, "#f5f5f5");     // license plate
+  }
+  shape3D("box", 0, 0.68, 2.01, 0.7, 0.22, 0.04, "#333333");           // grille
+  restore3D();
+}
+
+// The ducks bob up and down and swim slowly round the pond.
+function drawDucks(pond) {
+  const time = performance.now() / 1000;
+  for (let n = 0; n < 2; n++) {
+    const angle = time * 0.3 + n * Math.PI;
+    const x = pond.x + Math.cos(angle) * 1.3, z = pond.z + Math.sin(angle) * 1.3;
+    const bob = Math.sin(time * 3 + n) * 0.03;
+    save3D();
+    move3D(x, 0.3 + bob, z);
+    turnY(-angle); // face the way it is swimming
+    shape3D("ball", 0, 0, 0, 0.22, 0.15, 0.3, "#ffe14d");
+    shape3D("ball", 0, 0.18, 0.2, 0.12, 0.12, 0.12, "#ffe14d");
+    shape3D("box", 0, 0.16, 0.34, 0.08, 0.04, 0.12, "#ff8c1a");
+    shape3D("ball", -0.06, 0.22, 0.3, 0.02, 0.02, 0.02, "#111111");
+    shape3D("ball", 0.06, 0.22, 0.3, 0.02, 0.02, 0.02, "#111111");
+    restore3D();
+  }
+  for (const [dx, dz] of [[-1.4, 0.6], [0.9, -1.5], [1.6, 1.1]]) { // lily pads
+    shape3D("disc", pond.x + dx, 0.17, pond.z + dz, 0.35, 1, 0.35, "#3e9b4a");
   }
 }
 
@@ -418,42 +462,72 @@ function drawSolid(solid, distance) {
   if (solid.kind === "building") { drawBuilding(solid, distance); return; }
   if (solid.kind === "tree") {
     shape3D("box", solid.x, 1.5, solid.z, solid.w, 3, solid.d, "#7a4a24");
-    shape3D("cone", solid.x, 2.2, solid.z, 2.4, 3.5, 2.4, "#2e8b3d");
-    shape3D("cone", solid.x, 4, solid.z, 1.8, 3, 1.8, "#38a14a");
+    shape3D("cone", solid.x, 2.2, solid.z, 2.6, 3, 2.6, "#256f33");
+    shape3D("cone", solid.x, 3.6, solid.z, 2.1, 2.6, 2.1, "#2e8b3d");
+    shape3D("cone", solid.x, 4.9, solid.z, 1.5, 2.2, 1.5, "#3fae4f");
+    if (distance < detailDistance) { // roots poking out at the bottom
+      shape3D("box", solid.x, 0.12, solid.z, 1.4, 0.25, 0.3, "#6b3f1e");
+      shape3D("box", solid.x, 0.12, solid.z, 0.3, 0.25, 1.4, "#6b3f1e");
+    }
     return;
   }
   if (distance > detailDistance) return; // small things are too tiny to see far away
   if (solid.kind === "planter") {
     shape3D("box", solid.x, 0.5, solid.z, solid.w, 1, solid.d, "#a0714f");
-    shape3D("box", solid.x, 1.02, solid.z, solid.w - 0.3, 0.05, solid.d - 0.3, "#3f9b3a");
-    for (let k = -2; k <= 2; k++) { // flowers
-      shape3D("ball", solid.x + k * 0.9, 1.2, solid.z, 0.2, 0.2, 0.2, ["#ff4f8b", "#ffd23f", "#ffffff"][(k + 2) % 3]);
+    shape3D("box", solid.x, 1.0, solid.z, solid.w + 0.15, 0.1, solid.d + 0.15, "#8a5d3f"); // rim
+    shape3D("box", solid.x, 1.02, solid.z, solid.w - 0.3, 0.05, solid.d - 0.3, "#5a3b22");   // soil
+    for (let k = -2; k <= 2; k++) { // flowers: a stem, leaves, and a petal ball with a middle
+      const fx = solid.x + k * 0.9;
+      shape3D("box", fx, 1.2, solid.z, 0.05, 0.35, 0.05, "#2f8a2f");
+      shape3D("ball", fx, 1.15, solid.z, 0.15, 0.06, 0.1, "#3fae4a");
+      shape3D("ball", fx, 1.42, solid.z, 0.17, 0.12, 0.17, ["#ff4f8b", "#ffd23f", "#ffffff"][(k + 2) % 3]);
+      shape3D("ball", fx, 1.47, solid.z, 0.07, 0.07, 0.07, "#ffb000");
     }
   } else if (solid.kind === "kiosk") {
     shape3D("box", solid.x, solid.h / 2, solid.z, solid.w, solid.h, solid.d, "#f4a261");
     shape3D("box", solid.x, solid.h, solid.z, solid.w + 0.6, 0.25, solid.d + 0.6, "#e76f51");
     shape3D("box", solid.x, 1.4, solid.z - solid.d / 2, solid.w * 0.7, 0.9, 0.05, "#3b2a1a"); // serving window
+    shape3D("box", solid.x, 0.95, solid.z - solid.d / 2 - 0.2, solid.w * 0.75, 0.08, 0.45, "#d9d9d9"); // counter
+    for (let k = 0; k < 6; k++) { // striped awning
+      const stripeX = solid.x - solid.w / 2 + (k + 0.5) * solid.w / 6;
+      shape3D("box", stripeX, 2.0, solid.z - solid.d / 2 - 0.35, solid.w / 6, 0.08, 0.7, k % 2 ? "#ffffff" : "#e63946");
+    }
+    shape3D("box", solid.x, solid.h + 0.55, solid.z, 2, 0.6, 0.15, "#ffdd57", 0.5); // glowing sign
+    shape3D("ball", solid.x - 0.5, solid.h + 0.55, solid.z - 0.1, 0.18, 0.18, 0.05, "#e63946", 0.6); // ice cream picture
+    shape3D("cone", solid.x - 0.5, solid.h + 0.45, solid.z - 0.1, 0.13, -0.35, 0.05, "#c68642", 0.4);
   } else if (solid.kind === "bench") {
-    shape3D("box", solid.x, 0.45, solid.z, solid.w, 0.1, solid.d, "#a0522d");
-    shape3D("box", solid.x, 0.85, solid.z + solid.d / 2, solid.w, 0.5, 0.1, "#a0522d");
-    shape3D("box", solid.x - solid.w / 2 + 0.2, 0.2, solid.z, 0.12, 0.4, solid.d, "#333333");
-    shape3D("box", solid.x + solid.w / 2 - 0.2, 0.2, solid.z, 0.12, 0.4, solid.d, "#333333");
+    for (const dz of [-0.22, 0, 0.22]) { // seat slats with gaps between
+      shape3D("box", solid.x, 0.47, solid.z + dz, solid.w, 0.07, 0.16, "#a0522d");
+    }
+    for (const dy of [0.7, 0.95]) { // back slats
+      shape3D("box", solid.x, dy, solid.z + solid.d / 2, solid.w, 0.15, 0.06, "#a0522d");
+    }
+    for (const sx of [-1, 1]) { // metal legs and armrests
+      shape3D("box", solid.x + sx * (solid.w / 2 - 0.2), 0.3, solid.z, 0.08, 0.6, solid.d, "#333333");
+      shape3D("box", solid.x + sx * (solid.w / 2 - 0.2), 0.65, solid.z, 0.08, 0.06, solid.d, "#333333");
+      shape3D("box", solid.x + sx * (solid.w / 2 - 0.2), 0.75, solid.z + solid.d / 2, 0.08, 0.6, 0.08, "#333333");
+    }
   } else if (solid.kind === "lamp") {
+    shape3D("box", solid.x, 0.25, solid.z, 0.5, 0.5, 0.5, "#2c2f35"); // heavy base
     shape3D("box", solid.x, solid.h / 2, solid.z, solid.w, solid.h, solid.d, "#3c4048");
     shape3D("box", solid.x + solid.sx * 0.6, solid.h, solid.z, 1.3, 0.15, 0.15, "#3c4048");
-    shape3D("ball", solid.x + solid.sx * 1.2, solid.h - 0.15, solid.z, 0.3, 0.2, 0.3, "#fff3b0", 1);
+    shape3D("box", solid.x + solid.sx * 1.2, solid.h - 0.02, solid.z, 0.7, 0.18, 0.45, "#3c4048"); // lamp cover
+    shape3D("box", solid.x + solid.sx * 1.2, solid.h - 0.13, solid.z, 0.55, 0.06, 0.35, "#fff3b0", 1);
+    shape3D("box", solid.x, 2.6, solid.z + 0.14, 0.5, 0.7, 0.04, "#1f6fd1"); // a little street sign
   } else if (solid.kind === "hydrant") {
-    shape3D("box", solid.x, 0.35, solid.z, solid.w, 0.7, solid.d, "#d62828");
-    shape3D("ball", solid.x, 0.72, solid.z, 0.22, 0.2, 0.22, "#d62828");
-    shape3D("box", solid.x, 0.45, solid.z, 0.6, 0.12, 0.12, "#b01e1e");
+    shape3D("box", solid.x, 0.06, solid.z, 0.5, 0.12, 0.5, "#b01e1e");
+    shape3D("box", solid.x, 0.38, solid.z, solid.w, 0.6, solid.d, "#d62828");
+    shape3D("ball", solid.x, 0.72, solid.z, 0.22, 0.18, 0.22, "#d62828");
+    shape3D("box", solid.x, 0.86, solid.z, 0.08, 0.08, 0.08, "#b01e1e"); // top nut
+    shape3D("box", solid.x, 0.45, solid.z, 0.6, 0.12, 0.12, "#b01e1e");  // side nozzles
+    shape3D("box", solid.x, 0.45, solid.z, 0.15, 0.15, 0.55, "#c9c9c9");
   } else if (solid.kind === "trash") {
     shape3D("box", solid.x, 0.5, solid.z, solid.w, 1, solid.d, "#2f6b3a");
+    for (const y of [0.25, 0.75]) shape3D("box", solid.x, y, solid.z, solid.w + 0.04, 0.06, solid.d + 0.04, "#244f2c"); // bands
     shape3D("box", solid.x, 1.03, solid.z, solid.w + 0.1, 0.08, solid.d + 0.1, "#244f2c");
+    shape3D("box", solid.x, 1.12, solid.z, 0.3, 0.06, 0.08, "#888888"); // lid handle
   } else if (solid.kind === "car") {
     drawCar(solid);
-  } else if (solid.kind === "cabin") {
-    shape3D("box", solid.x, 1.35, solid.z, solid.w, 0.7, solid.d, "#2a3644"); // windows all round
-    shape3D("box", solid.x, 1.68, solid.z, solid.w + 0.04, 0.06, solid.d + 0.04, solid.color); // roof
   }
 }
 
@@ -485,6 +559,7 @@ function drawCity(eye, forwardX, forwardZ) {
     if (cell.pond) {
       shape3D("disc", cell.pond.x, 0.13, cell.pond.z, 2.8, 1, 2.8, "#8d8d86");
       shape3D("disc", cell.pond.x, 0.15, cell.pond.z, 2.4, 1, 2.4, "#3d8fd6", 0.15);
+      if (distance < detailDistance) drawDucks(cell.pond);
     }
     for (const solid of cell.solids) drawSolid(solid, distance);
   }
@@ -495,37 +570,122 @@ function drawBall(ball) {
   move3D(ball.x, ball.y, ball.z);
   turnX(ball.rollX);
   turnZ(ball.rollZ);
-  shape3D("ball", 0, 0, 0, ball.r, ball.r, ball.r, ball.color);
-  shape3D("ball", 0, 0, 0, ball.r * 1.02, ball.r * 0.3, ball.r * 1.02, "#ffffff"); // a stripe, so you can see it spin
+  const r = ball.r;
+  if (ball.kind === "soccer") {
+    shape3D("ball", 0, 0, 0, r, r, r, "#f5f5f5");
+    for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+      shape3D("ball", x * r * 0.82, y * r * 0.82, z * r * 0.82, r * 0.3, r * 0.3, r * 0.3, "#222222"); // black patches
+    }
+  } else if (ball.kind === "basketball") {
+    shape3D("ball", 0, 0, 0, r, r, r, "#e8772e");
+    shape3D("ball", 0, 0, 0, r * 1.01, r * 0.04, r * 1.01, "#222222"); // the black lines
+    shape3D("ball", 0, 0, 0, r * 0.04, r * 1.01, r * 1.01, "#222222");
+    shape3D("ball", 0, 0, 0, r * 1.01, r * 1.01, r * 0.04, "#222222");
+  } else { // beach ball: colored, with white stripes going both ways
+    shape3D("ball", 0, 0, 0, r, r, r, ball.color);
+    shape3D("ball", 0, 0, 0, r * 1.02, r * 0.3, r * 1.02, "#ffffff");
+    shape3D("ball", 0, 0, 0, r * 0.3, r * 1.02, r * 1.02, "#ffd23f");
+  }
   restore3D();
   shape3D("disc", ball.x, 0.12, ball.z, ball.r * 0.9, 1, ball.r * 0.9, "#333333", 0, 0.35); // shadow
 }
 
-// The person is made of boxes and balls, like a toy.
+// ----- The person -----
+// The person is made of boxes and balls, like an action figure.
+// Each arm and leg has a joint in the middle (elbow, knee) so it can bend.
+// In turnX, a positive number swings a hanging leg backward, and a negative one forward.
+
+function drawLeg(side, hipTurn, kneeBend) {
+  save3D();
+  move3D(side * 0.14, 1.0, 0);   // the hip
+  turnX(hipTurn);
+  shape3D("box", 0, -0.24, 0, 0.23, 0.5, 0.25, pantsColor);   // thigh
+  move3D(0, -0.48, 0);           // the knee
+  turnX(kneeBend);
+  shape3D("box", 0, -0.21, 0, 0.21, 0.44, 0.23, pantsColor);  // shin
+  shape3D("box", 0, -0.42, 0, 0.22, 0.06, 0.24, "#ffffff");   // sock
+  shape3D("box", 0, -0.47, 0.06, 0.24, 0.12, 0.38, shoeColor);  // shoe
+  shape3D("box", 0, -0.53, 0.06, 0.25, 0.03, 0.4, "#555555");  // sole
+  restore3D();
+}
+
+function drawArm(side, shoulderTurn, outward, elbowBend) {
+  save3D();
+  move3D(side * 0.36, 1.62, 0);  // the shoulder
+  turnX(shoulderTurn);
+  turnZ(side * outward);         // lift the arm out to the side
+  shape3D("box", 0, -0.11, 0, 0.19, 0.24, 0.21, shirtColor);  // short sleeve
+  shape3D("box", 0, -0.24, 0, 0.15, 0.18, 0.16, skinColor);   // upper arm
+  move3D(0, -0.32, 0);           // the elbow
+  turnX(-elbowBend);
+  shape3D("box", 0, -0.14, 0, 0.14, 0.3, 0.15, skinColor);    // forearm
+  shape3D("ball", 0, -0.33, 0, 0.085, 0.1, 0.085, skinColor); // hand
+  restore3D();
+}
+
+function drawHead(blink) {
+  shape3D("box", 0, 1.74, 0, 0.14, 0.14, 0.14, skinColor);    // neck
+  shape3D("ball", 0, 1.96, 0, 0.24, 0.27, 0.24, skinColor);   // head
+  for (const side of [-1, 1]) {
+    shape3D("ball", side * 0.24, 1.95, 0, 0.04, 0.07, 0.05, skinColor);                       // ear
+    shape3D("ball", side * 0.085, 1.99, 0.19, 0.055, 0.06 * blink, 0.05, "#ffffff");           // eye
+    shape3D("ball", side * 0.085, 1.99, 0.235, 0.028, 0.032 * blink, 0.015, eyeColor);         // colored part
+    shape3D("ball", side * 0.085, 1.99, 0.245, 0.013, 0.015 * blink, 0.01, "#111111");         // pupil
+    shape3D("box", side * 0.085, 2.07, 0.215, 0.09, 0.022, 0.03, hairColor);                   // eyebrow
+    shape3D("ball", side * 0.15, 1.9, 0.18, 0.04, 0.025, 0.02, "#f29b8f");                     // rosy cheek
+  }
+  shape3D("ball", 0, 1.93, 0.24, 0.035, 0.04, 0.035, "#e0a96a");  // nose
+  shape3D("box", 0, 1.85, 0.218, 0.1, 0.022, 0.02, "#8a3b2b");    // mouth
+  shape3D("box", -0.06, 1.86, 0.214, 0.03, 0.022, 0.02, "#8a3b2b"); // the corners turn up: a smile
+  shape3D("box", 0.06, 1.86, 0.214, 0.03, 0.022, 0.02, "#8a3b2b");
+  if (wearCap) {
+    shape3D("ball", 0, 2.07, 0, 0.26, 0.16, 0.26, capColor);
+    shape3D("box", 0, 2.07, 0.26, 0.3, 0.03, 0.2, capColor);     // the brim, at the front
+    shape3D("ball", 0, 1.98, -0.02, 0.255, 0.12, 0.255, hairColor); // hair peeking out
+  } else {
+    shape3D("ball", 0, 2.06, -0.03, 0.265, 0.2, 0.265, hairColor);  // hair on top
+    shape3D("box", 0, 1.95, -0.14, 0.44, 0.3, 0.2, hairColor);       // hair at the back
+    shape3D("ball", 0.05, 2.1, 0.13, 0.2, 0.07, 0.11, hairColor);    // fringe, swept to one side
+  }
+}
+
 function drawPlayer() {
   const feet = player.y - player.r;
-  const swing = player.onGround ? Math.sin(player.walk) * 0.7 : 0.4;
+  const time = performance.now() / 1000;
+  const run = keepBetween(Math.hypot(player.vx, player.vz) / playerSpeed, 0, 1); // 0 = standing, 1 = full speed
+  const swing = Math.sin(player.walk) * 0.8 * run;
+  const bounce = Math.abs(Math.sin(player.walk)) * 0.06 * run;
+  const breathe = (1 - run) * Math.sin(time * 2) * 0.012;
+  const blink = (time % 3.5) < 0.12 ? 0.15 : 1; // close the eyes for a moment every few seconds
+
   shape3D("disc", player.x, 0.12, player.z, 0.5, 1, 0.5, "#333333", 0, 0.35); // shadow
   save3D();
-  move3D(player.x, feet, player.z);
+  move3D(player.x, feet + bounce, player.z);
   turnY(player.turn);
-  for (const side of [-1, 1]) {
-    save3D(); // a leg swings from the hip
-    move3D(side * 0.15, 0.9, 0);
-    turnX(swing * side);
-    shape3D("box", 0, -0.45, 0, 0.22, 0.9, 0.26, pantsColor);
-    restore3D();
-    save3D(); // an arm swings from the shoulder, opposite to the leg
-    move3D(side * 0.42, 1.55, 0);
-    turnX(-swing * side);
-    shape3D("box", 0, -0.33, 0, 0.18, 0.66, 0.2, skinColor);
-    restore3D();
+  turnX(0.12 * run); // lean forward when running
+
+  if (player.onGround) {
+    for (const side of [-1, 1]) {
+      const legSwing = -swing * side;
+      // The knee bends most when the leg is swinging back up behind you.
+      const knee = run * (0.3 + 0.9 * Math.max(0, Math.sin(player.walk + side * 1.2)));
+      drawLeg(side, legSwing, knee);
+      drawArm(side, swing * side, 0.08, 0.3 + 0.9 * run);
+    }
+  } else { // jumping: one knee up, arms out
+    drawLeg(-1, -0.8, 1.1);
+    drawLeg(1, 0.3, 0.4);
+    drawArm(-1, -0.6, 0.7, 0.4);
+    drawArm(1, -0.6, 0.7, 0.4);
   }
-  shape3D("box", 0, 1.28, 0, 0.62, 0.75, 0.36, shirtColor);
-  shape3D("ball", 0, 1.88, 0, 0.24, 0.26, 0.24, skinColor);
-  shape3D("ball", 0, 2.0, -0.03, 0.25, 0.16, 0.25, hairColor);
-  shape3D("ball", -0.09, 1.92, 0.21, 0.04, 0.04, 0.04, "#222222"); // eyes, on the front
-  shape3D("ball", 0.09, 1.92, 0.21, 0.04, 0.04, 0.04, "#222222");
+
+  shape3D("box", 0, 1.06, 0, 0.52, 0.14, 0.3, "#3b2a1a");                    // belt
+  shape3D("box", 0, 1.06, 0.155, 0.1, 0.09, 0.02, "#d4af37");                // buckle
+  shape3D("box", 0, 1.38, 0, 0.56 + breathe, 0.56, 0.32 + breathe, shirtColor); // body
+  shape3D("box", 0, 1.64, 0, 0.6, 0.1, 0.33, shirtColor);                    // shoulders
+  shape3D("box", 0, 1.68, 0.1, 0.2, 0.05, 0.14, "#ffffff");                  // collar
+  shape3D("ball", 0, 1.45, 0.165, 0.07, 0.07, 0.01, "#ffd23f", 0.3);         // a star badge on the shirt
+  drawHead(blink);
   restore3D();
 }
 
