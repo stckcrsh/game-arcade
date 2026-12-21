@@ -238,7 +238,7 @@ function drawWalk3D() {
   }
   drawBattler3D(to3DX(battlerSpot.x), to3DZ(battlerSpot.y), 0, 1);
   const buddyHop = buddy.walking ? Math.abs(Math.sin(worldTime * 10)) * 0.25 : 0;
-  drawMonster3D(starter, to3DX(buddy.x), to3DZ(buddy.y), buddy.facing, 0.8, buddyHop);
+  drawMonster3D(leader, to3DX(buddy.x), to3DZ(buddy.y), buddy.facing, 0.8, buddyHop);
   drawPlayer3D(to3DX(player.x), to3DZ(player.y), player.facing, player.walking);
   finishFrame();
 }

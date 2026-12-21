@@ -17,6 +17,7 @@ const restTimes = 2; // how many rests you get in one battle
 const winLevels = 3; // levels your buddy gains for winning
 const winCoins = 30;
 const highestLevel = 50;
+const teamSize = 7; // how many monsters you can take with you at a time
 
 // Things in the shop. catchChance 0.5 means it works about half the time.
 const shopItems = [
@@ -51,16 +52,15 @@ const saveName = "wild-monster-world"; // the old name, so nobody loses their sa
 // facing is which way they look. 0 means toward the camera.
 const player = { x: 400, y: 280, facing: 0, walking: false };
 const buddy = { x: 340, y: 290, facing: 0, walking: false }; // your monster, walking behind you
-let screen = "choose"; // "story", "choose", "walk", "map", "shop", "meet", "ask" or "battle"
+let screen = "choose"; // "story", "choose", "walk", "map", "shop", "team", "meet", "ask" or "battle"
 let areaNumber = 0; // lists count from 0, so 0 is the first area
 let unlocked = areas.map((area, i) => i === 0); // true or false for each area
-let starter = null;
 let message = "";
 let messageTime = 0;
 
 // ===== SAVING: remembered only in this browser =====
 function saveGame() {
-  const data = { unlocked, areaNumber, starter: starters.indexOf(starter), coins, bag, caught, tutorialStep, storySeen, buddyLevel };
+  const data = { unlocked, areaNumber, coins, bag, caught, tutorialStep, storySeen, myMonsters, team };
   // Some browsers block saving. The game should still work then.
   try { localStorage.setItem(saveName, JSON.stringify(data)); } catch (error) {}
 }
@@ -68,12 +68,17 @@ function saveGame() {
 function loadGame() {
   try {
     const data = JSON.parse(localStorage.getItem(saveName));
-    if (!data || !starters[data.starter] || !areas[data.areaNumber]) return;
-    starter = starters[data.starter];
+    if (!data || !areas[data.areaNumber]) return;
+    // "??" means: if there is nothing saved, use this instead.
+    const mine = data.myMonsters ?? oldSaveMonsters(data);
+    const myTeam = data.team ?? mine.slice(0, teamSize).map((one, i) => i);
+    const allGood = mine.every((one) => findKind(one.name)) && myTeam.length > 0 && myTeam.every((i) => mine[i]);
+    if (!allGood) return;
+    myMonsters = mine;
+    team = myTeam;
+    updateLeader();
     areaNumber = data.areaNumber;
     unlocked = areas.map((area, i) => i === 0 || data.unlocked[i] === true);
-    // "??" means: if there is nothing saved, use this instead.
-    buddyLevel = data.buddyLevel ?? starter.level;
     coins = data.coins ?? startCoins;
     bag = data.bag ?? [0, 0, 0];
     caught = data.caught ?? [];
@@ -83,8 +88,18 @@ function loadGame() {
   } catch (error) {}
 }
 
+// Saves from before the team menu only had a starter and a list of names.
+function oldSaveMonsters(data) {
+  const first = starters[data.starter];
+  if (!first) return [];
+  const others = (data.caught ?? []).map((name) => ({ name, level: 10 }));
+  return [{ name: first.name, level: data.buddyLevel ?? first.level }, ...others];
+}
+
 function startOver() {
-  starter = null;
+  myMonsters = [];
+  team = [];
+  leader = null;
   unlocked = areas.map((area, i) => i === 0);
   areaNumber = 0;
   placePlayer(400);
@@ -118,10 +133,11 @@ function placePlayer(x) {
 
 function chooseStarter(number) {
   if (!starters[number]) return;
-  starter = starters[number];
-  buddyLevel = starter.level;
+  myMonsters = [{ name: starters[number].name, level: starters[number].level }];
+  team = [0];
+  updateLeader();
   screen = "walk";
-  showMessage(starter.name + " is your buddy!");
+  showMessage(leader.name + " is your buddy!");
   saveGame();
 }
 
@@ -185,6 +201,8 @@ window.addEventListener("keydown", (event) => {
   if (event.repeat) return;
   if (event.key.toLowerCase() === "m") toggleMap();
   if (event.key.toLowerCase() === "s") toggleShop();
+  if (event.key.toLowerCase() === "t") toggleTeam();
+  else if (screen === "team") teamKey(event.key);
   if (event.key === "Escape" && screen === "map") toggleMap();
   if (event.key === "Escape" && screen === "shop") toggleShop();
   if (screen === "ask" && event.key.toLowerCase() === "y") answerBattler(0);
@@ -213,6 +231,7 @@ canvas.addEventListener("pointerdown", (event) => {
   const howMany = { choose: starters.length, map: areas.length, shop: shopItems.length, meet: 5, ask: 2, battle: 3 };
   if (screen === "story") nextScene();
   else if (screen === "walk") touchSpot = spot;
+  else if (screen === "team") teamTap(spot);
   else pickCard(findCard(spot, howMany[screen]));
 });
 canvas.addEventListener("pointermove", (event) => { if (touchSpot) touchSpot = findSpot(event); });
@@ -225,6 +244,10 @@ document.getElementById("mapButton").addEventListener("click", (event) => {
 });
 document.getElementById("shopButton").addEventListener("click", (event) => {
   toggleShop();
+  event.target.blur();
+});
+document.getElementById("teamButton").addEventListener("click", (event) => {
+  toggleTeam();
   event.target.blur();
 });
 document.getElementById("startOver").addEventListener("click", (event) => {
@@ -393,7 +416,9 @@ function draw() {
   if (screen === "meet") return drawMeet();
   if (screen === "ask") return drawAsk();
   if (screen === "battle") return drawBattle();
-  if (screen === "map") {
+  if (screen === "team") {
+    drawTeam();
+  } else if (screen === "map") {
     drawMap();
   } else if (screen === "shop") {
     drawShop();
@@ -405,7 +430,7 @@ function draw() {
     const total = Object.keys(wildMonsters).length;
     pen.fillStyle = "#10181f";
     pen.fillRect(0, 466, canvas.width, 34);
-    words(starter.name + " Lv " + buddyLevel + "   |   Coins " + coins + "   |   Bubbles " + (bag[0] + bag[1]) + "   |   Found " + caught.length + " of " + total, 400, 490, 19, "white");
+    words(leader.name + " Lv " + leader.level + "   |   Coins " + coins + "   |   Bubbles " + (bag[0] + bag[1]) + "   |   Found " + caught.length + " of " + total, 400, 490, 19, "white");
   }
   drawMessage();
 }

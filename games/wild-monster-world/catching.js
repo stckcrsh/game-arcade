@@ -77,7 +77,7 @@ function buy(number) {
 // ===== CATCHING =====
 function startMeet() {
   // step is "pick", "bash", "throw", "caught" or "gone"
-  meet = { monster: wild.monster, level: wild.level, hp: 100, myHp: starter.hp, step: "pick", time: 0, item: 0, bonus: 0, text: "A wild level " + wild.level + " " + wild.monster.name + "!" };
+  meet = { monster: wild.monster, level: wild.level, hp: 100, myHp: leader.hp, step: "pick", time: 0, item: 0, bonus: 0, text: "A wild level " + wild.level + " " + wild.monster.name + "!" };
   screen = "meet";
   messageTime = 0;
   touchSpot = null;
@@ -105,14 +105,14 @@ function howHard(chance) {
 
 // Your buddy bashes the wild monster to make it weaker.
 function bash() {
-  const damage = Math.round(quickMove.damage * levelPower(buddyLevel, meet.level));
+  const damage = Math.round(quickMove.damage * levelPower(leader.level, meet.level));
   // It never goes below 1 HP, so it is always still there to catch.
   meet.hp = Math.max(1, meet.hp - damage);
-  const back = Math.round((6 + Math.random() * 8) * levelPower(meet.level, buddyLevel));
+  const back = Math.round((6 + Math.random() * 8) * levelPower(meet.level, leader.level));
   meet.myHp = Math.max(0, meet.myHp - back);
   meet.step = "bash";
   meet.time = 1.3;
-  meet.text = starter.moves[0] + "! It lost " + damage + " HP and hit back for " + back + ".";
+  meet.text = leader.moves[0] + "! It lost " + damage + " HP and hit back for " + back + ".";
 }
 
 // 0 and 1 are bubbles, 2 is a cookie, 3 is bash, 4 is leave.
@@ -154,7 +154,7 @@ function updateMeet(seconds) {
     } else {
       meet.step = "gone";
       meet.time = 2;
-      meet.text = starter.name + " is too tired. You ran back!";
+      meet.text = leader.name + " is too tired. You ran back!";
     }
     return;
   }
@@ -167,7 +167,7 @@ function updateMeet(seconds) {
     meet.time = 2;
     coins += catchReward;
     if (!caught.includes(meet.monster.name)) caught.push(meet.monster.name);
-    meet.text = "You caught " + meet.monster.name + "! +" + catchReward + " coins";
+    meet.text = "Caught! " + addMonster(meet.monster.name, meet.level);
     finishStep("catch");
     saveGame();
   } else if (Math.random() < runAwayChance) {
@@ -214,7 +214,7 @@ function drawMeet() {
   const part = keepBetween((1.3 - meet.time) / 0.5, 0, 1);
   const jump = meet.step === "bash" ? Math.sin(part * Math.PI) : 0;
   const shake = meet.step === "bash" && part > 0.4 && part < 1 ? Math.sin(meet.time * 50) * 0.2 : 0;
-  drawMonster3D(starter, -5 + jump * 4.5, 0.5, 1.1, 1.4, jump * 1.2);
+  drawMonster3D(leader, -5 + jump * 4.5, 0.5, 1.1, 1.4, jump * 1.2);
   if (meet.step !== "gone" || meet.myHp === 0) drawMonster3D(meet.monster, 3 + shake, 0, -0.6, 1.5);
   const bubbleColor = meet.item === 1 ? "#ffbe32" : "#6ecdff";
   if (meet.step === "throw") {
@@ -229,7 +229,7 @@ function drawMeet() {
   finishFrame();
 
   drawTextBox(meet.text);
-  drawHealth(starter.name, buddyLevel, meet.myHp, starter.hp, 85);
+  drawHealth(leader.name, leader.level, meet.myHp, leader.hp, 85);
   drawHealth(meet.monster.name, meet.level, meet.hp, 100, 465);
   // The catch meter: how hard is it to catch with a plain Bubble?
   const chance = catchChance(0);

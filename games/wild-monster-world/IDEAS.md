@@ -2,14 +2,13 @@
 
 ## Next
 
-- A page showing the monsters you caught
-- Use caught monsters in battles
+- Switch monsters in the middle of a battle
+- Give each caught monster its own HP that stays low until it rests
 
 ## Someday
 
 - More areas
 - Rename the starter monsters
-- Choose which caught monster follows you
 
 ## Done
 
@@ -25,3 +24,4 @@
 - Bash wild monsters to make them easier to catch, with a catch meter
 - Two new worlds: Frosty Peaks and Sky Islands, with four new monsters
 - Smoother 3D graphics
+- Team menu: up to 7 monsters on your team, the rest in a box. The leader fights and follows you

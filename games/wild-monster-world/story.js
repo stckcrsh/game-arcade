@@ -21,7 +21,7 @@ function nextScene() {
   sceneTime = 0;
   if (scene < storyWords.length) return;
   storySeen = true;
-  screen = starter ? "walk" : "choose";
+  screen = leader ? "walk" : "choose";
   saveGame();
 }
 

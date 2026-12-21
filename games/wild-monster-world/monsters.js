@@ -7,16 +7,16 @@
 
 // The wild ones you can find and catch.
 const wildMonsters = {
-  puffdandy: { name: "Puffdandy", model: modelPuffdandy },
-  hopstump: { name: "Hopstump", model: modelHopstump },
-  clamuncher: { name: "Clamuncher", model: modelClamuncher },
-  sandwitch: { name: "Sandwitch", model: modelSandwitch },
-  toastoad: { name: "Toastoad", model: modelToastoad },
-  embermoth: { name: "Embermoth", model: modelEmbermoth },
-  frostbun: { name: "Frostbun", model: modelFrostbun },
-  sundaemon: { name: "Sundaemon", model: modelSundaemon },
-  puffwhale: { name: "Puffwhale", model: modelPuffwhale },
-  kitewing: { name: "Kitewing", model: modelKitewing },
+  puffdandy: { name: "Puffdandy", hp: 100, moves: ["Fluff Puff", "Seed Storm"], model: modelPuffdandy },
+  hopstump: { name: "Hopstump", hp: 100, moves: ["Root Kick", "Log Slam"], model: modelHopstump },
+  clamuncher: { name: "Clamuncher", hp: 100, moves: ["Snap Snap", "Pearl Blast"], model: modelClamuncher },
+  sandwitch: { name: "Sandwitch", hp: 100, moves: ["Sand Toss", "Dune Spell"], model: modelSandwitch },
+  toastoad: { name: "Toastoad", hp: 100, moves: ["Crumb Spit", "Burnt Belly Flop"], model: modelToastoad },
+  embermoth: { name: "Embermoth", hp: 100, moves: ["Spark Flap", "Fire Dust"], model: modelEmbermoth },
+  frostbun: { name: "Frostbun", hp: 100, moves: ["Ear Flick", "Snowball Storm"], model: modelFrostbun },
+  sundaemon: { name: "Sundaemon", hp: 100, moves: ["Sprinkle Shot", "Brain Freeze"], model: modelSundaemon },
+  puffwhale: { name: "Puffwhale", hp: 100, moves: ["Cloud Puff", "Rain Splash"], model: modelPuffwhale },
+  kitewing: { name: "Kitewing", hp: 100, moves: ["String Whip", "Wind Dive"], model: modelKitewing },
 };
 
 function eyes3D(y, z, gap, size = 0.17) {

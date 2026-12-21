@@ -9,7 +9,6 @@ const battlers = [
 ];
 const battlerSpot = { x: 560, y: 200 };
 
-let buddyLevel = 10;
 let battle = null; // what is happening in the battle
 let justAsked = false; // stops a battler asking again until you walk away
 
@@ -35,7 +34,7 @@ function answerBattler(number) {
 function startBattle() {
   const battler = battlers[areaNumber];
   // step is "pick", "mine", "theirs", "won" or "lost"
-  battle = { battler, step: "pick", time: 0, myHp: starter.hp, theirHp: 100, rests: restTimes, hurt: "", text: "Pick a move!" };
+  battle = { battler, step: "pick", time: 0, myHp: leader.hp, theirHp: 100, rests: restTimes, hurt: "", text: "Pick a move!" };
   screen = "battle";
 }
 
@@ -55,17 +54,17 @@ function battleMove(number) {
       return;
     }
     battle.rests -= 1;
-    battle.myHp = Math.min(starter.hp, battle.myHp + restHeal);
-    battle.text = starter.name + " rested and feels better!";
+    battle.myHp = Math.min(leader.hp, battle.myHp + restHeal);
+    battle.text = leader.name + " rested and feels better!";
   } else {
     const move = number === 0 ? quickMove : bigMove;
     if (Math.random() < move.hitChance) {
-      const damage = Math.round(move.damage * levelPower(buddyLevel, battle.battler.level));
+      const damage = Math.round(move.damage * levelPower(leader.level, battle.battler.level));
       battle.theirHp = Math.max(0, battle.theirHp - damage);
       battle.hurt = "them";
-      battle.text = starter.moves[number] + "! It took " + damage + " HP!";
+      battle.text = leader.moves[number] + "! It took " + damage + " HP!";
     } else {
-      battle.text = starter.moves[number] + " missed!";
+      battle.text = leader.moves[number] + " missed!";
     }
   }
   battle.step = "mine";
@@ -74,7 +73,7 @@ function battleMove(number) {
 
 function theirMove() {
   const strength = 10 + Math.random() * 10;
-  const damage = Math.round(strength * levelPower(battle.battler.level, buddyLevel));
+  const damage = Math.round(strength * levelPower(battle.battler.level, leader.level));
   battle.myHp = Math.max(0, battle.myHp - damage);
   battle.hurt = "me";
   battle.text = battle.battler.monster.name + " hit back! It took " + damage + " HP!";
@@ -108,11 +107,13 @@ function updateBattle(seconds) {
 }
 
 function winBattle() {
-  buddyLevel = Math.min(highestLevel, buddyLevel + winLevels);
+  // Only the leader who fought gets stronger.
+  myMonsters[team[0]].level = Math.min(highestLevel, leader.level + winLevels);
+  updateLeader();
   coins += winCoins;
   battle.step = "won";
   battle.time = 2.5;
-  battle.text = "You won! Level " + buddyLevel + " now! +" + winCoins + " coins";
+  battle.text = "You won! " + leader.name + " is Lv " + leader.level + " now! +" + winCoins + " coins";
   saveGame();
 }
 
@@ -132,7 +133,7 @@ function drawAsk() {
   finishFrame();
   drawTextBox(battler.name + ": Are you ready to battle?");
   drawCard({ x: 200, y: 296, width: 400, height: 28 }, "#f5efe0");
-  words(battler.monster.name + " Lv " + battler.level + "  (yours is Lv " + buddyLevel + ")", 400, 317, 21, "#222");
+  words(battler.monster.name + " Lv " + battler.level + "  (yours is Lv " + leader.level + ")", 400, 317, 21, "#222");
   ["Yes!", "Not yet"].forEach((answer, i) => {
     const box = cardBox(i, 2);
     drawCard(box, i === 0 ? "#9be28a" : "#f5efe0");
@@ -162,17 +163,17 @@ function drawBattle() {
   const theirJump = battle.step === "theirs" ? jump : 0;
   startCloseCamera();
   if (battle.step !== "lost") {
-    drawMonster3D(starter, -5 + myJump * 5 + (battle.hurt === "me" ? shake : 0), 0, 1.1, 1.5, myJump * 1.2);
+    drawMonster3D(leader, -5 + myJump * 5 + (battle.hurt === "me" ? shake : 0), 0, 1.1, 1.5, myJump * 1.2);
   }
   if (battle.step !== "won") {
     drawMonster3D(theirs.monster, 5 - theirJump * 5 + (battle.hurt === "them" ? shake : 0), 0, -1.1, 1.5, theirJump * 1.2);
   }
   finishFrame();
   drawTextBox(battle.text);
-  drawHealth(starter.name, buddyLevel, battle.myHp, starter.hp, 85);
+  drawHealth(leader.name, leader.level, battle.myHp, leader.hp, 85);
   drawHealth(theirs.monster.name, theirs.level, battle.theirHp, 100, 465);
 
-  const names = [...starter.moves, "Rest"];
+  const names = [...leader.moves, "Rest"];
   const abouts = ["Always hits", "Strong, but can miss", battle.rests + " left, +" + restHeal + " HP"];
   names.forEach((name, i) => {
     const box = cardBox(i, 3);
