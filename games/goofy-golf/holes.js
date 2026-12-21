@@ -135,4 +135,68 @@ const holes = [
       { type: "jelly", x: 5, y: 1 },
     ],
   },
+  {
+    name: "Zig Zag Snake",
+    fence: true, // the long way is safe, but a Hop over the water is a shortcut!
+    map: [
+      "0000000",
+      "......0",
+      "0000000",
+      "0......",
+      "0000000",
+    ],
+    start: { x: 6, y: 4 },
+    cup: { x: 0, y: 0 },
+    things: [
+      { type: "chicken", x: 3, y: 2, walk: 2.5 },
+      { type: "jelly", x: 0, y: 4 },
+      { type: "jelly", x: 6, y: 2 },
+    ],
+  },
+  {
+    name: "Roller Coaster",
+    fence: true,
+    // Two big bumps. v and ^ ramps next to a 1 make a hill to roll over.
+    map: [
+      "00000",
+      "00000",
+      "vvvvv",
+      "11111",
+      "^^^^^",
+      "00000",
+      "vvvvv",
+      "11111",
+      "^^^^^",
+      "00000",
+      "00000",
+    ],
+    start: { x: 2, y: 10 },
+    cup: { x: 2, y: 0 },
+    things: [
+      { type: "jelly", x: 2, y: 7 },
+      { type: "chicken", x: 2, y: 5, walk: 1.8 },
+      { type: "noodle", x: 2, y: 3 },
+    ],
+  },
+  {
+    name: "Sky Tower",
+    fence: true,
+    // A skinny ramp climbs up to the cup at the very top.
+    map: [
+      "33333",
+      "..^..",
+      "..^..",
+      "11111",
+      "^^.^^",
+      "00000",
+      "00000",
+    ],
+    start: { x: 2, y: 6 },
+    cup: { x: 2, y: 0 },
+    things: [
+      { type: "jelly", x: 0, y: 0 },
+      { type: "jelly", x: 4, y: 0 },
+      { type: "noodle", x: 2, y: 3 },
+    ],
+  },
 ];
