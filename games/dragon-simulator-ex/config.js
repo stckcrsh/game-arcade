@@ -203,7 +203,7 @@ const BREATHS = {
     allHeights: true,
   },
   dragonKing: {
-    name: "Dragon King", emoji: "👑", price: 0, // free! (it was 10000) damage: 350, range: 18, width: 45,
+    name: "Dragon King", emoji: "👑", price: 0, damage: 350, range: 18, width: 45, // price 0 = free! (it was 10000)
     colors: ["#ffd84a", "#ff5a1f", "#b46bff", "#ffffff"],
     about: "Every power at once! Burns, jumps, poisons, heals and blocks shots.",
     burnSeconds: 3,
