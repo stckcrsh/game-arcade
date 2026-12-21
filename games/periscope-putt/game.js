@@ -1,12 +1,13 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
 const shotStrength = 3;       // how fast the ball goes for each step you pull back
-const biggestShot = 22;       // the fastest shot allowed
+const biggestShot = 26;       // the fastest shot allowed
 const rollingSlowdown = 1.2;  // how quickly the grass slows the ball down
 const bounciness = 0.7;       // 1 = walls bounce perfectly, 0 = walls stop the ball
 const ballSize = 0.3;
 const cupSize = 0.55;
 const periscopeHeight = 1.2;  // how high the periscope pokes up out of the ball
 const turnSpeed = 2;          // how fast the arrow keys spin the periscope
+const secondsPerShot = 60;    // speed golf: each shot adds this many seconds to your score
 const showRealBall = false;   // true = cheat mode! You can see the secret ball on the map.
 
 const grassColor = "#3fae4a";
@@ -18,14 +19,58 @@ const rightWallColor = "#3a6fe0";
 const bottomWallColor = "#f0c419";
 const leftWallColor = "#9b4fd6";
 
-// ===== THE HOLE =====
+// ===== THE HOLES =====
 // x goes left and right. z goes up and down the map (smaller z = nearer the top).
-const course = { left: -10, right: 10, top: -15, bottom: 15 };
-const cup = { x: 0, z: -11 };
-// Blocks in the way. x and z are the middle, w is how wide, d is how deep.
-const blocks = [
-  { x: -3, z: -4, w: 7, d: 1.5, color: "#8b5a2b" },
-  { x: 5.5, z: 5, w: 1.5, d: 7, color: "#8b5a2b" },
+// Every hole is the same size, so the map always fits.
+const course = { left: -8, right: 8, top: -20, bottom: 20 };
+// Blocks: x and z are the middle, w is how wide, d is how deep.
+// Landmarks are big things outside the walls that help you work out where you are.
+// start: the real ball is dropped somewhere between these two z lines.
+const holes = [
+  {
+    name: "Straight Shot",
+    cup: { x: 0, z: -16 },
+    start: { top: 6, bottom: 18 },
+    blocks: [
+      { x: -2, z: -6, w: 9, d: 1.5 },
+      { x: 4, z: 6, w: 1.5, d: 9 },
+    ],
+    landmarks: [
+      { kind: "barn", x: -11.5, z: -17 }, { kind: "tower", x: 11.5, z: -8 },
+      { kind: "dome", x: 11.5, z: 6 }, { kind: "tree", x: -11.5, z: 10 },
+      { kind: "tree", x: 11.5, z: 17 }, { kind: "cone", x: 0, z: 22.5 },
+    ],
+  },
+  {
+    name: "Zigzag",
+    cup: { x: 5, z: -16 },
+    start: { top: 12, bottom: 18 },
+    blocks: [
+      { x: -3, z: 8, w: 10, d: 1.5 },
+      { x: 3, z: -3, w: 10, d: 1.5 },
+      { x: -4, z: -13, w: 2, d: 2 },
+    ],
+    landmarks: [
+      { kind: "tower", x: -11.5, z: -14 }, { kind: "dome", x: -11.5, z: 2 },
+      { kind: "barn", x: 11.5, z: 12 }, { kind: "cone", x: 11.5, z: -18 },
+      { kind: "tree", x: -11.5, z: 17 }, { kind: "tree", x: 0, z: -22.5 },
+    ],
+  },
+  {
+    name: "Block Party",
+    cup: { x: -5, z: -16 },
+    start: { top: 8, bottom: 18 },
+    blocks: [
+      { x: 0, z: -9, w: 3, d: 3 }, { x: -4, z: 0, w: 3, d: 3 },
+      { x: 4, z: 1, w: 3, d: 3 }, { x: 0, z: 10, w: 3, d: 3 },
+      { x: 5, z: -15, w: 2, d: 2 },
+    ],
+    landmarks: [
+      { kind: "tree", x: -11.5, z: -18 }, { kind: "tree", x: -11.5, z: -6 },
+      { kind: "barn", x: 11.5, z: -2 }, { kind: "cone", x: -11.5, z: 8 },
+      { kind: "dome", x: 11.5, z: 16 }, { kind: "tower", x: 0, z: 22.5 },
+    ],
+  },
 ];
 
 // ===== SETUP =====
@@ -36,41 +81,99 @@ setUp3D();
 const ball = { x: 0, z: 0, speedX: 0, speedZ: 0 };  // the REAL ball. It's a secret!
 const guess = { x: 0, z: 0, speedX: 0, speedZ: 0 }; // where you think the ball is
 let guessPlaced = false;
-let state = "aiming";   // "aiming", "rolling" or "sunk"
+let holeNumber = 0;     // 0 is the first hole
+let state = "aiming";   // "aiming", "rolling", "holeDone" or "finished"
 let view = "map";       // "map" (phone flat) or "periscope" (phone standing up)
-let shots = 0;
 let pull = null;        // where you are pulling back to, while aiming
 let draggingGuess = false;
 let spinDrag = null;    // where your finger was last, while spinning the periscope
 
-// ===== STARTING A ROUND =====
+// Speed golf scoring: your time plus a penalty for each shot. Lowest wins.
+let shots = 0, holeTime = 0;           // this hole
+let totalShots = 0, totalTime = 0;     // all the holes so far
+let clockStarted = false;              // the clock waits for your first touch
+let bestScore = Number(localStorage.getItem("periscopePuttBest")) || 0;
+
+function hole() { return holes[holeNumber]; }
+
+// ===== STARTING A HOLE =====
 function insideBlock(x, z, extra) {
-  return blocks.some((b) => Math.abs(x - b.x) < b.w / 2 + extra && Math.abs(z - b.z) < b.d / 2 + extra);
+  return hole().blocks.some((b) => Math.abs(x - b.x) < b.w / 2 + extra && Math.abs(z - b.z) < b.d / 2 + extra);
 }
 
-// Drop the real ball somewhere random in the bottom part of the hole.
-function startRound() {
+// Drop the real ball somewhere random in the hole's start area.
+function startHole() {
+  const { start, cup } = hole();
   do {
-    ball.x = -8.5 + Math.random() * 17;
-    ball.z = -1 + Math.random() * 14;
+    ball.x = course.left + 1 + Math.random() * (course.right - course.left - 2);
+    ball.z = start.top + Math.random() * (start.bottom - start.top);
   } while (insideBlock(ball.x, ball.z, 1) || Math.hypot(ball.x - cup.x, ball.z - cup.z) < 8);
   ball.speedX = ball.speedZ = 0;
   guessPlaced = false;
   shots = 0;
+  holeTime = 0;
   state = "aiming";
 }
-startRound();
+
+function startGame() {
+  holeNumber = 0;
+  totalShots = 0;
+  totalTime = 0;
+  clockStarted = false;
+  startHole();
+}
+startGame();
+
+function finishHole() {
+  totalShots += shots;
+  totalTime += holeTime;
+  if (holeNumber < holes.length - 1) {
+    state = "holeDone";
+    return;
+  }
+  state = "finished";
+  const score = speedScore(totalShots, totalTime);
+  if (!bestScore || score < bestScore) {
+    bestScore = score;
+    localStorage.setItem("periscopePuttBest", bestScore);
+  }
+}
+
+function speedScore(shotCount, seconds) {
+  return seconds + shotCount * secondsPerShot;
+}
+// Turns 83 seconds into "1:23".
+function clockText(seconds) {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
 
 // ===== TILTING THE PHONE =====
+let tiltStatus = "off"; // "off", "asking", "on" or "blocked"
 let tiltWorks = false;
-let compass = 0;     // which way the phone points, from its sensor
+let compass = 0;     // which way the phone points (turning left makes it bigger)
 let mapCompass = 0;  // which way it pointed when it was lying flat
-let extraTurn = 0;   // spinning from dragging or arrow keys
+
+// Work out which way the phone points, from its three tilt angles.
+// When it's flat we use its top edge. When it's standing up we use its back,
+// which is where a camera would look. Both give the same answer when you tip it up.
+function phoneDirection(alpha, beta, gamma) {
+  const toRad = Math.PI / 180;
+  const cA = Math.cos(alpha * toRad), sA = Math.sin(alpha * toRad);
+  const cB = Math.cos(beta * toRad), sB = Math.sin(beta * toRad);
+  const cG = Math.cos(gamma * toRad), sG = Math.sin(gamma * toRad);
+  const topX = -cB * sA, topY = cA * cB;
+  const backX = -(cG * sA * sB + cA * sG), backY = -(sA * sG - cA * cG * sB);
+  const useBack = Math.hypot(backX, backY) > Math.hypot(topX, topY);
+  const x = useBack ? backX : topX, y = useBack ? backY : topY;
+  return Math.atan2(-x, y);
+}
 
 window.addEventListener("deviceorientation", (event) => {
-  if (event.beta === null) return;
+  if (event.beta === null || event.alpha === null) return;
   tiltWorks = true;
-  compass = (event.alpha || 0) * Math.PI / 180;
+  tiltStatus = "on";
+  compass = phoneDirection(event.alpha, event.beta, event.gamma || 0);
   // beta is how far the phone is tipped up: 0 is flat, 90 is standing up.
   // Two different numbers stop it flicking back and forth in the middle.
   if (view === "map" && event.beta > 55) switchView("periscope");
@@ -78,16 +181,18 @@ window.addEventListener("deviceorientation", (event) => {
   if (view === "map") mapCompass = compass;
 });
 
-// iPhones only share tilt after you tap and say yes.
-let askedForTilt = false;
+// iPhones only share tilt after you tap and say yes. They only let us ask
+// when a finger LIFTS off the screen, not when it goes down.
 function askForTilt() {
-  if (askedForTilt) return;
-  askedForTilt = true;
-  if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") {
-    DeviceOrientationEvent.requestPermission().catch(() => {});
-  }
+  if (tiltWorks || tiltStatus === "asking" || tiltStatus === "blocked") return;
+  if (!window.DeviceOrientationEvent || typeof DeviceOrientationEvent.requestPermission !== "function") return;
+  tiltStatus = "asking";
+  DeviceOrientationEvent.requestPermission()
+    .then((answer) => { tiltStatus = answer === "granted" ? "on" : "blocked"; })
+    .catch(() => { tiltStatus = "off"; }); // not allowed to ask yet; try on the next tap
 }
 
+let extraTurn = 0;   // spinning from dragging or arrow keys
 function switchView(newView) {
   view = newView;
   extraTurn = 0; // start the periscope looking toward the top of the map
@@ -103,10 +208,10 @@ function periscopeTurn() {
 // ===== MAP MATHS: turn finger spots into spots on the grass =====
 const lensZoom = 1 / Math.tan(Math.PI / 8); // the same lens the 3D kit uses
 
-// How high the map camera floats so the whole hole fits on the screen.
+// How high the map camera floats so the whole hole and its landmarks fit on the screen.
 function mapHeight() {
   const aspect = canvas.clientWidth / canvas.clientHeight;
-  return Math.max(18.5, 15 / aspect) * lensZoom;
+  return Math.max(24, 13.5 / aspect) * lensZoom;
 }
 function screenToGround(px, py) {
   const w = canvas.clientWidth, h = canvas.clientHeight, height = mapHeight();
@@ -142,18 +247,20 @@ function buttonBox() {
   return { x: canvas.clientWidth / 2 - 90, y: canvas.clientHeight - 70, w: 180, h: 52 };
 }
 function pressedButton() {
-  if (state === "sunk") { startRound(); return; }
+  clockStarted = true;
+  if (state === "holeDone") { holeNumber++; startHole(); return; }
+  if (state === "finished") { startGame(); return; }
   switchView(view === "map" ? "periscope" : "map");
 }
 
 canvas.addEventListener("pointerdown", (event) => {
-  askForTilt();
   const box = buttonBox();
   if (event.offsetX > box.x && event.offsetX < box.x + box.w && event.offsetY > box.y && event.offsetY < box.y + box.h) {
     pressedButton();
     return;
   }
-  if (state === "sunk") { startRound(); return; }
+  if (state === "holeDone" || state === "finished") { pressedButton(); return; }
+  clockStarted = true;
   canvas.setPointerCapture(event.pointerId);
 
   if (view === "periscope") { spinDrag = event.offsetX; return; }
@@ -177,6 +284,7 @@ canvas.addEventListener("pointermove", (event) => {
   if (draggingGuess) placeGuess(spot.x, spot.z);
 });
 function fingerUp() {
+  askForTilt();
   if (pull) shoot();
   pull = null;
   spinDrag = null;
@@ -210,22 +318,32 @@ function shoot() {
   state = "rolling";
 }
 
-// ===== UPDATE: move things =====
+// ===== ROLLING =====
+// The balls always move in the same tiny time steps. That way the shot preview
+// and the real roll come out exactly the same.
+const STEP = 1 / 240;
+
 function keepBetween(number, smallest, biggest) {
   return Math.max(smallest, Math.min(biggest, number));
 }
+function isStopped(b) { return b.speedX === 0 && b.speedZ === 0; }
+function inCup(b) {
+  const { cup } = hole();
+  return Math.hypot(b.x - cup.x, b.z - cup.z) < cupSize && Math.hypot(b.speedX, b.speedZ) < 9;
+}
 
-// Move one ball a tiny bit, bouncing off walls and blocks.
-function rollStep(b, seconds) {
-  b.x += b.speedX * seconds;
-  b.z += b.speedZ * seconds;
+// Move one ball one tiny step. Gives back true if it bounced off something.
+function rollStep(b) {
+  let bounced = false;
+  b.x += b.speedX * STEP;
+  b.z += b.speedZ * STEP;
 
-  if (b.x < course.left + ballSize) { b.x = course.left + ballSize; b.speedX = Math.abs(b.speedX) * bounciness; }
-  if (b.x > course.right - ballSize) { b.x = course.right - ballSize; b.speedX = -Math.abs(b.speedX) * bounciness; }
-  if (b.z < course.top + ballSize) { b.z = course.top + ballSize; b.speedZ = Math.abs(b.speedZ) * bounciness; }
-  if (b.z > course.bottom - ballSize) { b.z = course.bottom - ballSize; b.speedZ = -Math.abs(b.speedZ) * bounciness; }
+  if (b.x < course.left + ballSize) { b.x = course.left + ballSize; b.speedX = Math.abs(b.speedX) * bounciness; bounced = true; }
+  if (b.x > course.right - ballSize) { b.x = course.right - ballSize; b.speedX = -Math.abs(b.speedX) * bounciness; bounced = true; }
+  if (b.z < course.top + ballSize) { b.z = course.top + ballSize; b.speedZ = Math.abs(b.speedZ) * bounciness; bounced = true; }
+  if (b.z > course.bottom - ballSize) { b.z = course.bottom - ballSize; b.speedZ = -Math.abs(b.speedZ) * bounciness; bounced = true; }
 
-  for (const block of blocks) {
+  for (const block of hole().blocks) {
     // Find the spot on the block nearest the ball. If it's closer than the ball's size, we hit it.
     const nearX = keepBetween(b.x, block.x - block.w / 2, block.x + block.w / 2);
     const nearZ = keepBetween(b.z, block.z - block.d / 2, block.z + block.d / 2);
@@ -238,43 +356,64 @@ function rollStep(b, seconds) {
       if (into < 0) {
         b.speedX -= (1 + bounciness) * into * outX;
         b.speedZ -= (1 + bounciness) * into * outZ;
+        bounced = true;
       }
     }
   }
-}
 
-function roll(b, seconds) {
-  // Lots of small steps, so a fast ball can't jump right through a wall.
-  const steps = Math.ceil(Math.hypot(b.speedX, b.speedZ) * seconds / 0.1) + 1;
-  for (let i = 0; i < steps; i++) rollStep(b, seconds / steps);
-  const slow = Math.max(0, 1 - rollingSlowdown * seconds);
+  const slow = 1 - rollingSlowdown * STEP;
   b.speedX *= slow;
   b.speedZ *= slow;
   if (Math.hypot(b.speedX, b.speedZ) < 0.15) b.speedX = b.speedZ = 0;
+
+  // A ball that drops in the cup stops there.
+  if (inCup(b)) {
+    b.x = hole().cup.x;
+    b.z = hole().cup.z;
+    b.speedX = b.speedZ = 0;
+  }
+  return bounced;
 }
 
+// Pretend to shoot the guess ball, and remember the path it would take.
+function previewShot() {
+  const speed = shotSpeed();
+  const test = { x: guess.x, z: guess.z, speedX: speed.x, speedZ: speed.z };
+  const path = [{ x: test.x, z: test.z }];
+  const bounces = [];
+  for (let i = 0; i < 240 * 15 && !isStopped(test); i++) {
+    if (rollStep(test)) bounces.push({ x: test.x, z: test.z });
+    if (i % 6 === 0) path.push({ x: test.x, z: test.z });
+  }
+  path.push({ x: test.x, z: test.z });
+  const sunk = test.x === hole().cup.x && test.z === hole().cup.z;
+  return { path, bounces, sunk, power: Math.hypot(speed.x, speed.z) / biggestShot };
+}
+
+let leftoverTime = 0;
 function update(seconds) {
   if (view === "periscope") {
     if (keysDown.ArrowLeft) extraTurn += turnSpeed * seconds;
     if (keysDown.ArrowRight) extraTurn -= turnSpeed * seconds;
   }
+  if (clockStarted && (state === "aiming" || state === "rolling")) holeTime += seconds;
   if (state !== "rolling") return;
 
-  roll(ball, seconds);
-  roll(guess, seconds);
-
-  // Into the cup if it's close enough and not going too fast.
-  if (Math.hypot(ball.x - cup.x, ball.z - cup.z) < cupSize && Math.hypot(ball.speedX, ball.speedZ) < 9) {
-    state = "sunk";
-    return;
+  leftoverTime += seconds;
+  while (leftoverTime >= STEP) {
+    rollStep(ball);
+    rollStep(guess);
+    leftoverTime -= STEP;
   }
-  if (ball.speedX === 0 && ball.speedZ === 0 && guess.speedX === 0 && guess.speedZ === 0) state = "aiming";
+  if (ball.x === hole().cup.x && ball.z === hole().cup.z) { finishHole(); return; }
+  if (isStopped(ball) && isStopped(guess)) state = "aiming";
 }
 
 // ===== DRAW THE 3D WORLD =====
 function drawWorld() {
+  const { cup, blocks, landmarks } = hole();
   // The ground outside, and the green.
-  shape3D("box", 0, -0.35, 0, 90, 0.2, 90, outsideColor);
+  shape3D("box", 0, -0.35, 0, 120, 0.2, 120, outsideColor);
   shape3D("box", 0, -0.1, 0, course.right - course.left, 0.2, course.bottom - course.top, grassColor);
 
   // Four walls, each its own color.
@@ -284,33 +423,31 @@ function drawWorld() {
   shape3D("box", course.left - 0.25, 0.4, 0, 0.5, 0.8, deep, leftWallColor);
   shape3D("box", course.right + 0.25, 0.4, 0, 0.5, 0.8, deep, rightWallColor);
 
-  for (const b of blocks) shape3D("box", b.x, 0.4, b.z, b.w, 0.8, b.d, b.color);
+  for (const b of blocks) shape3D("box", b.x, 0.4, b.z, b.w, 0.8, b.d, "#8b5a2b");
 
   // The cup and its flag.
   shape3D("disc", cup.x, 0.02, cup.z, cupSize, 1, cupSize, "#111111");
   shape3D("box", cup.x, 1.5, cup.z, 0.08, 3, 0.08, "#ffffff");
   shape3D("box", cup.x + 0.5, 2.7, cup.z, 1, 0.6, 0.05, "#ff3030");
 
-  drawLandmarks();
+  for (const thing of landmarks) drawLandmark(thing);
 }
 
-// Big things outside the hole that help you work out where you are.
-function drawLandmarks() {
-  // A red barn, top left.
-  shape3D("box", -13, 1.25, -13, 3, 2.5, 3, "#c0392b");
-  shape3D("cone", -13, 2.5, -13, 2.3, 1.5, 2.3, "#6b3a1e");
-  // A tall blue tower, right side.
-  shape3D("box", 13, 3.5, -6, 1.5, 7, 1.5, "#2e86de");
-  shape3D("ball", 13, 7.4, -6, 1, 1, 1, "#ffd23f", 0.6);
-  // A purple dome, right side lower down.
-  shape3D("ball", 12.5, 0, 4, 1.8, 1.8, 1.8, "#8e44ad");
-  // Two trees.
-  for (const [x, z] of [[-13, 9], [12.5, 13]]) {
+function drawLandmark({ kind, x, z }) {
+  if (kind === "barn") {
+    shape3D("box", x, 1.25, z, 3, 2.5, 3, "#c0392b");
+    shape3D("cone", x, 2.5, z, 2.3, 1.5, 2.3, "#6b3a1e");
+  } else if (kind === "tower") {
+    shape3D("box", x, 3.5, z, 1.5, 7, 1.5, "#2e86de");
+    shape3D("ball", x, 7.4, z, 1, 1, 1, "#ffd23f", 0.6);
+  } else if (kind === "dome") {
+    shape3D("ball", x, 0, z, 1.8, 1.8, 1.8, "#8e44ad");
+  } else if (kind === "tree") {
     shape3D("box", x, 1, z, 0.6, 2, 0.6, "#7a4a24");
     shape3D("cone", x, 1.5, z, 1.6, 3.5, 1.6, "#1e8449");
+  } else if (kind === "cone") {
+    shape3D("cone", x, 0, z, 1.5, 4, 1.5, "#ff8c1a");
   }
-  // A giant orange cone at the bottom.
-  shape3D("cone", 0, 0, 17.5, 1.5, 4, 1.5, "#ff8c1a");
 }
 
 function drawBall(b, color) {
@@ -327,51 +464,73 @@ function draw() {
   pen.setTransform(sharp, 0, 0, sharp, 0, 0);
   pen.clearRect(0, 0, w, h);
 
-  if (view === "map") drawMapView(w, h);
+  if (view === "map") drawMapView();
   else drawPeriscopeView(w, h);
   drawWords(w, h);
 }
 
-function drawMapView(w, h) {
+function drawMapView() {
   // The camera floats high above and looks straight down.
   startFrame([0, mapHeight(), 0.001], [0, 0, 0], skyColor);
   drawWorld();
-  if (showRealBall || state === "sunk") drawBall(ball, "#ffffff");
-  if (guessPlaced) {
+  const holeOver = state === "holeDone" || state === "finished";
+  if (showRealBall || holeOver) drawBall(ball, "#ffffff");
+  if (guessPlaced && !holeOver) {
     drawBall(guess, "#ff66cc");
     shape3D("disc", guess.x, 0.03, guess.z, 0.9, 1, 0.9, "#ff66cc", 1, 0.35);
   }
   finishFrame();
 
-  if (guessPlaced) {
+  if (guessPlaced && !holeOver) {
     const spot = groundToScreen(guess.x, guess.z);
     pen.fillStyle = "white";
     pen.font = "bold 14px system-ui";
     pen.textAlign = "center";
     pen.fillText("me?", spot.x, spot.y - 18);
   }
-  if (pull) drawAimLine();
+  if (pull && shotSpeed().length >= 0.3) drawShotPreview();
 }
 
-function drawAimLine() {
-  const speed = shotSpeed();
-  if (speed.length < 0.3) return;
+// Show the whole path the pink ball would roll, with a dot at every bounce.
+function drawShotPreview() {
   const from = groundToScreen(guess.x, guess.z);
   const finger = groundToScreen(pull.x, pull.z);
-  const reach = Math.hypot(speed.x, speed.z) * 0.45; // longer line = stronger shot
-  const to = groundToScreen(guess.x + speed.x / Math.hypot(speed.x, speed.z) * reach,
-                            guess.z + speed.z / Math.hypot(speed.x, speed.z) * reach);
+  const { path, bounces, sunk, power } = previewShot();
+
   pen.lineCap = "round";
+  pen.lineJoin = "round";
   pen.setLineDash([6, 8]);
-  pen.strokeStyle = "rgba(255,255,255,0.6)";
+  pen.strokeStyle = "rgba(255,255,255,0.5)";
   pen.lineWidth = 3;
   pen.beginPath(); pen.moveTo(from.x, from.y); pen.lineTo(finger.x, finger.y); pen.stroke();
+
+  // The path goes from yellow to red as the shot gets stronger.
+  pen.setLineDash([2, 7]);
+  pen.strokeStyle = `rgb(255, ${Math.round(230 - 200 * power)}, 40)`;
+  pen.lineWidth = 5;
+  pen.beginPath();
+  path.forEach((p, i) => {
+    const s = groundToScreen(p.x, p.z);
+    if (i === 0) pen.moveTo(s.x, s.y); else pen.lineTo(s.x, s.y);
+  });
+  pen.stroke();
   pen.setLineDash([]);
-  // The arrow goes from yellow to red as the shot gets stronger.
-  const power = Math.hypot(speed.x, speed.z) / biggestShot;
-  pen.strokeStyle = `rgb(255, ${Math.round(220 - 200 * power)}, 40)`;
-  pen.lineWidth = 6;
-  pen.beginPath(); pen.moveTo(from.x, from.y); pen.lineTo(to.x, to.y); pen.stroke();
+
+  pen.fillStyle = "white";
+  for (const b of bounces) {
+    const s = groundToScreen(b.x, b.z);
+    pen.beginPath(); pen.arc(s.x, s.y, 5, 0, Math.PI * 2); pen.fill();
+  }
+  // Where it would stop.
+  const end = groundToScreen(path[path.length - 1].x, path[path.length - 1].z);
+  pen.strokeStyle = "white";
+  pen.lineWidth = 3;
+  pen.beginPath(); pen.arc(end.x, end.y, 10, 0, Math.PI * 2); pen.stroke();
+  if (sunk) {
+    pen.font = "bold 16px system-ui";
+    pen.textAlign = "center";
+    pen.fillText("IN!", end.x, end.y - 16);
+  }
 }
 
 function drawPeriscopeView(w, h) {
@@ -407,26 +566,30 @@ function drawWords(w, h) {
   pen.fillStyle = "white";
   pen.shadowColor = "black";
   pen.shadowBlur = 4;
-  pen.font = "bold 20px system-ui";
-  pen.fillText(`Periscope Putt   ⛳ Shots: ${shots}`, w / 2, 30);
+  pen.font = "bold 18px system-ui";
+  pen.fillText(`Hole ${holeNumber + 1}/${holes.length}: ${hole().name}`, w / 2, 26);
+  pen.font = "16px system-ui";
+  pen.fillText(`⛳ Shots ${shots}   ⏱ ${clockText(holeTime)}`, w / 2, 48);
+
+  // A small sign so we can tell if the phone's tilt sensor is working.
+  pen.textAlign = "left";
+  pen.font = "12px system-ui";
+  const tiltWords = { off: "Tilt: off", asking: "Tilt: asking...", on: "Tilt: on", blocked: "Tilt: blocked" };
+  pen.fillText(tiltWords[tiltStatus], 8, h - 8);
+  pen.textAlign = "center";
 
   pen.font = "15px system-ui";
-  let hint;
-  if (state === "sunk") hint = "";
-  else if (state === "rolling") hint = "Rolling...";
+  let hint = "";
+  if (state === "rolling") hint = "Rolling...";
+  else if (state !== "aiming") hint = "";
   else if (view === "periscope") hint = tiltWorks ? "Turn around to find where you are. Lay the phone flat for the map."
                                                   : "Drag or use ← → to look around.";
   else if (!guessPlaced) hint = "Tap where you think your ball is.";
-  else hint = tiltWorks ? "Pull back from your pink ball to shoot. Stand the phone up to look around."
-                        : "Pull back from your pink ball to shoot. Space = periscope.";
+  else hint = tiltWorks ? "Pull back from your pink ball to aim. Stand the phone up to look around."
+                        : "Pull back from your pink ball to aim. Space = periscope.";
   pen.fillText(hint, w / 2, h - 86);
 
-  if (state === "sunk") {
-    pen.font = "bold 30px system-ui";
-    pen.fillText(`In the hole in ${shots} ${shots === 1 ? "shot" : "shots"}!`, w / 2, h / 2 - 10);
-    pen.font = "18px system-ui";
-    pen.fillText("The white ball was really you.", w / 2, h / 2 + 22);
-  }
+  if (state === "holeDone" || state === "finished") drawScoreCard(w, h);
 
   // The button at the bottom.
   const box = buttonBox();
@@ -435,8 +598,27 @@ function drawWords(w, h) {
   pen.beginPath(); pen.roundRect(box.x, box.y, box.w, box.h, 14); pen.fill();
   pen.fillStyle = "white";
   pen.font = "bold 18px system-ui";
-  const label = state === "sunk" ? "🔁 Play again" : view === "map" ? "👀 Periscope" : "🗺️ Map";
+  const label = state === "holeDone" ? "➡️ Next hole" : state === "finished" ? "🔁 Play again"
+              : view === "map" ? "👀 Periscope" : "🗺️ Map";
   pen.fillText(label, w / 2, box.y + 33);
+}
+
+function drawScoreCard(w, h) {
+  pen.shadowBlur = 0;
+  pen.fillStyle = "rgba(10,10,30,0.8)";
+  pen.beginPath(); pen.roundRect(w / 2 - 150, h / 2 - 95, 300, 190, 16); pen.fill();
+  pen.fillStyle = "white";
+  pen.font = "bold 24px system-ui";
+  pen.fillText(`In the hole in ${shots} ${shots === 1 ? "shot" : "shots"}!`, w / 2, h / 2 - 58);
+  pen.font = "16px system-ui";
+  pen.fillText("The white ball was really you.", w / 2, h / 2 - 32);
+  pen.fillText(`Total: ${totalShots} shots, ${clockText(totalTime)} time`, w / 2, h / 2 + 2);
+  pen.font = "bold 20px system-ui";
+  const score = speedScore(totalShots, totalTime);
+  pen.fillText(`Speed golf score: ${clockText(score)}`, w / 2, h / 2 + 34);
+  pen.font = "15px system-ui";
+  if (state === "finished") pen.fillText(`Best ever: ${clockText(bestScore)}`, w / 2, h / 2 + 62);
+  else pen.fillText(`(time + ${secondsPerShot} seconds per shot)`, w / 2, h / 2 + 62);
 }
 
 // ===== GAME LOOP: update and draw, over and over =====

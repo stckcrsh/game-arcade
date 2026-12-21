@@ -2,7 +2,7 @@
 
 ## Next
 
-- More holes, with a score for the whole course
+- Check the tilt works on his phone
 - Par for each hole
 
 ## Someday
@@ -15,3 +15,7 @@
 ## Done
 
 - One hole with a map view, a periscope view, and a guess ball you shoot from
+- 3 longer holes
+- Speed golf scoring: time + 60 seconds per shot, best score saved
+- Shot preview with the whole path and bounces
+- Tilt fix try: ask iPhones for permission when the finger lifts
