@@ -10,3 +10,4 @@
 ## Done
 
 - First room with traps that can't hurt you.
+- Made it 3D.
