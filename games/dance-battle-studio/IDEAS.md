@@ -3,7 +3,7 @@
 These are all her ideas, from her first idea list.
 
 ## Next
-- Make the battle dancers 3D (her idea: "3D battle people"). Reuse the small 3D engine from make-a-snowman or beast-legends.
+- 3D for outside and the studio too, not just battles?
 - Name the rival, and add more rivals.
 - Combos in battles (two bubbles at once), and kids who ask to learn combos (pay more).
 - Maybe: miss one and you lose, if the other dancer misses you win (her first idea; she chose "most points wins" for now).
@@ -34,3 +34,4 @@ These are all her ideas, from her first idea list.
 - Rhythm dance battles: tap the moves falling from the sky, most points wins, faster each level.
 - Teach kids in your studio: a kid raises a hand, you call on them, they pick a move, everyone copies, and the kids pay money.
 - Combo moves: press two moves at the same time to make a better move.
+- 3D battle dancers on a 3D stage with spotlights, floor lights and a disco ball.

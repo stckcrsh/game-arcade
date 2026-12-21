@@ -196,6 +196,19 @@ function drawRivalOutside() {
 
 // ===== DRAW THE BATTLE =====
 function drawBattle() {
+  if (has3D) {
+    // The 3D stage and dancers are drawn on the layer behind (see dancers3d.js).
+    // Here we wipe the flat layer clear, so we can see through it, and draw the notes on top.
+    pen.clearRect(0, 0, canvas.width, canvas.height);
+    drawBattle3D();
+  } else {
+    drawFlatStage();
+  }
+  drawBattleNotesAndScores();
+}
+
+// The old flat stage, for browsers that can't do 3D.
+function drawFlatStage() {
   // A dark stage with spotlights.
   pen.fillStyle = "#1a0b2e";
   pen.fillRect(0, 0, canvas.width, canvas.height);
@@ -212,7 +225,12 @@ function drawBattle() {
   pen.globalAlpha = 1;
   pen.fillStyle = "#3b2416";
   pen.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+  drawDancer(player);
+  drawDancer(rival);
+}
 
+// The lanes, falling move bubbles, buttons and scores. These stay flat, on top.
+function drawBattleNotesAndScores() {
   // Lanes where the move bubbles fall.
   danceMoves.forEach((move, lane) => {
     pen.fillStyle = laneColors[lane];
@@ -236,8 +254,6 @@ function drawBattle() {
     pen.fillText(move.button, move.battleX, y + 8);
   }
 
-  drawDancer(player);
-  drawDancer(rival);
   drawMoveButtons();
 
   // Scores.

@@ -377,17 +377,26 @@ function drawStar(x, y, size, color) {
   pen.fill();
 }
 
+// Works out what a dancer's body is doing right now. Used by the flat and the 3D dancers.
+// A combo (see combos.js) mixes two moves: the legs from one and the arms from the other.
+function readPose(d) {
+  const pose = d.moveTimer > 0 ? d.move : null;
+  const combo = pose !== null && typeof pose === "object" ? pose : null;
+  return {
+    pose,
+    combo,
+    legs: combo ? combo.legs : pose,
+    arms: combo ? combo.arms : pose,
+    lifting: pose === "jump" || (combo !== null && combo.lift === true),
+    spinning: pose === "spin" || (combo !== null && combo.spin === true),
+    progress: pose ? 1 - d.moveTimer / (d.moveLength || moveTime) : 0, // 0 at the start, 1 at the end
+  };
+}
+
 // Draws any dancer: you, or the rival in a battle.
 function drawDancer(d) {
   // Which special move is she doing, and how far through it is she (0 to 1)?
-  // A combo (see combos.js) mixes two moves: the legs from one and the arms from the other.
-  const pose = d.moveTimer > 0 ? d.move : null;
-  const combo = pose !== null && typeof pose === "object" ? pose : null;
-  const legs = combo ? combo.legs : pose;
-  const arms = combo ? combo.arms : pose;
-  const lifting = pose === "jump" || (combo !== null && combo.lift === true);
-  const spinning = pose === "spin" || (combo !== null && combo.spin === true);
-  const progress = pose ? 1 - d.moveTimer / (d.moveLength || moveTime) : 0;
+  const { pose, combo, legs, arms, lifting, spinning, progress } = readPose(d);
   const sway = arms === "disco" ? Math.sin(progress * Math.PI * 6) * 6 : 0; // hips wiggle
   const x = d.x + sway;
   const f = d.facing;
@@ -639,6 +648,7 @@ function drawInside() {
 }
 
 function draw() {
+  show3D(scene === "battle"); // the 3D layer is only for battles (see dancers3d.js)
   if (scene === "battle") { drawBattle(); return; } // see battle.js
   if (scene === "inside") {
     drawInside();
