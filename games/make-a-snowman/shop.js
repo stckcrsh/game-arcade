@@ -49,6 +49,7 @@ const shopButton = document.getElementById("shopButton");
 let shopOpen = false;
 
 function toggleShop() {
+  if (!shopOpen && upgradesOpen) toggleUpgrades(); // only one panel at a time
   shopOpen = !shopOpen;
   shopPanel.hidden = !shopOpen;
   holding = null;
@@ -124,7 +125,7 @@ function takeAllOff() {
 }
 
 function earnCoins(points) {
-  const earned = Math.round(points * coinsPerPoint);
+  const earned = Math.round(points * coinsPerPoint * incomeBoost()); // income upgrades give more
   coins += earned;
   saveAll();
   return earned;

@@ -12,17 +12,17 @@
     /* touch-action stops phones from scrolling while you play. */
     canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
     /* The shop slides over the right side, so you can still see your snowman. */
-    #shop { position: absolute; right: 0; top: 0; width: 45%; height: 100%; box-sizing: border-box;
+    #shop, #upgrades { position: absolute; right: 0; top: 0; width: 45%; height: 100%; box-sizing: border-box;
             overflow-y: auto; padding: 8px 12px; background: rgba(20, 33, 61, 0.92); text-align: left; }
-    #shop h2 { margin: 4px 0; }
-    #shop p { margin: 4px 0 8px; font-size: 0.9rem; }
+    #shop h2, #upgrades h2 { margin: 4px 0; }
+    #shop p, #upgrades p { margin: 4px 0 8px; font-size: 0.9rem; }
     .card { display: block; width: 100%; margin: 6px 0; padding: 8px 10px; font-size: 1rem; text-align: left;
             border: 2px solid transparent; border-radius: 10px; background: #e8f1fb; color: #14213d; cursor: pointer; }
     .card.on { border-color: #2e9e4f; background: #d4f5dc; }
     .card.tooMuch { opacity: 0.55; }
     #shop .hint { color: #ffd166; font-weight: bold; font-size: 1rem; }
     .card.done { text-align: center; background: #ffd166; font-weight: bold; }
-    #shopButton { margin: 12px; padding: 12px 22px; font-size: 1.1rem; border: 0; border-radius: 10px; background: #ffd166; cursor: pointer; }
+    #shopButton, #upgradesButton { margin: 12px; padding: 12px 22px; font-size: 1.1rem; border: 0; border-radius: 10px; background: #ffd166; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -31,11 +31,14 @@
     <canvas id="world"></canvas>
     <canvas id="game" width="800" height="500"></canvas>
     <div id="shop" hidden></div>
+    <div id="upgrades" hidden></div>
   </div>
   <button id="shopButton" hidden>🛒 Shop &amp; Decorate (S)</button>
+  <button id="upgradesButton" hidden>⚡ Upgrades (U)</button>
   <p>Steer with the left and right arrow keys, or touch and drag. Grab powder piles to grow, dodge rocks!</p>
   <script src="engine3d.js"></script>
   <script src="shop.js"></script>
+  <script src="upgrades.js"></script>
   <script src="toppings.js"></script>
   <script src="game.js"></script>
 </body>

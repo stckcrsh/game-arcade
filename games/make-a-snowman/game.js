@@ -36,7 +36,7 @@ let coinsEarned = 0;
 // Put powder patches and rocks all the way down the hill, and trees along the sides.
 function makeHill() {
   things = [];
-  for (let y = 400; y < hillLength; y += 70) {
+  for (let y = 400; y < hillLength * speedBoost(); y += 70) {
     const isRock = Math.random() < 0.35;
     things.push({
       x: 40 + Math.random() * (canvas.width - 80),
@@ -46,7 +46,7 @@ function makeHill() {
       used: false,
     });
   }
-  for (let y = 0; y < hillLength + 2000; y += 120) {
+  for (let y = 0; y < hillLength * speedBoost() + 2000; y += 120) {
     things.push({ x: -80 - Math.random() * 300, y: y, size: 0, kind: "tree", used: false });
     things.push({ x: canvas.width + 80 + Math.random() * 300, y: y, size: 0, kind: "tree", used: false });
   }
@@ -73,6 +73,7 @@ window.addEventListener("keydown", (event) => {
   if (event.key.startsWith("Arrow") || event.key === " ") event.preventDefault(); // don't scroll the page
   if (event.key === " " || event.key === "Enter") nextStep();
   if ((event.key === "s" || event.key === "S") && mode === "finished") toggleShop();
+  if ((event.key === "u" || event.key === "U") && mode === "finished") toggleUpgrades();
 });
 window.addEventListener("keyup", (event) => {
   keysDown[event.key] = false;
@@ -106,7 +107,7 @@ window.addEventListener("pointercancel", () => { touchSpot = null; });
 
 // Space or a tap moves on when a ball is done.
 function nextStep() {
-  if (shopOpen) return; // don't start rolling while you're shopping
+  if (shopOpen || upgradesOpen) return; // don't start rolling while you're shopping
   if (mode === "between") startRoll();
   else if (mode === "finished") newSnowman();
 }
@@ -121,20 +122,21 @@ function update(seconds) {
   if (mode !== "rolling") return;
 
   // Steer left and right.
-  const step = playerSpeed * seconds;
+  const step = playerSpeed * speedBoost() * seconds; // steer faster when you roll faster
   if (keysDown.ArrowLeft) ball.x -= step;
   if (keysDown.ArrowRight) ball.x += step;
   if (touchSpot) ball.x += keepBetween(touchSpot.x - ball.x, -step, step);
   ball.x = keepBetween(ball.x, ball.size, canvas.width - ball.size);
 
   // Roll down the hill. The ball grows just by rolling.
-  distance += rollSpeed * seconds;
-  ball.spin += rollSpeed * seconds / ball.size;
+  const rollStep = rollSpeed * speedBoost() * seconds;
+  distance += rollStep;
+  ball.spin += rollStep / ball.size;
   ball.size += growPerSecond * seconds;
 
   checkBumps();
 
-  if (distance >= hillLength) finishBall();
+  if (distance >= hillLength * speedBoost()) finishBall();
 }
 
 // Did the ball touch a powder patch or a rock?
@@ -271,7 +273,7 @@ function drawSnowman3D() {
   // It holds still while you decorate, so your taps land in the right spot.
   const angle = shopOpen ? 0 : Math.sin(showTime * 0.5) * 0.7;
   // With the shop open, slide the camera over so the snowman shows on the left.
-  const slide = shopOpen ? distanceAway * 0.3 : 0;
+  const slide = shopOpen || upgradesOpen ? distanceAway * 0.3 : 0;
   startFrame([Math.sin(angle) * distanceAway + slide, top * 0.6 + 1, Math.cos(angle) * distanceAway], [slide, top * 0.62, 0], skyColor);
 
   shape3D("disc", 0, 0, 0, 30, 1, 30, snowColor);
@@ -336,7 +338,7 @@ function drawWords() {
     wordBox(0, 66);
     pen.textAlign = "left";
     pen.fillText("Ball " + (snowmanBalls.length + 1) + " of " + ballsInSnowman + "   Size: " + Math.round(ball.size), 12, 28);
-    const left = Math.max(0, Math.ceil((hillLength - distance) / rollSpeed));
+    const left = Math.max(0, Math.ceil((hillLength * speedBoost() - distance) / (rollSpeed * speedBoost())));
     pen.fillText("Bottom of the hill in " + left + "s", 12, 54);
     pen.textAlign = "right";
     pen.fillText("🪙 " + coins, canvas.width - 12, 28);
@@ -347,7 +349,7 @@ function drawWords() {
     wordBox(0, 60);
     pen.fillText(message, canvas.width / 2, 38);
   }
-  if (mode === "finished" && !shopOpen) {
+  if (mode === "finished" && !shopOpen && !upgradesOpen) {
     wordBox(0, 132);
     const score = finalScore;
     pen.font = "28px system-ui, sans-serif";
@@ -357,7 +359,7 @@ function drawWords() {
     if (score.style > 0) bonusText += "   Style +" + score.style;
     pen.fillText(bonusText, canvas.width / 2, 64);
     pen.fillText("You earned 🪙 " + coinsEarned + " coins! You have 🪙 " + coins + ".", canvas.width / 2, 90);
-    pen.fillText("Tap or press Space to build another. Press S for the shop.", canvas.width / 2, 116);
+    pen.fillText("Tap or press Space to build another. S = shop, U = upgrades.", canvas.width / 2, 116);
   }
 }
 
@@ -366,6 +368,7 @@ function draw() {
   else drawSnowman3D();
   drawWords();
   shopButton.hidden = mode !== "finished"; // the shop opens when your snowman is done
+  upgradesButton.hidden = mode !== "finished";
 }
 
 // ===== GAME LOOP: update and draw, over and over =====
