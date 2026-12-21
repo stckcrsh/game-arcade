@@ -142,6 +142,7 @@ addTraffic();
 addPeople();
 addPigeons();
 setUpBackpack();
+setUpRaces();
 
 // ===== CONTROLS =====
 const keysDown = {};
@@ -358,6 +359,7 @@ function update(seconds) {
   updateRagdolls(seconds);
   updateBoom(seconds);
   updateBackpack(seconds);
+  updateRaces(seconds);
   // Two small steps are steadier than one big one, so fast balls don't slip through things.
   physicsStep(seconds / 2);
   physicsStep(seconds / 2);
@@ -459,8 +461,10 @@ function drawHud() {
   const nearCar = !myCar && nearestCar();
   let hint = "Arrows or WASD to move, Space to jump (twice for a backflip!). Smash things for coins! Phone: drag to walk.";
   const stand = standNearby();
+  const forRace = raceHint();
   if (faintTime > 0) hint = "You fainted...";
   else if (player.rag) hint = "Whoaaa! You went flying! Getting back up...";
+  else if (forRace) hint = forRace;
   else if (myCar) hint = "Driving! Up = gas, Down = brake and back up, Space = honk, E = get out.";
   else if (stand) hint = "Press E (or tap BUY) to buy the " + itemTypes[stand.item].name + " for " + itemTypes[stand.item].price + " coins.";
   else if (nearCar) hint = "Press E (or tap CAR) to get in the car!";
@@ -478,6 +482,7 @@ function drawHud() {
 
   drawSpeechBubbles();
   drawBackpackHud(performance.now() / 1000);
+  drawRaceHud();
   if (showSpeed) {
     pen.font = "bold 15px system-ui";
     pen.strokeText(framesPerSecond + " frames per second", 16, 82);
@@ -526,6 +531,7 @@ function draw(seconds) {
   drawMyCars(eye);
   drawBoom(eye);
   drawBackpackThings(eye, time);
+  drawRaces(eye, time);
   if (player.rag) {
     drawPerson(playerLook, ragdollPose(player, player, 1, time, true));
   } else if (!myCar) { // when you drive, drawMyCars shows you in the driver's seat instead

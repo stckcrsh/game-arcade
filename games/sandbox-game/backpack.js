@@ -115,11 +115,11 @@ function standNearby() {
   if (myCar || player.rag || player.y > roomHeight) return null;
   const room = roomAround(player.x, player.z);
   if (!room) return null;
-  let best = null, bestDistance = 1.9;
+  let best = null, bestDistance = 99;
   for (const thing of room.room.things) {
-    if (thing.kind !== "stand") continue;
+    if (thing.kind !== "stand" && thing.kind !== "carStand") continue;
     const distance = Math.hypot(thing.x - player.x, thing.z - player.z);
-    if (distance < bestDistance) { best = thing; bestDistance = distance; }
+    if (distance < (thing.reach || 1.9) && distance < bestDistance) { best = thing; bestDistance = distance; } // you can buy a car from further away: cars are big!
   }
   return best;
 }
@@ -132,9 +132,14 @@ function buyFrom(stand) {
     if (worker) say(worker, "Come back with more coins!");
     return;
   }
-  if (!addToInventory(stand.item)) return;
-  coins -= item.price;
-  note("You got a " + item.name + "! " + item.icon);
+  if (item.car) {
+    coins -= item.price;
+    buyCar(stand.item, stand); // cars go on the street, not in your backpack
+  } else {
+    if (!addToInventory(stand.item)) return;
+    coins -= item.price;
+    note("You got a " + item.name + "! " + item.icon);
+  }
   if (worker) say(worker, pickWith(Math.random, ["Thank you!", "Enjoy!", "Great choice!"]));
   beep([660, 880], 0.09);
 }
@@ -551,8 +556,8 @@ function drawPriceTags() {
   pen.textAlign = "center";
   pen.font = "bold 13px system-ui";
   for (const thing of room.room.things) {
-    if (thing.kind !== "stand") continue;
-    const spot = toScreen(thing.x, 1.75, thing.z);
+    if (thing.kind !== "stand" && thing.kind !== "carStand") continue;
+    const spot = toScreen(thing.x, thing.tagY || 1.75, thing.z);
     if (!spot) continue;
     const item = itemTypes[thing.item];
     const words = item.icon + " " + item.name + ": " + item.price + " coins";

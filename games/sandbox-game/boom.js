@@ -107,6 +107,7 @@ function explosion(x, y, z, power, source) {
     if (Math.hypot(car.x - x, car.z - z) < 4.5 * blastSize) soon(0.2, () => explodeTrafficCar(car));
   }
   for (const car of leftCars) {
+    if (car.owned) continue; // cars you bought are extra tough: they never blow up
     if (Math.hypot(car.x - x, car.z - z) < 4.5 * blastSize) soon(0.2, () => explodeLeftCar(car));
   }
   for (const solid of solidsNear(x, z)) {
@@ -117,7 +118,7 @@ function explosion(x, y, z, power, source) {
     }
   }
   // Your own car only blows up if the TNT was right next to it.
-  if (myCar && source === "tnt" && Math.hypot(myCar.x - x, myCar.z - z) < 3.5) soon(0.05, explodeMyCar);
+  if (myCar && !myCar.owned && source === "tnt" && Math.hypot(myCar.x - x, myCar.z - z) < 3.5) soon(0.05, explodeMyCar);
 }
 
 function wobble(size) { return (Math.random() - 0.5) * 2 * size; }
@@ -189,6 +190,7 @@ function checkRam(point, car) {
     if (solid.kind === "car" && touching(point, solid)) { soon(0, () => explodeParkedCar(solid)); return true; }
   }
   for (const other of leftCars) {
+    if (other.owned) continue;
     if (Math.hypot(other.x - point.x, other.z - point.z) < 3.2) { soon(0, () => explodeLeftCar(other)); return true; }
   }
   return false;

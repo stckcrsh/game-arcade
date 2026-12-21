@@ -7,10 +7,11 @@ const roomHeight = 3;     // how tall the ground floor is
 const wallThickness = 0.3;
 const doorHalf = 1;       // half the width of the door gap
 const workers = [];       // the people working in shops, so their speech bubbles can be drawn
-const roomTypes = ["food", "blaster", "food", "blaster", "cafe", "arcade", "lobby"]; // lots of shops!
+const roomTypes = ["food", "blaster", "food", "blaster", "cars", "cafe", "arcade", "lobby"]; // lots of shops!
 const hellos = {
   food: ["Fresh food! Fill up your food bar!", "Apples, pizza and juice!"],
   blaster: ["Toy blasters! Foam and paint only!", "Try the Mega Blaster!"],
+  cars: ["Shiny new cars! Have a look!", "The Super Car is SO fast!"],
   cafe: ["Want a cookie?", "Hot cocoa is ready!"],
   arcade: ["High score time!", "Try the claw machine!"],
   lobby: ["Hello! The elevator is broken today.", "Welcome home!"],
@@ -43,6 +44,7 @@ function makeHollow(b, cell) {
   // Shops get a sign you can spot from the street: green for food, orange for blasters.
   if (type === "food") { b.signColor = "#2a9d8f"; b.signShape = "ball"; b.room.wallColor = "#e2f5d7"; }
   if (type === "blaster") { b.signColor = "#ff6b35"; b.signShape = "cone"; b.room.wallColor = "#d7ecf5"; }
+  if (type === "cars") { b.signColor = "#3a86ff"; b.signShape = "box"; b.room.wallColor = "#f8f9fa"; b.room.floorColor = "#d9d2c5"; }
   furnish(b, cell);
 }
 
@@ -108,6 +110,16 @@ function furnish(b, cell) {
       add({ kind: "dartBarrel", x: cx + side * (halfW - 1), z: cz - halfD + 2.2, w: 0.7, d: 0.7, h: 0.8 });
     }
     add({ kind: "glassCase", x: cx - 1.2, z: backZ - 2, w: 1.2, d: 0.7, h: 1.5 }, false); // on the counter
+  } else if (type === "cars") {
+    // Three cars for sale, each turning slowly on a platform. The solid part stops you walking through them.
+    shopItems.cars.forEach((item, n) => {
+      const [sx, sz] = [[-3.8, -1.8], [3.8, -1.8], [0, 2.1]][n];
+      add({ kind: "carStand", item, x: cx + sx, z: cz + sz, w: 2, d: 2, h: 1.3, reach: 3.4, tagY: 2.4, colorNumber: Math.floor(detailRandom() * 4) });
+    });
+    add({ kind: "register", x: cx + 1, z: backZ - 2, w: 0.6, d: 0.4, h: 1.4 }, false);
+    add({ kind: "balloons", x: cx - 2, z: cz - halfD + 0.8, w: 0.5, d: 0.5, h: 2 }, false);
+    add({ kind: "balloons", x: cx + 2, z: cz - halfD + 0.8, w: 0.5, d: 0.5, h: 2 }, false);
+    add({ kind: "tires", x: cx - halfW + 0.8, z: backZ - 1, w: 0.9, d: 0.9, h: 1.2 });
   } else if (type === "cafe") {
     for (const [tx, tz] of [[-3.5, -2.5], [3.5, -2.5], [-3.5, 1.5], [3.5, 1.5]]) {
       add({ kind: "table", x: cx + tx, z: cz + tz, w: 0.9, d: 0.9, h: 0.75 });
@@ -309,6 +321,12 @@ function drawThing(thing, time, close) {
     }
   } else if (thing.kind === "stand") {
     drawStand(thing, time, close); // in backpack.js, next to the things for sale
+  } else if (thing.kind === "carStand") {
+    drawCarStand(thing, time); // these three are in carshop.js
+  } else if (thing.kind === "balloons") {
+    drawBalloons(thing, time);
+  } else if (thing.kind === "tires") {
+    drawTireStack(thing);
   } else if (thing.kind === "fridge") {
     // A drinks fridge against the left wall, with a glowing glass door facing into the room.
     shape3D("box", x, h / 2, z, w, h, d, "#e8e8e8");

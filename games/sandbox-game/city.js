@@ -65,7 +65,8 @@ function addParkedCar(cell, x, z, alongZ) {
   const long = 4, wide = 1.9;
   // Which way the car points: some face one way, some the other.
   const facing = (alongZ ? 0 : Math.PI / 2) + (detailRandom() < 0.5 ? Math.PI : 0);
-  cell.solids.push({ kind: "car", x, z, w: alongZ ? wide : long, d: alongZ ? long : wide, h: 1, color, facing });
+  const model = randomModel(detailRandom);
+  cell.solids.push({ kind: "car", x, z, w: alongZ ? wide : long, d: alongZ ? long : wide, h: 1, color, facing, model });
   cell.solids.push({ kind: "cabin", x, z, w: alongZ ? wide - 0.2 : 2.2, d: alongZ ? 2.2 : wide - 0.2, h: 1.7 });
 }
 
@@ -214,10 +215,14 @@ function drawShopFront(b, distance) {
   shape3D("box", b.x + 0.4, 3.85, front - 0.3, 2, 0.12, 0.04, "#ffffff", 0.8); // pretend writing
   shape3D("box", b.x + 0.2, 3.62, front - 0.3, 1.6, 0.12, 0.04, "#ffffff", 0.8);
   shape3D("box", b.x, 0.12, front - 0.4, 2.2, 0.25, 0.8, "#b5b0a5");           // front step
-  // Shops show what they sell on top of the sign: a giant blaster or a giant apple.
-  if (b.room && (b.room.type === "blaster" || b.room.type === "food")) {
+  // Shops show what they sell on top of the sign: a giant blaster, a giant apple or a little car.
+  if (b.room && (b.room.type === "blaster" || b.room.type === "food" || b.room.type === "cars")) {
     save3D();
-    if (b.room.type === "blaster") {
+    if (b.room.type === "cars") { // a little sports car sitting on top of the sign
+      move3D(b.x, 4.25, front - 0.4);
+      stretch3D(0.6, 0.6, 0.6);
+      drawCar({ x: 0, z: 0, facing: Math.PI / 2, color: "#e63946", model: "sports", braking: false });
+    } else if (b.room.type === "blaster") {
       move3D(b.x, 5.4, front - 0.3);
       turnY(Math.PI / 2);
       stretch3D(4, 4, 4);
@@ -315,6 +320,7 @@ function drawHelipad(b) {
 // The car is drawn as if it points along z, then turned to face the right way.
 // That way every part only needs one set of numbers.
 function drawCar(car) {
+  if (car.model && car.model !== "classic") { drawFancyCar(car); return; } // the new cars are in carshop.js
   save3D();
   move3D(car.x, 0, car.z);
   turnY(car.facing);

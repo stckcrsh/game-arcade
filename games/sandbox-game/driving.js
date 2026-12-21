@@ -30,12 +30,12 @@ function getInCar(found) {
   } else if (found.kind === "traffic") { // the driver lets you borrow it
     const t = found.thing;
     trafficCars.splice(trafficCars.indexOf(t), 1);
-    car = { x: t.x, z: t.z, facing: t.facing, color: t.color };
+    car = { x: t.x, z: t.z, facing: t.facing, color: t.color, model: t.model };
   } else { // a parked car: take its two solids out of the city
     const s = found.thing;
     const cell = cellAt(s.x, s.z);
     cell.solids = cell.solids.filter((o) => !((o.kind === "car" || o.kind === "cabin") && o.x === s.x && o.z === s.z));
-    car = { x: s.x, z: s.z, facing: s.facing, color: s.color };
+    car = { x: s.x, z: s.z, facing: s.facing, color: s.color, model: s.model };
   }
   car.speed = 0;
   car.vx = 0;
@@ -161,14 +161,14 @@ function driveCar(controls, seconds) {
   const car = myCar;
   car.braking = false;
   if (controls.walk > 0) { // gas
-    car.speed += carAcceleration * controls.walk * seconds * (car.speed < 0 ? 2 : 1);
+    car.speed += pickupOf(car) * controls.walk * seconds * (car.speed < 0 ? 2 : 1);
   } else if (controls.walk < 0) { // brake, then go backwards
-    if (car.speed > 0) { car.speed -= carAcceleration * 2 * seconds; car.braking = true; }
-    else car.speed -= carAcceleration * 0.6 * seconds;
+    if (car.speed > 0) { car.speed -= pickupOf(car) * 2 * seconds; car.braking = true; }
+    else car.speed -= pickupOf(car) * 0.6 * seconds;
   } else {
     car.speed *= Math.max(0, 1 - 0.8 * seconds); // roll to a stop
   }
-  car.speed = keepBetween(car.speed, -8, driveTopSpeed);
+  car.speed = keepBetween(car.speed, -8, topSpeedOf(car)); // faster cars have a higher top speed
   // You can only steer while moving. Going backwards, the steering flips, like a real car.
   car.facing += controls.turn * steerSpeed * keepBetween(car.speed / 6, -1, 1) * seconds;
 
@@ -204,7 +204,8 @@ function drawMyCars(eye) {
   save3D();
   move3D(myCar.x, 0, myCar.z);
   turnY(myCar.facing);
-  move3D(0.45, -0.6, -0.1);
+  const seat = carModels[myCar.model || "classic"].seat; // low cars have low seats
+  move3D(0.45, seat[0], seat[1]);
   shape3D("box", 0, 1.55, 0, 0.55, 0.3, 0.32, playerLook.shirt);
   drawHead(playerLook, 1, true);
   restore3D();

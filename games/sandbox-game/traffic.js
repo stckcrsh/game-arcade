@@ -26,6 +26,7 @@ function addTrafficCar() {
     along: firstRoad + 5 + Math.random() * (lastRoad - firstRoad - 10),
     speed: carSpeed,
     color: pickWith(Math.random, carColors),
+    model: randomModel(Math.random),
     braking: false,
   };
   placeCar(car);
@@ -139,7 +140,7 @@ function drawTraffic(eye, forwardX, forwardZ) {
     const dx = car.drawX - eye[0], dz = car.drawZ - eye[2];
     const distance = Math.hypot(dx, dz);
     if (distance > viewDistance || dx * forwardX + dz * forwardZ < -10) continue;
-    const shown = { x: car.drawX, z: car.drawZ, facing: car.facing, color: car.color, braking: car.braking };
+    const shown = { x: car.drawX, z: car.drawZ, facing: car.facing, color: car.color, braking: car.braking, model: car.model };
     if (distance < closeDistance) drawCar(shown);
     else drawFarCar(shown);
   }

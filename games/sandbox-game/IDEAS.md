@@ -3,6 +3,8 @@
 ## Next
 
 ## Someday
+- Racing against other cars, not just the clock
+- Remember your coins and cars when you come back (localStorage)
 - Elevator to upper floors and the roof
 - Missions or jobs that earn pretend coins
 - Ramps for big jumps
@@ -24,3 +26,4 @@
 - Food markets and toy blaster shops, decorated inside, with stands to buy from
 - Coins for smashing things (bigger = more), Rocket Blaster, giant signs on shops
 - Double jump backflips
+- New car models (truck, sports, super), car shops to buy them, races that win coins

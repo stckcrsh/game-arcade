@@ -12,5 +12,5 @@ Status is one of: building, playable, shared.
 | Dance Battle Studio | `dance-battle-studio` | Kick trees for points, sell them at the shelter, and build your dance studio; dance battles coming next | shared |
 | Snowy Races | `snowy-races` | 3D: snowboard down a mountain, dodge trees, and (soon) race computer riders for points | shared |
 | Mushroom Links | `mushroom-links` | Solo playtest of the real-time hex golf board game: roll dice to walk or build club shots, 3 mushroom-forest holes, fewest strokes then fastest time | shared |
-| Sandbox Game | `sandbox-game` | 3D giant physics city: walk around, drive any car, go into shops and cafés, kick balls, smash things, blow up TNT and cars, send people flying, do backflips, earn coins by smashing, buy food and toy blasters, keep your health and food up | shared |
+| Sandbox Game | `sandbox-game` | 3D giant physics city: walk around, drive any car, go into shops and cafés, kick balls, smash things, blow up TNT and cars, send people flying, do backflips, earn coins by smashing and racing, buy cars, food and toy blasters, keep your health and food up | shared |
 | Periscope Putt | `periscope-putt` | 3D mini golf where you don't know where your ball is: guess on the map, then stand the phone up and look through a periscope | shared |
