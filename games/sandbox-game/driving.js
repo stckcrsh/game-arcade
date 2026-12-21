@@ -147,6 +147,7 @@ function carBumpsWorld(car) {
     hitWalkers(point, 0);
     hitCityEdge(point);
     for (const other of leftCars) hitCar(point, other, 0);
+    for (const other of rivals) hitCar(point, other, 0); // you can bump into the cars you race
     const moveX = point.x - px, moveZ = point.z - pz;
     if (Math.hypot(moveX, moveZ) > 0.01) {
       car.x += moveX;

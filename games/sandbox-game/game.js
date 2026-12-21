@@ -24,6 +24,8 @@ const showSpeed = true;       // show how many pictures (frames) the game draws 
 const driveTopSpeed = 25;     // the fastest your car can go
 const carAcceleration = 10;   // how quickly your car speeds up
 const steerSpeed = 2;         // how quickly your car turns
+const rivalCount = 3;         // how many cars race against you (up to 5). 0 = race the clock instead
+const rivalSpeed = 18;        // how fast the rival racers drive. Bigger = harder races!
 const roomDrawDistance = 28;  // insides of buildings only get drawn this close
 const blastSize = 1;          // how big explosions are. Try 2 for MEGA booms!
 const breakSpeed = 6;         // how fast your car must go to smash lamps, hydrants and fences

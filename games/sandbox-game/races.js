@@ -1,8 +1,9 @@
-// ===== RACES: drive through the glowing gates before the time runs out =====
+// ===== RACES: race other cars through the glowing gates =====
 // Each race goes round the corners of a loop of roads. A corner like [7, 5] means
 // "the crossing at road 7 across and road 5 down". Next to each other, corners must
 // share a road number, so the race stays on the roads.
-// Make your own race: add a line! time = seconds you get, coins = what you win.
+// Make your own race: add a line! coins = what 1st place wins.
+// time = seconds you get, but only when there are no rival cars (rivalCount = 0 in game.js).
 const races = [
   { name: "Quick Lap",     corners: [[7, 5], [9, 5], [9, 8], [7, 8]],     time: 35,  coins: 60 },
   { name: "Downtown Dash", corners: [[4, 4], [10, 4], [10, 10], [4, 10]], time: 60,  coins: 150 },
@@ -45,28 +46,102 @@ function saveBest(info) {
   try { localStorage.setItem("sandbox-game-race-" + info.name, info.best); } catch (error) { /* can't save: that's ok */ }
 }
 
+// ----- Rival racers: cars that race against you -----
+// skill: 1 = drives at rivalSpeed. Lower is slower, higher is faster.
+const rivalDrivers = [
+  { name: "Zippy", color: "#ff006e", model: "sports", skill: 0.75 },
+  { name: "Turbo", color: "#3a86ff", model: "sports", skill: 0.9 },
+  { name: "Blaze", color: "#ff9f1c", model: "super", glow: "#ffd23f", skill: 1.05 },
+];
+const rivals = [];          // the rival cars in the race right now
+const prizeShare = [1, 0.5, 0.25, 0.1]; // 1st place wins all the coins, 2nd half, 3rd a quarter...
+
 function startRace(info) {
   race = { info, next: 0, time: 0, countdown: 3.99, lastCount: 4 };
-  note(info.name + "! Win " + info.coins + " coins. Drive through every gate!");
+  // The rivals line up next to you and behind you.
+  rivals.length = 0;
+  const f = info.startFacing;
+  const spots = [[3.2, 0], [-3.2, 0], [0, -6.5], [3.2, -6.5], [-3.2, -6.5]]; // [sideways, forward]
+  for (let n = 0; n < Math.min(rivalCount, spots.length); n++) {
+    const [side, ahead] = spots[n];
+    const driver = rivalDrivers[n % rivalDrivers.length];
+    rivals.push({
+      ...driver, look: { ...randomLook(), size: 1 }, // a person to sit in the driver's seat
+      ...driver, facing: f, speed: 0, vx: 0, vz: 0, next: 0, done: false, braking: false,
+      // Local sideways (+x is the car's left) and forward, turned into the world.
+      x: info.start.x + Math.cos(f) * side + Math.sin(f) * ahead,
+      z: info.start.z - Math.sin(f) * side + Math.cos(f) * ahead,
+    });
+  }
+  note(info.name + "! " + (rivals.length ? "Beat " + rivals.length + " other cars" : "Drive through every gate") + " to win " + info.coins + " coins!");
 }
 
 function stopRace(words) {
   note(words);
   lastRace = race.info;
   race = null;
+  rivals.length = 0;
 }
 
-function winRace() {
+// How far round the race someone is: more gates = further, then closer to the next gate = further.
+function progress(x, z, next) {
+  const gate = race.info.gates[Math.min(next, race.info.gates.length - 1)];
+  return next * 1000 - Math.hypot(gate.x - x, gate.z - z);
+}
+
+// Your place: 1 + everyone who is ahead of you.
+function myPlace() {
+  const mine = progress(myCar.x, myCar.z, race.next);
+  return 1 + rivals.filter((r) => r.done || progress(r.x, r.z, r.next) > mine).length;
+}
+
+function placeWord(place) { return place + (["st", "nd", "rd"][place - 1] || "th"); }
+
+function finishRace() {
   const info = race.info;
+  const place = rivals.length ? 1 + rivals.filter((r) => r.done).length : 1;
+  const prize = Math.round(info.coins * (prizeShare[place - 1] || 0.1));
   const newBest = !info.best || race.time < info.best;
   if (newBest) { info.best = race.time; saveBest(info); }
-  earn(info.coins, myCar.x, 3, myCar.z);
-  beep([523, 659, 784, 1047], 0.12);
-  for (let n = 0; n < 80; n++) { // confetti!
-    addParticle({ x: myCar.x, y: 2, z: myCar.z, vx: wobble(9), vy: 6 + Math.random() * 10, vz: wobble(9), gravity: 0.4,
-      size: 0.12, color: pickWith(Math.random, paintColors), glow: 0.6, alpha: 1, life: 1.5 + Math.random() });
+  earn(prize, myCar.x, 3, myCar.z);
+  if (place === 1) {
+    beep([523, 659, 784, 1047], 0.12);
+    for (let n = 0; n < 80; n++) { // confetti!
+      addParticle({ x: myCar.x, y: 2, z: myCar.z, vx: wobble(9), vy: 6 + Math.random() * 10, vz: wobble(9), gravity: 0.4,
+        size: 0.12, color: pickWith(Math.random, paintColors), glow: 0.6, alpha: 1, life: 1.5 + Math.random() });
+    }
+  } else {
+    beep([523, 440], 0.15);
   }
-  stopRace("🏁 You won! " + race.time.toFixed(1) + " seconds. +" + info.coins + " coins!" + (newBest ? " New best time!" : ""));
+  const words = place === 1 ? "🏆 You won! 1st place!" : "🏁 You came " + placeWord(place) + "!";
+  stopRace(words + " " + race.time.toFixed(1) + " seconds. +" + prize + " coins!" + (newBest ? " New best time!" : ""));
+}
+
+// Rivals steer towards the next gate, and slow down before sharp corners.
+function updateRival(r, seconds) {
+  const gates = race.info.gates;
+  if (r.done) { r.speed *= Math.max(0, 1 - 1.5 * seconds); } // finished: roll to a stop
+  else {
+    const gate = gates[r.next];
+    const distance = Math.hypot(gate.x - r.x, gate.z - r.z);
+    if (distance < gateSize - 1) {
+      r.next++;
+      if (r.next >= gates.length) r.done = true;
+    }
+    let turn = Math.atan2(gate.x - r.x, gate.z - r.z) - r.facing;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn)); // the short way round
+    r.facing += keepBetween(turn, -3 * seconds, 3 * seconds);
+    // Is a corner coming? Look at the gate after this one.
+    const after = gates[r.next + 1];
+    const corner = after && distance < 18 && Math.abs(Math.atan2(Math.sin(after.facing - gate.facing), Math.cos(after.facing - gate.facing))) > 0.5;
+    const want = rivalSpeed * r.skill * (corner || Math.abs(turn) > 0.5 ? 0.45 : 1);
+    r.braking = r.speed > want + 1;
+    r.speed += keepBetween(want - r.speed, -20 * seconds, 9 * seconds);
+  }
+  r.vx = Math.sin(r.facing) * r.speed;
+  r.vz = Math.cos(r.facing) * r.speed;
+  r.x += r.vx * seconds;
+  r.z += r.vz * seconds;
 }
 
 function updateRaces(seconds) {
@@ -93,13 +168,15 @@ function updateRaces(seconds) {
     return;
   }
   race.time += seconds;
+  for (const r of rivals) updateRival(r, seconds);
   const gate = race.info.gates[race.next];
   if (Math.hypot(myCar.x - gate.x, myCar.z - gate.z) < gateSize) {
     race.next++;
-    if (race.next >= race.info.gates.length) { winRace(); return; }
+    if (race.next >= race.info.gates.length) { finishRace(); return; }
     beep([784, 988], 0.06);
   }
-  if (race.time > race.info.time) stopRace("Out of time! Drive back to the start to try again.");
+  // With no rivals, you race the clock instead.
+  if (rivals.length === 0 && race.time > race.info.time) stopRace("Out of time! Drive back to the start to try again.");
 }
 
 // A hint for the top of the screen, when you're near a race start.
@@ -121,6 +198,17 @@ function drawRaces(eye, time) {
   }
   const gates = race.info.gates;
   drawGate(gates[race.next], race.next === gates.length - 1, time, 1);
+  for (const r of rivals) {
+    drawCar(r);
+    save3D(); // the rival driver
+    move3D(r.x, 0, r.z);
+    turnY(r.facing);
+    const seat = carModels[r.model].seat;
+    move3D(0.45, seat[0], seat[1]);
+    shape3D("box", 0, 1.55, 0, 0.55, 0.3, 0.32, r.look.shirt);
+    drawHead(r.look, 1, false);
+    restore3D();
+  }
   if (race.next + 1 < gates.length) drawGate(gates[race.next + 1], race.next + 1 === gates.length - 1, time, 0.35);
 }
 
@@ -172,8 +260,11 @@ function drawRaceHud() {
     } else {
       const left = race.info.time - race.time;
       pen.font = "bold 34px system-ui";
-      pen.fillStyle = left < 10 ? "#ff8a8a" : "white";
-      const words = "⏱ " + left.toFixed(1) + "   Gate " + (race.next + 1) + "/" + race.info.gates.length;
+      pen.fillStyle = !rivals.length && left < 10 ? "#ff8a8a" : "white";
+      const gateWords = "Gate " + (race.next + 1) + "/" + race.info.gates.length;
+      const words = rivals.length
+        ? placeWord(myPlace()) + " of " + (rivals.length + 1) + "   " + gateWords + "   ⏱ " + race.time.toFixed(1)
+        : "⏱ " + left.toFixed(1) + "   " + gateWords;
       pen.strokeText(words, middle, 120);
       pen.fillText(words, middle, 120);
       if (race.time < 1) {
@@ -181,6 +272,17 @@ function drawRaceHud() {
         pen.fillStyle = "#06d6a0";
         pen.strokeText("GO!", middle, canvas.height / 2 - 40);
         pen.fillText("GO!", middle, canvas.height / 2 - 40);
+      }
+      // Names over the rival cars.
+      pen.font = "bold 14px system-ui";
+      pen.lineWidth = 4;
+      for (const r of rivals) {
+        if (Math.hypot(r.x - myCar.x, r.z - myCar.z) > 60) continue;
+        const spot = toScreen(r.x, 2.4, r.z);
+        if (!spot) continue;
+        pen.fillStyle = r.color;
+        pen.strokeText(r.name, spot.x, spot.y);
+        pen.fillText(r.name, spot.x, spot.y);
       }
       // The arrow: straight up means "keep going forward".
       const gate = race.info.gates[race.next];
