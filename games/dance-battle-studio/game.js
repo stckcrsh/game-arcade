@@ -9,13 +9,15 @@ const pointsPerKick = 1;      // points you get each time you kick a tree
 const moneyPerPoint = 1;      // how many dollars one point sells for at the shelter
 const studioPieceCost = 10;   // dollars for each piece of the dance studio
 const kickTime = 0.3;         // seconds one kick lasts
+const moveTime = 0.7;         // seconds a special move (spin, jump, disco) lasts
+const jumpHeight = 90;        // how high the jump move goes
 
 // ===== SETUP =====
 const canvas = document.getElementById("game");
 const pen = canvas.getContext("2d"); // we draw with this
 const groundY = 420;                 // where the ground starts
 
-const player = { x: 200, facing: 1, kickTimer: 0, walkTime: 0 }; // facing: 1 = right, -1 = left
+const player = { x: 200, facing: 1, kickTimer: 0, walkTime: 0, move: null, moveTimer: 0 }; // facing: 1 = right, -1 = left
 let points = 0;
 let money = 0;
 let level = 1;
@@ -61,11 +63,15 @@ let lastTapTime = 0;
 
 window.addEventListener("keydown", (event) => {
   keysDown[event.key] = true;
-  if (event.key === " ") { kick(); event.preventDefault(); }
+  // Each dance move has its own key.
+  for (const move of danceMoves) {
+    if (event.key.toLowerCase() === move.key) { doMove(move.name); event.preventDefault(); }
+  }
   if (event.key.startsWith("Arrow")) event.preventDefault(); // don't scroll the page
 });
 window.addEventListener("keyup", (event) => { keysDown[event.key] = false; });
 window.addEventListener("blur", () => {
+  fingersDown = 0;
   for (const key in keysDown) keysDown[key] = false;
   touchSpot = null;
 });
@@ -78,7 +84,47 @@ function findSpot(event) {
     y: (event.clientY - box.top) * (canvas.height / box.height),
   };
 }
+// ===== DANCE MOVES =====
+// Every dancer starts with kicking. Each move has a key and a button to tap.
+const danceMoves = [
+  { name: "kick",  key: " ", button: "🦵", x: 520 },
+  { name: "spin",  key: "s", button: "🌀", x: 590 },
+  { name: "jump",  key: "j", button: "⬆️", x: 660 },
+  { name: "disco", key: "d", button: "🕺", x: 730 },
+];
+const buttonY = 472;
+const buttonSize = 24;
+
+function busyDancing() {
+  return player.kickTimer > 0 || player.moveTimer > 0;
+}
+
+function doMove(name) {
+  if (name === "kick") { kick(); return; }
+  if (busyDancing()) return;
+  player.move = name;
+  player.moveTimer = moveTime;
+  addPopup(name.toUpperCase() + "!", player.x, groundY - 150, "white");
+}
+
+// Which move button (if any) is at this spot?
+function buttonAt(spot) {
+  for (const move of danceMoves) {
+    if (Math.hypot(spot.x - move.x, spot.y - buttonY) < buttonSize + 6) return move;
+  }
+  return null;
+}
+
+let fingersDown = 0; // how many fingers are touching the screen right now
+
 canvas.addEventListener("pointerdown", (event) => {
+  fingersDown += 1;
+  // Her phone idea: two fingers at the same time does a move.
+  if (fingersDown === 2) { doMove("spin"); touchSpot = null; return; }
+
+  const button = buttonAt(findSpot(event));
+  if (button) { doMove(button.name); return; }
+
   // Tapping twice really fast is a kick (her phone idea!).
   const now = performance.now();
   if (now - lastTapTime < 300) {
@@ -95,8 +141,12 @@ canvas.addEventListener("pointerdown", (event) => {
   lastTapTime = now;
 });
 canvas.addEventListener("pointermove", (event) => { if (touchSpot) touchSpot = findSpot(event); });
-window.addEventListener("pointerup", () => { touchSpot = null; });
-window.addEventListener("pointercancel", () => { touchSpot = null; });
+function fingerUp() {
+  fingersDown = Math.max(0, fingersDown - 1);
+  touchSpot = null;
+}
+window.addEventListener("pointerup", fingerUp);
+window.addEventListener("pointercancel", fingerUp);
 
 // ===== ACTIONS =====
 function say(text) {
@@ -109,7 +159,7 @@ function addPopup(text, x, y, color) {
 }
 
 function kick() {
-  if (player.kickTimer > 0) return; // still finishing the last kick
+  if (busyDancing()) return; // still finishing the last move
   player.kickTimer = kickTime;
   if (scene !== "outside") return; // no trees inside the studio
   for (const tree of trees) {
@@ -177,6 +227,7 @@ function update(seconds) {
   player.x = keepBetween(player.x + move, 30, canvas.width - 30);
 
   player.kickTimer -= seconds;
+  player.moveTimer -= seconds;
   messageTimer -= seconds;
   for (const tree of trees) tree.shake -= seconds;
 
@@ -291,8 +342,21 @@ function drawStar(x, y, size, color) {
 }
 
 function drawDancer() {
-  const x = player.x;
+  // Which special move is she doing, and how far through it is she (0 to 1)?
+  const pose = player.moveTimer > 0 ? player.move : null;
+  const progress = pose ? 1 - player.moveTimer / moveTime : 0;
+  const sway = pose === "disco" ? Math.sin(progress * Math.PI * 6) * 6 : 0; // hips wiggle
+  const x = player.x + sway;
   const f = player.facing;
+
+  pen.save(); // remember the normal drawing, so the moves below can be undone at the end
+  if (pose === "jump") pen.translate(0, -Math.sin(progress * Math.PI) * jumpHeight);
+  if (pose === "spin") {
+    // Squishing her sideways, then flipping her, looks like she is turning around.
+    pen.translate(x, 0);
+    pen.scale(Math.cos(progress * Math.PI * 4) || 0.01, 1);
+    pen.translate(-x, 0);
+  }
   const bounce = Math.abs(Math.sin(player.walkTime * 10)) * 3; // little hop while walking
   const swing = Math.sin(player.walkTime * 10) * 14;           // legs and arms swing
   const hips = groundY - 46 - bounce;
@@ -304,6 +368,15 @@ function drawDancer() {
   if (kicking) {
     frontFoot = { x: x + f * 50, y: hips - 14 };
     backFoot = { x: x - f * 8, y: groundY - 6 };
+  } else if (pose === "jump") { // knees tucked up
+    frontFoot = { x: x + f * 16, y: hips + 16 };
+    backFoot = { x: x - f * 10, y: hips + 20 };
+  } else if (pose === "spin") { // feet together
+    frontFoot = { x: x + 4, y: groundY - 6 };
+    backFoot = { x: x - 4, y: groundY - 6 };
+  } else if (pose === "disco") { // wide stance
+    frontFoot = { x: x + f * 18, y: groundY - 6 };
+    backFoot = { x: x - f * 12, y: groundY - 6 };
   } else {
     frontFoot = { x: x + swing, y: groundY - 6 };
     backFoot = { x: x - swing, y: groundY - 6 };
@@ -318,9 +391,21 @@ function drawDancer() {
   }
 
   // Back arm, then body, then front arm.
-  const armSwing = kicking ? 0 : -swing;
-  const backHand = kicking ? { x: x - f * 30, y: shoulders - 18 } : { x: x - f * 14 - armSwing, y: hips - 2 };
-  const frontHand = kicking ? { x: x + f * 30, y: shoulders - 22 } : { x: x + f * 16 + armSwing, y: hips - 2 };
+  let backHand = { x: x - f * 14 + swing, y: hips - 2 };
+  let frontHand = { x: x + f * 16 - swing, y: hips - 2 };
+  if (kicking) {
+    backHand = { x: x - f * 30, y: shoulders - 18 };
+    frontHand = { x: x + f * 30, y: shoulders - 22 };
+  } else if (pose === "jump") { // both arms up high
+    backHand = { x: x - f * 14, y: shoulders - 36 };
+    frontHand = { x: x + f * 18, y: shoulders - 36 };
+  } else if (pose === "spin") { // arms straight out
+    backHand = { x: x - 36, y: shoulders + 4 };
+    frontHand = { x: x + 36, y: shoulders + 4 };
+  } else if (pose === "disco") { // point up to the sky, other hand points down
+    frontHand = { x: x + f * 32, y: shoulders - 40 };
+    backHand = { x: x - f * 30, y: hips + 8 };
+  }
   drawLimb(x, shoulders + 6, backHand.x, backHand.y, skinColor, 8);
 
   // Shirt with a star on it.
@@ -378,6 +463,34 @@ function drawDancer() {
     drawStar(frontFoot.x + f * 12, frontFoot.y - 10, 7, "white");
     drawStar(frontFoot.x + f * 4, frontFoot.y + 12, 5, "gold");
   }
+  if (pose === "disco") drawStar(frontHand.x + f * 6, frontHand.y - 8, 7, "gold");
+  pen.restore(); // undo the jump lift and the spin squish
+
+  // Sparkles around her during spin and jump.
+  if (pose === "spin" || pose === "jump") {
+    const lift = pose === "jump" ? Math.sin(progress * Math.PI) * jumpHeight : 0;
+    for (let i = 0; i < 4; i++) {
+      const angle = progress * 8 + (i * Math.PI) / 2;
+      drawStar(x + Math.cos(angle) * 45, hips - 30 - lift + Math.sin(angle) * 45, 5, i % 2 ? "white" : "gold");
+    }
+  }
+}
+
+// Round buttons on the ground: tap them to dance on a phone or iPad.
+function drawMoveButtons() {
+  pen.textAlign = "center";
+  pen.font = "24px system-ui";
+  for (const move of danceMoves) {
+    const pressed = move.name === player.move && player.moveTimer > 0 || move.name === "kick" && player.kickTimer > 0;
+    pen.fillStyle = pressed ? "gold" : "rgba(255, 255, 255, 0.85)";
+    pen.strokeStyle = "#6a1b9a";
+    pen.lineWidth = 3;
+    pen.beginPath();
+    pen.arc(move.x, buttonY, buttonSize, 0, Math.PI * 2);
+    pen.fill();
+    pen.stroke();
+    pen.fillText(move.button, move.x, buttonY + 9);
+  }
 }
 
 // Dark words outside, light words on the dark studio wall.
@@ -434,7 +547,7 @@ function drawInside() {
     const color = floorColors[(col + Math.floor(discoSpin * 2)) % floorColors.length];
     const under = Math.floor(player.x / tileSize) === col;
     pen.fillStyle = color;
-    pen.globalAlpha = under || player.kickTimer > 0 ? 1 : 0.55;
+    pen.globalAlpha = under || busyDancing() ? 1 : 0.55;
     pen.fillRect(col * tileSize, groundY, tileSize - 3, canvas.height - groundY);
   }
   pen.globalAlpha = 1;
@@ -477,6 +590,7 @@ function draw() {
   if (scene === "inside") {
     drawInside();
     drawDancer();
+    drawMoveButtons();
     drawWords();
     return;
   }
@@ -489,6 +603,7 @@ function draw() {
   drawStudio();
   for (const tree of trees) drawTree(tree);
   drawDancer();
+  drawMoveButtons();
 
   if (look.falling) {
     pen.fillStyle = look.falling;

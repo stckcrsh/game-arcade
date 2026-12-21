@@ -14,7 +14,7 @@ These are all her ideas, from her first idea list.
 ## Someday
 - Get items from battles.
 - Earn belts.
-- Design your character, and add new moves to it (everyone starts with kicking).
+- Design your character, and unlock or buy new moves for it (everyone starts with kicking).
 - Level 5: pick a dance group to join (costs money).
 - Level 10, 20, 30 ... 100: pick a pet. First pet free, then $10, $20, $30 ...
 - Level 20: choose powers.
@@ -28,3 +28,4 @@ These are all her ideas, from her first idea list.
 - The game's season matches the real season.
 - A cooler dancer with more details.
 - Go inside the studio.
+- Special dance moves: spin, jump and disco, with keys and buttons. Two fingers at once = spin.
