@@ -96,6 +96,17 @@ function drawPlayer3D(x, z, facing, walking, time) {
   restore3D();
 }
 
+// Draw one beast's 3D body. place has x, y, z and facing (which way it looks).
+function drawBeast3D(name, place, size, time) {
+  shape3D("disc", place.x, 0.04, place.z, 0.6 * size, 1, 0.6 * size, "#000000", 1, 0.3); // shadow
+  save3D();
+  move3D(place.x, place.y, place.z);
+  turnY(place.facing);
+  stretch3D(size, size, size);
+  beastModels[name](time);
+  restore3D();
+}
+
 // The camera floats above and behind the player.
 function drawWorld3D(time) {
   const px = to3D(player.x);
@@ -105,6 +116,9 @@ function drawWorld3D(time) {
     for (let column = 0; column < row.length; column++) drawTile(row[column], column, rowNumber, time);
   });
   drawPlayer3D(px, pz, player.facing, player.walking, time);
+  // Your first beast follows you around.
+  const buddy = followerPlace();
+  if (team.length > 0 && buddy) drawBeast3D(team[0].name, buddy, 0.4, time);
   finishFrame();
 }
 
@@ -119,7 +133,8 @@ function drawPlatform(who, type, time) {
   shape3D("disc", x, 0.03, z, 0.95, 1, 0.95, "#5a9a3a");
 }
 
-function drawArena3D(time, myType, wildType) {
+// myName is your beast (or nothing), showWild says if the wild beast is out.
+function drawArena3D(time, myName, wildName, showWild) {
   startFrame([-2.6, 3.6, 7.5], [0.3, -0.8, -0.8], "#8fd0ff");
   shape3D("box", 0, -0.5, -2, 40, 1, 40, "#6cc24a"); // the ground
   for (let i = 0; i < 14; i++) {
@@ -133,7 +148,11 @@ function drawArena3D(time, myType, wildType) {
     drawTree(0, 0);
     restore3D();
   }
-  if (myType) drawPlatform("mine", myType, time);
-  drawPlatform("wild", wildType, time);
+  if (myName) {
+    drawPlatform("mine", beastKinds[myName].type, time);
+    drawBeast3D(myName, beastPlace3D("mine"), 1, time);
+  }
+  drawPlatform("wild", beastKinds[wildName].type, time);
+  if (showWild) drawBeast3D(wildName, beastPlace3D("wild"), 1, time);
   finishFrame();
 }

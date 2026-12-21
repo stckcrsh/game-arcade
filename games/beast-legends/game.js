@@ -91,7 +91,7 @@ const homeSpot = { x: 2.5 * tileSize, y: 1.5 * tileSize }; // where you wake up 
 const canvas = document.getElementById("game");
 const pen = canvas.getContext("2d"); // we draw with this
 
-const player = { x: homeSpot.x, y: homeSpot.y, size: 26, facing: 0, walking: false };
+const player = { x: homeSpot.x, y: homeSpot.y, size: 26, facing: 0, walking: false, trail: [] };
 let mode = "pickStarter"; // "pickStarter", "explore" or "battle"
 const team = [];          // the beasts you have
 const caught = {};        // which kinds you have caught, for the beast book
@@ -228,6 +228,12 @@ function update(seconds) {
   player.walking = moveX !== 0 || moveY !== 0;
   if (player.walking) player.facing = Math.atan2(moveX, moveY);
 
+  // Remember where you have been, so your beast can follow your footsteps.
+  if (player.walking) {
+    player.trail.push({ x: player.x, y: player.y });
+    if (player.trail.length > 18) player.trail.shift();
+  }
+
   const tile = tileAt(player.x, player.y);
   if (tile === "H") healTeam();
 
@@ -239,6 +245,14 @@ function update(seconds) {
       if (Math.random() < encounterChance) startBattle();
     }
   }
+}
+
+// Your first beast walks where you were a moment ago.
+function followerPlace() {
+  const spot = player.trail[0];
+  if (!spot) return null;
+  const facing = Math.atan2(player.x - spot.x, player.y - spot.y);
+  return { x: to3D(spot.x), y: 0, z: to3D(spot.y), facing };
 }
 
 function healTeam() {
@@ -356,6 +370,7 @@ function wildTurn() {
       team.forEach((beast) => { beast.hp = beast.maxHp; });
       player.x = homeSpot.x;
       player.y = homeSpot.y;
+      player.trail = [];
       endBattle();
     });
   });
@@ -450,23 +465,35 @@ function battleButtons() {
   return [0, 1, 2, 3].map((number) => ({ x: 15 + number * 195, y: 415, w: 185, h: 55 }));
 }
 
-// Where a beast stands, plus its bounce, jump and shake from the animation.
-function beastSpot(who) {
-  const [x3D, z3D] = arenaSpots[who];
-  const home = toScreen(x3D, 0.9, z3D); // stand on the 3D platform
-  const toward = who === "mine" ? 1 : -1; // mine jumps right, the wild one jumps left
-  let x = home.x;
-  let y = home.y + Math.sin(clock * 3 + (who === "mine" ? 0 : 1.5)) * 5; // gentle bounce
+// Where a beast stands in 3D, plus its hop, jump and shake from the animation.
+function beastPlace3D(who) {
+  const [homeX, homeZ] = arenaSpots[who];
+  const [otherX, otherZ] = arenaSpots[who === "mine" ? "wild" : "mine"];
+  let x = homeX;
+  let z = homeZ;
+  let y = Math.abs(Math.sin(clock * 3 + (who === "mine" ? 0 : 1.5))) * 0.1; // little hops
 
   const move = battle.animation;
   if (move) {
     const time = clock - move.startTime;
-    // The attacker jumps forward for a moment.
-    if (move.who === who && time < 0.3) x += Math.sin((time / 0.3) * Math.PI) * 40 * toward;
+    // The attacker leaps part of the way toward the other beast.
+    if (move.who === who && time < 0.3) {
+      const leap = Math.sin((time / 0.3) * Math.PI);
+      x += (otherX - homeX) * leap * 0.25;
+      z += (otherZ - homeZ) * leap * 0.25;
+      y += leap * 0.4;
+    }
     // The one that gets hit shakes.
-    if (move.who !== who && move.didHit && time > 0.65 && time < 1.05) x += Math.sin(time * 60) * 10;
+    if (move.who !== who && move.didHit && time > 0.65 && time < 1.05) x += Math.sin(time * 60) * 0.15;
   }
-  return { x, y };
+  // atan2 turns "where is the other beast" into a direction to face.
+  return { x, y, z, facing: Math.atan2(otherX - homeX, otherZ - homeZ) };
+}
+
+// The same spot on the flat screen, for the flying blasts and POW!
+function beastSpot(who) {
+  const place = beastPlace3D(who);
+  return toScreen(place.x, place.y + 0.9, place.z);
 }
 
 // The fire, water, lightning (or orb) flying from one beast to the other.
@@ -491,22 +518,17 @@ function drawBlast() {
 
 function drawBattle() {
   const mine = myBeast();
-  drawArena3D(clock, mine && beastKinds[mine.name].type, beastKinds[battle.wild.name].type);
+  // The wild beast hides while it is in the orb, and is gone once caught or fainted.
+  const justFainted = battle.animation && clock - battle.animation.startTime < 1.05;
+  const showWild = !battle.orbOut && !battle.caughtIt && (battle.wild.hp > 0 || justFainted);
+  drawArena3D(clock, mine && mine.name, battle.wild.name, showWild);
   pen.clearRect(0, 0, canvas.width, canvas.height); // see-through, so the 3D arena shows
 
-  const wildSpot = beastSpot("wild");
-  // The wild beast hides while it is in the orb, and is gone once caught or fainted.
   if (battle.orbOut) {
     const orbSpot = toScreen(arenaSpots.wild[0], 0.4, arenaSpots.wild[1]);
     pen.font = "60px serif";
     pen.textAlign = "center";
     pen.fillText("🔮", orbSpot.x + Math.sin(clock * 12) * 8, orbSpot.y); // the orb wiggles
-  } else if (!battle.caughtIt && (battle.wild.hp > 0 || clock - battle.animation.startTime < 1.05)) {
-    drawBeast(battle.wild.name, wildSpot.x, wildSpot.y, 110);
-  }
-  if (mine) {
-    const mySpot = beastSpot("mine");
-    drawBeast(mine.name, mySpot.x, mySpot.y, 130);
   }
   drawBlast();
   drawHealthBar(battle.wild, 40, 30);
