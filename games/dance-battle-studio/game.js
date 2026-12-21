@@ -17,7 +17,11 @@ const canvas = document.getElementById("game");
 const pen = canvas.getContext("2d"); // we draw with this
 const groundY = 420;                 // where the ground starts
 
-const player = { x: 200, facing: 1, kickTimer: 0, walkTime: 0, move: null, moveTimer: 0 }; // facing: 1 = right, -1 = left
+// facing: 1 = right, -1 = left
+const player = {
+  x: 200, facing: 1, kickTimer: 0, walkTime: 0, move: null, moveTimer: 0,
+  colors: { hair: hairColor, skin: skinColor, shirt: shirtColor, pants: pantsColor, shoes: shoeColor },
+};
 let points = 0;
 let money = 0;
 let level = 1;
@@ -31,7 +35,7 @@ const popups = [];       // little floating words like "+1"
 
 const shelter = { x: 80 };
 const studio = { x: 690 };
-const trees = [{ x: 260, shake: 0 }, { x: 400, shake: 0 }, { x: 540, shake: 0 }];
+const trees = [{ x: 230, shake: 0 }, { x: 360, shake: 0 }, { x: 490, shake: 0 }];
 
 // ===== SEASON: whatever season it is in real life, it is in the game =====
 function findSeason() {
@@ -63,11 +67,15 @@ let lastTapTime = 0;
 
 window.addEventListener("keydown", (event) => {
   keysDown[event.key] = true;
+  if (event.key.startsWith("Arrow")) event.preventDefault(); // don't scroll the page
+  if (event.repeat) return; // holding a key down only does a move once
+  // In a battle, the arrow keys work too: left, down, up, right = the 4 buttons.
+  const lane = ["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"].indexOf(event.key);
+  if (scene === "battle" && lane >= 0) doMove(danceMoves[lane].name);
   // Each dance move has its own key.
   for (const move of danceMoves) {
     if (event.key.toLowerCase() === move.key) { doMove(move.name); event.preventDefault(); }
   }
-  if (event.key.startsWith("Arrow")) event.preventDefault(); // don't scroll the page
 });
 window.addEventListener("keyup", (event) => { keysDown[event.key] = false; });
 window.addEventListener("blur", () => {
@@ -87,10 +95,10 @@ function findSpot(event) {
 // ===== DANCE MOVES =====
 // Every dancer starts with kicking. Each move has a key and a button to tap.
 const danceMoves = [
-  { name: "kick",  key: " ", button: "🦵", x: 520 },
-  { name: "spin",  key: "s", button: "🌀", x: 590 },
-  { name: "jump",  key: "j", button: "⬆️", x: 660 },
-  { name: "disco", key: "d", button: "🕺", x: 730 },
+  { name: "kick",  key: " ", button: "🦵", x: 520, battleX: 300 },
+  { name: "spin",  key: "s", button: "🌀", x: 590, battleX: 367 },
+  { name: "jump",  key: "j", button: "⬆️", x: 660, battleX: 433 },
+  { name: "disco", key: "d", button: "🕺", x: 730, battleX: 500 },
 ];
 const buttonY = 472;
 const buttonSize = 24;
@@ -100,30 +108,46 @@ function busyDancing() {
 }
 
 function doMove(name) {
+  if (scene === "battle") { battleMove(name); return; } // see battle.js
   if (name === "kick") { kick(); return; }
   if (busyDancing()) return;
   player.move = name;
   player.moveTimer = moveTime;
+  player.moveLength = moveTime;
   addPopup(name.toUpperCase() + "!", player.x, groundY - 150, "white");
 }
 
 // Which move button (if any) is at this spot?
 function buttonAt(spot) {
   for (const move of danceMoves) {
-    if (Math.hypot(spot.x - move.x, spot.y - buttonY) < buttonSize + 6) return move;
+    if (Math.hypot(spot.x - buttonX(move), spot.y - buttonY) < buttonSize + 6) return move;
   }
   return null;
+}
+
+// In a battle, the buttons move to the middle, under the falling notes.
+function buttonX(move) {
+  return scene === "battle" ? move.battleX : move.x;
 }
 
 let fingersDown = 0; // how many fingers are touching the screen right now
 
 canvas.addEventListener("pointerdown", (event) => {
   fingersDown += 1;
+  const spot = findSpot(event);
+  const button = buttonAt(spot);
+  if (button) { doMove(button.name); return; }
+
+  if (scene === "battle") { battleTap(); return; } // no walking in a battle
+
   // Her phone idea: two fingers at the same time does a move.
   if (fingersDown === 2) { doMove("spin"); touchSpot = null; return; }
 
-  const button = buttonAt(findSpot(event));
-  if (button) { doMove(button.name); return; }
+  // Tapping the rival starts a battle.
+  if (scene === "outside" && Math.abs(spot.x - rival.x) < 40 && spot.y > groundY - 130 && spot.y < groundY) {
+    startBattle();
+    return;
+  }
 
   // Tapping twice really fast is a kick (her phone idea!).
   const now = performance.now();
@@ -217,7 +241,16 @@ function keepBetween(number, smallest, biggest) {
   return Math.max(smallest, Math.min(biggest, number));
 }
 
+function updatePopups(seconds) {
+  for (const popup of popups) { popup.y -= 40 * seconds; popup.life -= seconds; }
+  while (popups.length > 0 && popups[0].life <= 0) popups.shift();
+}
+
 function update(seconds) {
+  messageTimer -= seconds;
+  updatePopups(seconds);
+  if (scene === "battle") { updateBattle(seconds); return; } // see battle.js
+
   const step = playerSpeed * seconds;
   let move = 0;
   if (keysDown.ArrowLeft) move -= step;
@@ -228,7 +261,7 @@ function update(seconds) {
 
   player.kickTimer -= seconds;
   player.moveTimer -= seconds;
-  messageTimer -= seconds;
+  updateRivalOutside(seconds); // see battle.js
   for (const tree of trees) tree.shake -= seconds;
 
   buildWait -= seconds;
@@ -239,13 +272,11 @@ function update(seconds) {
     const atStudio = Math.abs(player.x - studio.x) < 60;
     if (atStudio && !studioDone()) buildStudio();
     if (atStudio && studioDone() && keysDown.ArrowUp) enterStudio();
+    if (Math.abs(player.x - rival.x) < 35 && keysDown.ArrowUp) startBattle();
   } else {
     // Walk out the door on the left to leave.
     if (player.x <= 40) leaveStudio();
   }
-
-  for (const popup of popups) { popup.y -= 40 * seconds; popup.life -= seconds; }
-  while (popups.length > 0 && popups[0].life <= 0) popups.shift();
 
   for (const flake of flakes) {
     flake.y += 40 * seconds;
@@ -341,13 +372,14 @@ function drawStar(x, y, size, color) {
   pen.fill();
 }
 
-function drawDancer() {
+// Draws any dancer: you, or the rival in a battle.
+function drawDancer(d) {
   // Which special move is she doing, and how far through it is she (0 to 1)?
-  const pose = player.moveTimer > 0 ? player.move : null;
-  const progress = pose ? 1 - player.moveTimer / moveTime : 0;
+  const pose = d.moveTimer > 0 ? d.move : null;
+  const progress = pose ? 1 - d.moveTimer / (d.moveLength || moveTime) : 0;
   const sway = pose === "disco" ? Math.sin(progress * Math.PI * 6) * 6 : 0; // hips wiggle
-  const x = player.x + sway;
-  const f = player.facing;
+  const x = d.x + sway;
+  const f = d.facing;
 
   pen.save(); // remember the normal drawing, so the moves below can be undone at the end
   if (pose === "jump") pen.translate(0, -Math.sin(progress * Math.PI) * jumpHeight);
@@ -357,11 +389,11 @@ function drawDancer() {
     pen.scale(Math.cos(progress * Math.PI * 4) || 0.01, 1);
     pen.translate(-x, 0);
   }
-  const bounce = Math.abs(Math.sin(player.walkTime * 10)) * 3; // little hop while walking
-  const swing = Math.sin(player.walkTime * 10) * 14;           // legs and arms swing
+  const bounce = Math.abs(Math.sin(d.walkTime * 10)) * 3; // little hop while walking
+  const swing = Math.sin(d.walkTime * 10) * 14;           // legs and arms swing
   const hips = groundY - 46 - bounce;
   const shoulders = hips - 44;
-  const kicking = player.kickTimer > 0;
+  const kicking = d.kickTimer > 0;
 
   // Legs (pants) and shoes. The back leg is drawn first so it looks behind.
   let frontFoot, backFoot;
@@ -381,9 +413,9 @@ function drawDancer() {
     frontFoot = { x: x + swing, y: groundY - 6 };
     backFoot = { x: x - swing, y: groundY - 6 };
   }
-  drawLimb(x, hips, backFoot.x, backFoot.y, pantsColor, 11);
-  drawLimb(x, hips, frontFoot.x, frontFoot.y, pantsColor, 11);
-  pen.fillStyle = shoeColor;
+  drawLimb(x, hips, backFoot.x, backFoot.y, d.colors.pants, 11);
+  drawLimb(x, hips, frontFoot.x, frontFoot.y, d.colors.pants, 11);
+  pen.fillStyle = d.colors.shoes;
   for (const foot of [backFoot, frontFoot]) {
     pen.beginPath();
     pen.ellipse(foot.x + f * 5, foot.y + 2, 10, 6, 0, 0, Math.PI * 2);
@@ -406,17 +438,17 @@ function drawDancer() {
     frontHand = { x: x + f * 32, y: shoulders - 40 };
     backHand = { x: x - f * 30, y: hips + 8 };
   }
-  drawLimb(x, shoulders + 6, backHand.x, backHand.y, skinColor, 8);
+  drawLimb(x, shoulders + 6, backHand.x, backHand.y, d.colors.skin, 8);
 
   // Shirt with a star on it.
-  pen.fillStyle = shirtColor;
+  pen.fillStyle = d.colors.shirt;
   pen.beginPath();
   pen.roundRect(x - 15, shoulders, 30, hips - shoulders + 4, 8);
   pen.fill();
   drawStar(x, shoulders + 20, 8, "gold");
 
-  drawLimb(x, shoulders + 6, frontHand.x, frontHand.y, skinColor, 8);
-  pen.fillStyle = skinColor;
+  drawLimb(x, shoulders + 6, frontHand.x, frontHand.y, d.colors.skin, 8);
+  pen.fillStyle = d.colors.skin;
   for (const hand of [backHand, frontHand]) {
     pen.beginPath();
     pen.arc(hand.x, hand.y, 5, 0, Math.PI * 2);
@@ -425,13 +457,13 @@ function drawDancer() {
 
   // Head.
   const headY = shoulders - 18;
-  pen.fillStyle = skinColor;
+  pen.fillStyle = d.colors.skin;
   pen.beginPath();
   pen.arc(x, headY, 16, 0, Math.PI * 2);
   pen.fill();
 
   // Hair on top and a ponytail that swings behind.
-  pen.fillStyle = hairColor;
+  pen.fillStyle = d.colors.hair;
   pen.beginPath();
   pen.arc(x, headY - 3, 17, Math.PI, Math.PI * 2);
   pen.fill();
@@ -486,16 +518,16 @@ function drawMoveButtons() {
     pen.strokeStyle = "#6a1b9a";
     pen.lineWidth = 3;
     pen.beginPath();
-    pen.arc(move.x, buttonY, buttonSize, 0, Math.PI * 2);
+    pen.arc(buttonX(move), buttonY, buttonSize, 0, Math.PI * 2);
     pen.fill();
     pen.stroke();
-    pen.fillText(move.button, move.x, buttonY + 9);
+    pen.fillText(move.button, buttonX(move), buttonY + 9);
   }
 }
 
-// Dark words outside, light words on the dark studio wall.
+// Dark words outside, light words on the dark studio wall and battle stage.
 function textColor() {
-  return scene === "inside" ? "white" : "#222";
+  return scene === "outside" ? "#222" : "white";
 }
 
 function drawWords() {
@@ -505,7 +537,11 @@ function drawWords() {
   pen.fillText("Points: " + points + "    Money: $" + money + "    Level: " + level, 16, 32);
   pen.textAlign = "right";
   pen.fillText(season.toUpperCase(), canvas.width - 16, 32);
+  drawPopupsAndMessage();
+}
 
+// Floating words like "+1", and the message near the top.
+function drawPopupsAndMessage() {
   pen.textAlign = "center";
   for (const popup of popups) {
     pen.globalAlpha = Math.max(0, popup.life);
@@ -587,9 +623,10 @@ function drawInside() {
 }
 
 function draw() {
+  if (scene === "battle") { drawBattle(); return; } // see battle.js
   if (scene === "inside") {
     drawInside();
-    drawDancer();
+    drawDancer(player);
     drawMoveButtons();
     drawWords();
     return;
@@ -602,7 +639,8 @@ function draw() {
   drawShelter();
   drawStudio();
   for (const tree of trees) drawTree(tree);
-  drawDancer();
+  drawRivalOutside(); // see battle.js
+  drawDancer(player);
   drawMoveButtons();
 
   if (look.falling) {
