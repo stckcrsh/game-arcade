@@ -5,7 +5,6 @@
 ## Someday
 - Elevator to upper floors and the roof
 - Buy things in shops with pretend coins
-
 - Ragdoll: the person flops over in a cartoon way after a big fall
 - Missions or jobs that earn pretend coins
 - Ramps for big jumps

@@ -21,6 +21,6 @@ The main rules are in the `CLAUDE.md` at the top of the workspace.
   - A detailed person with knees, elbows, a face that blinks, and color settings plus `wearCap`.
   - Every building with a door has a real room on the ground floor (walls with a door gap, floors above as one solid starting at the ceiling). Shops, cafés, arcades and lobbies. You can see in through the shop windows.
   - Any car can be driven: parked, traffic, or ones you left. Crashes bounce you back, balls get shoved, people say "Whoa!", traffic stops behind cars you leave in the road.
-- **Speed:** each frame draws about 2,000 to 3,500 shapes. Small things only draw within `detailDistance`, the tiniest within `closeDistance` (60% of it). The frames-per-second counter shows if it gets slow. Check speed after adding lots of detail.
+- **Speed:** each frame draws about 3,500 to 5,000 shapes. Small things only draw within `detailDistance`, the tiniest within `closeDistance` (60% of it). The frames-per-second counter shows if it gets slow. Check speed after adding lots of detail.
 - **Known bugs:** Cars that turn at the same crossing can overlap for a moment. Only the ground floor can be entered (the lobby worker jokes that the elevator is broken).
 - **Coding ideas he has learned here:** settings at the top; drawing detail only up close (level of detail); frames per second.
