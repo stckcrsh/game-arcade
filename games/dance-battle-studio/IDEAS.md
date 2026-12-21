@@ -21,7 +21,7 @@ These are all her ideas, from her first idea list.
 - Level 20: choose powers.
 - Level 50: build a car.
 - Level 100: move to the harder levels. Fall off the edge and you go back to level 1.
-- Teach kids in your dance studio: kids raise their hands, the first one called on picks the move, and everyone does it.
+- More kids join the studio as you level up (more money per lesson).
 - Later battles: move your hand and do a rhythm.
 
 ## Done
@@ -31,3 +31,4 @@ These are all her ideas, from her first idea list.
 - Go inside the studio.
 - Special dance moves: spin, jump and disco, with keys and buttons. Two fingers at once = spin.
 - Rhythm dance battles: tap the moves falling from the sky, most points wins, faster each level.
+- Teach kids in your studio: a kid raises a hand, you call on them, they pick a move, everyone copies, and the kids pay money.

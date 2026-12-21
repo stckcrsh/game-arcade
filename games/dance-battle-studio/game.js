@@ -109,6 +109,7 @@ function busyDancing() {
 
 function doMove(name) {
   if (scene === "battle") { battleMove(name); return; } // see battle.js
+  if (scene === "inside") teachMove(name); // see teach.js
   if (name === "kick") { kick(); return; }
   if (busyDancing()) return;
   player.move = name;
@@ -139,6 +140,7 @@ canvas.addEventListener("pointerdown", (event) => {
   if (button) { doMove(button.name); return; }
 
   if (scene === "battle") { battleTap(); return; } // no walking in a battle
+  if (scene === "inside" && tapKid(spot)) return; // see teach.js
 
   // Her phone idea: two fingers at the same time does a move.
   if (fingersDown === 2) { doMove("spin"); touchSpot = null; return; }
@@ -228,7 +230,7 @@ function studioDone() {
 function enterStudio() {
   scene = "inside";
   player.x = 110; // just inside the door
-  say("Welcome to your dance studio!");
+  say("Teach the kids to earn money!");
 }
 
 function leaveStudio() {
@@ -274,6 +276,7 @@ function update(seconds) {
     if (atStudio && studioDone() && keysDown.ArrowUp) enterStudio();
     if (Math.abs(player.x - rival.x) < 35 && keysDown.ArrowUp) startBattle();
   } else {
+    updateKids(seconds); // see teach.js
     // Walk out the door on the left to leave.
     if (player.x <= 40) leaveStudio();
   }
@@ -626,6 +629,7 @@ function draw() {
   if (scene === "battle") { drawBattle(); return; } // see battle.js
   if (scene === "inside") {
     drawInside();
+    drawKids(); // see teach.js
     drawDancer(player);
     drawMoveButtons();
     drawWords();
