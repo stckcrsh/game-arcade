@@ -37,9 +37,10 @@ function makeBuilding(cell, i, j) {
   if (height > 30 && detailRandom() < 0.6) {
     building.roof = "none";
     const tower = { ...building, h: height + 8 + detailRandom() * 15, w: building.w * 0.6, d: building.d * 0.6,
-      door: false, balconies: false, fireEscape: false, roof: "machines" };
+      y0: height - 0.5, door: false, balconies: false, fireEscape: false, roof: "machines" };
     cell.solids.push(tower);
   }
+  makeHollow(building, cell); // the ground floor is a room you can walk into
   const top = cell.solids[cell.solids.length - 1];
   if (top.h > 60) top.roof = "helipad"; // the very tallest get a helicopter landing spot
 }
@@ -143,15 +144,19 @@ function solidsNear(x, z) {
 // Far away buildings only get the first layers, so the game stays fast.
 function drawBuilding(b, distance) {
   const glass = b.style === "glass";
-  shape3D("box", b.x, b.h / 2, b.z, b.w, b.h, b.d, b.color, glass ? 0.15 : 0);
+  const bottom = b.y0 || 0; // towers on top of buildings start up high
+  if (b.hollow) drawHollowOutside(b, glass ? 0.15 : 0);
+  else shape3D("box", b.x, (bottom + b.h) / 2, b.z, b.w, b.h - bottom, b.d, b.color, glass ? 0.15 : 0);
   shape3D("box", b.x, b.h, b.z, b.w + 0.5, 0.5, b.d + 0.5, glass ? "#d8e6f0" : "#8a8a8a"); // roof edge
+  if (b.hollow && distance < roomDrawDistance) drawRoom(b, performance.now() / 1000, distance < 16);
   if (distance > 90) return; // far away: the plain box is enough
 
   const top = Math.min(b.h, 76);
+  const windowsFrom = Math.max(roomHeight, bottom); // no windows over the shop front
   if (glass) {
-    drawGlassWindows(b, top);
+    drawGlassWindows(b, windowsFrom, top);
   } else {
-    drawWindows(b, top, distance);
+    drawWindows(b, windowsFrom, top, distance);
   }
   if (b.door) drawShopFront(b, distance);
   if (distance > detailDistance) return;
@@ -163,35 +168,38 @@ function drawBuilding(b, distance) {
 }
 
 // Dark stripes for each floor, then wall-colored posts on top split the stripes into windows.
-function drawWindows(b, top, distance) {
-  for (let floor = 4.5; floor < Math.min(b.h - 1, 75); floor += 3) {
+function drawWindows(b, from, top, distance) {
+  for (let floor = from + 1.5; floor < Math.min(b.h - 1, 75); floor += 3) {
     shape3D("box", b.x, floor, b.z, b.w + 0.08, 1.4, b.d + 0.08, windowColor);
     if (distance < closeDistance) { // a stone ledge under each row of windows
       shape3D("box", b.x, floor - 0.8, b.z, b.w + 0.3, 0.12, b.d + 0.3, "#d8d4cc");
     }
   }
+  if (top <= from) return;
   for (let k = 1; k < 5; k++) {
-    shape3D("box", b.x - b.w / 2 + b.w * k / 5, 3 + (top - 3) / 2, b.z, 0.6, top - 3, b.d + 0.16, b.color);
-    shape3D("box", b.x, 3 + (top - 3) / 2, b.z - b.d / 2 + b.d * k / 5, b.w + 0.16, top - 3, 0.6, b.color);
+    shape3D("box", b.x - b.w / 2 + b.w * k / 5, (from + top) / 2, b.z, 0.6, top - from, b.d + 0.16, b.color);
+    shape3D("box", b.x, (from + top) / 2, b.z - b.d / 2 + b.d * k / 5, b.w + 0.16, top - from, 0.6, b.color);
   }
 }
 
 // Glass skyscrapers: thin bright frames on a shiny blue wall.
-function drawGlassWindows(b, top) {
-  for (let floor = 3; floor < top; floor += 3) {
+function drawGlassWindows(b, from, top) {
+  for (let floor = from + 3; floor < top; floor += 3) {
     shape3D("box", b.x, floor, b.z, b.w + 0.06, 0.15, b.d + 0.06, "#e3eef6");
   }
+  if (top <= from) return;
   for (let k = 1; k < 8; k++) {
-    shape3D("box", b.x - b.w / 2 + b.w * k / 8, top / 2, b.z, 0.12, top, b.d + 0.1, "#e3eef6");
-    shape3D("box", b.x, top / 2, b.z - b.d / 2 + b.d * k / 8, b.w + 0.1, top, 0.12, "#e3eef6");
+    shape3D("box", b.x - b.w / 2 + b.w * k / 8, (from + top) / 2, b.z, 0.12, top - from, b.d + 0.1, "#e3eef6");
+    shape3D("box", b.x, (from + top) / 2, b.z - b.d / 2 + b.d * k / 8, b.w + 0.1, top - from, 0.12, "#e3eef6");
   }
 }
 
 function drawShopFront(b, distance) {
-  shape3D("box", b.x, 3, b.z, b.w + 0.3, 0.25, b.d + 0.3, "#d8d4cc");    // ledge above the shops
-  shape3D("box", b.x, 1.4, b.z, b.w * 0.7, 2.2, b.d + 0.1, "#9fc6e0");   // shop windows
-  shape3D("box", b.x, 1.4, b.z, b.w + 0.1, 2.2, b.d * 0.7, "#9fc6e0");
-  shape3D("box", b.x, 1.3, b.z, 2, 2.6, b.d + 0.14, "#5a3b22");          // doors
+  // A stone ledge all the way round, above the shop. Four strips, so it doesn't poke into the room.
+  shape3D("box", b.x, roomHeight, b.z - b.d / 2, b.w + 0.3, 0.25, 0.3, "#d8d4cc");
+  shape3D("box", b.x, roomHeight, b.z + b.d / 2, b.w + 0.3, 0.25, 0.3, "#d8d4cc");
+  shape3D("box", b.x - b.w / 2, roomHeight, b.z, 0.3, 0.25, b.d + 0.3, "#d8d4cc");
+  shape3D("box", b.x + b.w / 2, roomHeight, b.z, 0.3, 0.25, b.d + 0.3, "#d8d4cc");
   if (distance > detailDistance) return;
   const front = b.z - b.d / 2;
   shape3D("box", b.x, 2.9, front - 0.6, b.w * 0.75, 0.15, 1.3, "#c0392b"); // awning

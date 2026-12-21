@@ -245,7 +245,8 @@ function addPigeons() {
 }
 
 function scaresPigeon(p) {
-  if (Math.hypot(player.x - p.x, player.z - p.z) < 3.5) return true;
+  const distance = Math.hypot(player.x - p.x, player.z - p.z);
+  if (distance < 3.5 || (honkTime > 0.3 && distance < 15)) return true; // too close, or a honk!
   return balls.some((b) => Math.abs(b.x - p.x) < 3 && Math.abs(b.z - p.z) < 3 && Math.hypot(b.vx, b.vz) > 2);
 }
 

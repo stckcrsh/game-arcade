@@ -64,10 +64,14 @@ function safeSpeed(car, nextCrossing) {
     const gap = (other.along - car.along) * car.dir;
     if (gap > 0 && gap < 14) want = Math.min(want, (gap - 6) * 1.5);
   }
-  // Stop for the player standing in the road.
-  const ahead = (car.axis === "z" ? player.z - car.z : player.x - car.x) * car.dir;
-  const sideways = Math.abs(car.axis === "z" ? player.x - car.x : player.z - car.z);
-  if (ahead > 0 && ahead < 10 && sideways < 1.8 && player.y < 3) want = Math.min(want, (ahead - 4) * 2);
+  // Stop for the player in the road, and for cars the player left in the road.
+  const blockers = [player, ...leftCars];
+  for (const thing of blockers) {
+    const ahead = (car.axis === "z" ? thing.z - car.z : thing.x - car.x) * car.dir;
+    const sideways = Math.abs(car.axis === "z" ? thing.x - car.x : thing.z - car.z);
+    const gap = thing === player && !myCar ? 4 : 6; // stop further back from cars than from people
+    if (ahead > 0 && ahead < gap + 6 && sideways < 2.2 && (thing !== player || player.y < 3)) want = Math.min(want, (ahead - gap) * 2);
+  }
   return Math.max(0, want);
 }
 

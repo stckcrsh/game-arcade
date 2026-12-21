@@ -3,7 +3,9 @@
 ## Next
 
 ## Someday
-- Cars you can get into and drive
+- Elevator to upper floors and the roof
+- Buy things in shops with pretend coins
+
 - Ragdoll: the person flops over in a cartoon way after a big fall
 - Missions or jobs that earn pretend coins
 - Ramps for big jumps
@@ -15,3 +17,5 @@
 - Street stuff: traffic lights, bus stops, mailboxes, potholes, puddles, bushes, fences
 - Fancier buildings: glass skyscrapers, brick with fire escapes, balconies, shop signs, rooftop gardens, helipads
 - Living city: driving cars, people walking who talk when bumped, pigeons, birds
+- Get in and drive any car, with honking
+- Walk into buildings: shops, cafés, arcades and lobbies with workers

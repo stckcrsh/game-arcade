@@ -19,6 +19,10 @@ const greenLightTime = 10;    // how many seconds each traffic light stays green
 const peopleCount = 120;      // how many people walk on the sidewalks
 const pigeonsPerPark = 6;
 const showSpeed = true;       // show how many pictures (frames) the game draws each second
+const driveTopSpeed = 25;     // the fastest your car can go
+const carAcceleration = 10;   // how quickly your car speeds up
+const steerSpeed = 2;         // how quickly your car turns
+const roomDrawDistance = 28;  // insides of buildings only get drawn this close
 
 const shirtColor = "#e0443e";
 const pantsColor = "#2f4f9e";
@@ -126,6 +130,7 @@ let stick = null;       // a finger dragging to walk and turn
 let jumpFinger = null;  // a finger on the jump button
 
 window.addEventListener("keydown", (event) => {
+  if (event.key.toLowerCase() === "e" && !event.repeat) useCarButton(); // get in or out of a car
   keysDown[event.key.toLowerCase()] = true;
   if (event.key.startsWith("Arrow") || event.key === " ") event.preventDefault(); // don't scroll the page
 });
@@ -140,9 +145,14 @@ window.addEventListener("blur", () => {
 function jumpButton() {
   return { x: canvas.width - 80, y: canvas.height - 80, r: 50 };
 }
+// The CAR button only shows up when you're next to a car, or driving one.
+function carButton() {
+  return { x: canvas.width - 80, y: canvas.height - 200, r: 42, shown: myCar !== null || nearestCar() !== null };
+}
 canvas.addEventListener("pointerdown", (event) => {
-  const b = jumpButton();
-  if (Math.hypot(event.clientX - b.x, event.clientY - b.y) < b.r) jumpFinger = event.pointerId;
+  const b = jumpButton(), c = carButton();
+  if (c.shown && Math.hypot(event.clientX - c.x, event.clientY - c.y) < c.r) useCarButton();
+  else if (Math.hypot(event.clientX - b.x, event.clientY - b.y) < b.r) jumpFinger = event.pointerId;
   else stick = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY };
 });
 canvas.addEventListener("pointermove", (event) => {
@@ -193,7 +203,7 @@ function hitCityEdge(body) {
 // ball's size, they are touching, so push the ball out and bounce it.
 function hitSolid(body, solid, bounce) {
   const cx = keepBetween(body.x, solid.x - solid.w / 2, solid.x + solid.w / 2);
-  const cy = keepBetween(body.y, 0, solid.h);
+  const cy = keepBetween(body.y, solid.y0 || 0, solid.h); // y0 is the bottom. Most things start on the ground.
   const cz = keepBetween(body.z, solid.z - solid.d / 2, solid.z + solid.d / 2);
   const dx = body.x - cx, dy = body.y - cy, dz = body.z - cz;
   const distance = Math.hypot(dx, dy, dz);
@@ -249,13 +259,14 @@ function moveBody(body, seconds, bounce) {
   body.z += body.vz * seconds;
   hitGround(body, bounce);
   hitCityEdge(body);
-  for (const solid of solidsNear(body.x, body.z)) hitSolid(body, solid, bounce);
+  for (const solid of solidsNear(body.x, body.z)) if (!solid.noCollide) hitSolid(body, solid, bounce);
   hitTraffic(body, bounce);
   hitWalkers(body, bounce);
+  hitMyCars(body, bounce);
 }
 
 function physicsStep(seconds) {
-  moveBody(player, seconds, 0); // people don't bounce
+  if (!myCar) moveBody(player, seconds, 0); // people don't bounce. When you drive, the car moves you instead.
   for (const ball of balls) {
     moveBody(ball, seconds, bounciness);
     if (ball.onGround) {
@@ -268,7 +279,7 @@ function physicsStep(seconds) {
     ball.rollZ -= ball.vx * seconds / ball.r;
   }
   for (let n = 0; n < balls.length; n++) {
-    bump(player, balls[n]);
+    if (!myCar) bump(player, balls[n]);
     for (let m = n + 1; m < balls.length; m++) bump(balls[n], balls[m]);
   }
 }
@@ -276,20 +287,25 @@ function physicsStep(seconds) {
 // ===== UPDATE: move things =====
 function update(seconds) {
   const controls = readControls();
-  player.turn += controls.turn * turnSpeed * seconds;
+  honkTime = Math.max(0, honkTime - seconds);
+  if (myCar) {
+    driveCar(controls, seconds);
+  } else {
+    player.turn += controls.turn * turnSpeed * seconds;
+    // You get to steer well on the ground, but only a little in the air.
+    const wantX = Math.sin(player.turn) * controls.walk * playerSpeed;
+    const wantZ = Math.cos(player.turn) * controls.walk * playerSpeed;
+    const grip = Math.min(1, (player.onGround ? 10 : 2) * seconds);
+    player.vx += (wantX - player.vx) * grip;
+    player.vz += (wantZ - player.vz) * grip;
+    if (controls.jump && player.onGround) player.vy = jumpPower;
+  }
 
-  // You get to steer well on the ground, but only a little in the air.
-  const wantX = Math.sin(player.turn) * controls.walk * playerSpeed;
-  const wantZ = Math.cos(player.turn) * controls.walk * playerSpeed;
-  const grip = Math.min(1, (player.onGround ? 10 : 2) * seconds);
-  player.vx += (wantX - player.vx) * grip;
-  player.vz += (wantZ - player.vz) * grip;
-  if (controls.jump && player.onGround) player.vy = jumpPower;
-
-  // Two small steps are steadier than one big one, so fast balls don't slip through things.
   updateTraffic(seconds);
   updatePeople(seconds);
   updatePigeons(seconds);
+  updateRooms(seconds);
+  // Two small steps are steadier than one big one, so fast balls don't slip through things.
   physicsStep(seconds / 2);
   physicsStep(seconds / 2);
 
@@ -341,7 +357,7 @@ function toScreen(x, y, z) {
 function drawSpeechBubbles() {
   pen.font = "bold 16px system-ui";
   pen.textAlign = "center";
-  for (const w of walkers) {
+  for (const w of walkers.concat(workers)) {
     if (w.sayTime <= 0) continue;
     const spot = toScreen(w.x, 2.6 * w.look.size + w.hopHeight, w.z);
     if (!spot) continue;
@@ -362,6 +378,18 @@ function drawSpeechBubbles() {
   pen.textAlign = "left";
 }
 
+function drawRoundButton(button, label, pressed) {
+  pen.fillStyle = pressed ? "rgba(255,255,255,0.6)" : "rgba(255,255,255,0.3)";
+  pen.beginPath();
+  pen.arc(button.x, button.y, button.r, 0, Math.PI * 2);
+  pen.fill();
+  pen.fillStyle = "#123";
+  pen.font = "bold 18px system-ui";
+  pen.textAlign = "center";
+  pen.fillText(label, button.x, button.y + 6);
+  pen.textAlign = "left";
+}
+
 function drawHud() {
   if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) {
     canvas.width = canvas.clientWidth;
@@ -375,20 +403,17 @@ function drawHud() {
   pen.strokeText("Sandbox Game", 16, 34);
   pen.fillText("Sandbox Game", 16, 34);
   pen.font = "15px system-ui";
-  const hint = "Arrows or WASD to move, Space to jump. Kick the balls! Phone: drag to walk.";
+  const nearCar = !myCar && nearestCar();
+  let hint = "Arrows or WASD to move, Space to jump. Kick the balls! Phone: drag to walk.";
+  if (myCar) hint = "Driving! Up = gas, Down = brake and back up, Space = honk, E = get out.";
+  else if (nearCar) hint = "Press E (or tap CAR) to get in the car!";
+  else if (player.y < roomHeight && roomAround(player.x, player.z)) hint = "You're inside! Walk out the front door to leave.";
   pen.strokeText(hint, 16, 58);
   pen.fillText(hint, 16, 58);
 
-  const b = jumpButton();
-  pen.fillStyle = jumpFinger !== null ? "rgba(255,255,255,0.6)" : "rgba(255,255,255,0.3)";
-  pen.beginPath();
-  pen.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-  pen.fill();
-  pen.fillStyle = "#123";
-  pen.font = "bold 18px system-ui";
-  pen.textAlign = "center";
-  pen.fillText("JUMP", b.x, b.y + 6);
-  pen.textAlign = "left";
+  drawRoundButton(jumpButton(), myCar ? "HONK" : "JUMP", jumpFinger !== null);
+  const c = carButton();
+  if (c.shown) drawRoundButton(c, myCar ? "OUT" : "CAR", false);
 
   drawSpeechBubbles();
   if (showSpeed) {
@@ -415,7 +440,16 @@ function draw(seconds) {
   // The camera slowly swings round to stay behind you.
   cameraTurn += (player.turn - cameraTurn) * Math.min(1, 4 * seconds);
   const forwardX = Math.sin(cameraTurn), forwardZ = Math.cos(cameraTurn);
-  const eye = [player.x - forwardX * cameraDistance, player.y + cameraHeight, player.z - forwardZ * cameraDistance];
+  // The camera is further back when you drive, and close in when you're inside a building.
+  const room = myCar || player.y > roomHeight ? null : roomAround(player.x, player.z);
+  let back = cameraDistance, up = cameraHeight;
+  if (myCar) { back = 11; up = 4.5; }
+  if (room) { back = 3.4; up = 1.3; }
+  const eye = [player.x - forwardX * back, player.y + up, player.z - forwardZ * back];
+  if (room) { // keep the camera inside the room, so the walls don't block the view
+    eye[0] = keepBetween(eye[0], room.x - room.w / 2 + 0.5, room.x + room.w / 2 - 0.5);
+    eye[2] = keepBetween(eye[2], room.z - room.d / 2 + 0.5, room.z + room.d / 2 - 0.5);
+  }
   startFrame(eye, [player.x, player.y + 1, player.z], skyColor);
   const time = performance.now() / 1000;
   drawCity(eye, forwardX, forwardZ);
@@ -426,11 +460,14 @@ function draw(seconds) {
   for (const ball of balls) {
     if (Math.hypot(ball.x - eye[0], ball.z - eye[2]) < viewDistance) drawBall(ball);
   }
-  drawPerson(playerLook, {
-    x: player.x, feet: player.y - player.r, z: player.z, turn: player.turn, walk: player.walk,
-    run: keepBetween(Math.hypot(player.vx, player.vz) / playerSpeed, 0, 1), // 0 = standing, 1 = full speed
-    onGround: player.onGround, time, blinkOffset: 0, closeUp: true,
-  });
+  drawMyCars(eye);
+  if (!myCar) { // when you drive, drawMyCars shows you in the driver's seat instead
+    drawPerson(playerLook, {
+      x: player.x, feet: player.y - player.r, z: player.z, turn: player.turn, walk: player.walk,
+      run: keepBetween(Math.hypot(player.vx, player.vz) / playerSpeed, 0, 1), // 0 = standing, 1 = full speed
+      onGround: player.onGround, time, blinkOffset: 0, closeUp: true,
+    });
+  }
   finishFrame();
   drawHud();
 }

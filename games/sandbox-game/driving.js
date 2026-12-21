@@ -1,0 +1,198 @@
+// ===== DRIVING: getting in and out of cars, and driving them =====
+// The settings (driveTopSpeed, carAcceleration, steerSpeed) are at the top of game.js.
+
+let myCar = null;        // the car you are driving right now, or null when you are walking
+const leftCars = [];     // cars you got out of. They stay where you left them.
+let honkTime = 0;        // counts down after you honk
+let sound = null;        // the web page's sound maker, made the first time you honk
+const carBox = { x: 0, z: 0, w: 1.9, d: 4, h: 1.6 }; // a car's size, as if it pointed along z
+
+// Find a car close enough to get into.
+function nearestCar() {
+  let best = null, bestDistance = 3.2;
+  function check(x, z, kind, thing) {
+    const distance = Math.hypot(x - player.x, z - player.z);
+    if (distance < bestDistance) { bestDistance = distance; best = { kind, thing }; }
+  }
+  for (const car of leftCars) check(car.x, car.z, "left", car);
+  for (const car of trafficCars) check(car.x, car.z, "traffic", car);
+  for (const solid of solidsNear(player.x, player.z)) {
+    if (solid.kind === "car") check(solid.x, solid.z, "parked", solid);
+  }
+  return best;
+}
+
+function getInCar(found) {
+  let car;
+  if (found.kind === "left") {
+    car = found.thing;
+    leftCars.splice(leftCars.indexOf(car), 1);
+  } else if (found.kind === "traffic") { // the driver lets you borrow it
+    const t = found.thing;
+    trafficCars.splice(trafficCars.indexOf(t), 1);
+    car = { x: t.x, z: t.z, facing: t.facing, color: t.color };
+  } else { // a parked car: take its two solids out of the city
+    const s = found.thing;
+    const cell = cellAt(s.x, s.z);
+    cell.solids = cell.solids.filter((o) => !((o.kind === "car" || o.kind === "cabin") && o.x === s.x && o.z === s.z));
+    car = { x: s.x, z: s.z, facing: s.facing, color: s.color };
+  }
+  car.speed = 0;
+  car.vx = 0;
+  car.vz = 0;
+  car.braking = false;
+  myCar = car;
+}
+
+function getOutOfCar() {
+  // Climb out of the driver's door, on the car's left side.
+  player.x = myCar.x + Math.cos(myCar.facing) * 2.3;
+  player.z = myCar.z - Math.sin(myCar.facing) * 2.3;
+  player.y = 0.7;
+  player.vx = player.vy = player.vz = 0;
+  myCar.speed = myCar.vx = myCar.vz = 0;
+  myCar.braking = false;
+  leftCars.push(myCar);
+  myCar = null;
+}
+
+// The E key (or the CAR button) gets you in or out.
+function useCarButton() {
+  if (myCar) { getOutOfCar(); return; }
+  const found = nearestCar();
+  if (found) getInCar(found);
+}
+
+function honk() {
+  if (honkTime > 0) return;
+  honkTime = 0.6;
+  try { // a honk is two buzzy notes played together
+    sound = sound || new AudioContext();
+    const volume = sound.createGain();
+    volume.gain.value = 0.12;
+    volume.connect(sound.destination);
+    for (const pitch of [392, 494]) {
+      const note = sound.createOscillator();
+      note.type = "square";
+      note.frequency.value = pitch;
+      note.connect(volume);
+      note.start();
+      note.stop(sound.currentTime + 0.35);
+    }
+  } catch (error) { /* no sound on this computer: that's ok */ }
+  for (const w of walkers) {
+    if (Math.hypot(w.x - player.x, w.z - player.z) < 12) {
+      w.saying = pickWith(Math.random, ["Beep beep!", "Whoa!", "I'm walking here!", "Hi!"]);
+      w.sayTime = 1.6;
+      if (w.hopHeight === 0) w.hopSpeed = 4;
+    }
+  }
+}
+
+// ----- Car physics -----
+// Bump a body against a car that may be turned any way. We turn the body into
+// the car's own direction, bump it against a plain box, then turn it back.
+// We also take away the car's speed first and add it back after, so a moving
+// car shoves things the way real moving things do.
+function hitCar(body, car, bounce) {
+  const dx = body.x - car.x, dz = body.z - car.z;
+  if (Math.abs(dx) > 4 || Math.abs(dz) > 4) return;
+  const c = Math.cos(car.facing), s = Math.sin(car.facing);
+  const cvx = car.vx || 0, cvz = car.vz || 0;
+  const rvx = body.vx - cvx, rvz = body.vz - cvz;
+  const local = {
+    x: dx * c - dz * s, y: body.y, z: dx * s + dz * c,
+    vx: rvx * c - rvz * s, vy: body.vy, vz: rvx * s + rvz * c, r: body.r, onGround: false,
+  };
+  hitSolid(local, carBox, bounce);
+  body.x = car.x + local.x * c + local.z * s;
+  body.z = car.z - local.x * s + local.z * c;
+  body.y = local.y;
+  body.vy = local.vy;
+  body.vx = local.vx * c + local.vz * s + cvx;
+  body.vz = -local.vx * s + local.vz * c + cvz;
+  if (local.onGround) body.onGround = true;
+}
+
+// Cars you left behind are solid. So is the car you're driving, for balls.
+function hitMyCars(body, bounce) {
+  for (const car of leftCars) hitCar(body, car, bounce);
+  if (myCar && body !== player) hitCar(body, myCar, bounce);
+}
+
+// Your car bumps into the world as two balls, one at the front and one at the back.
+// If something pushes them, the car gets pushed too.
+function carBumpsWorld(car) {
+  let crashed = false;
+  for (const end of [-1.1, 1.1]) {
+    const px = car.x + Math.sin(car.facing) * end, pz = car.z + Math.cos(car.facing) * end;
+    const point = makeBody(px, 0.8, pz, 1, 1000);
+    point.vx = car.vx;
+    point.vz = car.vz;
+    for (const solid of solidsNear(px, pz)) if (!solid.noCollide) hitSolid(point, solid, 0);
+    hitTraffic(point, 0);
+    hitWalkers(point, 0);
+    hitCityEdge(point);
+    for (const other of leftCars) hitCar(point, other, 0);
+    const moveX = point.x - px, moveZ = point.z - pz;
+    if (Math.hypot(moveX, moveZ) > 0.01) {
+      car.x += moveX;
+      car.z += moveZ;
+      crashed = true;
+    }
+  }
+  return crashed;
+}
+
+function driveCar(controls, seconds) {
+  const car = myCar;
+  car.braking = false;
+  if (controls.walk > 0) { // gas
+    car.speed += carAcceleration * controls.walk * seconds * (car.speed < 0 ? 2 : 1);
+  } else if (controls.walk < 0) { // brake, then go backwards
+    if (car.speed > 0) { car.speed -= carAcceleration * 2 * seconds; car.braking = true; }
+    else car.speed -= carAcceleration * 0.6 * seconds;
+  } else {
+    car.speed *= Math.max(0, 1 - 0.8 * seconds); // roll to a stop
+  }
+  car.speed = keepBetween(car.speed, -8, driveTopSpeed);
+  // You can only steer while moving. Going backwards, the steering flips, like a real car.
+  car.facing += controls.turn * steerSpeed * keepBetween(car.speed / 6, -1, 1) * seconds;
+
+  const oldX = car.x, oldZ = car.z;
+  car.vx = Math.sin(car.facing) * car.speed;
+  car.vz = Math.cos(car.facing) * car.speed;
+  car.x += car.vx * seconds;
+  car.z += car.vz * seconds;
+  if (carBumpsWorld(car) && Math.abs(car.speed) > 3) car.speed *= -0.25; // crash! bounce back a little
+
+  car.vx = (car.x - oldX) / seconds;
+  car.vz = (car.z - oldZ) / seconds;
+  if (controls.jump) honk();
+
+  // The player rides along inside, so the camera and pigeons know where you are.
+  player.x = car.x;
+  player.z = car.z;
+  player.y = 0.7;
+  player.vx = player.vy = player.vz = 0;
+  player.turn = car.facing;
+}
+
+// ----- Drawing -----
+function drawMyCars(eye) {
+  for (const car of leftCars) {
+    const distance = Math.hypot(car.x - eye[0], car.z - eye[2]);
+    if (distance < closeDistance) drawCar(car);
+    else if (distance < viewDistance) drawFarCar(car);
+  }
+  if (!myCar) return;
+  drawCar(myCar);
+  // You, sitting in the driver's seat.
+  save3D();
+  move3D(myCar.x, 0, myCar.z);
+  turnY(myCar.facing);
+  move3D(0.45, -0.6, -0.1);
+  shape3D("box", 0, 1.55, 0, 0.55, 0.3, 0.32, playerLook.shirt);
+  drawHead(playerLook, 1, true);
+  restore3D();
+}
