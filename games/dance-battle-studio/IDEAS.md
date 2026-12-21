@@ -3,7 +3,7 @@
 These are all her ideas, from her first idea list.
 
 ## Next
-- More shops (clothes shop to design your character?). Combos for the new tricks.
+- More shops (clothes shop to design your character?). Combos in battles.
 - Name the rival, and add more rivals.
 - Combos in battles (two bubbles at once), and kids who ask to learn combos (pay more).
 - Maybe: miss one and you lose, if the other dancer misses you win (her first idea; she chose "most points wins" for now).
@@ -37,3 +37,4 @@ These are all her ideas, from her first idea list.
 - 3D battle dancers on a 3D stage with spotlights, floor lights and a disco ball.
 - Everything in 3D: outside, the studio and the kids.
 - A Trick Shop with 8 tricks to buy, and a bag that holds every trick (no limit) with 4 on your buttons.
+- A combo for every pair of tricks (66!), with cool effects and a "combos found" counter.

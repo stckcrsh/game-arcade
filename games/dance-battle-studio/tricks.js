@@ -172,6 +172,11 @@ function drawMenu() {
   pen.fillText("✖", closeSpot.x + 18, closeSpot.y + 24);
   pen.textAlign = "left";
   pen.fillText("$" + money, 110, 92);
+  if (menu === "bag") {
+    pen.textAlign = "center";
+    pen.fillStyle = "gold";
+    pen.fillText("⭐ Combos found: " + foundCombos.length + " / " + combos.length, 400, 310);
+  }
 
   if (menu === "shop") drawShopCards();
   else drawBagCards();

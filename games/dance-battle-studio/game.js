@@ -191,8 +191,9 @@ function say(text) {
   messageTimer = 2.5;
 }
 
-function addPopup(text, x, y, color) {
-  popups.push({ text, x, y, color, life: 1 });
+// size is how big the words are. color "rainbow" makes them change color.
+function addPopup(text, x, y, color, size = 22) {
+  popups.push({ text, x, y, color, size, life: size > 22 ? 1.6 : 1 });
 }
 
 function kick() {
@@ -256,7 +257,10 @@ function keepBetween(number, smallest, biggest) {
 
 function updatePopups(seconds) {
   for (const popup of popups) { popup.y -= 40 * seconds; popup.life -= seconds; }
-  while (popups.length > 0 && popups[0].life <= 0) popups.shift();
+  // Remove the ones that have faded away (going backwards, so removing doesn't skip any).
+  for (let i = popups.length - 1; i >= 0; i--) {
+    if (popups[i].life <= 0) popups.splice(i, 1);
+  }
 }
 
 function update(seconds) {
@@ -592,10 +596,20 @@ function drawWords() {
 function drawPopupsAndMessage() {
   pen.textAlign = "center";
   for (const popup of popups) {
-    pen.globalAlpha = Math.max(0, popup.life);
-    pen.fillStyle = popup.color;
-    pen.font = "bold 22px system-ui";
-    pen.fillText(popup.text, popup.x, popup.y);
+    pen.globalAlpha = Math.min(1, Math.max(0, popup.life));
+    // Rainbow words change color all the time.
+    const hue = Math.floor(performance.now() / 3) % 360;
+    pen.fillStyle = popup.color === "rainbow" ? "hsl(" + hue + ", 100%, 60%)" : popup.color;
+    pen.font = "bold " + popup.size + "px system-ui";
+    // Keep long words from going off the edge of the screen.
+    const half = pen.measureText(popup.text).width / 2;
+    const x = keepBetween(popup.x, half + 8, canvas.width - half - 8);
+    if (popup.color === "rainbow") {
+      pen.strokeStyle = "#222";
+      pen.lineWidth = 5;
+      pen.strokeText(popup.text, x, popup.y);
+    }
+    pen.fillText(popup.text, x, popup.y);
   }
   pen.globalAlpha = 1;
 

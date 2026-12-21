@@ -19,9 +19,18 @@ function drawWorldWith3D() {
     drawOutside3D();
     drawOutsideLabels();
   }
+  drawComboFlash();
   drawMoveButtons();
   drawBagButton();
   drawWords();
+}
+
+// A quick white flash of light when a combo starts.
+function drawComboFlash() {
+  const { combo, progress } = readPose(player);
+  if (!combo || progress > 0.15) return;
+  pen.fillStyle = "rgba(255, 255, 255, " + (0.6 * (1 - progress / 0.15)) + ")";
+  pen.fillRect(0, 0, canvas.width, canvas.height);
 }
 
 // ===== OUTSIDE =====
@@ -37,6 +46,7 @@ function drawOutside3D() {
   for (const tree of trees) drawTree3D(tree);
   drawDancer3D(rival, wx(rival.x, 0), rival.facing * 0.9, rival.walkTime * 10 / Math.PI, 0);
   drawDancer3D(player, wx(player.x, 0.4), player.facing * 0.9, player.walkTime * 10 / Math.PI, 0.4);
+  drawComboEffects3D(player, wx(player.x, 0.4), player.facing * 0.9, 0.4); // see dancers3d.js
 
   // Snowflakes, petals or leaves drifting down, in front of everything.
   if (look.falling) {
@@ -152,6 +162,7 @@ function drawInside3D() {
 
   for (const kid of kids) drawDancer3D(kid, wx(kid.x, -0.9), kid.facing * 0.5, 0, -0.9, kidSize);
   drawDancer3D(player, wx(player.x, 0.4), player.facing * 0.9, player.walkTime * 10 / Math.PI, 0.4);
+  drawComboEffects3D(player, wx(player.x, 0.4), player.facing * 0.9, 0.4); // see dancers3d.js
   finishFrame();
 }
 
