@@ -4,7 +4,6 @@
 
 ## Someday
 - Elevator to upper floors and the roof
-- Buy things in shops with pretend coins
 - Missions or jobs that earn pretend coins
 - Ramps for big jumps
 
@@ -21,3 +20,5 @@
 - Smash things: fast cars break lamps, hydrants (water spout!), trash cans, benches and more
 - TNT barrels in parks that explode when touched, with chain reactions
 - Cars explode when rammed hard and leave burning wrecks
+- Health and food bars, an inventory, gold coins to find
+- Food markets and toy blaster shops, decorated inside, with stands to buy from

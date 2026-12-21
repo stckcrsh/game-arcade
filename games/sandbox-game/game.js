@@ -29,6 +29,13 @@ const ramSpeed = 12;          // how fast your car must go to blow up another ca
 const tntComesBack = 25;      // seconds before a TNT barrel comes back
 const ragdollBounce = 0.35;   // how bouncy floppy people are
 const lieDownTime = 1.8;      // how long people lie on the ground before getting up
+const startCoins = 20;        // coins you start with
+const coinsInCity = 60;       // gold coins to find on the sidewalks
+const coinValue = 5;          // how many coins each gold coin is worth
+const hungerSpeed = 0.4;      // how fast your food bar goes down. Try 0 for never hungry!
+const healSpeed = 2;          // how fast your health comes back when your food bar is over half full
+const starveHurt = 2;         // how fast your health goes down when your food bar is empty
+const backpackSlots = 6;      // how many slots your inventory has
 
 const shirtColor = "#e0443e";
 const pantsColor = "#2f4f9e";
@@ -129,14 +136,17 @@ addBalls();
 addTraffic();
 addPeople();
 addPigeons();
+setUpBackpack();
 
 // ===== CONTROLS =====
 const keysDown = {};
 let stick = null;       // a finger dragging to walk and turn
 let jumpFinger = null;  // a finger on the jump button
+let shootFinger = null; // a finger on the shoot button
 
 window.addEventListener("keydown", (event) => {
-  if (event.key.toLowerCase() === "e" && !event.repeat) useCarButton(); // get in or out of a car
+  if (event.key.toLowerCase() === "e" && !event.repeat) useActionButton(); // buy something, or get in or out of a car
+  if (event.key >= "1" && event.key <= String(backpackSlots) && !event.repeat) useSlot(Number(event.key) - 1); // eat or hold
   keysDown[event.key.toLowerCase()] = true;
   if (event.key.startsWith("Arrow") || event.key === " ") event.preventDefault(); // don't scroll the page
 });
@@ -146,18 +156,26 @@ window.addEventListener("blur", () => {
   for (const key in keysDown) keysDown[key] = false;
   stick = null;
   jumpFinger = null;
+  shootFinger = null;
 });
 
 function jumpButton() {
   return { x: canvas.width - 80, y: canvas.height - 80, r: 50 };
 }
-// The CAR button only shows up when you're next to a car, or driving one.
+// The CAR button only shows up when you're next to a car, or driving one. Next to a shop stand it says BUY.
 function carButton() {
-  return { x: canvas.width - 80, y: canvas.height - 200, r: 42, shown: myCar !== null || nearestCar() !== null };
+  return { x: canvas.width - 80, y: canvas.height - 200, r: 42, shown: myCar !== null || nearestCar() !== null || standNearby() !== null };
+}
+// The SHOOT button only shows up while you hold a blaster.
+function shootButton() {
+  return { x: canvas.width - 190, y: canvas.height - 190, r: 42, shown: heldItem() !== null && !myCar };
 }
 canvas.addEventListener("pointerdown", (event) => {
-  const b = jumpButton(), c = carButton();
-  if (c.shown && Math.hypot(event.clientX - c.x, event.clientY - c.y) < c.r) useCarButton();
+  const b = jumpButton(), c = carButton(), s = shootButton();
+  const slot = slotAt(event.clientX, event.clientY);
+  if (c.shown && Math.hypot(event.clientX - c.x, event.clientY - c.y) < c.r) useActionButton();
+  else if (s.shown && Math.hypot(event.clientX - s.x, event.clientY - s.y) < s.r) shootFinger = event.pointerId;
+  else if (slot >= 0) useSlot(slot); // tap a slot to eat food or hold a blaster
   else if (Math.hypot(event.clientX - b.x, event.clientY - b.y) < b.r) jumpFinger = event.pointerId;
   else stick = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY };
 });
@@ -167,6 +185,7 @@ canvas.addEventListener("pointermove", (event) => {
 function letGo(event) {
   if (stick && stick.id === event.pointerId) stick = null;
   if (jumpFinger === event.pointerId) jumpFinger = null;
+  if (shootFinger === event.pointerId) shootFinger = null;
 }
 window.addEventListener("pointerup", letGo);
 window.addEventListener("pointercancel", letGo);
@@ -296,8 +315,8 @@ function physicsStep(seconds) {
 function update(seconds) {
   const controls = readControls();
   honkTime = Math.max(0, honkTime - seconds);
-  if (player.rag) {
-    // Floppy! No steering until you get back up.
+  if (player.rag || faintTime > 0) {
+    // Floppy (or fainted)! No steering until you get back up.
   } else if (myCar) {
     driveCar(controls, seconds);
   } else {
@@ -309,6 +328,7 @@ function update(seconds) {
     player.vx += (wantX - player.vx) * grip;
     player.vz += (wantZ - player.vz) * grip;
     if (controls.jump && player.onGround) player.vy = jumpPower;
+    if (keysDown.f || shootFinger !== null) shoot(); // hold to keep shooting
   }
 
   updateTraffic(seconds);
@@ -317,6 +337,7 @@ function update(seconds) {
   updateRooms(seconds);
   updateRagdolls(seconds);
   updateBoom(seconds);
+  updateBackpack(seconds);
   // Two small steps are steadier than one big one, so fast balls don't slip through things.
   physicsStep(seconds / 2);
   physicsStep(seconds / 2);
@@ -417,18 +438,26 @@ function drawHud() {
   pen.font = "15px system-ui";
   const nearCar = !myCar && nearestCar();
   let hint = "Arrows or WASD to move, Space to jump. Kick the balls! Phone: drag to walk.";
-  if (player.rag) hint = "Whoaaa! You went flying! Getting back up...";
+  const stand = standNearby();
+  if (faintTime > 0) hint = "You fainted...";
+  else if (player.rag) hint = "Whoaaa! You went flying! Getting back up...";
   else if (myCar) hint = "Driving! Up = gas, Down = brake and back up, Space = honk, E = get out.";
+  else if (stand) hint = "Press E (or tap BUY) to buy the " + itemTypes[stand.item].name + " for " + itemTypes[stand.item].price + " coins.";
   else if (nearCar) hint = "Press E (or tap CAR) to get in the car!";
+  else if (food < 25) hint = "You're hungry! Find a shop with a green sign to buy food, then press its number to eat.";
+  else if (heldItem()) hint = "Hold F (or SHOOT) to fire your " + heldItem().name + ". Press its number again to put it away.";
   else if (player.y < roomHeight && roomAround(player.x, player.z)) hint = "You're inside! Walk out the front door to leave.";
   pen.strokeText(hint, 16, 58);
   pen.fillText(hint, 16, 58);
 
   drawRoundButton(jumpButton(), myCar ? "HONK" : "JUMP", jumpFinger !== null);
   const c = carButton();
-  if (c.shown) drawRoundButton(c, myCar ? "OUT" : "CAR", false);
+  if (c.shown) drawRoundButton(c, myCar ? "OUT" : stand ? "BUY" : "CAR", false);
+  const s = shootButton();
+  if (s.shown) drawRoundButton(s, "SHOOT", shootFinger !== null);
 
   drawSpeechBubbles();
+  drawBackpackHud(performance.now() / 1000);
   if (showSpeed) {
     pen.font = "bold 15px system-ui";
     pen.strokeText(framesPerSecond + " frames per second", 16, 82);
@@ -476,6 +505,7 @@ function draw(seconds) {
   }
   drawMyCars(eye);
   drawBoom(eye);
+  drawBackpackThings(eye, time);
   if (player.rag) {
     drawPerson(playerLook, ragdollPose(player, player, 1, time, true));
   } else if (!myCar) { // when you drive, drawMyCars shows you in the driver's seat instead
@@ -483,6 +513,7 @@ function draw(seconds) {
       x: player.x, feet: player.y - player.r, z: player.z, turn: player.turn, walk: player.walk,
       run: keepBetween(Math.hypot(player.vx, player.vz) / playerSpeed, 0, 1), // 0 = standing, 1 = full speed
       onGround: player.onGround, time, blinkOffset: 0, closeUp: true,
+      holding: heldItem() ? heldItem().key : null, // the blaster in your hand
     });
   }
   finishFrame();

@@ -21,7 +21,7 @@ function drawLeg(look, side, hipTurn, kneeBend) {
   restore3D();
 }
 
-function drawArm(look, side, shoulderTurn, outward, elbowBend) {
+function drawArm(look, side, shoulderTurn, outward, elbowBend, holding = null) {
   save3D();
   move3D(side * 0.36, 1.62, 0);  // the shoulder
   turnX(shoulderTurn);
@@ -32,6 +32,12 @@ function drawArm(look, side, shoulderTurn, outward, elbowBend) {
   turnX(-elbowBend);
   shape3D("box", 0, -0.14, 0, 0.14, 0.3, 0.15, look.skin);    // forearm
   shape3D("ball", 0, -0.33, 0, 0.085, 0.1, 0.085, look.skin); // hand
+  if (holding) { // something in the hand, pointing the same way as the arm
+    move3D(0, -0.36, 0);
+    turnX(Math.PI / 2);
+    move3D(0, 0.14, 0.1); // so the hand is on the handle
+    drawBlasterModel(holding);
+  }
   restore3D();
 }
 
@@ -115,12 +121,14 @@ function drawPerson(look, pose) {
       // The knee bends most when the leg is swinging back up behind you.
       const knee = run * (0.3 + 0.9 * Math.max(0, Math.sin(pose.walk + side * 1.2)));
       drawLeg(look, side, -swing * side, knee);
-      drawArm(look, side, swing * side, 0.08, 0.3 + 0.9 * run);
+      if (side === -1 && pose.holding) drawArm(look, -1, -1.45, 0.05, 0.1, pose.holding); // aiming the blaster forward
+      else drawArm(look, side, swing * side, 0.08, 0.3 + 0.9 * run);
     }
   } else { // jumping: one knee up, arms out
     drawLeg(look, -1, -0.8, 1.1);
     drawLeg(look, 1, 0.3, 0.4);
-    drawArm(look, -1, -0.6, 0.7, 0.4);
+    if (pose.holding) drawArm(look, -1, -1.45, 0.05, 0.1, pose.holding);
+    else drawArm(look, -1, -0.6, 0.7, 0.4);
     drawArm(look, 1, -0.6, 0.7, 0.4);
   }
 

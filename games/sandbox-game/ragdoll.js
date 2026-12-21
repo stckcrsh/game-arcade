@@ -13,6 +13,7 @@ function startRagdoll(holder, vx, vy, vz) {
   let body;
   if (holder === player) {
     body = player;
+    hurtPlayer(Math.min(40, 4 + Math.hypot(vx, vy, vz) * 1.2)); // the harder you get thrown, the more it hurts
   } else {
     // A walker becomes a physics body (a ball) for as long as they fly.
     body = holder.body || makeBody(holder.x, 0.5, holder.z, 0.45, 1);

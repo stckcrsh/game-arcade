@@ -7,9 +7,10 @@ const roomHeight = 3;     // how tall the ground floor is
 const wallThickness = 0.3;
 const doorHalf = 1;       // half the width of the door gap
 const workers = [];       // the people working in shops, so their speech bubbles can be drawn
-const roomTypes = ["shop", "cafe", "arcade", "lobby"];
+const roomTypes = ["food", "blaster", "food", "blaster", "cafe", "arcade", "lobby"]; // lots of shops!
 const hellos = {
-  shop: ["Welcome! Look around!", "Everything is pretend coins today!"],
+  food: ["Fresh food! Fill up your food bar!", "Apples, pizza and juice!"],
+  blaster: ["Toy blasters! Foam and paint only!", "Try the Mega Blaster!"],
   cafe: ["Want a cookie?", "Hot cocoa is ready!"],
   arcade: ["High score time!", "Try the claw machine!"],
   lobby: ["Hello! The elevator is broken today.", "Welcome home!"],
@@ -39,6 +40,9 @@ function makeHollow(b, cell) {
     things: [],
     worker: null,
   };
+  // Shops get a sign you can spot from the street: green for food, orange for blasters.
+  if (type === "food") { b.signColor = "#2a9d8f"; b.signShape = "ball"; b.room.wallColor = "#e2f5d7"; }
+  if (type === "blaster") { b.signColor = "#ff6b35"; b.signShape = "cone"; b.room.wallColor = "#d7ecf5"; }
   furnish(b, cell);
 }
 
@@ -69,16 +73,41 @@ function furnish(b, cell) {
   addWorker(b, cx, backZ - 1.1);
   add({ kind: "plant", x: cx - halfW + 0.7, z: cz - halfD + 0.7, w: 0.6, d: 0.6, h: 1.2 });
   add({ kind: "plant", x: cx + halfW - 0.7, z: backZ - 0.7, w: 0.6, d: 0.6, h: 1.2 });
-  if (type !== "arcade") add({ kind: "painting", x: cx - halfW + 0.02, z: cz, w: 0.05, d: 2, h: 1.4, color: pickWith(detailRandom, signColors) }, false);
-  if (type !== "arcade") add({ kind: "painting", x: cx + halfW - 0.02, z: cz - 2, w: 0.05, d: 1.6, h: 1.2, color: pickWith(detailRandom, signColors) }, false);
+  if (type === "cafe" || type === "lobby") add({ kind: "painting", x: cx - halfW + 0.02, z: cz, w: 0.05, d: 2, h: 1.4, color: pickWith(detailRandom, signColors) }, false);
+  if (type === "cafe" || type === "lobby") add({ kind: "painting", x: cx + halfW - 0.02, z: cz - 2, w: 0.05, d: 1.6, h: 1.2, color: pickWith(detailRandom, signColors) }, false);
 
-  if (type === "shop") {
-    for (const sx of [-5.3, -2.8, 2.8, 5.3]) {
-      const colors = [];
-      for (let n = 0; n < 30; n++) colors.push(pickWith(detailRandom, ["#e63946", "#ffd23f", "#3a86ff", "#06d6a0", "#ff9f1c", "#8338ec", "#ffffff"]));
-      add({ kind: "shelf", x: cx + sx, z: cz - 0.5, w: 0.8, d: 4.5, h: 1.8, colors });
-    }
+  // Stands with things to buy, in a row across the middle (the door path stays clear).
+  const addStands = (items, topColor) => {
+    const spots = items.length === 4 ? [-4.4, -2.4, 2.4, 4.4] : [-3.8, -2, 2.6];
+    items.forEach((item, n) => add({ kind: "stand", item, topColor, x: cx + spots[n], z: cz - 1, w: 0.8, d: 0.8, h: 0.95 }));
+  };
+
+  if (type === "food") {
+    addStands(shopItems.food, "#2a9d8f");
     add({ kind: "register", x: cx + 1, z: backZ - 2, w: 0.6, d: 0.4, h: 1.4 }, false);
+    add({ kind: "fridge", x: cx - halfW + 0.5, z: cz + 2, w: 0.9, d: 3.2, h: 2.2 });
+    const colors = [];
+    for (let n = 0; n < 30; n++) colors.push(pickWith(detailRandom, ["#e63946", "#ffd23f", "#f4a261", "#06d6a0", "#ff9f1c", "#8d5524", "#ffffff"]));
+    add({ kind: "shelf", x: cx + halfW - 0.7, z: cz + 1.5, w: 0.8, d: 4, h: 1.8, colors });
+    // Crates of fruit by the front windows.
+    const fruit = [["#e63946", 0.13], ["#ff9f1c", 0.13], ["#ffe066", 0.1], ["#7bc950", 0.12]];
+    for (let n = 0; n < 4; n++) {
+      const side = n < 2 ? -1 : 1;
+      const [color, size] = fruit[n];
+      add({ kind: "crate", x: cx + side * (2.6 + (n % 2) * 1.1), z: cz - halfD + 1.1, w: 0.9, d: 0.7, h: 0.6, color, size });
+    }
+    add({ kind: "bigPizza", x: cx - 1.2, z: backZ - 2, w: 0.6, d: 0.6, h: 1.2 }, false); // on the counter
+    add({ kind: "menu", x: cx, z: backZ - 0.03, w: 3, d: 0.05, h: 1 }, false);
+  } else if (type === "blaster") {
+    addStands(shopItems.blaster, "#ff6b35");
+    add({ kind: "register", x: cx + 1, z: backZ - 2, w: 0.6, d: 0.4, h: 1.4 }, false);
+    add({ kind: "target", x: cx - 3.5, z: backZ - 0.05, w: 1.6, d: 0.05, h: 1.6 }, false);
+    add({ kind: "target", x: cx + 3.5, z: backZ - 0.05, w: 1.6, d: 0.05, h: 1.6 }, false);
+    for (const side of [-1, 1]) {
+      add({ kind: "rack", x: cx + side * (halfW - 0.05), z: cz + 1, w: 0.1, d: 4, h: 1.6, side }, false);
+      add({ kind: "dartBarrel", x: cx + side * (halfW - 1), z: cz - halfD + 2.2, w: 0.7, d: 0.7, h: 0.8 });
+    }
+    add({ kind: "glassCase", x: cx - 1.2, z: backZ - 2, w: 1.2, d: 0.7, h: 1.5 }, false); // on the counter
   } else if (type === "cafe") {
     for (const [tx, tz] of [[-3.5, -2.5], [3.5, -2.5], [-3.5, 1.5], [3.5, 1.5]]) {
       add({ kind: "table", x: cx + tx, z: cz + tz, w: 0.9, d: 0.9, h: 0.75 });
@@ -277,6 +306,76 @@ function drawThing(thing, time, close) {
       for (let col = 0; col < 4; col++) {
         shape3D("box", x - 0.03, 0.75 + row * 0.5, z - 0.9 + col * 0.6, 0.02, 0.35, 0.45, "#a8861f");
       }
+    }
+  } else if (thing.kind === "stand") {
+    drawStand(thing, time, close); // in backpack.js, next to the things for sale
+  } else if (thing.kind === "fridge") {
+    // A drinks fridge against the left wall, with a glowing glass door facing into the room.
+    shape3D("box", x, h / 2, z, w, h, d, "#e8e8e8");
+    shape3D("box", x + w / 2 + 0.01, h / 2 + 0.05, z, 0.03, h - 0.3, d - 0.2, "#bfe3f5", 0.6, 0.45);
+    shape3D("box", x + w / 2 + 0.03, h / 2, z + d / 2 - 0.25, 0.05, 0.8, 0.06, "#888888"); // handle
+    for (let row = 0; row < (close ? 3 : 0); row++) {
+      for (let n = 0; n < 6; n++) {
+        const color = ["#e63946", "#06d6a0", "#ff9f1c", "#3a86ff"][(row + n) % 4];
+        shape3D("box", x + 0.2, 0.45 + row * 0.6, z - d / 2 + 0.4 + n * 0.48, 0.12, 0.32, 0.12, color, 0.3); // drinks
+        shape3D("box", x + 0.2, 0.65 + row * 0.6, z - d / 2 + 0.4 + n * 0.48, 0.06, 0.06, 0.06, "#dddddd");  // lids
+      }
+      shape3D("box", x, 0.27 + row * 0.6, z, w - 0.1, 0.03, d - 0.2, "#cccccc"); // glass shelves
+    }
+  } else if (thing.kind === "crate") {
+    shape3D("box", x, h / 2, z, w, h, d, "#b07a4a");
+    for (const sy of [0.15, 0.4]) shape3D("box", x, sy, z, w + 0.02, 0.06, d + 0.02, "#8b5e3c"); // slats
+    for (let n = 0; n < (close ? 6 : 0); n++) { // fruit piled on top
+      shape3D("ball", x - 0.28 + (n % 3) * 0.28, h + thing.size * 0.7, z - 0.15 + Math.floor(n / 3) * 0.3, thing.size, thing.size, thing.size, thing.color);
+    }
+  } else if (thing.kind === "bigPizza") {
+    shape3D("disc", x, 1.2, z, 0.4, 1, 0.4, "#d9a05b");
+    shape3D("disc", x, 1.215, z, 0.34, 1, 0.34, "#ffd166");
+    for (let n = 0; n < (close ? 7 : 0); n++) {
+      shape3D("disc", x + Math.sin(n * 0.9) * 0.2, 1.225, z + Math.cos(n * 0.9) * 0.2, 0.05, 1, 0.05, "#c1121f");
+    }
+  } else if (thing.kind === "menu") {
+    // A menu board above the counter: a dark board with colorful lines of pretend writing.
+    shape3D("box", x, 2.25, z, w, h, d, "#2b2b2b");
+    for (let line = 0; line < 4; line++) {
+      shape3D("box", x - 0.3, 2.6 - line * 0.22, z - 0.03, 1.8, 0.08, 0.02, ["#ffd23f", "#06d6a0", "#ff9f1c", "#ff6b9d"][line], 0.7);
+      shape3D("box", x + 1.1, 2.6 - line * 0.22, z - 0.03, 0.4, 0.08, 0.02, "#ffffff", 0.7); // the prices
+    }
+  } else if (thing.kind === "target") {
+    // A round target on the back wall (made of flat discs stood up on their edge).
+    save3D();
+    move3D(x, 1.6, z);
+    turnX(Math.PI / 2);
+    const rings = ["#ffffff", "#e63946", "#ffffff", "#e63946", "#ffd23f"];
+    rings.forEach((color, n) => shape3D("disc", 0, -0.01 - n * 0.01, 0, 0.8 - n * 0.16, 1, 0.8 - n * 0.16, color, 0.3));
+    restore3D();
+  } else if (thing.kind === "rack") {
+    // A pegboard on the side wall with toy blasters hanging on it.
+    shape3D("box", x, 1.5, z, w, h, d, "#c9a27a");
+    const keys = ["foam", "splat", "mega"];
+    for (let n = 0; n < (close ? 6 : 0); n++) {
+      save3D();
+      move3D(x - thing.side * 0.2, 1.2 + Math.floor(n / 3) * 0.6, z - 1.3 + (n % 3) * 1.3);
+      drawBlasterModel(keys[n % 3]);
+      restore3D();
+    }
+  } else if (thing.kind === "dartBarrel") {
+    // A barrel full of foam darts sticking out the top.
+    shape3D("ball", x, 0.4, z, 0.38, 0.42, 0.38, "#3a86ff");
+    shape3D("box", x, 0.4, z, 0.75, 0.08, 0.75, "#1d4ed8");
+    for (let n = 0; n < (close ? 9 : 0); n++) {
+      const dx = (n % 3 - 1) * 0.15, dz = (Math.floor(n / 3) - 1) * 0.15;
+      shape3D("box", x + dx, 0.85, z + dz, 0.06, 0.3, 0.06, "#ff9f1c");
+      shape3D("ball", x + dx, 1.0, z + dz, 0.045, 0.045, 0.045, "#3a86ff");
+    }
+  } else if (thing.kind === "glassCase") {
+    shape3D("box", x, 1.3, z, w, 0.4, d, "#bfe3f5", 0.2, 0.35);
+    if (close) {
+      save3D();
+      move3D(x, 1.3, z);
+      turnY(time);
+      drawBlasterModel("mega");
+      restore3D();
     }
   }
 }
