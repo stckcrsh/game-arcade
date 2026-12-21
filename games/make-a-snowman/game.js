@@ -92,6 +92,11 @@ function findSpot(event) {
   };
 }
 canvas.addEventListener("pointerdown", (event) => {
+  // While the shop is open, taps put decorations on the snowman.
+  if (shopOpen) {
+    decorateTap(findSpot(event));
+    return;
+  }
   touchSpot = findSpot(event);
   nextStep();
 });
@@ -169,7 +174,7 @@ function scoreSnowman() {
   for (let i = 1; i < snowmanBalls.length; i++) {
     if (snowmanBalls[i] >= snowmanBalls[i - 1]) stacksWell = false;
   }
-  return { points: points, bonus: stacksWell ? 50 : 0, style: wearing.length * styleBonus };
+  return { points: points, bonus: stacksWell ? 50 : 0, style: styleCount() * styleBonus };
 }
 
 // ===== DRAW 3D: the hill =====
@@ -252,6 +257,7 @@ function drawHill3D() {
 function drawSnowman3D() {
   // Work out where each ball goes, stacked from the bottom up.
   const places = [];
+  snowmanPlaces = places; // toppings.js needs these to stick decorations on
   let top = 0;
   for (const size of snowmanBalls) {
     const r = size / pixelsPerStep;
@@ -262,7 +268,8 @@ function drawSnowman3D() {
 
   // The camera slowly walks around the snowman.
   const distanceAway = top * 2.2 + 4;
-  const angle = Math.sin(showTime * 0.5) * 0.7;
+  // It holds still while you decorate, so your taps land in the right spot.
+  const angle = shopOpen ? 0 : Math.sin(showTime * 0.5) * 0.7;
   // With the shop open, slide the camera over so the snowman shows on the left.
   const slide = shopOpen ? distanceAway * 0.3 : 0;
   startFrame([Math.sin(angle) * distanceAway + slide, top * 0.6 + 1, Math.cos(angle) * distanceAway], [slide, top * 0.62, 0], skyColor);
@@ -293,7 +300,7 @@ function drawSnowman3D() {
         shape3D("ball", 0, middle.y + up * middle.r, bump, 0.08, 0.08, 0.08, "#111111");
       }
     }
-    drawToppings(places);
+    drawToppings();
   }
   finishFrame();
 }
