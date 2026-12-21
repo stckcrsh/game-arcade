@@ -12,6 +12,7 @@ const builderWide = 7;    // how many squares across the course builder has
 const builderTall = 9;    // how many squares down
 const chickenWalk = 1;    // how far chickens in the builder walk to each side
 const tallestHill = 3;    // how many steps up the builder lets you go (9 at most)
+const leaderboardSize = 10; // how many best scores the leaderboard keeps
 
 // The icons players can pick. Add your own!
 const icons = {
@@ -324,6 +325,7 @@ function startGame(howMany) {
   players = allPlayers.slice(0, howMany);
   playerNumber = 0;
   for (const player of players) player.shots = [];
+  newOnBoard = null; // a new game hasn't put anything on the leaderboard yet
   showPlayerPicker(0, "Let's golf!", () => startHole(0));
 }
 
@@ -468,7 +470,8 @@ function showMenu() {
     <div class="big">⛳</div>
     <h1>Goofy Golf</h1>
     <p>Pull back, let go, and dodge the silly stuff.<br>How many players?</p>`,
-    [...howManyButtons(), ["🛠️ Build a course", showBuilder], ["📂 My builds", showMyBuilds]]);
+    [...howManyButtons(), ["🛠️ Build a course", showBuilder], ["📂 My builds", showMyBuilds],
+     ["🏆 Leaderboard", () => showLeaderboard()]]);
 }
 
 // ===== COURSE BUILDER =====
@@ -681,6 +684,54 @@ function playMyHole() {
 
 const total = (player) => player.shots.reduce((sum, shots) => sum + shots, 0);
 
+// ===== LEADERBOARD =====
+// Best scores are kept only in this browser, like saved builds. Nothing is sent anywhere.
+const boardName = "goofyGolfLeaderboard";
+let newOnBoard = null; // the scores this game added, so we can show them as NEW
+
+function loadLeaderboard() {
+  try {
+    const board = JSON.parse(localStorage.getItem(boardName));
+    // If the course gets more holes, old scores aren't fair to compare, so hide them.
+    return Array.isArray(board) ? board.filter((score) => score.holes === holes.length) : [];
+  } catch {
+    return [];
+  }
+}
+
+// Adds everyone's score, keeps the best ones, and gives back the ones that are new.
+function addToLeaderboard() {
+  const added = players.map((player) => ({
+    face: player.face, name: nameOf(player), shots: total(player), holes: holes.length,
+  }));
+  const board = [...loadLeaderboard(), ...added]
+    .sort((a, b) => a.shots - b.shots) // fewest shots first
+    .slice(0, leaderboardSize);
+  try {
+    localStorage.setItem(boardName, JSON.stringify(board));
+  } catch {
+    // This browser won't let us save. The game still works, just no leaderboard.
+  }
+  return added.filter((score) => board.includes(score));
+}
+
+function showLeaderboard(newScores = []) {
+  const board = loadLeaderboard();
+  const medals = ["🥇", "🥈", "🥉"];
+  const rows = board.map((score, i) => {
+    const isNew = newScores.some((s) => s.face === score.face && s.name === score.name && s.shots === score.shots);
+    return `<tr><td>${medals[i] || i + 1}</td><td>${score.face} ${safeText(score.name)}</td>
+      <td><b>${score.shots}</b></td><td>${isNew ? "NEW!" : ""}</td></tr>`;
+  }).join("");
+  openPanel(`
+    <div class="big">🏆</div>
+    <h1>Leaderboard</h1>
+    <p>Best scores on this device for all ${holes.length} holes. Fewest shots wins!</p>
+    ${board.length ? `<table><tr><th>#</th><th>Player</th><th>Shots</th><th></th></tr>${rows}</table>`
+      : "<p>No scores yet. Finish all the holes to get on the board!</p>"}`,
+    [["Menu", showMenu]]);
+}
+
 function scoreTitle(lastHole, best, winners) {
   if (!lastHole) return "Scores";
   if (players.length === 1) return `You finished in ${best} shots!`;
@@ -692,6 +743,8 @@ function showScores() {
   const lastHole = holeNumber === course.length - 1;
   const best = Math.min(...players.map(total));
   const winners = players.filter((player) => total(player) === best);
+  // Only the normal course goes on the leaderboard, and only once per game.
+  if (lastHole && course === holes && newOnBoard === null) newOnBoard = addToLeaderboard();
   const heads = course.map((_, i) => `<th>${i + 1}</th>`).join("");
   const rows = players.map((player) => {
     const cells = course.map((_, i) => `<td>${player.shots[i] ?? "-"}</td>`).join("");
@@ -703,7 +756,9 @@ function showScores() {
     <table><tr><th>Hole</th>${heads}<th>All</th></tr>${rows}</table>
     <p>Fewest shots wins.</p>`,
     lastHole
-      ? (course === holes ? [["Play again", showMenu]] : [["Back to builder", showBuilder], ["Menu", showMenu]])
+      ? (course === holes
+        ? [["Play again", showMenu], ["🏆 Leaderboard", () => showLeaderboard(newOnBoard)]]
+        : [["Back to builder", showBuilder], ["Menu", showMenu]])
       : [["Next hole", () => startHole(holeNumber + 1)],
          ["Change players", () => showPlayerPicker(0, "Done", showScores)]]);
 }

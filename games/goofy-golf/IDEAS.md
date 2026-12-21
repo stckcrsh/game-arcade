@@ -11,7 +11,6 @@
 - Power-ups, or bopping all the goofy guys to make the cup appear
 - Sound effects
 - More goofy obstacles
-- Save your best score
 
 ## Done
 
@@ -23,3 +22,4 @@
 - Builder hills and ramps
 - Save builds and a My builds button
 - 3 more holes: Noodle Party, Hopper Islands, Chicken Stairs
+- Leaderboard of best scores on this device
