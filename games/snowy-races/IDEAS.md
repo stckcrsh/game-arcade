@@ -15,3 +15,4 @@
 - Ride down, steer around trees, wipe out
 - Made it 3D
 - Fewer trees, more detail, snow bumps for air time
+- More detail on the rider

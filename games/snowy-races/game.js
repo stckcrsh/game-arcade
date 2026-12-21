@@ -12,8 +12,14 @@ const playerSize = 40;
 const hillSteepness = 0.3;   // 0 is flat, 1 is super steep
 const snowColor = "#f4f9ff";
 const skyColor = "#9fd0ff";
+// Your rider's look: change these to design your own snowboarder!
 const boardColor = "#ff8c1a";
 const jacketColor = "#d6336c";
+const pantsColor = "#2b3a67";
+const hatColor = "#ffd166";
+const scarfColor = "#3a86ff";
+const hairColor = "#6b3e1f";
+const skinColor = "#f1c27d";
 
 // ===== SETUP =====
 // There are two canvases: "world" for 3D at the back, "game" for words on top.
@@ -229,21 +235,76 @@ function drawRider3D() {
   // Tip over when you wipe out, lean when you steer.
   if (wipeoutLeft > 0) turnZ(Math.PI / 2.2);
   else turnZ(-player.lean * 0.35);
-  const armsUp = inTheAir() ? 0.35 : 0; // throw your arms up in the air!
-  shape3D("box", 0, 0.06, 0, 0.5, 0.1, 1.6, boardColor);              // the snowboard
-  shape3D("box", 0, 0.06, 0.8, 0.5, 0.1, 0.1, "#ffd166");             // stripe on the back
-  shape3D("box", -0.15, 0.4, 0, 0.18, 0.6, 0.22, "#2b3a67");          // left leg
-  shape3D("box", 0.15, 0.4, 0, 0.18, 0.6, 0.22, "#2b3a67");           // right leg
-  shape3D("box", 0, 1.0, 0, 0.6, 0.7, 0.35, jacketColor);             // body
-  shape3D("box", -0.5, 1.05 + armsUp, 0, 0.5, 0.15, 0.15, jacketColor); // arms out for balance
-  shape3D("box", 0.5, 1.05 + armsUp, 0, 0.5, 0.15, 0.15, jacketColor);
-  shape3D("ball", -0.78, 1.05 + armsUp * 1.5, 0, 0.1, 0.1, 0.1, "#222222"); // gloves
-  shape3D("ball", 0.78, 1.05 + armsUp * 1.5, 0, 0.1, 0.1, 0.1, "#222222");
-  shape3D("ball", 0, 1.6, 0, 0.24, 0.24, 0.24, "#f1c27d");            // head
-  shape3D("box", 0, 1.62, -0.2, 0.36, 0.1, 0.06, "#222222");          // goggles
-  shape3D("ball", 0, 1.72, 0, 0.26, 0.18, 0.26, "#ffd166");           // hat
-  shape3D("ball", 0, 1.92, 0, 0.08, 0.08, 0.08, "#ffffff");           // pom-pom
+  drawBoard();
+  drawLegs();
+  drawBody();
+  drawArm(-1);
+  drawArm(1);
+  drawHead();
   restore3D();
+}
+
+// The rider's back faces the camera (+z), and the face looks down the mountain (-z).
+function drawBoard() {
+  shape3D("box", 0, 0.06, 0, 0.5, 0.08, 1.5, boardColor);
+  shape3D("ball", 0, 0.1, -0.75, 0.25, 0.08, 0.2, boardColor);     // rounded front tip, bent up
+  shape3D("ball", 0, 0.1, 0.75, 0.25, 0.08, 0.2, boardColor);      // rounded back tip
+  shape3D("box", 0, 0.11, 0, 0.52, 0.02, 0.18, "#ffffff");         // white stripe across
+  shape3D("box", 0, 0.11, 0.45, 0.52, 0.02, 0.08, "#222222");      // black stripe near the back
+}
+
+function drawLegs() {
+  for (const side of [-1, 1]) {
+    const x = side * 0.14;
+    shape3D("box", x, 0.13, 0, 0.26, 0.08, 0.34, "#222222");       // binding that holds your boot
+    shape3D("box", x, 0.22, 0, 0.2, 0.18, 0.3, "#3d3d3d");         // boot
+    shape3D("box", x, 0.5, 0, 0.19, 0.45, 0.22, pantsColor);       // leg
+    shape3D("box", x, 0.52, -0.11, 0.17, 0.12, 0.02, "#ffffff");   // shiny knee patch
+  }
+}
+
+function drawBody() {
+  shape3D("box", 0, 0.78, 0, 0.5, 0.12, 0.3, "#222222");           // belt
+  shape3D("box", 0, 1.05, 0, 0.6, 0.55, 0.35, jacketColor);        // jacket
+  // Race bib on your back, with a big number 1.
+  shape3D("box", 0, 1.05, 0.18, 0.4, 0.4, 0.02, "#ffffff");
+  shape3D("box", 0.02, 1.05, 0.195, 0.06, 0.26, 0.01, "#111111");  // the 1
+  shape3D("box", -0.02, 1.15, 0.195, 0.06, 0.06, 0.01, "#111111"); // the little flag on the 1
+  // Scarf around your neck, with an end that flaps in the wind.
+  shape3D("box", 0, 1.36, 0, 0.42, 0.1, 0.38, scarfColor);
+  const flap = Math.sin(performance.now() / 90) * 0.25 + speed / 900;
+  save3D();
+  move3D(0.1, 1.36, 0.19);
+  turnX(-(flap + 0.5)); // blow backward, toward the camera
+  shape3D("box", 0, -0.18, 0, 0.12, 0.36, 0.03, scarfColor);
+  restore3D();
+}
+
+// side is -1 for the left arm, 1 for the right arm.
+function drawArm(side) {
+  // Arms point a bit down when riding, and up when you fly!
+  const tilt = inTheAir() ? 0.7 : -0.25;
+  save3D();
+  move3D(side * 0.3, 1.25, 0); // the shoulder
+  turnZ(side * tilt);           // turn at the shoulder, so the arm swings like a real one
+  shape3D("box", side * 0.25, 0, 0, 0.5, 0.15, 0.15, jacketColor);
+  shape3D("box", side * 0.4, 0, 0, 0.05, 0.16, 0.16, "#ffffff");   // white stripe on the sleeve
+  shape3D("ball", side * 0.56, 0, 0, 0.1, 0.1, 0.1, "#222222");    // mitten
+  restore3D();
+}
+
+function drawHead() {
+  shape3D("box", 0, 1.43, 0, 0.14, 0.06, 0.14, skinColor);         // neck
+  shape3D("ball", 0, 1.6, 0, 0.24, 0.24, 0.24, skinColor);         // head
+  shape3D("ball", 0, 1.56, 0.06, 0.25, 0.2, 0.22, hairColor);      // hair poking out the back
+  shape3D("ball", -0.24, 1.6, 0, 0.05, 0.07, 0.06, skinColor);     // ears
+  shape3D("ball", 0.24, 1.6, 0, 0.05, 0.07, 0.06, skinColor);
+  // Goggles: a strap all the way around, and big orange lenses on the front.
+  shape3D("ball", 0, 1.64, 0, 0.255, 0.05, 0.255, "#222222");
+  shape3D("box", 0, 1.64, -0.21, 0.4, 0.13, 0.06, "#ff9f1c", 0.3);
+  shape3D("ball", 0, 1.74, 0, 0.27, 0.17, 0.27, hatColor);         // hat
+  shape3D("ball", 0, 1.69, 0, 0.275, 0.04, 0.275, "#ffffff");      // stripe around the hat
+  shape3D("ball", 0, 1.94, 0, 0.09, 0.09, 0.09, "#ffffff");        // pom-pom
 }
 
 // Big mountains far away. They don't move, because they are so far off.
