@@ -3,35 +3,62 @@ const playerSpeed = 300;     // how fast you steer left and right
 const startSpeed = 200;      // how fast you go down the mountain at the start
 const topSpeed = 600;        // the fastest you can go
 const speedUp = 15;          // how much faster you get every second
-const treeCount = 12;        // how many trees are on the screen
+const treeCount = 18;        // how many trees are on the mountain
+const bumpCount = 6;         // how many snow bumps to jump off
+const jumpPower = 6;         // how high a bump throws you (going faster throws you higher!)
+const gravity = 16;          // how fast you fall back down
 const wipeoutTime = 1;       // seconds you stay down after hitting a tree
 const playerSize = 40;
-const snowColor = "white";
-const boardColor = "orange";
+const hillSteepness = 0.3;   // 0 is flat, 1 is super steep
+const snowColor = "#f4f9ff";
+const skyColor = "#9fd0ff";
+const boardColor = "#ff8c1a";
+const jacketColor = "#d6336c";
 
 // ===== SETUP =====
+// There are two canvases: "world" for 3D at the back, "game" for words on top.
 const canvas = document.getElementById("game");
-const pen = canvas.getContext("2d"); // we draw with this
+const pen = canvas.getContext("2d"); // we draw words with this
+setUp3D();
 
-const player = { x: canvas.width / 2, y: 140, lean: 0 };
+// The game keeps track of things in flat "pixel" spots, like a map.
+// pixelsPerStep turns those spots into 3D steps when we draw.
+const pixelsPerStep = 40;
+const seeAhead = 2800; // how far down the mountain things can be, in pixels
+
+// height is how high in the air you are (0 means on the snow).
+const player = { x: canvas.width / 2, y: 140, lean: 0, height: 0, upSpeed: 0 };
 let speed = startSpeed;    // how fast you go downhill right now
 let distance = 0;          // how far you have ridden
 let wipeoutLeft = 0;       // seconds until you can ride again
-const trees = [];
+let airTime = 0;           // how long this jump has lasted
+let bestAirTime = 0;       // your longest jump so far
 
-// Put a tree somewhere below the screen, so it scrolls up into view.
-function placeTree(tree, startAnywhere) {
-  tree.x = Math.random() * canvas.width;
-  tree.y = startAnywhere
-    ? 300 + Math.random() * canvas.height
-    : canvas.height + Math.random() * canvas.height;
-  tree.size = 25 + Math.random() * 20;
+// Everything on the mountain is a "thing" with a kind:
+// tree (crash!), bump (jump!), lump (just snow), or pole (marks the edge).
+const things = [];
+
+// Put a thing somewhere down the mountain, ahead of you.
+function placeThing(thing, startAnywhere) {
+  thing.y = startAnywhere
+    ? player.y + 300 + Math.random() * seeAhead
+    : player.y + seeAhead + Math.random() * 400;
+  thing.x = Math.random() * canvas.width;
+  if (thing.kind === "pole") thing.x = Math.random() < 0.5 ? -15 : canvas.width + 15;
+  thing.size = 25 + Math.random() * 20;
+  thing.used = false; // a bump can only throw you once
 }
-for (let i = 0; i < treeCount; i++) {
-  const tree = {};
-  placeTree(tree, true);
-  trees.push(tree);
+function addThings(kind, count) {
+  for (let i = 0; i < count; i++) {
+    const thing = { kind: kind };
+    placeThing(thing, true);
+    things.push(thing);
+  }
 }
+addThings("tree", treeCount);
+addThings("bump", bumpCount);
+addThings("lump", 40);
+addThings("pole", 14);
 
 // ===== CONTROLS =====
 const keysDown = {};
@@ -80,10 +107,25 @@ function steer(seconds) {
   player.lean = move / step || 0; // -1 is leaning left, 1 is leaning right
 }
 
-function hitsTree(tree) {
-  const closeX = Math.abs(tree.x - player.x) < tree.size / 2 + playerSize / 3;
-  const closeY = Math.abs(tree.y - player.y) < tree.size / 2 + playerSize / 3;
-  return closeX && closeY;
+function inTheAir() {
+  return player.height > 0 || player.upSpeed > 0;
+}
+
+// Gravity pulls you down a little more every moment, so jumps go up then curve down.
+function fly(seconds) {
+  if (!inTheAir()) return;
+  airTime += seconds;
+  player.upSpeed -= gravity * seconds;
+  player.height += player.upSpeed * seconds;
+  if (player.height <= 0) { // landed!
+    player.height = 0;
+    player.upSpeed = 0;
+    bestAirTime = Math.max(bestAirTime, airTime);
+  }
+}
+
+function isTouching(thing, reach) {
+  return Math.abs(thing.x - player.x) < reach && Math.abs(thing.y - player.y) < reach;
 }
 
 function update(seconds) {
@@ -93,65 +135,170 @@ function update(seconds) {
   }
 
   steer(seconds);
+  fly(seconds);
   speed = Math.min(topSpeed, speed + speedUp * seconds);
   distance += speed * seconds;
 
-  // You stay still on the screen. The trees move up, so it looks like you go down.
-  for (const tree of trees) {
-    tree.y -= speed * seconds;
-    if (tree.y < -50) placeTree(tree, false);
-    if (hitsTree(tree)) {
+  // You stay still. Everything moves toward you, so it looks like you go down.
+  for (const thing of things) {
+    thing.y -= speed * seconds;
+    if (thing.y < player.y - 300) placeThing(thing, false); // behind you, so reuse it
+
+    // Going faster throws you higher.
+    if (thing.kind === "bump" && !thing.used && !inTheAir() && isTouching(thing, 55)) {
+      thing.used = true;
+      airTime = 0;
+      player.upSpeed = jumpPower * Math.sqrt(speed / startSpeed);
+    }
+    // High in the air, you fly right over the trees!
+    const reach = thing.size / 2 + playerSize / 3;
+    if (thing.kind === "tree" && player.height < 1.5 && isTouching(thing, reach)) {
       wipeoutLeft = wipeoutTime;
       speed = startSpeed; // crashing makes you start slow again
-      placeTree(tree, false);
+      player.height = 0;
+      player.upSpeed = 0;
+      placeThing(thing, false);
     }
   }
 }
 
-// ===== DRAW: show things =====
-function drawTree(tree) {
-  pen.fillStyle = "saddlebrown";
-  pen.fillRect(tree.x - 4, tree.y + tree.size / 2 - 6, 8, 12);
-  pen.fillStyle = "forestgreen";
-  pen.beginPath();
-  pen.moveTo(tree.x, tree.y - tree.size / 2);
-  pen.lineTo(tree.x - tree.size / 2, tree.y + tree.size / 2);
-  pen.lineTo(tree.x + tree.size / 2, tree.y + tree.size / 2);
-  pen.fill();
+// ===== DRAW 3D: the mountain =====
+// The mountain tilts down as it goes away from you, so things far ahead sit lower.
+function groundHeight(z) {
+  return hillSteepness * z;
 }
 
-function drawPlayer() {
-  pen.save();
-  pen.translate(player.x, player.y);
+// Stand on the sloped ground at x, z (so things stand up straight on the hill).
+function standOnHill(x, z) {
+  move3D(x, groundHeight(z), z);
+  turnX(-Math.atan(hillSteepness));
+}
+
+// Turn a flat map spot into a 3D spot. Down the mountain is "into the screen".
+function spotIn3D(thing) {
+  return {
+    x: (thing.x - canvas.width / 2) / pixelsPerStep,
+    z: -(thing.y - player.y) / pixelsPerStep,
+  };
+}
+
+function drawTree(s) {
+  shape3D("box", 0, 0.5, 0, 0.4, 1, 0.4, "#6b4226");
+  shape3D("cone", 0, 1, 0, 0.9 * s, 3 * s, 0.9 * s, "#2f6b3a");
+  shape3D("cone", 0, 1 + 1.6 * s, 0, 0.65 * s, 2.2 * s, 0.65 * s, "#3c8248");
+  shape3D("cone", 0, 1 + 3.2 * s, 0, 0.3 * s, 0.7 * s, 0.3 * s, "#ffffff"); // snow on top
+  shape3D("disc", 0, 0.03, 0, 1.1 * s, 1, 1.1 * s, "#dde8f3");          // shady snow under it
+}
+
+function drawBump() {
+  shape3D("ball", 0, 0, 0, 1.6, 0.7, 1.3, "#e3f0ff");
+  shape3D("ball", 0, 0.45, 0.2, 1.0, 0.35, 0.7, "#ffffff"); // fresh snow on top
+  // Blue flags so you can see the bump coming.
+  shape3D("box", -1.7, 0.6, 0, 0.06, 1.2, 0.06, "#555555");
+  shape3D("box", -1.5, 1.05, 0, 0.35, 0.25, 0.04, "#3a86ff");
+  shape3D("box", 1.7, 0.6, 0, 0.06, 1.2, 0.06, "#555555");
+  shape3D("box", 1.9, 1.05, 0, 0.35, 0.25, 0.04, "#3a86ff");
+}
+
+function drawThing3D(thing) {
+  const spot = spotIn3D(thing);
+  if (spot.z < -75 || spot.z > 8) return; // too far to see
+  save3D();
+  standOnHill(spot.x, spot.z);
+  if (thing.kind === "tree") drawTree(thing.size / 35);
+  if (thing.kind === "bump") drawBump();
+  if (thing.kind === "lump") {
+    const s = thing.size / 120;
+    shape3D("ball", 0, 0, 0, s * 1.4, s * 0.6, s, "#e6eef8");
+  }
+  if (thing.kind === "pole") {
+    shape3D("box", 0, 0.8, 0, 0.12, 1.6, 0.12, "#ff4d4d");
+    shape3D("box", 0, 1.7, 0, 0.14, 0.2, 0.14, "#ffffff");
+  }
+  restore3D();
+}
+
+function drawRider3D() {
+  const spot = spotIn3D(player);
+  save3D();
+  standOnHill(spot.x, 0);
+  // A shadow on the snow, so you can see how high you are.
+  const shadow = 0.7 / (1 + player.height * 0.3);
+  shape3D("disc", 0, 0.02, 0, shadow, 1, shadow * 1.4, "#1d2b4a", 0, 0.25);
+  move3D(0, player.height, 0);
   // Tip over when you wipe out, lean when you steer.
-  pen.rotate(wipeoutLeft > 0 ? Math.PI / 2 : player.lean * 0.4);
-  pen.fillStyle = boardColor;
-  pen.fillRect(-playerSize / 2, playerSize / 4, playerSize, 8); // the board
-  pen.font = playerSize + "px sans-serif";
-  pen.textAlign = "center";
-  pen.fillText("🏂", 0, playerSize / 4);
-  pen.restore();
+  if (wipeoutLeft > 0) turnZ(Math.PI / 2.2);
+  else turnZ(-player.lean * 0.35);
+  const armsUp = inTheAir() ? 0.35 : 0; // throw your arms up in the air!
+  shape3D("box", 0, 0.06, 0, 0.5, 0.1, 1.6, boardColor);              // the snowboard
+  shape3D("box", 0, 0.06, 0.8, 0.5, 0.1, 0.1, "#ffd166");             // stripe on the back
+  shape3D("box", -0.15, 0.4, 0, 0.18, 0.6, 0.22, "#2b3a67");          // left leg
+  shape3D("box", 0.15, 0.4, 0, 0.18, 0.6, 0.22, "#2b3a67");           // right leg
+  shape3D("box", 0, 1.0, 0, 0.6, 0.7, 0.35, jacketColor);             // body
+  shape3D("box", -0.5, 1.05 + armsUp, 0, 0.5, 0.15, 0.15, jacketColor); // arms out for balance
+  shape3D("box", 0.5, 1.05 + armsUp, 0, 0.5, 0.15, 0.15, jacketColor);
+  shape3D("ball", -0.78, 1.05 + armsUp * 1.5, 0, 0.1, 0.1, 0.1, "#222222"); // gloves
+  shape3D("ball", 0.78, 1.05 + armsUp * 1.5, 0, 0.1, 0.1, 0.1, "#222222");
+  shape3D("ball", 0, 1.6, 0, 0.24, 0.24, 0.24, "#f1c27d");            // head
+  shape3D("box", 0, 1.62, -0.2, 0.36, 0.1, 0.06, "#222222");          // goggles
+  shape3D("ball", 0, 1.72, 0, 0.26, 0.18, 0.26, "#ffd166");           // hat
+  shape3D("ball", 0, 1.92, 0, 0.08, 0.08, 0.08, "#ffffff");           // pom-pom
+  restore3D();
 }
 
+// Big mountains far away. They don't move, because they are so far off.
+function drawFarMountains() {
+  for (let i = -3; i <= 3; i++) {
+    const x = i * 22 + (i % 2) * 6;
+    const tall = 30 + (i * i) % 4 * 4;
+    shape3D("cone", x, -30, -80, 16, tall, 16, "#6f84a3");
+    shape3D("cone", x, -30 + tall * 0.7, -80, 16 * 0.3, tall * 0.3, 16 * 0.3, "#ffffff");
+  }
+}
+
+function drawMountain3D() {
+  const riderX = spotIn3D(player).x;
+  // The camera floats behind and above the rider, looking down the mountain.
+  const lift = player.height * 0.5; // the camera rises a bit when you jump
+  startFrame([riderX * 0.6, 3.2 + lift, 6], [riderX * 0.8, -1.5 + lift, -8], skyColor);
+
+  drawFarMountains();
+  save3D();
+  standOnHill(0, 0);
+  shape3D("box", 0, -0.1, -40, 120, 0.2, 160, snowColor);
+  restore3D();
+
+  for (const thing of things) drawThing3D(thing);
+  drawRider3D();
+  finishFrame();
+}
+
+// ===== DRAW WORDS: on the flat canvas on top =====
 function drawWords() {
-  pen.fillStyle = "navy";
+  pen.clearRect(0, 0, canvas.width, canvas.height); // see-through, so the 3D shows
+  pen.fillStyle = "rgba(20, 33, 61, 0.6)";
+  pen.fillRect(0, 0, 250, 100);
+  pen.fillStyle = "white";
   pen.font = "bold 22px sans-serif";
   pen.textAlign = "left";
   pen.fillText("Distance: " + Math.floor(distance / 10) + " m", 12, 30);
   pen.fillText("Speed: " + Math.floor(speed / 10), 12, 58);
+  pen.fillText("Best air: " + bestAirTime.toFixed(1) + " s", 12, 86);
+  pen.textAlign = "center";
+  if (inTheAir()) {
+    pen.fillStyle = "#3a86ff";
+    pen.font = "bold 44px sans-serif";
+    pen.fillText("AIR TIME! " + airTime.toFixed(1) + " s", canvas.width / 2, 80);
+  }
   if (wipeoutLeft > 0) {
     pen.fillStyle = "crimson";
-    pen.font = "bold 48px sans-serif";
-    pen.textAlign = "center";
+    pen.font = "bold 56px sans-serif";
     pen.fillText("WIPEOUT!", canvas.width / 2, canvas.height / 2);
   }
 }
 
 function draw() {
-  pen.fillStyle = snowColor;
-  pen.fillRect(0, 0, canvas.width, canvas.height);
-  for (const tree of trees) drawTree(tree);
-  drawPlayer();
+  drawMountain3D();
   drawWords();
 }
 
