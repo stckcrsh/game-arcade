@@ -26,4 +26,5 @@ Suggestions, he decides:
 - Four worlds: Green Town, Sandy Desert, Frozen North, Volcano Island
 - Rebirth: start over, stronger
 - 15 more breaths, 6 of them stronger than the black hole
+- Stars when you die, for Speed, Toughness and Damage upgrades
 - The shop opens when you die

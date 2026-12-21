@@ -206,5 +206,5 @@ function addSwirl(spot, reach, colors, seconds) {
 
 // Healing breaths give you back some health.
 function healDragon(amount) {
-  dragon.health = Math.min(DRAGON.health, dragon.health + amount);
+  dragon.health = Math.min(maxHealth(), dragon.health + amount);
 }

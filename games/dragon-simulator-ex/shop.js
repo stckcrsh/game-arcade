@@ -4,7 +4,7 @@
 // ============================================================
 
 const treasureSpot = "dragon-simulator-ex-treasure";
-const treasure = { coins: 0, owned: [], using: "", rebirths: 0 };
+const treasure = { coins: 0, owned: [], using: "", rebirths: 0, stars: 0, levels: {} };
 let coins = []; // coins lying on the ground
 
 // ===== SAVING =====
@@ -15,6 +15,12 @@ function loadTreasure() {
     if (Array.isArray(saved.owned)) treasure.owned = saved.owned;
     if (typeof saved.using === "string") treasure.using = saved.using;
     if (saved.rebirths > 0) treasure.rebirths = Math.floor(saved.rebirths);
+    if (saved.stars > 0) treasure.stars = Math.floor(saved.stars);
+    if (saved.levels && typeof saved.levels === "object") {
+      for (const id in UPGRADES) {
+        if (saved.levels[id] > 0) treasure.levels[id] = Math.min(UPGRADE_RULES.maxLevel, Math.floor(saved.levels[id]));
+      }
+    }
   } catch {
     // Nothing saved yet, so start with an empty treasure chest.
   }
@@ -74,7 +80,7 @@ function dropCoins(enemy, amount) {
 }
 
 function updateCoins(seconds) {
-  const flySpeed = DRAGON.flySpeed * 2; // always faster than the dragon, so they catch up
+  const flySpeed = DRAGON.flySpeed * upgradeBonus("speed") * 2; // always faster than the dragon, so they catch up
   for (const coin of coins) {
     coin.age += seconds;
     // Coins close to you fly to you. When a wave is over, they all do.
@@ -123,7 +129,8 @@ function closeShop() {
 }
 
 function drawShop() {
-  find("shopCoins").textContent = "🪙 " + treasure.coins;
+  find("shopCoins").textContent = "🪙 " + treasure.coins + "   ⭐ " + treasure.stars;
+  drawUpgrades();
   find("shopNote").textContent = mode === "over" ? find("finalScore").textContent : "";
   find("backButton").textContent = mode === "over" ? "SCORES" : "BACK";
   const shelf = find("shelf");

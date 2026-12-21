@@ -70,7 +70,7 @@ function newDragon() {
     x: 0, y: DRAGON.flyHeight, z: 0,
     facing: degrees(WORLD.cameraTurn), lean: 0, moving: 0,
     flying: true, canStomp: false,
-    health: DRAGON.health, hurtFlash: 0, safeTime: 0,
+    health: maxHealth(), hurtFlash: 0, safeTime: 0,
     breath: 1, // goes from 0 (empty) to 1 (full)
     tired: false, breathing: false, target: null, hole: null, flameCount: 0,
     tailTimer: 0, tailSpin: 0, fallen: 0,
@@ -251,7 +251,7 @@ function updateShots(seconds) {
 
 function hurtEnemy(enemy, damage, flash = true) {
   if (enemy.health <= 0) return;
-  enemy.health -= damage * rebirthPower(); // every rebirth makes you stronger
+  enemy.health -= damage * rebirthPower() * upgradeBonus("damage"); // rebirths and upgrades make you stronger
   if (flash) enemy.hurtFlash = 0.08;
   if (enemy.health <= 0) {
     score += ENEMIES[enemy.kind].points;
@@ -283,7 +283,7 @@ function updateDragon(seconds) {
   const turn = degrees(WORLD.cameraTurn);
   const goX = push.x * Math.cos(turn) + push.y * Math.sin(turn);
   const goZ = -push.x * Math.sin(turn) + push.y * Math.cos(turn);
-  const speed = dragon.flying ? DRAGON.flySpeed : DRAGON.walkSpeed;
+  const speed = (dragon.flying ? DRAGON.flySpeed : DRAGON.walkSpeed) * upgradeBonus("speed");
   dragon.x += goX * speed * seconds;
   dragon.z += goZ * speed * seconds;
   stayInWorld(dragon);
@@ -414,7 +414,7 @@ function updateWave(seconds) {
   if (waitingEnemies.length === 0 && enemies.length === 0) {
     score += WAVES.bonusPoints * wave;
     earnCoins(rebirthCoins(COINS.waveBonus * wave));
-    dragon.health = Math.min(DRAGON.health, dragon.health + WAVES.healAfterWave);
+    dragon.health = Math.min(maxHealth(), dragon.health + WAVES.healAfterWave);
     shots = [];
     waveBreak = 3;
     showBanner("WAVE " + wave + " DONE!");

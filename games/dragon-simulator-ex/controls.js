@@ -134,7 +134,7 @@ function escapeKey() {
 
 // ===== BARS AND MESSAGES =====
 function updateHud() {
-  find("healthFill").style.width = dragon.health / DRAGON.health * 100 + "%";
+  find("healthFill").style.width = dragon.health / maxHealth() * 100 + "%";
   const breath = currentBreath();
   find("breathFill").style.width = dragon.breath * 100 + "%";
   find("breathFill").style.background = dragon.tired ? "#888888" : breath.colors[1];
@@ -210,7 +210,8 @@ function gameOver() {
   collectAllCoins();
   const scores = readScores();
   const madeTheList = score > 0 && (scores.length < scoresToKeep || score > scores[scoresToKeep - 1].score);
-  find("finalScore").textContent = `You got ${score} points and reached wave ${wave}!`;
+  const stars = earnStars();
+  find("finalScore").textContent = `You got ${score} points and reached wave ${wave}! You earned ⭐ ${stars} for upgrades.`;
   find("nameForm").hidden = !madeTheList;
   showScores(scores, null);
   // Type your name first if you made the list. Then the shop opens.

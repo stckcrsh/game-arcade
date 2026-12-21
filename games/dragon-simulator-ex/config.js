@@ -345,3 +345,15 @@ const REBIRTH = {
   coinBonus: 0.25,   // 0.25 means 25% more coins for each rebirth
   powerBonus: 0.1,   // 0.1 means 10% more damage for each rebirth
 };
+
+// ===== UPGRADES: bought with stars, and you keep them forever =====
+const UPGRADE_RULES = {
+  starsPerWave: 2,   // stars you get when you die, for each wave you reached
+  maxLevel: 10,
+};
+// eachLevel 0.1 means +10% for each level. Cost goes up: firstCost, then 2x, then 3x...
+const UPGRADES = {
+  speed: { name: "Speed", emoji: "💨", about: "Fly and walk faster.", eachLevel: 0.08, firstCost: 3 },
+  health: { name: "Toughness", emoji: "🛡️", about: "More health.", eachLevel: 0.15, firstCost: 3 },
+  damage: { name: "Damage", emoji: "💪", about: "Every attack hurts more.", eachLevel: 0.1, firstCost: 4 },
+};
