@@ -91,7 +91,7 @@ const homeSpot = { x: 2.5 * tileSize, y: 1.5 * tileSize }; // where you wake up 
 const canvas = document.getElementById("game");
 const pen = canvas.getContext("2d"); // we draw with this
 
-const player = { x: homeSpot.x, y: homeSpot.y, size: 26 };
+const player = { x: homeSpot.x, y: homeSpot.y, size: 26, facing: 0, walking: false };
 let mode = "pickStarter"; // "pickStarter", "explore" or "battle"
 const team = [];          // the beasts you have
 const caught = {};        // which kinds you have caught, for the beast book
@@ -208,14 +208,25 @@ function update(seconds) {
   if (keysDown.ArrowRight) moveX += step;
   if (keysDown.ArrowUp) moveY -= step;
   if (keysDown.ArrowDown) moveY += step;
-  if (touchSpot) {
-    moveX += keepBetween(touchSpot.x - player.x, -step, step);
-    moveY += keepBetween(touchSpot.y - player.y, -step, step);
+  if (touchSpot && cameraMatrix) {
+    // Walk toward your finger: find where the player is on the screen first.
+    const me = toScreen(to3D(player.x), 0.4, to3D(player.y));
+    const apartX = touchSpot.x - me.x;
+    const apartY = touchSpot.y - me.y;
+    const apart = Math.hypot(apartX, apartY);
+    if (apart > 15) {
+      moveX += (apartX / apart) * step;
+      moveY += (apartY / apart) * step;
+    }
   }
 
   // Move sideways and up/down separately, so you can slide along a tree.
   if (!isBlocked(player.x + moveX, player.y)) player.x += moveX;
   if (!isBlocked(player.x, player.y + moveY)) player.y += moveY;
+
+  // Turn to face the way you walk. atan2 turns a direction into an angle.
+  player.walking = moveX !== 0 || moveY !== 0;
+  if (player.walking) player.facing = Math.atan2(moveX, moveY);
 
   const tile = tileAt(player.x, player.y);
   if (tile === "H") healTeam();
@@ -400,66 +411,9 @@ function drawPickStarter() {
   drawText("Tap a card, or press 1, 2 or 3", 400, 430, 18, "#ccc");
 }
 
-function drawTile(tile, x, y) {
-  const groundColor = { ".": "#8fd46a", "g": "#3f9e3a", "#": "#5aa845", "~": "#2f7fe0", "H": "#8fd46a" };
-  pen.fillStyle = groundColor[tile];
-  pen.fillRect(x, y, tileSize, tileSize);
-  if (tile === "g") {
-    // Little grass blades.
-    pen.strokeStyle = "#2a7a26";
-    pen.lineWidth = 3;
-    for (let blade = 0; blade < 4; blade++) {
-      const bx = x + 6 + blade * 9;
-      pen.beginPath();
-      pen.moveTo(bx, y + 34);
-      pen.lineTo(bx + 3, y + 14);
-      pen.stroke();
-    }
-  }
-  if (tile === "#") {
-    pen.fillStyle = "#6b4423";
-    pen.fillRect(x + 16, y + 24, 8, 14);
-    pen.fillStyle = "#1f6b2a";
-    pen.beginPath();
-    pen.arc(x + 20, y + 18, 16, 0, Math.PI * 2);
-    pen.fill();
-  }
-  if (tile === "H") {
-    pen.fillStyle = "white";
-    pen.fillRect(x + 6, y + 18, 28, 20);
-    pen.fillStyle = "#e02a2a";
-    pen.beginPath();
-    pen.moveTo(x + 2, y + 20);
-    pen.lineTo(x + 20, y + 3);
-    pen.lineTo(x + 38, y + 20);
-    pen.fill();
-    drawText("+", x + 20, y + 28, 18, "#e02a2a");
-  }
-}
-
-function drawPlayer() {
-  const x = player.x;
-  const y = player.y;
-  pen.fillStyle = "#1f3fbf"; // jacket
-  pen.beginPath();
-  pen.arc(x, y + 5, 11, 0, Math.PI * 2);
-  pen.fill();
-  pen.fillStyle = "#ffd2a8"; // face
-  pen.beginPath();
-  pen.arc(x, y - 6, 8, 0, Math.PI * 2);
-  pen.fill();
-  pen.fillStyle = "#e02a2a"; // cap
-  pen.fillRect(x - 9, y - 15, 18, 6);
-  pen.fillRect(x - 2, y - 11, 12, 3);
-}
-
 function drawExplore() {
-  map.forEach((row, rowNumber) => {
-    for (let column = 0; column < row.length; column++) {
-      drawTile(row[column], column * tileSize, rowNumber * tileSize);
-    }
-  });
-  drawPlayer();
+  drawWorld3D(clock);
+  pen.clearRect(0, 0, canvas.width, canvas.height); // see-through, so the 3D world shows
 
   // Top bar: team and beast book.
   pen.fillStyle = "rgba(0,0,0,0.6)";
@@ -498,7 +452,8 @@ function battleButtons() {
 
 // Where a beast stands, plus its bounce, jump and shake from the animation.
 function beastSpot(who) {
-  const home = who === "mine" ? { x: 200, y: 240 } : { x: 590, y: 140 };
+  const [x3D, z3D] = arenaSpots[who];
+  const home = toScreen(x3D, 0.9, z3D); // stand on the 3D platform
   const toward = who === "mine" ? 1 : -1; // mine jumps right, the wild one jumps left
   let x = home.x;
   let y = home.y + Math.sin(clock * 3 + (who === "mine" ? 0 : 1.5)) * 5; // gentle bounce
@@ -535,25 +490,17 @@ function drawBlast() {
 }
 
 function drawBattle() {
-  // Sky and ground.
-  pen.fillStyle = "#a8e0ff";
-  pen.fillRect(0, 0, canvas.width, 340);
-  pen.fillStyle = "#6cc24a";
-  pen.fillRect(0, 220, canvas.width, 120);
-  // Two round platforms.
-  pen.fillStyle = "#4e9a36";
-  pen.beginPath();
-  pen.ellipse(590, 200, 120, 30, 0, 0, Math.PI * 2);
-  pen.ellipse(200, 310, 140, 30, 0, 0, Math.PI * 2);
-  pen.fill();
-
   const mine = myBeast();
+  drawArena3D(clock, mine && beastKinds[mine.name].type, beastKinds[battle.wild.name].type);
+  pen.clearRect(0, 0, canvas.width, canvas.height); // see-through, so the 3D arena shows
+
   const wildSpot = beastSpot("wild");
   // The wild beast hides while it is in the orb, and is gone once caught or fainted.
   if (battle.orbOut) {
+    const orbSpot = toScreen(arenaSpots.wild[0], 0.4, arenaSpots.wild[1]);
     pen.font = "60px serif";
     pen.textAlign = "center";
-    pen.fillText("🔮", 590 + Math.sin(clock * 12) * 8, 160); // the orb wiggles
+    pen.fillText("🔮", orbSpot.x + Math.sin(clock * 12) * 8, orbSpot.y); // the orb wiggles
   } else if (!battle.caughtIt && (battle.wild.hp > 0 || clock - battle.animation.startTime < 1.05)) {
     drawBeast(battle.wild.name, wildSpot.x, wildSpot.y, 110);
   }
