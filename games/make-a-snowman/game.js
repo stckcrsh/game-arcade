@@ -30,6 +30,8 @@ let things = [];           // powder patches, rocks and trees on the hill
 let snowmanBalls = [];     // sizes of the balls we have made so far
 let message = "";
 let showTime = 0;          // makes the camera circle around the snowman
+let finalScore = null;     // the score of the snowman you just finished
+let coinsEarned = 0;
 
 // Put powder patches and rocks all the way down the hill, and trees along the sides.
 function makeHill() {
@@ -70,6 +72,7 @@ window.addEventListener("keydown", (event) => {
   keysDown[event.key] = true;
   if (event.key.startsWith("Arrow") || event.key === " ") event.preventDefault(); // don't scroll the page
   if (event.key === " " || event.key === "Enter") nextStep();
+  if ((event.key === "s" || event.key === "S") && mode === "finished") toggleShop();
 });
 window.addEventListener("keyup", (event) => {
   keysDown[event.key] = false;
@@ -98,6 +101,7 @@ window.addEventListener("pointercancel", () => { touchSpot = null; });
 
 // Space or a tap moves on when a ball is done.
 function nextStep() {
+  if (shopOpen) return; // don't start rolling while you're shopping
   if (mode === "between") startRoll();
   else if (mode === "finished") newSnowman();
 }
@@ -150,12 +154,14 @@ function finishBall() {
     message = "Nice ball! Size " + Math.round(ball.size) + ". Tap or press Space for the next one.";
   } else {
     mode = "finished";
+    finalScore = scoreSnowman();
+    coinsEarned = earnCoins(finalScore.points + finalScore.bonus + finalScore.style);
   }
 }
 
 // ===== SCORE =====
 // Bigger balls = more points. A snowman whose balls get smaller going up
-// stands nicely, so it gets a bonus.
+// stands nicely, so it gets a bonus. Toppings from the shop add style points.
 function scoreSnowman() {
   let points = 0;
   for (const size of snowmanBalls) points += size;
@@ -163,7 +169,7 @@ function scoreSnowman() {
   for (let i = 1; i < snowmanBalls.length; i++) {
     if (snowmanBalls[i] >= snowmanBalls[i - 1]) stacksWell = false;
   }
-  return { points: points, bonus: stacksWell ? 50 : 0 };
+  return { points: points, bonus: stacksWell ? 50 : 0, style: wearing.length * styleBonus };
 }
 
 // ===== DRAW 3D: the hill =====
@@ -257,7 +263,9 @@ function drawSnowman3D() {
   // The camera slowly walks around the snowman.
   const distanceAway = top * 2.2 + 4;
   const angle = Math.sin(showTime * 0.5) * 0.7;
-  startFrame([Math.sin(angle) * distanceAway, top * 0.6 + 1, Math.cos(angle) * distanceAway], [0, top * 0.62, 0], skyColor);
+  // With the shop open, slide the camera over so the snowman shows on the left.
+  const slide = shopOpen ? distanceAway * 0.3 : 0;
+  startFrame([Math.sin(angle) * distanceAway + slide, top * 0.6 + 1, Math.cos(angle) * distanceAway], [slide, top * 0.62, 0], skyColor);
 
   shape3D("disc", 0, 0, 0, 30, 1, 30, snowColor);
   for (let i = -2; i <= 2; i++) drawTree(i * 5, -14 - Math.abs(i) * 2);
@@ -285,6 +293,7 @@ function drawSnowman3D() {
         shape3D("ball", 0, middle.y + up * middle.r, bump, 0.08, 0.08, 0.08, "#111111");
       }
     }
+    drawToppings(places);
   }
   finishFrame();
 }
@@ -322,6 +331,8 @@ function drawWords() {
     pen.fillText("Ball " + (snowmanBalls.length + 1) + " of " + ballsInSnowman + "   Size: " + Math.round(ball.size), 12, 28);
     const left = Math.max(0, Math.ceil((hillLength - distance) / rollSpeed));
     pen.fillText("Bottom of the hill in " + left + "s", 12, 54);
+    pen.textAlign = "right";
+    pen.fillText("🪙 " + coins, canvas.width - 12, 28);
     drawMiniSnowman();
   }
   pen.textAlign = "center";
@@ -329,15 +340,17 @@ function drawWords() {
     wordBox(0, 60);
     pen.fillText(message, canvas.width / 2, 38);
   }
-  if (mode === "finished") {
-    wordBox(0, 106);
-    const score = scoreSnowman();
+  if (mode === "finished" && !shopOpen) {
+    wordBox(0, 132);
+    const score = finalScore;
     pen.font = "28px system-ui, sans-serif";
-    pen.fillText("Your snowman scored " + (score.points + score.bonus) + " points!", canvas.width / 2, 36);
+    pen.fillText("Your snowman scored " + (score.points + score.bonus + score.style) + " points!", canvas.width / 2, 36);
     pen.font = "18px system-ui, sans-serif";
-    const bonusText = score.bonus > 0 ? "Stacks perfectly! +" + score.bonus + " bonus" : "Tip: make each ball smaller than the one under it for a bonus";
+    let bonusText = score.bonus > 0 ? "Stacks perfectly! +" + score.bonus + " bonus" : "Tip: make each ball smaller than the one under it for a bonus";
+    if (score.style > 0) bonusText += "   Style +" + score.style;
     pen.fillText(bonusText, canvas.width / 2, 64);
-    pen.fillText("Tap or press Space to build another", canvas.width / 2, 90);
+    pen.fillText("You earned 🪙 " + coinsEarned + " coins! You have 🪙 " + coins + ".", canvas.width / 2, 90);
+    pen.fillText("Tap or press Space to build another. Press S for the shop.", canvas.width / 2, 116);
   }
 }
 
@@ -345,6 +358,7 @@ function draw() {
   if (mode === "rolling") drawHill3D();
   else drawSnowman3D();
   drawWords();
+  shopButton.hidden = mode !== "finished"; // the shop opens when your snowman is done
 }
 
 // ===== GAME LOOP: update and draw, over and over =====
