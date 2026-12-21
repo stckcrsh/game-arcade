@@ -12,6 +12,7 @@ const cityBlocks = 14;        // the city is this many blocks wide each way
 const blockSize = 30;         // one block plus its road
 const tallestBuilding = 70;   // how tall the downtown skyscrapers can get
 const viewDistance = 125;     // how far away things still get drawn
+const detailDistance = 70;    // small things (lamps, cars, windows) only get drawn this close. Bigger = slower!
 
 const shirtColor = "#e0443e";
 const pantsColor = "#2f4f9e";
@@ -24,6 +25,7 @@ const grassColor = "#58b84f";
 const lineColor = "#f2d24b";
 const windowColor = "#2a3f66";
 const buildingColors = ["#d9cbb3", "#c7d3dd", "#e8b4a0", "#a9b8a3", "#d6d0e8", "#f0e0a8", "#b0b8c8"];
+const carColors = ["#d62828", "#1d6fd1", "#f7f7f7", "#222222", "#f4c430", "#2a9d8f", "#9b5de5"];
 const ballColors = ["#ff5252", "#ffb300", "#40c4ff", "#69f0ae", "#e040fb", "#ff8a65", "#ffffff"];
 
 // ===== SETUP =====
@@ -44,7 +46,10 @@ function makeRandom(seed) {
   };
 }
 const random = makeRandom(2026);
-function pick(list) { return list[Math.floor(random() * list.length)]; }
+// Details use their own random maker, so adding details doesn't move the buildings around.
+const detailRandom = makeRandom(77);
+function pickWith(randomMaker, list) { return list[Math.floor(randomMaker() * list.length)]; }
+function pick(list) { return pickWith(random, list); }
 function keepBetween(number, smallest, biggest) { return Math.max(smallest, Math.min(biggest, number)); }
 
 // ===== THE CITY =====
@@ -57,10 +62,20 @@ function makeBuilding(cell, i, j) {
   const fromMiddle = Math.hypot(i + 0.5 - cityBlocks / 2, j + 0.5 - cityBlocks / 2) / (cityBlocks / 2);
   const downtown = Math.max(0, 1 - fromMiddle);
   const height = 6 + random() * 10 + downtown * downtown * tallestBuilding * (0.4 + random() * 0.6);
-  cell.solids.push({
+  const building = {
     kind: "building", x: cell.x, z: cell.z, h: height,
-    w: 14 + random() * 7, d: 14 + random() * 7, color: pick(buildingColors),
-  });
+    w: 14 + random() * 5, d: 14 + random() * 5, color: pick(buildingColors),
+    roofStuff: true, door: true,
+  };
+  cell.solids.push(building);
+  // Tall buildings get a thinner tower on top, like real skyscrapers.
+  if (height > 30 && detailRandom() < 0.6) {
+    building.roofStuff = false;
+    cell.solids.push({
+      kind: "building", x: cell.x, z: cell.z, h: height + 8 + detailRandom() * 15,
+      w: building.w * 0.6, d: building.d * 0.6, color: building.color, roofStuff: true, door: false,
+    });
+  }
 }
 
 function makePark(cell) {
@@ -71,6 +86,33 @@ function makePark(cell) {
   // Low things you can jump onto, like steps.
   cell.solids.push({ kind: "planter", x: cell.x - 3, z: cell.z + 2, w: 5, d: 1.5, h: 1 });
   cell.solids.push({ kind: "kiosk", x: cell.x + 2, z: cell.z + 4, w: 3, d: 3, h: 2.3 });
+  cell.solids.push({ kind: "bench", x: cell.x - 3, z: cell.z - 4, w: 2.4, d: 0.7, h: 0.5 });
+  cell.solids.push({ kind: "bench", x: cell.x + 1, z: cell.z - 8, w: 2.4, d: 0.7, h: 0.5 });
+  cell.pond = { x: cell.x + 6.5, z: cell.z + 1 };
+}
+
+// A parked car is two solids: the low body, and the cabin on top.
+function addParkedCar(cell, x, z, alongZ) {
+  const color = pickWith(detailRandom, carColors);
+  const long = 4, wide = 1.9;
+  cell.solids.push({ kind: "car", x, z, w: alongZ ? wide : long, d: alongZ ? long : wide, h: 1, color, alongZ });
+  cell.solids.push({ kind: "cabin", x, z, w: alongZ ? wide - 0.2 : 2.2, d: alongZ ? 2.2 : wide - 0.2, h: 1.7, color });
+}
+
+// Street lamps, fire hydrants, trash cans and parked cars.
+function addStreetStuff(cell) {
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      cell.solids.push({ kind: "lamp", x: cell.x + sx * 10.3, z: cell.z + sz * 10.3, w: 0.25, d: 0.25, h: 5, sx });
+    }
+  }
+  if (!cell.park) {
+    cell.solids.push({ kind: "hydrant", x: cell.x + 10.3, z: cell.z + 3, w: 0.4, d: 0.4, h: 0.8 });
+    cell.solids.push({ kind: "trash", x: cell.x - 10.2, z: cell.z - 4, w: 0.7, d: 0.7, h: 1 });
+  }
+  // Parked cars wait by the curb on the road next to this block.
+  if (detailRandom() < 0.5) addParkedCar(cell, cell.x - 12.3, cell.z - 6 + detailRandom() * 12, true);
+  if (detailRandom() < 0.5) addParkedCar(cell, cell.x - 6 + detailRandom() * 12, cell.z - 12.3, false);
 }
 
 function buildCity() {
@@ -82,6 +124,7 @@ function buildCity() {
       const isStart = i === startCell && j === startCell;
       if (!edge && (isStart || random() < 0.15)) makePark(cell);
       else makeBuilding(cell, i, j);
+      addStreetStuff(cell);
       cells[i].push(cell);
     }
   }
@@ -323,24 +366,105 @@ let cameraTurn = 0;
 const cameraDistance = 8;
 const cameraHeight = 3.5;
 
-function drawSolid(solid, distance) {
-  if (solid.kind === "building") {
-    shape3D("box", solid.x, solid.h / 2, solid.z, solid.w, solid.h, solid.d, solid.color);
-    shape3D("box", solid.x, solid.h, solid.z, solid.w + 0.5, 0.5, solid.d + 0.5, "#8a8a8a"); // roof edge
-    if (distance < 90) { // window stripes, only on nearby buildings to keep it fast
-      for (let floor = 2.5; floor < Math.min(solid.h - 1, 75); floor += 3) {
-        shape3D("box", solid.x, floor, solid.z, solid.w + 0.08, 1.2, solid.d + 0.08, windowColor);
-      }
+function drawBuilding(b, distance) {
+  shape3D("box", b.x, b.h / 2, b.z, b.w, b.h, b.d, b.color);
+  shape3D("box", b.x, b.h, b.z, b.w + 0.5, 0.5, b.d + 0.5, "#8a8a8a"); // roof edge
+  if (distance > 90) return; // far away: the plain box is enough
+
+  // Windows: dark stripes for each floor, then wall-colored posts on top
+  // split the stripes into separate windows.
+  for (let floor = 4.5; floor < Math.min(b.h - 1, 75); floor += 3) {
+    shape3D("box", b.x, floor, b.z, b.w + 0.08, 1.4, b.d + 0.08, windowColor);
+  }
+  const top = Math.min(b.h, 76);
+  for (let k = 1; k < 5; k++) {
+    shape3D("box", b.x - b.w / 2 + b.w * k / 5, 3 + (top - 3) / 2, b.z, 0.6, top - 3, b.d + 0.16, b.color);
+    shape3D("box", b.x, 3 + (top - 3) / 2, b.z - b.d / 2 + b.d * k / 5, b.w + 0.16, top - 3, 0.6, b.color);
+  }
+  if (b.door) { // shop windows and doors on the ground floor
+    shape3D("box", b.x, 1.4, b.z, b.w * 0.7, 2.2, b.d + 0.1, "#9fc6e0");
+    shape3D("box", b.x, 1.4, b.z, b.w + 0.1, 2.2, b.d * 0.7, "#9fc6e0");
+    shape3D("box", b.x, 1.3, b.z, 2, 2.6, b.d + 0.14, "#5a3b22");
+    shape3D("box", b.x, 2.9, b.z - b.d / 2 - 0.6, b.w * 0.75, 0.15, 1.3, "#c0392b"); // awning
+  }
+  if (b.roofStuff && distance < detailDistance) {
+    shape3D("box", b.x + b.w * 0.2, b.h + 0.8, b.z - b.d * 0.15, 2.2, 1.2, 1.6, "#9a9ea3"); // air conditioner
+    shape3D("box", b.x - b.w * 0.2, b.h + 1.7, b.z + b.d * 0.2, 2, 2.4, 2, "#8b5e3c");     // water tank
+    shape3D("cone", b.x - b.w * 0.2, b.h + 2.9, b.z + b.d * 0.2, 1.5, 0.8, 1.5, "#6b4528");
+    if (b.h > 45) { // an antenna with a blinking red light
+      shape3D("box", b.x, b.h + 4, b.z, 0.2, 8, 0.2, "#cccccc");
+      if (Math.floor(performance.now() / 700) % 2 === 0) shape3D("ball", b.x, b.h + 8, b.z, 0.3, 0.3, 0.3, "#ff2020", 1);
     }
-  } else if (solid.kind === "tree") {
+  }
+}
+
+function drawCar(car) {
+  const long = car.alongZ ? car.d : car.w;
+  shape3D("box", car.x, 0.65, car.z, car.w, 0.7, car.d, car.color);
+  for (const front of [-1, 1]) {
+    for (const side of [-1, 1]) {
+      const along = front * long * 0.32, across = side * 0.85;
+      const wx = car.alongZ ? across : along, wz = car.alongZ ? along : across;
+      shape3D("box", car.x + wx, 0.35, car.z + wz, car.alongZ ? 0.3 : 0.7, 0.7, car.alongZ ? 0.7 : 0.3, "#1a1a1a");
+    }
+    // Headlights at one end, red taillights at the other.
+    const lx = car.alongZ ? 0 : front * (long / 2 + 0.01), lz = car.alongZ ? front * (long / 2 + 0.01) : 0;
+    shape3D("box", car.x + lx, 0.75, car.z + lz, car.alongZ ? 1.4 : 0.05, 0.2, car.alongZ ? 0.05 : 1.4,
+      front > 0 ? "#fff6c0" : "#d01010", 0.8);
+  }
+}
+
+function drawSolid(solid, distance) {
+  if (solid.kind === "building") { drawBuilding(solid, distance); return; }
+  if (solid.kind === "tree") {
     shape3D("box", solid.x, 1.5, solid.z, solid.w, 3, solid.d, "#7a4a24");
-    shape3D("cone", solid.x, 2.2, solid.z, 2.2, 4.5, 2.2, "#2e8b3d");
-  } else if (solid.kind === "planter") {
+    shape3D("cone", solid.x, 2.2, solid.z, 2.4, 3.5, 2.4, "#2e8b3d");
+    shape3D("cone", solid.x, 4, solid.z, 1.8, 3, 1.8, "#38a14a");
+    return;
+  }
+  if (distance > detailDistance) return; // small things are too tiny to see far away
+  if (solid.kind === "planter") {
     shape3D("box", solid.x, 0.5, solid.z, solid.w, 1, solid.d, "#a0714f");
     shape3D("box", solid.x, 1.02, solid.z, solid.w - 0.3, 0.05, solid.d - 0.3, "#3f9b3a");
+    for (let k = -2; k <= 2; k++) { // flowers
+      shape3D("ball", solid.x + k * 0.9, 1.2, solid.z, 0.2, 0.2, 0.2, ["#ff4f8b", "#ffd23f", "#ffffff"][(k + 2) % 3]);
+    }
   } else if (solid.kind === "kiosk") {
     shape3D("box", solid.x, solid.h / 2, solid.z, solid.w, solid.h, solid.d, "#f4a261");
     shape3D("box", solid.x, solid.h, solid.z, solid.w + 0.6, 0.25, solid.d + 0.6, "#e76f51");
+    shape3D("box", solid.x, 1.4, solid.z - solid.d / 2, solid.w * 0.7, 0.9, 0.05, "#3b2a1a"); // serving window
+  } else if (solid.kind === "bench") {
+    shape3D("box", solid.x, 0.45, solid.z, solid.w, 0.1, solid.d, "#a0522d");
+    shape3D("box", solid.x, 0.85, solid.z + solid.d / 2, solid.w, 0.5, 0.1, "#a0522d");
+    shape3D("box", solid.x - solid.w / 2 + 0.2, 0.2, solid.z, 0.12, 0.4, solid.d, "#333333");
+    shape3D("box", solid.x + solid.w / 2 - 0.2, 0.2, solid.z, 0.12, 0.4, solid.d, "#333333");
+  } else if (solid.kind === "lamp") {
+    shape3D("box", solid.x, solid.h / 2, solid.z, solid.w, solid.h, solid.d, "#3c4048");
+    shape3D("box", solid.x + solid.sx * 0.6, solid.h, solid.z, 1.3, 0.15, 0.15, "#3c4048");
+    shape3D("ball", solid.x + solid.sx * 1.2, solid.h - 0.15, solid.z, 0.3, 0.2, 0.3, "#fff3b0", 1);
+  } else if (solid.kind === "hydrant") {
+    shape3D("box", solid.x, 0.35, solid.z, solid.w, 0.7, solid.d, "#d62828");
+    shape3D("ball", solid.x, 0.72, solid.z, 0.22, 0.2, 0.22, "#d62828");
+    shape3D("box", solid.x, 0.45, solid.z, 0.6, 0.12, 0.12, "#b01e1e");
+  } else if (solid.kind === "trash") {
+    shape3D("box", solid.x, 0.5, solid.z, solid.w, 1, solid.d, "#2f6b3a");
+    shape3D("box", solid.x, 1.03, solid.z, solid.w + 0.1, 0.08, solid.d + 0.1, "#244f2c");
+  } else if (solid.kind === "car") {
+    drawCar(solid);
+  } else if (solid.kind === "cabin") {
+    shape3D("box", solid.x, 1.35, solid.z, solid.w, 0.7, solid.d, "#2a3644"); // windows all round
+    shape3D("box", solid.x, 1.68, solid.z, solid.w + 0.04, 0.06, solid.d + 0.04, solid.color); // roof
+  }
+}
+
+// Zebra stripes where people cross the road, on all four sides of the crossing.
+function drawCrosswalks(x, z) {
+  for (let k = -2; k <= 2; k++) {
+    const step = k * 1.5;
+    shape3D("box", x + step, 0.015, z - 5.5, 0.7, 0.03, 2.4, "#f4f4f4");
+    shape3D("box", x + step, 0.015, z + 5.5, 0.7, 0.03, 2.4, "#f4f4f4");
+    shape3D("box", x - 5.5, 0.015, z + step, 2.4, 0.03, 0.7, "#f4f4f4");
+    shape3D("box", x + 5.5, 0.015, z + step, 2.4, 0.03, 0.7, "#f4f4f4");
   }
 }
 
@@ -352,8 +476,16 @@ function drawCity(eye, forwardX, forwardZ) {
     if (distance > viewDistance) continue;
     if (dx * forwardX + dz * forwardZ < -40) continue; // behind the camera: no need to draw
     shape3D("box", cell.x, 0.05, cell.z, blockSize - 8, 0.1, blockSize - 8, cell.park ? grassColor : sidewalkColor);
-    shape3D("box", cell.x - blockSize / 2, 0.01, cell.z, 0.3, 0.02, 4, lineColor); // road stripes
-    shape3D("box", cell.x, 0.01, cell.z - blockSize / 2, 4, 0.02, 0.3, lineColor);
+    shape3D("box", cell.x, 0.11, cell.z, blockSize - 8.4, 0.1, blockSize - 8.4, cell.park ? grassColor : "#c9c9c0"); // curb edge
+    for (const offset of [-6, 0, 6]) { // dashed road lines
+      shape3D("box", cell.x - blockSize / 2, 0.01, cell.z + offset, 0.25, 0.02, 2.5, lineColor);
+      shape3D("box", cell.x + offset, 0.01, cell.z - blockSize / 2, 2.5, 0.02, 0.25, lineColor);
+    }
+    if (distance < detailDistance) drawCrosswalks(cell.x - blockSize / 2, cell.z - blockSize / 2);
+    if (cell.pond) {
+      shape3D("disc", cell.pond.x, 0.13, cell.pond.z, 2.8, 1, 2.8, "#8d8d86");
+      shape3D("disc", cell.pond.x, 0.15, cell.pond.z, 2.4, 1, 2.4, "#3d8fd6", 0.15);
+    }
     for (const solid of cell.solids) drawSolid(solid, distance);
   }
 }

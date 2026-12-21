@@ -10,3 +10,4 @@
 
 ## Done
 - Giant 3D city with physics: walk, jump, kick balls
+- Lots more city detail: lamps, parked cars, crosswalks, windows, rooftops and more
