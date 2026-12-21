@@ -1,11 +1,11 @@
-// ===== 3D BATTLE SETTINGS: change these numbers and see what happens! =====
-const dancerSpread = 4.2;     // how far apart the two 3D dancers stand
+// ===== 3D DANCER SETTINGS: change these numbers and see what happens! =====
+const dancerSpread = 4.2;     // how far apart the two 3D dancers stand in a battle
 const dancerTurn = 0.8;       // how much they turn to face each other (0 = face you)
 const jumpHeight3D = 1.3;     // how high a 3D jump goes
-const cameraSpot = [0, 2.6, 10]; // where the camera is: [left/right, up/down, near/far]
+const cameraSpot = [0, 2.6, 10]; // battle camera: [left/right, up/down, near/far]
 
 // ===== SETUP =====
-// Some old browsers can't do 3D. Then battles use the flat dancers instead.
+// Some old browsers can't do 3D. Then the game uses the flat drawings instead.
 const has3D = gl !== null;
 if (has3D) setUp3D();
 
@@ -24,55 +24,147 @@ function hexColor(name) {
   return hexCache[name];
 }
 
+// Where a spot in the 3D world shows up on the flat screen (for words and labels).
+function toScreen(x, y, z) {
+  const m = cameraMatrix;
+  const cx = m[0] * x + m[4] * y + m[8] * z + m[12];
+  const cy = m[1] * x + m[5] * y + m[9] * z + m[13];
+  const cw = m[3] * x + m[7] * y + m[11] * z + m[15];
+  return { x: (cx / cw * 0.5 + 0.5) * canvas.width, y: (0.5 - cy / cw * 0.5) * canvas.height };
+}
+
+// ===== TRICK LOOKS =====
+// For every trick: where the legs point, where the arms point, and how the whole body moves.
+//   leg(side, p) and arm(side, p) give [forward, out]: forward swings it to the front (negative),
+//   out swings it to the side. side is 1 or -1. p goes from 0 to 1 during the trick.
+//   body(p) can give: up (lift), drop (go down), spin (turn around), flip (backflip),
+//   roll (cartwheel) and back (slide backwards).
+const wave = (p, times) => Math.sin(p * Math.PI * 2 * times); // goes up and down "times" times
+
+const trickLooks = {
+  kick: {
+    leg: (s) => (s === 1 ? [-1.5, 0.1] : [0.15, -0.1]),
+    arm: (s) => [0, s * 1.2],
+    body: () => ({}),
+  },
+  spin: {
+    leg: () => [0, 0],
+    arm: (s) => [0, s * 1.55],
+    body: (p) => ({ spin: p * Math.PI * 4 }),
+  },
+  jump: {
+    leg: (s) => [-0.9, s * 0.15],
+    arm: (s) => [0, s * 2.8],
+    body: (p) => ({ up: Math.sin(p * Math.PI) * jumpHeight3D }),
+  },
+  disco: {
+    leg: (s) => [0, s * 0.35],
+    arm: (s) => (s === 1 ? [-0.3, 2.5] : [0.2, -0.6]),
+    body: (p) => ({ slide: wave(p, 3) * 0.15 }),
+  },
+  moonwalk: {
+    leg: (s, p) => [s * wave(p, 3) * 0.45, 0],
+    arm: (s, p) => [-s * wave(p, 3) * 0.3, s * 0.2],
+    body: (p) => ({ back: p * 1.2 }),
+  },
+  robot: {
+    leg: (s) => [0, s * 0.1],
+    arm: (s, p) => [(s === 1) === (Math.floor(p * 4) % 2 === 0) ? -1.57 : -0.2, s * 0.15],
+    body: (p) => ({ spin: Math.floor(p * 4) % 2 === 0 ? 0.4 : -0.4 }), // stiff, jerky turns
+  },
+  wave: {
+    leg: (s) => [0, s * 0.1],
+    arm: (s, p) => [0, s * (1.6 + Math.sin(p * Math.PI * 6 + s) * 0.6)],
+    body: (p) => ({ up: Math.abs(wave(p, 3)) * 0.1 }),
+  },
+  floss: {
+    leg: (s) => [0, s * 0.1],
+    arm: (s, p) => [s * 0.5, wave(p, 4) * 0.9],
+    body: (p) => ({ slide: -wave(p, 4) * 0.15 }),
+  },
+  split: {
+    leg: (s) => [0, s * 1.5],
+    arm: (s) => [0, s * 2.6],
+    body: (p) => ({ drop: Math.min(1, Math.sin(p * Math.PI) * 1.8) * 0.85 }),
+  },
+  cartwheel: {
+    leg: (s) => [0, s * 0.6],
+    arm: (s) => [0, s * 2.9],
+    body: (p) => ({ roll: p * Math.PI * 2, up: Math.sin(p * Math.PI) * 0.3 }),
+  },
+  backflip: {
+    leg: () => [-0.9, 0],
+    arm: (s) => [0, s * 2.8],
+    body: (p) => ({ flip: -p * Math.PI * 2, up: Math.sin(p * Math.PI) * 1.4 }),
+  },
+  headspin: {
+    leg: (s) => [0, s * 0.5],
+    arm: (s) => [0, s * 2.6],
+    body: (p) => ({ roll: Math.PI, up: -0.15, spin: p * Math.PI * 6 }), // upside down!
+  },
+};
+
+// Standing or walking: legs step and arms swing with "bob" (-1 to 1).
+const standingLook = {
+  leg: (s, bob) => [s * bob * 0.25, s * 0.06],
+  arm: (s, bob) => [-s * bob * 0.4, s * 0.25],
+};
+
 // ===== BODY PARTS =====
 // An arm or leg: a box hanging down from a joint, with a ball (hand or shoe) on the end.
-// "forward" swings it to the front (negative) or back, "out" swings it out to the side.
-function limb3D(x, y, forward, out, length, thickness, color, endColor, endSize) {
+function limb3D(x, y, angles, length, thickness, color, endColor, endSize) {
   save3D();
   move3D(x, y, 0);
-  turnZ(out);
-  turnX(forward);
+  turnZ(angles[1]);
+  turnX(angles[0]);
   shape3D("box", 0, -length / 2, 0, thickness, length, thickness, color);
   shape3D("ball", 0, -length, 0, endSize, endSize, endSize, endColor);
   restore3D();
 }
 
-// Where each leg and arm points for each move. side is 1 or -1 (front or back).
-function legAngles(legs, kicking, side, beatBob) {
-  if (kicking) return side === 1 ? { forward: -1.5, out: 0.1 } : { forward: 0.15, out: -0.1 };
-  if (legs === "jump") return { forward: -0.9, out: side * 0.15 };
-  if (legs === "spin") return { forward: 0, out: 0 };
-  if (legs === "disco") return { forward: 0, out: side * 0.35 };
-  return { forward: side * beatBob * 0.25, out: side * 0.06 }; // stepping to the beat
-}
-
-function armAngles(arms, kicking, side, beatBob) {
-  if (arms === "jump") return { forward: 0, out: side * 2.8 };     // both arms up high
-  if (arms === "spin") return { forward: 0, out: side * 1.55 };    // straight out
-  if (arms === "disco") return side === 1 ? { forward: -0.3, out: 2.5 } : { forward: 0.2, out: -0.6 };
-  if (kicking) return { forward: 0, out: side * 1.2 };             // out for balance
-  return { forward: -side * beatBob * 0.4, out: side * 0.25 };     // swinging to the beat
-}
-
 // ===== ONE 3D DANCER =====
-function drawDancer3D(d, x, turn, beatPhase) {
-  const { combo, legs, arms, lifting, spinning, progress } = readPose(d);
-  const kicking = d.kickTimer > 0 || legs === "kick";
-  const beatBob = Math.sin(beatPhase * Math.PI); // goes -1 to 1 and back on every 2 beats
-  const c = d.colors;
+// x and z: where she stands. turn: which way she faces. bobPhase: makes her step and bounce.
+// size: 1 for grown-ups, smaller for the kids.
+function drawDancer3D(d, x, turn, bobPhase, z = 0, size = 1) {
+  let { combo, legs, arms, progress } = readPose(d);
+  if (d.kickTimer > 0 && !legs) { // a kick on its own
+    legs = arms = "kick";
+    progress = 1 - d.kickTimer / kickTime;
+  }
+  const bob = Math.sin(bobPhase * Math.PI);
+  const legLook = trickLooks[legs];
+  const armLook = trickLooks[arms];
+
+  // How the whole body moves. A combo uses its lift and spin.
+  let body = {};
+  if (combo) {
+    body = {
+      up: combo.lift ? Math.sin(progress * Math.PI) * jumpHeight3D : 0,
+      spin: combo.spin ? progress * Math.PI * 6 : 0,
+    };
+  } else if (legLook) {
+    body = legLook.body(progress);
+  }
 
   save3D();
-  let y = Math.abs(beatBob) * 0.06;                          // a little bounce on the beat
-  if (lifting) y += Math.sin(progress * Math.PI) * jumpHeight3D;
-  const sway = arms === "disco" ? Math.sin(progress * Math.PI * 6) * 0.15 : 0;
-  move3D(x + sway, y, 0);
-  turnY(turn);
-  if (spinning) turnY(progress * Math.PI * 2 * (combo ? 3 : 2)); // two full turns (three in a combo)
+  const y = Math.abs(bob) * 0.06 + (body.up || 0) - (body.drop || 0);
+  move3D(x + (body.slide || 0), y, z);
+  stretch3D(size, size, size);
+  turnY(turn + (body.spin || 0));
+  if (body.back) move3D(0, 0, -body.back);
+  if (body.roll || body.flip) {
+    // Turn around her middle, not her feet.
+    move3D(0, 1.1, 0);
+    turnZ(body.roll || 0);
+    turnX(body.flip || 0);
+    move3D(0, -1.1, 0);
+  }
+  const c = d.colors;
 
   // Legs and shoes.
   for (const side of [1, -1]) {
-    const leg = legAngles(legs, kicking, side, beatBob);
-    limb3D(side * 0.15, 0.95, leg.forward, leg.out, 0.85, 0.2, hexColor(c.pants), hexColor(c.shoes), 0.13);
+    const angles = legLook ? legLook.leg(side, progress) : standingLook.leg(side, bob);
+    limb3D(side * 0.15, 0.95, angles, 0.85, 0.2, hexColor(c.pants), hexColor(c.shoes), 0.13);
   }
 
   // Body: a shirt with a gold star.
@@ -81,8 +173,8 @@ function drawDancer3D(d, x, turn, beatPhase) {
 
   // Arms and hands.
   for (const side of [1, -1]) {
-    const arm = armAngles(arms, kicking, side, beatBob);
-    limb3D(side * 0.33, 1.62, arm.forward, arm.out, 0.62, 0.13, hexColor(c.skin), hexColor(c.skin), 0.09);
+    const angles = armLook ? armLook.arm(side, progress) : standingLook.arm(side, bob);
+    limb3D(side * 0.33, 1.62, angles, 0.62, 0.13, hexColor(c.skin), hexColor(c.skin), 0.09);
   }
 
   // Head, face and hair.
@@ -93,16 +185,15 @@ function drawDancer3D(d, x, turn, beatPhase) {
   shape3D("ball", 0.17, 1.94, 0.24, 0.05, 0.035, 0.02, "#ff9bb5");    // rosy cheeks
   shape3D("ball", -0.17, 1.94, 0.24, 0.05, 0.035, 0.02, "#ff9bb5");
   shape3D("ball", 0, 2.1, -0.07, 0.32, 0.26, 0.3, hexColor(c.hair));  // hair on top
-  const ponytailSwing = Math.sin(beatPhase * Math.PI) * 0.06;
   shape3D("ball", 0.26, 1.96, -0.04, 0.09, 0.2, 0.14, hexColor(c.hair));  // hair on the sides
   shape3D("ball", -0.26, 1.96, -0.04, 0.09, 0.2, 0.14, hexColor(c.hair));
-  shape3D("ball", ponytailSwing, 1.95, -0.42, 0.14, 0.28, 0.14, hexColor(c.hair)); // ponytail
+  shape3D("ball", bob * 0.06, 1.95, -0.42, 0.14, 0.28, 0.14, hexColor(c.hair)); // ponytail
   shape3D("ball", 0, 2.24, -0.3, 0.09, 0.07, 0.07, "#ff69b4");        // hair bow
 
   restore3D();
 }
 
-// ===== THE STAGE =====
+// ===== THE BATTLE STAGE =====
 function drawStage3D(beatPhase) {
   shape3D("box", 0, -0.05, 0, 24, 0.1, 10, "#3b2416");   // wooden floor
   shape3D("box", 0, 4, -4.5, 24, 9, 0.2, "#2a1145");     // back wall
@@ -118,11 +209,15 @@ function drawStage3D(beatPhase) {
   shape3D("cone", -dancerSpread, 0, 0, 1.4, 7, 1.4, "#ff69b4", 1, 0.13);
   shape3D("cone", dancerSpread, 0, 0, 1.4, 7, 1.4, "#40e0d0", 1, 0.13);
 
-  // A disco ball with little colored lights going around it.
-  shape3D("ball", 0, 4.3, -3, 0.45, 0.45, 0.45, "#d8d8e8", 0.3);
+  drawDiscoBall3D(0, 4.3, -3);
+}
+
+// A disco ball with little colored lights going around it.
+function drawDiscoBall3D(x, y, z) {
+  shape3D("ball", x, y, z, 0.45, 0.45, 0.45, "#d8d8e8", 0.3);
   for (let i = 0; i < 6; i++) {
     const angle = discoSpin * 1.5 + (i * Math.PI) / 3;
-    shape3D("ball", Math.cos(angle) * 6, 3 + Math.sin(angle * 2) * 0.5, -4.3, 0.25, 0.25, 0.05,
+    shape3D("ball", x + Math.cos(angle) * 6, y - 1.3 + Math.sin(angle * 2) * 0.5, z - 1.3, 0.25, 0.25, 0.05,
       laneColors[i % laneColors.length], 1);
   }
 }

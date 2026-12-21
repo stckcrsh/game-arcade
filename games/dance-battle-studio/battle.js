@@ -15,7 +15,7 @@ const goodRange = 45;    // how close counts as Good
 const laneColors = ["#ff4fa3", "#4fc3ff", "#ffe04f", "#c77dff"];
 
 const rival = {
-  homeX: 590, x: 590, facing: -1, kickTimer: 0, walkTime: 0, move: null, moveTimer: 0,
+  homeX: 600, x: 600, facing: -1, kickTimer: 0, walkTime: 0, move: null, moveTimer: 0,
   colors: { hair: "black", skin: "#c68642", shirt: "turquoise", pants: "#222", shoes: "gold" },
 };
 let rivalIdleTimer = 2;

@@ -33,9 +33,9 @@ let message = "Kick the trees to get points!";
 let messageTimer = 4;
 const popups = [];       // little floating words like "+1"
 
-const shelter = { x: 80 };
-const studio = { x: 690 };
-const trees = [{ x: 230, shake: 0 }, { x: 360, shake: 0 }, { x: 490, shake: 0 }];
+const shelter = { x: 170 };
+const studio = { x: 710 };
+const trees = [{ x: 290, shake: 0 }, { x: 400, shake: 0 }, { x: 500, shake: 0 }];
 
 // ===== SEASON: whatever season it is in real life, it is in the game =====
 function findSeason() {
@@ -69,12 +69,15 @@ window.addEventListener("keydown", (event) => {
   keysDown[event.key] = true;
   if (event.key.startsWith("Arrow")) event.preventDefault(); // don't scroll the page
   if (event.repeat) return; // holding a key down only does a move once
+  if (menuOpen()) { menuKey(event.key); return; } // see tricks.js
+  if (scene !== "battle" && (event.key === "b" || event.key === "i")) { openMenu("bag"); return; }
   // In a battle, the arrow keys work too: left, down, up, right = the 4 buttons.
   const lane = ["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"].indexOf(event.key);
   if (scene === "battle" && lane >= 0) doMove(danceMoves[lane].name);
   // Each dance move has its own key.
   for (const move of danceMoves) {
-    if (event.key.toLowerCase() === move.key) { doMove(move.name); event.preventDefault(); }
+    const key = event.key.toLowerCase();
+    if (key === move.key || key === move.altKey) { doMove(move.name); event.preventDefault(); }
   }
 });
 window.addEventListener("keyup", (event) => { keysDown[event.key] = false; });
@@ -93,12 +96,12 @@ function findSpot(event) {
   };
 }
 // ===== DANCE MOVES =====
-// Every dancer starts with kicking. Each move has a key and a button to tap.
+// The 4 buttons. Each has a key (or 1-4) and shows one trick from your bag (see tricks.js).
 const danceMoves = [
-  { name: "kick",  key: " ", button: "🦵", x: 520, battleX: 300 },
-  { name: "spin",  key: "s", button: "🌀", x: 590, battleX: 367 },
-  { name: "jump",  key: "j", button: "⬆️", x: 660, battleX: 433 },
-  { name: "disco", key: "d", button: "🕺", x: 730, battleX: 500 },
+  { name: "kick",  key: " ", altKey: "1", button: "🦵", x: 520, battleX: 300 },
+  { name: "spin",  key: "s", altKey: "2", button: "🌀", x: 590, battleX: 367 },
+  { name: "jump",  key: "j", altKey: "3", button: "⬆️", x: 660, battleX: 433 },
+  { name: "disco", key: "d", altKey: "4", button: "🕺", x: 730, battleX: 500 },
 ];
 const buttonY = 472;
 const buttonSize = 24;
@@ -138,6 +141,12 @@ let fingersDown = 0; // how many fingers are touching the screen right now
 canvas.addEventListener("pointerdown", (event) => {
   fingersDown += 1;
   const spot = findSpot(event);
+  if (menuOpen()) { menuTap(spot); return; } // see tricks.js
+  if (scene !== "battle" && isInside(spot, bagButton)) { openMenu("bag"); return; }
+  if (scene === "outside" && Math.abs(spot.x - trickShop.x) < 50 && spot.y > groundY - 140 && spot.y < groundY) {
+    openMenu("shop");
+    return;
+  }
   const button = buttonAt(spot);
   if (button) { doMove(button.name); return; }
 
@@ -253,6 +262,7 @@ function updatePopups(seconds) {
 function update(seconds) {
   messageTimer -= seconds;
   updatePopups(seconds);
+  if (menuOpen()) return; // the world waits while the shop or bag is open
   if (scene === "battle") { updateBattle(seconds); return; } // see battle.js
 
   const step = playerSpeed * seconds;
@@ -277,6 +287,7 @@ function update(seconds) {
     if (atStudio && !studioDone()) buildStudio();
     if (atStudio && studioDone() && keysDown.ArrowUp) enterStudio();
     if (Math.abs(player.x - rival.x) < 35 && keysDown.ArrowUp) startBattle();
+    if (Math.abs(player.x - trickShop.x) < 40 && keysDown.ArrowUp) { keysDown.ArrowUp = false; openMenu("shop"); }
   } else {
     updateKids(seconds); // see teach.js
     // Walk out the door on the left to leave.
@@ -299,6 +310,18 @@ function drawTree(tree) {
   pen.beginPath();
   pen.arc(tree.x + wiggle, groundY - 120, 50, 0, Math.PI * 2);
   pen.fill();
+}
+
+function drawTrickShopFlat() {
+  const x = trickShop.x;
+  pen.fillStyle = "#ff8fc8";
+  pen.fillRect(x - 40, groundY - 90, 80, 90);
+  pen.fillStyle = "#9b30ff";
+  pen.fillRect(x - 45, groundY - 100, 90, 14);
+  pen.fillStyle = "white";
+  pen.font = "bold 12px system-ui";
+  pen.textAlign = "center";
+  pen.fillText("TRICK SHOP", x, groundY - 60);
 }
 
 function drawShelter() {
@@ -648,13 +671,20 @@ function drawInside() {
 }
 
 function draw() {
-  show3D(scene === "battle"); // the 3D layer is only for battles (see dancers3d.js)
-  if (scene === "battle") { drawBattle(); return; } // see battle.js
+  show3D(true); // use the 3D layer if this browser can (see dancers3d.js)
+  if (scene === "battle") drawBattle();   // see battle.js
+  else if (has3D) drawWorldWith3D();      // see world3d.js
+  else drawWorldFlat();                   // old flat drawings, for browsers without 3D
+  if (menuOpen()) drawMenu();             // the shop or the bag (see tricks.js)
+}
+
+function drawWorldFlat() {
   if (scene === "inside") {
     drawInside();
     drawKids(); // see teach.js
     drawDancer(player);
     drawMoveButtons();
+    drawBagButton();
     drawWords();
     return;
   }
@@ -663,6 +693,7 @@ function draw() {
   pen.fillStyle = look.ground;
   pen.fillRect(0, groundY, canvas.width, canvas.height - groundY);
 
+  drawTrickShopFlat();
   drawShelter();
   drawStudio();
   for (const tree of trees) drawTree(tree);
@@ -674,6 +705,7 @@ function draw() {
     pen.fillStyle = look.falling;
     for (const flake of flakes) pen.fillRect(flake.x, flake.y, 4, 4);
   }
+  drawBagButton();
   drawWords();
 }
 

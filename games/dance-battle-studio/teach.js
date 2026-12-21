@@ -102,13 +102,15 @@ function updateKids(seconds) {
 
 function drawKids() {
   for (const kid of kids) {
-    // Shrink each kid toward their own feet, so they still stand on the floor.
-    pen.save();
-    pen.translate(kid.x, groundY);
-    pen.scale(kidSize, kidSize);
-    pen.translate(-kid.x, -groundY);
-    drawDancer(kid);
-    pen.restore();
+    if (!has3D) { // with 3D, the kids are drawn in world3d.js instead
+      // Shrink each kid toward their own feet, so they still stand on the floor.
+      pen.save();
+      pen.translate(kid.x, groundY);
+      pen.scale(kidSize, kidSize);
+      pen.translate(-kid.x, -groundY);
+      drawDancer(kid);
+      pen.restore();
+    }
 
     if (kid.handUp) {
       const bob = Math.sin(discoSpin * 10) * 4;
@@ -137,7 +139,7 @@ function drawSpeechBubble(words, x, y) {
   pen.fillText(words, left + width / 2, y - 4);
 }
 
-// A little line on the mirror telling you what to do next.
+// A little line above the mirror telling you what to do next.
 function drawClassHint() {
   const hints = {
     waiting: "Wait for a hand to go up...",
@@ -147,6 +149,6 @@ function drawClassHint() {
   };
   pen.font = "bold 18px system-ui";
   pen.textAlign = "center";
-  pen.fillStyle = "#3a1a5e"; // dark purple, so it shows up on the light mirror
-  pen.fillText(hints[classStage], 480, 168);
+  pen.fillStyle = "white";
+  pen.fillText(hints[classStage], 480, 205);
 }
