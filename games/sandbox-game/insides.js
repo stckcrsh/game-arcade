@@ -111,9 +111,9 @@ function furnish(b, cell) {
     }
     add({ kind: "glassCase", x: cx - 1.2, z: backZ - 2, w: 1.2, d: 0.7, h: 1.5 }, false); // on the counter
   } else if (type === "cars") {
-    // Three cars for sale, each turning slowly on a platform. The solid part stops you walking through them.
+    // Four cars for sale, each turning slowly on a platform. The solid part stops you walking through them.
     shopItems.cars.forEach((item, n) => {
-      const [sx, sz] = [[-3.8, -1.8], [3.8, -1.8], [0, 2.1]][n];
+      const [sx, sz] = [[-3.8, -2], [3.8, -2], [-3.8, 2.3], [3.8, 2.3]][n]; // four corners, so you can walk down the middle
       add({ kind: "carStand", item, x: cx + sx, z: cz + sz, w: 2, d: 2, h: 1.3, reach: 3.4, tagY: 2.4, colorNumber: Math.floor(detailRandom() * 4) });
     });
     add({ kind: "register", x: cx + 1, z: backZ - 2, w: 0.6, d: 0.4, h: 1.4 }, false);

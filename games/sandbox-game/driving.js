@@ -183,6 +183,11 @@ function driveCar(controls, seconds) {
   car.vx = (car.x - oldX) / seconds;
   car.vz = (car.z - oldZ) / seconds;
   if (controls.jump) honk();
+  // The diamond car leaves a trail of sparkles when it goes fast.
+  if (car.model === "diamond" && Math.abs(car.speed) > 15 && Math.random() < 0.6) {
+    addParticle({ x: car.x - Math.sin(car.facing) * 2.4 + wobble(0.8), y: 0.5 + Math.random() * 0.6, z: car.z - Math.cos(car.facing) * 2.4 + wobble(0.8),
+      size: 0.1, color: pickWith(Math.random, ["#ffffff", "#b9f2ff", "#e0faff"]), glow: 1, alpha: 1, life: 0.6 });
+  }
 
   // The player rides along inside, so the camera and pigeons know where you are.
   player.x = car.x;

@@ -8,15 +8,17 @@ const carModels = {
   truck:   { name: "Pickup Truck", speed: 1.05, pickup: 0.9, seat: [-0.25, 0.6], price: 40, colors: ["#3a5a40", "#1d3557", "#b23a48", "#e9c46a"] },
   sports:  { name: "Sports Car", speed: 1.35, pickup: 1.4, seat: [-0.85, -0.3], price: 80, colors: ["#e63946", "#ffbe0b", "#3a86ff", "#fb5607"] },
   super:   { name: "Super Car", speed: 1.8, pickup: 1.9, seat: [-1.05, -0.3], price: 160, colors: ["#80ff00", "#8338ec", "#ff006e", "#f8f9fa"], glow: ["#00e5ff", "#ff00ff", "#00ff9d", "#ffd23f"] },
+  // The fastest car in the city, made of shining diamond!
+  diamond: { name: "Diamond Speedster", speed: 2.6, pickup: 3, seat: [-1.1, -0.35], price: 500, colors: ["#b9f2ff"], glow: ["#ffffff"] },
 };
-const carIcons = { truck: "🛻", sports: "🏎️", super: "⚡" };
+const carIcons = { truck: "🛻", sports: "🏎️", super: "⚡", diamond: "💎" };
 
 // The car shop sells the new models. They go in the same list as everything else for sale,
 // so the price tags and the BUY button work for them too.
-for (const key of ["truck", "sports", "super"]) {
+for (const key of ["truck", "sports", "super", "diamond"]) {
   itemTypes[key] = { key, name: carModels[key].name, icon: carIcons[key], price: carModels[key].price, car: true };
 }
-shopItems.cars = ["truck", "sports", "super"];
+shopItems.cars = ["truck", "sports", "super", "diamond"];
 
 // Traffic and parked cars are sometimes new models too (but super cars you have to buy!).
 function randomModel(randomMaker) {
@@ -49,6 +51,7 @@ function drawFancyCar(car) {
   turnY(car.facing);
   if (car.model === "sports") drawSportsCar(car);
   else if (car.model === "super") drawSuperCar(car);
+  else if (car.model === "diamond") drawDiamondCar(car);
   else drawTruck(car);
   restore3D();
 }
@@ -98,6 +101,36 @@ function drawSuperCar(car) {
   drawWheels(0.95, 1.45, 0.66, "#d0d0d0");
 }
 
+// The Diamond Speedster: low and pointy, see-through shiny diamond, with sparkles that twinkle.
+function drawDiamondCar(car) {
+  const time = performance.now() / 1000;
+  const shine = 0.45 + 0.25 * Math.sin(time * 3); // the diamond shimmers
+  const brake = car.braking;
+  shape3D("disc", 0, 0.1, 0, 1.5, 1, 2.7, "#ffffff", 1, 0.45);           // white glow under the car
+  shape3D("box", 0, 0.38, 0, 2.1, 0.36, 4.5, "#b9f2ff", shine);           // very low body
+  shape3D("box", 0, 0.3, 2.0, 2.0, 0.2, 0.9, "#d6f8ff", shine + 0.1);     // sharp pointy nose
+  shape3D("box", 0, 0.62, -1.45, 1.9, 0.22, 1.3, "#d6f8ff", shine);       // engine at the back
+  shape3D("box", 0, 0.72, -0.25, 1.5, 0.34, 1.7, "#7fdcff", shine);       // low cabin
+  shape3D("box", 0, 0.73, -0.25, 1.52, 0.22, 1.3, "#1b2733", 0.3);        // side windows
+  shape3D("box", 0, 0.73, -0.25, 1.3, 0.22, 1.72, "#1b2733", 0.3);        // front and back windows
+  shape3D("ball", 0, 0.52, 1.3, 0.24, 0.12, 0.34, "#ffffff", 1);          // a big diamond gem on the hood
+  for (const side of [-1, 1]) {
+    for (const z of [0.9, -0.9]) shape3D("box", side * 1.06, 0.42, z, 0.04, 0.16, 1, "#ffffff", 1); // shiny cut edges
+    shape3D("box", side * 0.75, 0.42, 2.26, 0.5, 0.05, 0.04, "#ffffff", 1);  // thin glowing headlights
+    shape3D("box", side * 0.75, 0.78, -2.05, 0.07, 0.35, 0.07, "#e0faff");  // wing posts
+    shape3D("box", side * 0.7, 0.45, -2.26, 0.5, 0.08, 0.04, brake ? "#ff3030" : "#c01010", brake ? 1 : 0.6);
+  }
+  shape3D("box", 0, 0.98, -2.1, 2.2, 0.05, 0.45, "#e0faff", 0.8);        // rear wing
+  drawWheels(1.0, 1.5, 0.64, "#e0faff");
+  // Sparkles pop on and off all over the car.
+  for (let k = 0; k < 6; k++) {
+    const twinkle = Math.sin(time * 5 + k * 1.7);
+    if (twinkle < 0.5) continue;
+    const size = 0.05 + (twinkle - 0.5) * 0.12;
+    shape3D("ball", Math.sin(k * 2.1) * 0.95, 0.6 + (k % 3) * 0.2, Math.cos(k * 1.3) * 2, size, size, size, "#ffffff", 1);
+  }
+}
+
 function drawTruck(car) {
   const c = car.color, brake = car.braking;
   shape3D("box", 0, 0.8, 0, 2, 0.6, 4.4, c);                           // lower body
@@ -120,10 +153,11 @@ function drawTruck(car) {
 // ----- Inside the car shop -----
 // A car on a slowly turning platform. Stand next to it to see its price and buy it.
 function drawCarStand(stand, time) {
-  shape3D("disc", stand.x, 0.2, stand.z, 2.4, 1, 2.4, "#cfd8dc", 0.4);
-  shape3D("disc", stand.x, 0.21, stand.z, 2.2, 1, 2.2, "#eceff1", 0.4);
+  const special = stand.item === "diamond"; // the diamond car gets a glowing platform
+  shape3D("disc", stand.x, 0.2, stand.z, 2.4, 1, 2.4, special ? "#7fdcff" : "#cfd8dc", special ? 1 : 0.4);
+  shape3D("disc", stand.x, 0.21, stand.z, 2.2, 1, 2.2, special ? "#e0faff" : "#eceff1", special ? 0.8 : 0.4);
   const model = carModels[stand.item];
-  drawCar({ x: stand.x, z: stand.z, facing: time * 0.4 + stand.x, color: model.colors[stand.colorNumber], glow: model.glow ? model.glow[stand.colorNumber] : null, model: stand.item, braking: false });
+  drawCar({ x: stand.x, z: stand.z, facing: time * 0.4 + stand.x, color: model.colors[stand.colorNumber % model.colors.length], glow: model.glow ? model.glow[stand.colorNumber % model.glow.length] : null, model: stand.item, braking: false });
 }
 
 // Balloons tied to the floor, because car shops always have balloons.
