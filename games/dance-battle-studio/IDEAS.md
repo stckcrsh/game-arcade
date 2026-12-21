@@ -5,6 +5,7 @@ These are all her ideas, from her first idea list.
 ## Next
 - Make the battle dancers 3D (her idea: "3D battle people"). Reuse the small 3D engine from make-a-snowman or beast-legends.
 - Name the rival, and add more rivals.
+- Combos in battles (two bubbles at once), and kids who ask to learn combos (pay more).
 - Maybe: miss one and you lose, if the other dancer misses you win (her first idea; she chose "most points wins" for now).
 - Battle on phone: press two fingers at the same time to do a move; tap one finger twice fast to kick.
 - Different kinds of dance on different levels.
@@ -32,3 +33,4 @@ These are all her ideas, from her first idea list.
 - Special dance moves: spin, jump and disco, with keys and buttons. Two fingers at once = spin.
 - Rhythm dance battles: tap the moves falling from the sky, most points wins, faster each level.
 - Teach kids in your studio: a kid raises a hand, you call on them, they pick a move, everyone copies, and the kids pay money.
+- Combo moves: press two moves at the same time to make a better move.

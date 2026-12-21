@@ -110,6 +110,8 @@ function busyDancing() {
 function doMove(name) {
   if (scene === "battle") { battleMove(name); return; } // see battle.js
   if (scene === "inside") teachMove(name); // see teach.js
+  const combo = checkCombo(name); // two moves at the same time? see combos.js
+  if (combo) { doCombo(combo); return; }
   if (name === "kick") { kick(); return; }
   if (busyDancing()) return;
   player.move = name;
@@ -378,15 +380,21 @@ function drawStar(x, y, size, color) {
 // Draws any dancer: you, or the rival in a battle.
 function drawDancer(d) {
   // Which special move is she doing, and how far through it is she (0 to 1)?
+  // A combo (see combos.js) mixes two moves: the legs from one and the arms from the other.
   const pose = d.moveTimer > 0 ? d.move : null;
+  const combo = pose !== null && typeof pose === "object" ? pose : null;
+  const legs = combo ? combo.legs : pose;
+  const arms = combo ? combo.arms : pose;
+  const lifting = pose === "jump" || (combo !== null && combo.lift === true);
+  const spinning = pose === "spin" || (combo !== null && combo.spin === true);
   const progress = pose ? 1 - d.moveTimer / (d.moveLength || moveTime) : 0;
-  const sway = pose === "disco" ? Math.sin(progress * Math.PI * 6) * 6 : 0; // hips wiggle
+  const sway = arms === "disco" ? Math.sin(progress * Math.PI * 6) * 6 : 0; // hips wiggle
   const x = d.x + sway;
   const f = d.facing;
 
   pen.save(); // remember the normal drawing, so the moves below can be undone at the end
-  if (pose === "jump") pen.translate(0, -Math.sin(progress * Math.PI) * jumpHeight);
-  if (pose === "spin") {
+  if (lifting) pen.translate(0, -Math.sin(progress * Math.PI) * jumpHeight);
+  if (spinning) {
     // Squishing her sideways, then flipping her, looks like she is turning around.
     pen.translate(x, 0);
     pen.scale(Math.cos(progress * Math.PI * 4) || 0.01, 1);
@@ -396,20 +404,20 @@ function drawDancer(d) {
   const swing = Math.sin(d.walkTime * 10) * 14;           // legs and arms swing
   const hips = groundY - 46 - bounce;
   const shoulders = hips - 44;
-  const kicking = d.kickTimer > 0;
+  const kicking = d.kickTimer > 0 || legs === "kick";
 
   // Legs (pants) and shoes. The back leg is drawn first so it looks behind.
   let frontFoot, backFoot;
   if (kicking) {
     frontFoot = { x: x + f * 50, y: hips - 14 };
     backFoot = { x: x - f * 8, y: groundY - 6 };
-  } else if (pose === "jump") { // knees tucked up
+  } else if (legs === "jump") { // knees tucked up
     frontFoot = { x: x + f * 16, y: hips + 16 };
     backFoot = { x: x - f * 10, y: hips + 20 };
-  } else if (pose === "spin") { // feet together
+  } else if (legs === "spin") { // feet together
     frontFoot = { x: x + 4, y: groundY - 6 };
     backFoot = { x: x - 4, y: groundY - 6 };
-  } else if (pose === "disco") { // wide stance
+  } else if (legs === "disco") { // wide stance
     frontFoot = { x: x + f * 18, y: groundY - 6 };
     backFoot = { x: x - f * 12, y: groundY - 6 };
   } else {
@@ -428,16 +436,16 @@ function drawDancer(d) {
   // Back arm, then body, then front arm.
   let backHand = { x: x - f * 14 + swing, y: hips - 2 };
   let frontHand = { x: x + f * 16 - swing, y: hips - 2 };
-  if (kicking) {
+  if (kicking && combo === null) { // in a combo, the arms come from the other move
     backHand = { x: x - f * 30, y: shoulders - 18 };
     frontHand = { x: x + f * 30, y: shoulders - 22 };
-  } else if (pose === "jump") { // both arms up high
+  } else if (arms === "jump") { // both arms up high
     backHand = { x: x - f * 14, y: shoulders - 36 };
     frontHand = { x: x + f * 18, y: shoulders - 36 };
-  } else if (pose === "spin") { // arms straight out
+  } else if (arms === "spin") { // arms straight out
     backHand = { x: x - 36, y: shoulders + 4 };
     frontHand = { x: x + 36, y: shoulders + 4 };
-  } else if (pose === "disco") { // point up to the sky, other hand points down
+  } else if (arms === "disco") { // point up to the sky, other hand points down
     frontHand = { x: x + f * 32, y: shoulders - 40 };
     backHand = { x: x - f * 30, y: hips + 8 };
   }
@@ -498,15 +506,19 @@ function drawDancer(d) {
     drawStar(frontFoot.x + f * 12, frontFoot.y - 10, 7, "white");
     drawStar(frontFoot.x + f * 4, frontFoot.y + 12, 5, "gold");
   }
-  if (pose === "disco") drawStar(frontHand.x + f * 6, frontHand.y - 8, 7, "gold");
+  if (arms === "disco") drawStar(frontHand.x + f * 6, frontHand.y - 8, 7, "gold");
   pen.restore(); // undo the jump lift and the spin squish
 
-  // Sparkles around her during spin and jump.
-  if (pose === "spin" || pose === "jump") {
-    const lift = pose === "jump" ? Math.sin(progress * Math.PI) * jumpHeight : 0;
-    for (let i = 0; i < 4; i++) {
-      const angle = progress * 8 + (i * Math.PI) / 2;
-      drawStar(x + Math.cos(angle) * 45, hips - 30 - lift + Math.sin(angle) * 45, 5, i % 2 ? "white" : "gold");
+  // Sparkles around her during spin and jump. Combos get a big rainbow ring of stars.
+  if (spinning || lifting || combo) {
+    const lift = lifting ? Math.sin(progress * Math.PI) * jumpHeight : 0;
+    const starCount = combo ? 8 : 4;
+    const ringSize = combo ? 60 : 45;
+    const rainbow = ["red", "orange", "gold", "lime", "deepskyblue", "violet", "white", "hotpink"];
+    for (let i = 0; i < starCount; i++) {
+      const angle = progress * 8 + (i * Math.PI * 2) / starCount;
+      const color = combo ? rainbow[i] : (i % 2 ? "white" : "gold");
+      drawStar(x + Math.cos(angle) * ringSize, hips - 30 - lift + Math.sin(angle) * ringSize, combo ? 7 : 5, color);
     }
   }
 }
@@ -516,7 +528,8 @@ function drawMoveButtons() {
   pen.textAlign = "center";
   pen.font = "24px system-ui";
   for (const move of danceMoves) {
-    const pressed = move.name === player.move && player.moveTimer > 0 || move.name === "kick" && player.kickTimer > 0;
+    const inCombo = player.move !== null && typeof player.move === "object" && player.move.moves.includes(move.name);
+    const pressed = player.moveTimer > 0 && (move.name === player.move || inCombo) || move.name === "kick" && player.kickTimer > 0;
     pen.fillStyle = pressed ? "gold" : "rgba(255, 255, 255, 0.85)";
     pen.strokeStyle = "#6a1b9a";
     pen.lineWidth = 3;
@@ -665,4 +678,5 @@ function gameLoop(now) {
   draw();
   requestAnimationFrame(gameLoop);
 }
-requestAnimationFrame(gameLoop);
+// Wait until every file (battle.js, teach.js...) has loaded before starting.
+window.addEventListener("load", () => requestAnimationFrame(gameLoop));
