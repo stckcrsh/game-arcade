@@ -55,26 +55,34 @@ function drawHair(look) {
 }
 
 // Close up people get a whole face. Far away, a simple head is enough.
-function drawHead(look, blink, closeUp) {
+// surprised = an "O" mouth and big eyes, for when they go flying.
+function drawHead(look, blink, closeUp, surprised) {
   shape3D("box", 0, 1.74, 0, 0.14, 0.14, 0.14, look.skin);    // neck
   shape3D("ball", 0, 1.96, 0, 0.24, 0.27, 0.24, look.skin);   // head
   drawHair(look);
   if (!closeUp) return;
+  const eyeSize = surprised ? 1.4 : blink;
   for (const side of [-1, 1]) {
     shape3D("ball", side * 0.24, 1.95, 0, 0.04, 0.07, 0.05, look.skin);                       // ear
-    shape3D("ball", side * 0.085, 1.99, 0.19, 0.055, 0.06 * blink, 0.05, "#ffffff");           // eye
-    shape3D("ball", side * 0.085, 1.99, 0.235, 0.028, 0.032 * blink, 0.015, look.eyes);        // colored part
-    shape3D("ball", side * 0.085, 1.99, 0.245, 0.013, 0.015 * blink, 0.01, "#111111");         // pupil
-    shape3D("box", side * 0.085, 2.07, 0.215, 0.09, 0.022, 0.03, look.hair);                   // eyebrow
+    shape3D("ball", side * 0.085, 1.99, 0.19, 0.055, 0.06 * eyeSize, 0.05, "#ffffff");         // eye
+    shape3D("ball", side * 0.085, 1.99, 0.235, 0.028, 0.032 * eyeSize, 0.015, look.eyes);      // colored part
+    shape3D("ball", side * 0.085, 1.99, 0.245, 0.013, 0.015 * eyeSize, 0.01, "#111111");       // pupil
+    shape3D("box", side * 0.085, surprised ? 2.1 : 2.07, 0.215, 0.09, 0.022, 0.03, look.hair); // eyebrow
     shape3D("ball", side * 0.15, 1.9, 0.18, 0.04, 0.025, 0.02, "#f29b8f");                     // rosy cheek
   }
   shape3D("ball", 0, 1.93, 0.24, 0.035, 0.04, 0.035, look.skin);    // nose
+  if (surprised) {
+    shape3D("ball", 0, 1.84, 0.215, 0.045, 0.055, 0.02, "#5a1e14"); // "Ooooh!" mouth
+    return;
+  }
   shape3D("box", 0, 1.85, 0.218, 0.1, 0.022, 0.02, "#8a3b2b");      // mouth
   shape3D("box", -0.06, 1.86, 0.214, 0.03, 0.022, 0.02, "#8a3b2b"); // the corners turn up: a smile
   shape3D("box", 0.06, 1.86, 0.214, 0.03, 0.022, 0.02, "#8a3b2b");
 }
 
 // pose says where the person is and what they are doing.
+// A ragdoll pose also has tumbleX and tumbleZ (how far the body has flipped over)
+// and flop (how wildly the arms and legs flail, from 0 to 1).
 function drawPerson(look, pose) {
   const run = pose.run;
   const swing = Math.sin(pose.walk) * 0.8 * run;
@@ -87,9 +95,22 @@ function drawPerson(look, pose) {
   move3D(pose.x, pose.feet + bounce, pose.z);
   turnY(pose.turn);
   stretch3D(look.size, look.size, look.size); // grown-ups are bigger than kids
-  turnX(0.12 * run); // lean forward when running
+  if (pose.ragdoll) { // spin the whole body around its middle
+    move3D(0, 0.9, 0);
+    turnX(pose.tumbleX);
+    turnZ(pose.tumbleZ);
+    move3D(0, -0.9, 0);
+  } else {
+    turnX(0.12 * run); // lean forward when running
+  }
 
-  if (pose.onGround) {
+  if (pose.ragdoll) { // floppy arms and legs, waving around
+    for (const side of [-1, 1]) {
+      const wave = Math.sin(pose.time * 13 + side * 2) * pose.flop;
+      drawLeg(look, side, 0.25 * side + wave * 0.9, 0.4 + Math.abs(wave) * 0.6);
+      drawArm(look, side, -1 + wave * 1.3, 0.9 + wave * 0.5, 0.3 + Math.abs(wave) * 0.7);
+    }
+  } else if (pose.onGround) {
     for (const side of [-1, 1]) {
       // The knee bends most when the leg is swinging back up behind you.
       const knee = run * (0.3 + 0.9 * Math.max(0, Math.sin(pose.walk + side * 1.2)));
@@ -115,7 +136,7 @@ function drawPerson(look, pose) {
       shape3D("box", 0, 1.22, -0.37, 0.3, 0.2, 0.04, "#222222");                // its pocket
     }
   }
-  drawHead(look, blink, pose.closeUp);
+  drawHead(look, blink, pose.closeUp, pose.surprised);
   restore3D();
 }
 
@@ -176,9 +197,19 @@ function walkerPlace(w) {
 
 function updatePeople(seconds) {
   for (const w of walkers) {
+    if (w.sayTime > 0) w.sayTime -= seconds;
+    if (w.rag) continue; // flying through the air! ragdoll.js moves them instead
     if (w.waitTime > 0) w.waitTime -= seconds;
     else { w.spot += w.dir * w.speed * seconds; w.walk += w.speed * seconds * 3; }
     walkerPlace(w);
+    if (w.comingBack) { // after getting up, walk back to the sidewalk
+      const back = w.comingBack;
+      back.part = Math.min(1, back.part + seconds / 1.5);
+      w.x = back.x + (w.x - back.x) * back.part;
+      w.z = back.z + (w.z - back.z) * back.part;
+      w.walk += seconds * 4;
+      if (back.part >= 1) w.comingBack = null;
+    }
     let turnLeft = w.turn - w.drawTurn; // turn smoothly at corners
     while (turnLeft > Math.PI) turnLeft -= Math.PI * 2;
     while (turnLeft < -Math.PI) turnLeft += Math.PI * 2;
@@ -187,18 +218,24 @@ function updatePeople(seconds) {
     w.hopSpeed -= gravity * seconds;
     w.hopHeight = Math.max(0, w.hopHeight + w.hopSpeed * seconds);
     if (w.hopHeight === 0) w.hopSpeed = 0;
-    if (w.sayTime > 0) w.sayTime -= seconds;
   }
 }
 
 // When you or a ball bump into a walker, push the body back and make them react.
 function hitWalkers(body, bounce) {
   for (const w of walkers) {
+    if (w.rag) continue;
     const dx = body.x - w.x, dz = body.z - w.z;
-    if (Math.abs(dx) > 2 || Math.abs(dz) > 2) continue;
+    if (Math.abs(dx) > 2.5 || Math.abs(dz) > 2.5) continue;
     const reach = body.r + 0.35 * w.look.size;
     const distance = Math.hypot(dx, dz);
     if (distance >= reach || distance === 0 || body.y - body.r > 1.9 * w.look.size) continue;
+    // Something big and fast (a car, a flying person, a heavy ball) knocks them flying.
+    const speed = Math.hypot(body.vx, body.vz);
+    if (body !== player && body.mass >= 1 && speed > (body.mass > 100 ? 3 : 7)) {
+      startRagdoll(w, body.vx * 1.2, 5 + speed * 0.25, body.vz * 1.2);
+      continue;
+    }
     const nx = dx / distance, nz = dz / distance;
     body.x = w.x + nx * reach;
     body.z = w.z + nz * reach;
@@ -221,9 +258,10 @@ function drawPeople(eye, forwardX, forwardZ, time) {
     const dx = w.x - eye[0], dz = w.z - eye[2];
     const distance = Math.hypot(dx, dz);
     if (distance > detailDistance || dx * forwardX + dz * forwardZ < -5) continue;
+    if (w.rag) { drawPerson(w.look, ragdollPose(w, w.body, w.look.size, time, distance < 25)); continue; }
     drawPerson(w.look, {
       x: w.x, feet: w.hopHeight, z: w.z, turn: w.drawTurn, walk: w.walk,
-      run: w.waitTime > 0 ? 0 : 0.35, onGround: w.hopHeight === 0, time, blinkOffset: w.blinkOffset,
+      run: w.waitTime > 0 && !w.comingBack ? 0 : 0.35, onGround: w.hopHeight === 0, time, blinkOffset: w.blinkOffset,
       closeUp: distance < 25,
     });
   }

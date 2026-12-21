@@ -56,6 +56,7 @@ function makePark(cell) {
   cell.solids.push({ kind: "bench", x: cell.x - 3, z: cell.z - 4, w: 2.4, d: 0.7, h: 0.5 });
   cell.solids.push({ kind: "bench", x: cell.x + 1, z: cell.z - 8, w: 2.4, d: 0.7, h: 0.5 });
   cell.pond = { x: cell.x + 6.5, z: cell.z + 1 };
+  for (const [dx, dz] of [[-5, -6.5], [4, -6], [-1.5, 6.2]]) addTNT(cell, cell.x + dx, cell.z + dz); // careful! (open spots, away from poles)
 }
 
 // A parked car is two solids: the low body, and the cabin on top.
@@ -428,6 +429,8 @@ function drawSolid(solid, distance) {
     drawBusStop(solid);
   } else if (solid.kind === "fence") {
     if (distance < closeDistance) drawFence(solid);
+  } else if (solid.kind === "tnt") {
+    drawTNT(solid, performance.now() / 1000);
   } else if (solid.kind === "trafficLight") {
     drawTrafficLight(solid, distance);
   }

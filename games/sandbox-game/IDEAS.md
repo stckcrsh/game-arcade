@@ -5,7 +5,6 @@
 ## Someday
 - Elevator to upper floors and the roof
 - Buy things in shops with pretend coins
-- Ragdoll: the person flops over in a cartoon way after a big fall
 - Missions or jobs that earn pretend coins
 - Ramps for big jumps
 
@@ -18,3 +17,7 @@
 - Living city: driving cars, people walking who talk when bumped, pigeons, birds
 - Get in and drive any car, with honking
 - Walk into buildings: shops, cafés, arcades and lobbies with workers
+- Ragdolls: people hit by cars (or blasts) go flying, flop, and get back up
+- Smash things: fast cars break lamps, hydrants (water spout!), trash cans, benches and more
+- TNT barrels in parks that explode when touched, with chain reactions
+- Cars explode when rammed hard and leave burning wrecks

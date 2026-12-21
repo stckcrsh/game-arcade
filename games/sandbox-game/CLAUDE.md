@@ -12,6 +12,8 @@ The main rules are in the `CLAUDE.md` at the top of the workspace.
   - `traffic.js`: cars that drive, turn at crossings, stop at red lights and for the player
   - `driving.js`: getting in and out of cars (E key or CAR button), driving, honking, cars you left behind
   - `insides.js`: hollow ground floors you walk into: shop, café, arcade or lobby, each with a worker who says hello
+  - `ragdoll.js`: floppy people (walkers and you) who fly, lie down, then get back up
+  - `boom.js`: explosions, TNT barrels, breaking things, burning car wrecks, hydrant water spouts
   - `engine3d.js`: the shared tiny 3D drawing kit (same as the other 3D games)
 - **What works now:**
   - A 14x14-block city with taller buildings downtown. Building styles: glass skyscrapers, brick (with fire escapes), plain. Balconies, shop fronts with signs and striped awnings, rooftop machines, rooftop gardens, helipads on the tallest.
@@ -21,6 +23,7 @@ The main rules are in the `CLAUDE.md` at the top of the workspace.
   - A detailed person with knees, elbows, a face that blinks, and color settings plus `wearCap`.
   - Every building with a door has a real room on the ground floor (walls with a door gap, floors above as one solid starting at the ceiling). Shops, cafés, arcades and lobbies. You can see in through the shop windows.
   - Any car can be driven: parked, traffic, or ones you left. Crashes bounce you back, balls get shoved, people say "Whoa!", traffic stops behind cars you leave in the road.
+  - Crashes: fast cars send people flying as ragdolls and smash lamps, hydrants, trash cans, benches and fences. TNT barrels in parks blow up when touched and chain to nearby barrels and cars. Ramming a car hard makes it explode into a burning wreck. TNT comes back after `tntComesBack` seconds. Settings: `blastSize`, `breakSpeed`, `ramSpeed`, `ragdollBounce`, `lieDownTime`.
 - **Speed:** each frame draws about 3,500 to 5,000 shapes. Small things only draw within `detailDistance`, the tiniest within `closeDistance` (60% of it). The frames-per-second counter shows if it gets slow. Check speed after adding lots of detail.
 - **Known bugs:** Cars that turn at the same crossing can overlap for a moment. Only the ground floor can be entered (the lobby worker jokes that the elevator is broken).
 - **Coding ideas he has learned here:** settings at the top; drawing detail only up close (level of detail); frames per second.

@@ -58,6 +58,7 @@ function getOutOfCar() {
 
 // The E key (or the CAR button) gets you in or out.
 function useCarButton() {
+  if (player.rag) return; // too floppy to drive right now
   if (myCar) { getOutOfCar(); return; }
   const found = nearestCar();
   if (found) getInCar(found);
@@ -117,6 +118,7 @@ function hitCar(body, car, bounce) {
 // Cars you left behind are solid. So is the car you're driving, for balls.
 function hitMyCars(body, bounce) {
   for (const car of leftCars) hitCar(body, car, bounce);
+  for (const wreck of wrecks) if (wreck.y < 0.3) hitCar(body, wreck, bounce);
   if (myCar && body !== player) hitCar(body, myCar, bounce);
 }
 
@@ -129,7 +131,18 @@ function carBumpsWorld(car) {
     const point = makeBody(px, 0.8, pz, 1, 1000);
     point.vx = car.vx;
     point.vz = car.vz;
-    for (const solid of solidsNear(px, pz)) if (!solid.noCollide) hitSolid(point, solid, 0);
+    checkRam(point, car); // hit another car fast enough and it goes BOOM
+    touchTNT(point);
+    for (const solid of solidsNear(px, pz)) {
+      if (solid.noCollide) continue;
+      // Hit a street thing fast enough and it smashes, instead of stopping you.
+      if (breakable.includes(solid.kind) && Math.abs(car.speed) > breakSpeed && touching(point, solid)) {
+        breakSolid(solid, car.vx, car.vz);
+        car.speed *= 0.85;
+        continue;
+      }
+      hitSolid(point, solid, 0);
+    }
     hitTraffic(point, 0);
     hitWalkers(point, 0);
     hitCityEdge(point);

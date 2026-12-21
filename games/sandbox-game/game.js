@@ -23,6 +23,12 @@ const driveTopSpeed = 25;     // the fastest your car can go
 const carAcceleration = 10;   // how quickly your car speeds up
 const steerSpeed = 2;         // how quickly your car turns
 const roomDrawDistance = 28;  // insides of buildings only get drawn this close
+const blastSize = 1;          // how big explosions are. Try 2 for MEGA booms!
+const breakSpeed = 6;         // how fast your car must go to smash lamps, hydrants and fences
+const ramSpeed = 12;          // how fast your car must go to blow up another car
+const tntComesBack = 25;      // seconds before a TNT barrel comes back
+const ragdollBounce = 0.35;   // how bouncy floppy people are
+const lieDownTime = 1.8;      // how long people lie on the ground before getting up
 
 const shirtColor = "#e0443e";
 const pantsColor = "#2f4f9e";
@@ -263,10 +269,12 @@ function moveBody(body, seconds, bounce) {
   hitTraffic(body, bounce);
   hitWalkers(body, bounce);
   hitMyCars(body, bounce);
+  touchTNT(body);
 }
 
 function physicsStep(seconds) {
-  if (!myCar) moveBody(player, seconds, 0); // people don't bounce. When you drive, the car moves you instead.
+  // People don't bounce, unless they've gone floppy. When you drive, the car moves you instead.
+  if (!myCar) moveBody(player, seconds, player.rag ? ragdollBounce : 0);
   for (const ball of balls) {
     moveBody(ball, seconds, bounciness);
     if (ball.onGround) {
@@ -288,7 +296,9 @@ function physicsStep(seconds) {
 function update(seconds) {
   const controls = readControls();
   honkTime = Math.max(0, honkTime - seconds);
-  if (myCar) {
+  if (player.rag) {
+    // Floppy! No steering until you get back up.
+  } else if (myCar) {
     driveCar(controls, seconds);
   } else {
     player.turn += controls.turn * turnSpeed * seconds;
@@ -305,6 +315,8 @@ function update(seconds) {
   updatePeople(seconds);
   updatePigeons(seconds);
   updateRooms(seconds);
+  updateRagdolls(seconds);
+  updateBoom(seconds);
   // Two small steps are steadier than one big one, so fast balls don't slip through things.
   physicsStep(seconds / 2);
   physicsStep(seconds / 2);
@@ -405,7 +417,8 @@ function drawHud() {
   pen.font = "15px system-ui";
   const nearCar = !myCar && nearestCar();
   let hint = "Arrows or WASD to move, Space to jump. Kick the balls! Phone: drag to walk.";
-  if (myCar) hint = "Driving! Up = gas, Down = brake and back up, Space = honk, E = get out.";
+  if (player.rag) hint = "Whoaaa! You went flying! Getting back up...";
+  else if (myCar) hint = "Driving! Up = gas, Down = brake and back up, Space = honk, E = get out.";
   else if (nearCar) hint = "Press E (or tap CAR) to get in the car!";
   else if (player.y < roomHeight && roomAround(player.x, player.z)) hint = "You're inside! Walk out the front door to leave.";
   pen.strokeText(hint, 16, 58);
@@ -450,6 +463,7 @@ function draw(seconds) {
     eye[0] = keepBetween(eye[0], room.x - room.w / 2 + 0.5, room.x + room.w / 2 - 0.5);
     eye[2] = keepBetween(eye[2], room.z - room.d / 2 + 0.5, room.z + room.d / 2 - 0.5);
   }
+  for (let n = 0; n < 3; n++) eye[n] += (Math.random() - 0.5) * shake; // explosions shake the camera
   startFrame(eye, [player.x, player.y + 1, player.z], skyColor);
   const time = performance.now() / 1000;
   drawCity(eye, forwardX, forwardZ);
@@ -461,7 +475,10 @@ function draw(seconds) {
     if (Math.hypot(ball.x - eye[0], ball.z - eye[2]) < viewDistance) drawBall(ball);
   }
   drawMyCars(eye);
-  if (!myCar) { // when you drive, drawMyCars shows you in the driver's seat instead
+  drawBoom(eye);
+  if (player.rag) {
+    drawPerson(playerLook, ragdollPose(player, player, 1, time, true));
+  } else if (!myCar) { // when you drive, drawMyCars shows you in the driver's seat instead
     drawPerson(playerLook, {
       x: player.x, feet: player.y - player.r, z: player.z, turn: player.turn, walk: player.walk,
       run: keepBetween(Math.hypot(player.vx, player.vz) / playerSpeed, 0, 1), // 0 = standing, 1 = full speed
