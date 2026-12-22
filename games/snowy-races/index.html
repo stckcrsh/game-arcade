@@ -11,6 +11,9 @@
     #layers { position: relative; margin: 0 auto; width: min(100%, 128vh); aspect-ratio: 8 / 5; }
     /* touch-action stops phones from scrolling while you play. */
     canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+    /* The collect button sits near the bottom of the game, over the results. */
+    #collect { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); padding: 14px 26px;
+               font-size: 1.2rem; font-weight: bold; border: 0; border-radius: 12px; background: #ffd166; color: #14213d; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -18,9 +21,14 @@
   <div id="layers">
     <canvas id="world"></canvas>
     <canvas id="game" width="800" height="500"></canvas>
+    <button id="collect" hidden>⭐ Collect points &amp; ride again (Enter)</button>
   </div>
-  <p>Steer with the left and right arrow keys, or touch and drag. Dodge the trees!</p>
-  <script src="engine3d.js?v=4"></script>
-  <script src="game.js?v=4"></script>
+  <p>Steer with ← → or touch and drag. In the air, press ↑ or Space (or tap) to flip. Grab orange boosts, dodge trees, and race to the finish!</p>
+  <script src="engine3d.js?v=5"></script>
+  <script src="rider3d.js?v=5"></script>
+  <script src="rivals.js?v=5"></script>
+  <script src="effects.js?v=5"></script>
+  <script src="game.js?v=5"></script>
+  <script src="coach.js?v=5"></script>
 </body>
 </html>
