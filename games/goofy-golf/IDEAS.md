@@ -4,7 +4,6 @@
 
 - Pick the real name
 - Course builder: delete a build, warn before leaving without saving
-- Fan and slime tools in the builder
 
 ## Someday (suggestions, he decides)
 
@@ -26,4 +25,7 @@
 - Leaderboard of best scores on this device
 - Portals, the Portal Panic hole, and a Portal tool in the builder
 - Fans and slime, and 8 more holes (11-18) that all use portals
+- Fan and slime in the builder; mushroom (his idea: slows you by 1.5) and trampoline
+- Apple (his idea: 1 shot back and a doctor runs away), sock, pumpkin, duck, bear trap, french fries
+- Add your own builds to your course (only on your device)
 - 3 more holes: Zig Zag Snake, Roller Coaster, Sky Tower

@@ -8,11 +8,17 @@ const noodleSpeed = 1.6;  // how fast the noodle spins
 const chickenKick = 5;    // how high chickens kick the ball
 const fanPower = 12;      // how hard fans blow
 const slimeStick = 5;     // bigger = slime stops the ball faster
+const mushroomSlow = 1.5; // touching a mushroom divides your speed by this
+const trampolineBounce = 9; // how high trampolines throw the ball
+const sockStink = 10;     // how hard a stinky sock pushes the ball away
+const sockSmell = 1.5;    // how far away you can smell the sock
+const friesZoom = 5;      // bigger = french fries make the ball zoom faster
 const shotsPerTurn = 1;   // shots you get before passing the phone
 const mostShots = 10;     // after this many shots, the hole is over for you
 const builderWide = 7;    // how many squares across the course builder has
 const builderTall = 9;    // how many squares down
 const chickenWalk = 1;    // how far chickens in the builder walk to each side
+const fanReach = 4;       // how far fans in the builder blow
 const tallestHill = 3;    // how many steps up the builder lets you go (9 at most)
 const leaderboardSize = 10; // how many best scores the leaderboard keeps
 
@@ -50,6 +56,7 @@ let players = [];
 let playerNumber = 0; // whose turn it is
 let holeNumber = 0;
 let course = holes; // the holes we are playing right now
+let testing = false; // true while you test a hole from the builder
 let hole = holes[0];
 let shotsThisTurn = 0;
 let mode = "menu"; // menu, aim, rolling or waiting
@@ -108,14 +115,16 @@ function rampUnder(ball) {
   return uphill[tileAt(Math.floor(ball.x), Math.floor(ball.y))];
 }
 
-// Things stand in the middle of their tile. Chickens also walk side to side.
+// Things stand in the middle of their tile. Chickens walk and ducks swim side to side.
 function thingSpot(thing) {
-  const walked = thing.type === "chicken" ? Math.sin(clock * 1.2) * thing.walk : 0;
+  const walks = thing.type === "chicken" || thing.type === "duck";
+  const walked = walks ? Math.sin(clock * 1.2) * thing.walk : 0;
   const x = thing.x + 0.5 + walked;
   const y = thing.y + 0.5;
   const ground = groundHeight(x, y);
-  // Fans can float over water, so you can put one in a lake.
-  if (thing.type === "fan" && ground === water) return { x, y, z: 0 };
+  // Fans and ducks can float on water.
+  const floats = thing.type === "fan" || thing.type === "duck";
+  if (floats && ground === water) return { x, y, z: 0 };
   return { x, y, z: ground };
 }
 
@@ -205,7 +214,137 @@ function hitThings(ball, seconds) {
     if (thing.type === "portal") hitPortal(ball, thing, spot);
     if (thing.type === "fan") blowFan(ball, thing, spot, seconds);
     if (thing.type === "slime") hitSlime(ball, spot, seconds);
+    if (thing.type === "mushroom") hitMushroom(ball, thing, spot);
+    if (thing.type === "trampoline") hitTrampoline(ball, thing, spot);
+    if (thing.type === "apple") hitApple(ball, thing, spot);
+    if (thing.type === "sock") hitSock(ball, thing, spot, seconds);
+    if (thing.type === "pumpkin") hitPumpkin(ball, spot);
+    if (thing.type === "duck") hitDuck(ball, spot);
+    if (thing.type === "beartrap") hitBearTrap(ball, thing, spot);
+    if (thing.type === "fries") hitFries(ball, thing, spot, seconds);
   }
+}
+
+// Rolling through a squishy mushroom divides your speed by mushroomSlow.
+function hitMushroom(ball, mushroom, spot) {
+  const touching = directionFrom(spot, ball).far < 0.3 + ballSize;
+  // Only once each time you touch it. Otherwise it would slow you every tiny moment.
+  if (touching && !mushroom.touched) {
+    ball.vx /= mushroomSlow;
+    ball.vy /= mushroomSlow;
+    mushroom.squishUntil = clock + 0.4;
+    showMessage("SQUISH!");
+  }
+  mushroom.touched = touching;
+}
+
+// An apple a day keeps the doctor away! Roll over one to get 1 shot back.
+let doctor = null; // where the scared doctor is, and when he showed up
+
+function hitApple(ball, apple, spot) {
+  const player = currentPlayer();
+  if (player.applesEaten.includes(apple)) return; // you already ate this one
+  if (directionFrom(spot, ball).far > 0.3 + ballSize) return;
+  player.applesEaten.push(apple);
+  player.shots[holeNumber] = Math.max(0, player.shots[holeNumber] - 1);
+  showInfo();
+  showMessage("CRUNCH! 1 shot back!");
+  doctor = { x: spot.x, y: spot.y, z: spot.z, since: clock };
+}
+
+// A stinky sock. The ball runs away from the smell!
+function hitSock(ball, sock, spot, seconds) {
+  const away = directionFrom(spot, ball);
+  if (away.far > sockSmell) {
+    if (ball.smelling === sock) ball.smelling = null;
+    return;
+  }
+  const push = sockStink * (1 - away.far / sockSmell) * seconds;
+  ball.vx += away.x * push;
+  ball.vy += away.y * push;
+  if (ball.smelling !== sock) showMessage("PEE-YOO!");
+  ball.smelling = sock;
+}
+
+// A big solid pumpkin. The ball bonks off it.
+function hitPumpkin(ball, spot) {
+  const away = directionFrom(spot, ball);
+  if (away.far > 0.35 + ballSize) return;
+  const speedOut = ball.vx * away.x + ball.vy * away.y;
+  if (speedOut >= 0) return; // already leaving
+  ball.vx -= away.x * speedOut * 1.8; // bounce back, a little slower
+  ball.vy -= away.y * speedOut * 1.8;
+  showMessage("BONK!");
+}
+
+// A duck swimming in the water. Fall on it and it flips you back to dry land!
+function hitDuck(ball, spot) {
+  if (directionFrom(spot, ball).far > 0.4 + ballSize || ball.vz > 0) return;
+  const land = nearestLand(ball);
+  if (!land) return;
+  // Throw the ball up in an arc that comes down right on the land.
+  const upSpeed = 6;
+  const airTime = 2 * upSpeed / gravity;
+  ball.vx = (land.x - ball.x) / airTime;
+  ball.vy = (land.y - ball.y) / airTime;
+  ball.vz = upSpeed;
+  ball.z = spot.z + 0.1;
+  ball.flying = true;
+  showMessage("QUACK!");
+}
+
+// The middle of the closest tile that isn't water.
+function nearestLand(ball) {
+  let best = null;
+  hole.map.forEach((row, y) => [...row].forEach((tile, x) => {
+    if (tile === ".") return;
+    const far = Math.hypot(x + 0.5 - ball.x, y + 0.5 - ball.y);
+    if (!best || far < best.far) best = { x: x + 0.5, y: y + 0.5, far };
+  }));
+  return best;
+}
+
+// SNAP! A bear trap grabs the ball and costs 1 shot.
+function hitBearTrap(ball, trap, spot) {
+  const near = directionFrom(spot, ball).far < 0.25 + ballSize;
+  if (ball.trappedBy === trap) {
+    if (!near) ball.trappedBy = null; // you got out, so it can snap you again later
+    return;
+  }
+  if (!near || ball.flying) return;
+  ball.x = spot.x;
+  ball.y = spot.y;
+  ball.vx = ball.vy = 0;
+  ball.trappedBy = trap;
+  trap.snapUntil = clock + 0.5;
+  currentPlayer().shots[holeNumber]++;
+  showInfo();
+  showMessage("SNAP! +1 shot");
+}
+
+// Greasy french fries are slippery, so the ball zooms faster.
+function hitFries(ball, fries, spot, seconds) {
+  const inside = directionFrom(spot, ball).far < 0.45;
+  if (inside && !ball.flying && Math.hypot(ball.vx, ball.vy) < 14) {
+    const faster = Math.exp(friesZoom * seconds);
+    ball.vx *= faster;
+    ball.vy *= faster;
+    if (ball.inFries !== fries) showMessage("SLIPPY!");
+  }
+  ball.inFries = inside ? fries : (ball.inFries === fries ? null : ball.inFries);
+}
+
+// Roll onto a trampoline and it throws the ball high into the air.
+function hitTrampoline(ball, trampoline, spot) {
+  const onIt = directionFrom(spot, ball).far < 0.4;
+  const low = ball.z - spot.z < 0.15 && ball.vz <= 0.5;
+  // A ball sitting still would bounce forever and the turn would never end, so it must be moving.
+  const moving = Math.hypot(ball.vx, ball.vy) > 0.5;
+  if (!onIt || !low || !moving) return;
+  ball.vz = trampolineBounce;
+  ball.flying = true;
+  trampoline.bounceUntil = clock + 0.3;
+  showMessage("WHEEE!");
 }
 
 // A fan blows a stream of wind the way it points (^ v < > like ramps).
@@ -359,7 +498,7 @@ function rollBall(seconds) {
   const speed = Math.hypot(ball.vx, ball.vy);
   if (isInCup(ball)) {
     player.done = true;
-    if (course !== holes) {
+    if (testing) {
       myHole.beaten = true; // proof that your built hole can be done
       if (buildNumber !== null) storeBuild(); // remember the ✅ for a saved build
     }
@@ -391,6 +530,7 @@ function startHole(number) {
     player.ball = newBall();
     player.shots[number] = 0;
     player.done = false;
+    player.applesEaten = []; // every player gets their own apples on each hole
   }
   // A different player goes first on each hole.
   playerNumber = number % players.length;
@@ -520,7 +660,8 @@ function howManyButtons() {
 }
 
 function showMenu() {
-  course = holes; // the normal holes from holes.js
+  course = mainCourse(); // the holes from holes.js, plus your own builds you added
+  testing = false;
   openPanel(`
     <div class="big">⛳</div>
     <h1>Goofy Golf</h1>
@@ -543,8 +684,20 @@ const tools = {
   noodle:  { emoji: "🍝", name: "Noodle" },
   chicken: { emoji: "🐔", name: "Chicken" },
   portal:  { emoji: "🌀", name: "Portal (put down two to link them)" },
+  fan:     { emoji: "💨", name: "Fan (tap again to turn it)" },
+  slime:   { emoji: "🟢", name: "Slime" },
+  mushroom:   { emoji: "🍄", name: "Mushroom" },
+  trampoline: { emoji: "🤸", name: "Trampoline" },
+  apple:      { emoji: "🍎", name: "Apple (gives 1 shot back)" },
+  sock:       { emoji: "🧦", name: "Stinky sock" },
+  pumpkin:    { emoji: "🎃", name: "Pumpkin" },
+  duck:       { emoji: "🦆", name: "Duck (swims in water)" },
+  beartrap:   { emoji: "🪤", name: "Bear trap" },
+  fries:      { emoji: "🍟", name: "French fries" },
 };
-const obstacles = ["jelly", "noodle", "chicken", "portal"]; // the tools that put a goofy thing down
+// The tools that put a goofy thing down.
+const obstacles = ["jelly", "noodle", "chicken", "portal", "fan", "slime", "mushroom", "trampoline", "apple",
+  "sock", "pumpkin", "duck", "beartrap", "fries"];
 const portalDots = { A: "🟣", B: "🟠", C: "🔵", D: "🟡" }; // how each portal pair looks on the grid
 
 // A new portal joins a portal that has no partner yet, or starts a new pair.
@@ -601,9 +754,32 @@ function showMyBuilds() {
     <h1>My builds</h1>
     <p>${words}</p>`,
     [...builds.map((build, i) => [
-      `Build ${i + 1} ${build.beaten ? "✅" : "❓"}`,
+      `Build ${i + 1} ${build.beaten ? "✅" : "❓"}${build.inCourse ? " ⛳ on my course" : ""}`,
       () => { myHole = copyOf(build); buildNumber = i; showBuilder(); },
     ]), ["Menu", showMenu]]);
+}
+
+// The course you play from the menu: the holes in holes.js, then your own builds
+// that you added. Builds live only in this browser, so only you get them.
+// A build must be beaten (✅) to count, so every hole on your course is possible.
+function mainCourse() {
+  return [...holes, ...loadBuilds().filter((build) => build.inCourse && build.beaten)];
+}
+
+function addToMyCourse() {
+  const tip = document.getElementById("builderTip");
+  if (!myHole.inCourse && !myHole.beaten) {
+    tip.textContent = "Beat it first, to prove it's possible! Press Test it!";
+    return;
+  }
+  myHole.inCourse = !myHole.inCourse;
+  const saved = storeBuild(); // it has to be saved to go on your course
+  showBuilder();
+  document.getElementById("builderTip").textContent = !saved
+    ? "Oops, this browser won't let us save."
+    : myHole.inCourse
+      ? `⛳ ${myHole.name} is now hole ${mainCourse().findIndex((h) => h.name === myHole.name) + 1} on your course!`
+      : `${myHole.name} is off your course.`;
 }
 
 function newBuiltHole() {
@@ -655,11 +831,16 @@ function useTool(x, y) {
   if (covers.includes(tool) && tool !== "water") {
     const old = thingAt(x, y);
     removeThing(x, y);
-    if (tile === ".") setTile(x, y, "0"); // things can't stand on water
+    if (tool === "duck") setTile(x, y, "."); // ducks swim, so they need water
+    else if (tile === ".") setTile(x, y, "0"); // other things can't stand on water
     if (tool === "start" || tool === "cup") myHole[tool] = { x, y }; // there's only one, so it moves
+    // Tapping a fan with the fan tool turns it, like a ramp. Use Grass to take it away.
+    if (tool === "fan" && old && old.type === "fan") {
+      myHole.things.push({ ...old, dir: rampTurns[old.dir] });
+    }
     // Tapping the same obstacle again takes it away.
     if (obstacles.includes(tool) && !(old && old.type === tool)) {
-      const thing = { type: tool, x, y, walk: chickenWalk };
+      const thing = { type: tool, x, y, walk: chickenWalk, dir: "^", reach: fanReach };
       if (tool === "portal") thing.link = pickPortalLink();
       if (tool === "portal" && !thing.link) {
         tip.textContent = "That's all the portals! Take one away first.";
@@ -677,9 +858,12 @@ function useTool(x, y) {
 
 // You have to get it in the cup yourself, so everyone knows it can be done.
 function showProof() {
-  document.getElementById("proof").textContent = myHole.beaten
+  let words = myHole.beaten
     ? "✅ You beat it! This hole is possible."
     : "❓ Not beaten yet. Get it in the cup to prove it's possible!";
+  // A changed hole leaves your course until you beat it again.
+  if (myHole.inCourse) words += myHole.beaten ? " ⛳ It's on your course." : " Beat it again to keep it on your course!";
+  document.getElementById("proof").textContent = words;
 }
 
 const rampTurns = { "^": ">", ">": "v", "v": "<", "<": "^" }; // which way a ramp turns next
@@ -695,10 +879,13 @@ function paintTiles() {
     // Show the arrow for a ramp, or how tall a hill is.
     let label = rampArrows[tile] || (/[1-9]/.test(tile) ? tile : "");
     const thing = thingAt(x, y);
-    if (thing) label = thing.type === "portal" ? portalDots[thing.link] : tools[thing.type].emoji;
+    if (thing) label = tools[thing.type].emoji;
+    if (thing && thing.type === "portal") label = portalDots[thing.link];
+    if (thing && thing.type === "fan") label = "💨" + rampArrows[thing.dir]; // the arrow shows where it blows
     if (isAt(myHole.start, x, y)) label = tools.start.emoji;
     if (isAt(myHole.cup, x, y)) label = tools.cup.emoji;
     square.textContent = label;
+    square.style.fontSize = thing && thing.type === "fan" ? "0.85rem" : ""; // two symbols need to fit
     square.className = tile === "." ? "tile water" : "tile";
     const color = rampArrows[tile] ? "#d6ee72" : hillColors[Math.min(Number(tile), hillColors.length - 1)];
     square.style.background = tile === "." ? "" : color;
@@ -730,6 +917,7 @@ function showBuilder() {
     <p id="proof"></p>`,
     [["Test it!", playMyHole],
      ["💾 Save", saveBuild],
+     [myHole.inCourse ? "❌ Take off my course" : "⛳ Add to my course", addToMyCourse],
      ["📂 My builds", showMyBuilds],
      ["New hole", () => { myHole = newBuiltHole(); buildNumber = null; showBuilder(); }],
      ["Menu", showMenu]]);
@@ -749,6 +937,7 @@ function showBuilder() {
 
 function playMyHole() {
   course = [myHole];
+  testing = true;
   openPanel(`
     <div class="big">🛠️</div>
     <h1>Test your hole!</h1>
@@ -767,7 +956,7 @@ function loadLeaderboard() {
   try {
     const board = JSON.parse(localStorage.getItem(boardName));
     // If the course gets more holes, old scores aren't fair to compare, so hide them.
-    return Array.isArray(board) ? board.filter((score) => score.holes === holes.length) : [];
+    return Array.isArray(board) ? board.filter((score) => score.holes === mainCourse().length) : [];
   } catch {
     return [];
   }
@@ -776,7 +965,7 @@ function loadLeaderboard() {
 // Adds everyone's score, keeps the best ones, and gives back the ones that are new.
 function addToLeaderboard() {
   const added = players.map((player) => ({
-    face: player.face, name: nameOf(player), shots: total(player), holes: holes.length,
+    face: player.face, name: nameOf(player), shots: total(player), holes: course.length,
   }));
   const board = [...loadLeaderboard(), ...added]
     .sort((a, b) => a.shots - b.shots) // fewest shots first
@@ -800,7 +989,7 @@ function showLeaderboard(newScores = []) {
   openPanel(`
     <div class="big">🏆</div>
     <h1>Leaderboard</h1>
-    <p>Best scores on this device for all ${holes.length} holes. Fewest shots wins!</p>
+    <p>Best scores on this device for all ${mainCourse().length} holes. Fewest shots wins!</p>
     ${board.length ? `<table><tr><th>#</th><th>Player</th><th>Shots</th><th></th></tr>${rows}</table>`
       : "<p>No scores yet. Finish all the holes to get on the board!</p>"}`,
     [["Menu", showMenu]]);
@@ -818,7 +1007,7 @@ function showScores() {
   const best = Math.min(...players.map(total));
   const winners = players.filter((player) => total(player) === best);
   // Only the normal course goes on the leaderboard, and only once per game.
-  if (lastHole && course === holes && newOnBoard === null) newOnBoard = addToLeaderboard();
+  if (lastHole && !testing && newOnBoard === null) newOnBoard = addToLeaderboard();
   const heads = course.map((_, i) => `<th>${i + 1}</th>`).join("");
   const rows = players.map((player) => {
     const cells = course.map((_, i) => `<td>${player.shots[i] ?? "-"}</td>`).join("");
@@ -830,7 +1019,7 @@ function showScores() {
     <table><tr><th>Hole</th>${heads}<th>All</th></tr>${rows}</table>
     <p>Fewest shots wins.</p>`,
     lastHole
-      ? (course === holes
+      ? (!testing
         ? [["Play again", showMenu], ["🏆 Leaderboard", () => showLeaderboard(newOnBoard)]]
         : [["Back to builder", showBuilder], ["Menu", showMenu]])
       : [["Next hole", () => startHole(holeNumber + 1)],
@@ -1043,6 +1232,119 @@ function drawThing(thing) {
   if (thing.type === "portal") drawPortal(thing, spot);
   if (thing.type === "fan") drawFan(thing, place, spot);
   if (thing.type === "slime") drawSlime(spot);
+  if (thing.type === "mushroom") drawMushroom(thing, spot);
+  if (thing.type === "trampoline") drawTrampoline(thing, spot);
+  if (thing.type === "apple") drawApple(thing, spot);
+  if (thing.type === "sock") drawSock(spot);
+  if (thing.type === "pumpkin") drawEmoji("🎃", spot, 46, 0);
+  if (thing.type === "duck") drawDuck(spot);
+  if (thing.type === "beartrap") drawBearTrap(thing, spot);
+  if (thing.type === "fries") drawEmoji("🍟", spot, 32, 0);
+}
+
+function drawMushroom(mushroom, spot) {
+  const squish = mushroom.squishUntil > clock ? 6 : 0; // it squashes flat when you hit it
+  oval("rgba(0,0,0,0.2)", spot.x, spot.y, 18, 9);
+  pen.fillStyle = "#fff1d6";
+  pen.fillRect(spot.x - 7, spot.y - 22 + squish, 14, 22 - squish); // the stem
+  oval("#e8364a", spot.x, spot.y - 24 + squish, 22 + squish, 15 - squish / 2); // the cap
+  oval("white", spot.x - 9, spot.y - 28 + squish, 4, 3);
+  oval("white", spot.x + 7, spot.y - 30 + squish, 5, 3.5);
+  oval("white", spot.x + 1, spot.y - 22 + squish, 3, 2.5);
+}
+
+// Draws an emoji standing on the ground, with a shadow.
+function drawEmoji(emoji, spot, size, lift) {
+  oval("rgba(0,0,0,0.2)", spot.x, spot.y, size * 0.45, size * 0.22);
+  pen.font = `${size}px sans-serif`;
+  pen.textAlign = "center";
+  pen.fillStyle = "black";
+  pen.fillText(emoji, spot.x, spot.y - lift);
+}
+
+function drawSock(spot) {
+  drawEmoji("🧦", spot, 34, 2);
+  // Wiggly green stink lines float up.
+  for (let i = 0; i < 3; i++) {
+    const rise = (clock * 0.7 + i / 3) % 1;
+    const wiggle = Math.sin(clock * 6 + i * 2) * 5;
+    oval(`rgba(120,200,60,${0.7 - rise * 0.7})`, spot.x - 12 + i * 12 + wiggle, spot.y - 40 - rise * 30, 4, 6);
+  }
+}
+
+function drawDuck(spot) {
+  oval("rgba(255,255,255,0.5)", spot.x, spot.y + 2, 24, 8); // ripples in the water
+  pen.font = "36px sans-serif";
+  pen.textAlign = "center";
+  pen.fillStyle = "black";
+  pen.fillText("🦆", spot.x, spot.y + 4 + Math.sin(clock * 4) * 2);
+}
+
+function drawBearTrap(trap, spot) {
+  const shut = trap.snapUntil > clock;
+  oval("#6b6680", spot.x, spot.y, 24, 12);
+  oval("#9a94b3", spot.x, spot.y - 2, 18, 8);
+  // Pointy teeth around the edge. They squeeze together when it snaps.
+  pen.fillStyle = "#e9e6f2";
+  for (let i = 0; i < 8; i++) {
+    const angle = i / 8 * Math.PI * 2;
+    const x = spot.x + Math.cos(angle) * (shut ? 6 : 17);
+    const y = spot.y - 2 + Math.sin(angle) * (shut ? 3 : 8);
+    pen.beginPath();
+    pen.moveTo(x - 3, y);
+    pen.lineTo(x + 3, y);
+    pen.lineTo(x, y - 8);
+    pen.fill();
+  }
+}
+
+function drawApple(apple, spot) {
+  // Each player only sees the apples they haven't eaten yet.
+  const player = currentPlayer();
+  if (player && player.applesEaten && player.applesEaten.includes(apple)) return;
+  const bob = Math.sin(clock * 3) * 2;
+  oval("rgba(0,0,0,0.2)", spot.x, spot.y, 14, 7);
+  pen.font = "30px sans-serif";
+  pen.textAlign = "center";
+  pen.fillStyle = "black";
+  pen.fillText("🍎", spot.x, spot.y - 4 + bob);
+}
+
+// The doctor pops up, gets scared of the apple, and runs off.
+function drawDoctor() {
+  if (!doctor) return;
+  const time = clock - doctor.since;
+  if (time > 2.5) {
+    doctor = null;
+    return;
+  }
+  const spot = onMap(doctor.x, doctor.y, doctor.z);
+  const pop = Math.min(1, time * 5); // grows in quickly
+  const run = Math.max(0, time - 1.2) * 500; // after a moment, run away fast!
+  const hop = time > 1.2 ? Math.abs(Math.sin(time * 18)) * 10 : 0;
+  const x = spot.x + 40 + run;
+  const y = spot.y - 10 - hop;
+  pen.font = `${Math.round(44 * pop)}px sans-serif`;
+  pen.textAlign = "center";
+  pen.fillStyle = "black";
+  pen.fillText("🧑‍⚕️", x, y);
+  // A speech bubble
+  pen.fillStyle = "white";
+  pen.beginPath();
+  // Older iPads can't draw round corners, so they get a plain box.
+  if (pen.roundRect) pen.roundRect(x - 85, y - 92, 170, 40, 14);
+  else pen.rect(x - 85, y - 92, 170, 40);
+  pen.fill();
+  pen.font = "bold 15px sans-serif";
+  pen.fillStyle = "#2b2350";
+  pen.fillText(time < 1.2 ? "An APPLE?!" : "I'm outta here!", x, y - 66);
+}
+
+function drawTrampoline(trampoline, spot) {
+  const dip = trampoline.bounceUntil > clock ? 5 : 0; // the mat sinks when it throws you
+  for (const side of [-1, 1]) line("#2b2350", 4, { x: spot.x + side * 22, y: spot.y }, { x: spot.x + side * 22, y: spot.y - 12 });
+  oval("#3a9ad9", spot.x, spot.y - 12, 29, 15);
+  oval("#2b2350", spot.x, spot.y - 12 + dip, 23, 11);
 }
 
 // Little white puffs fly down the stream so you can see where the wind goes.
@@ -1143,7 +1445,7 @@ function listItems() {
     // The noodle is long, so wait until all the tiles under it are drawn.
     const extra = thing.type === "noodle" ? 2 : 0;
     // Portals lie flat, so draw them before a ball that's sitting on top.
-    const flat = thing.type === "portal" || thing.type === "slime" ? -1 : 0;
+    const flat = ["portal", "slime", "trampoline", "beartrap"].includes(thing.type) ? -1 : 0;
     return { layer: layerOf(spot) + extra, depth: spot.x + spot.y + flat, draw: () => drawThing(thing) };
   });
   for (const player of players) {
@@ -1175,6 +1477,7 @@ function drawCourse() {
     eachTile((column, row) => drawFences(column, row, true));
   }
   hole.things.filter((thing) => thing.type === "fan").forEach(drawWind);
+  drawDoctor();
 }
 
 // If the cup is off the screen, a little arrow at the edge shows where it is.

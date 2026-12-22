@@ -15,6 +15,8 @@
 //
 // Fans blow wind the way "dir" points (^ v < >, like ramps), for "reach" tiles.
 // Fans can even float over water. Slime is a sticky puddle that slows the ball down.
+// Also: mushroom, trampoline, apple, sock, pumpkin, duck (put it on water, it swims
+// side to side like a chicken walks), beartrap and fries.
 
 const holes = [
   {
@@ -114,6 +116,8 @@ const holes = [
     start: { x: 2, y: 7 },
     cup: { x: 2, y: 0 },
     things: [
+      { type: "duck", x: 2, y: 2, walk: 1.5 }, // fall on a duck and it flips you to land
+      { type: "duck", x: 2, y: 5, walk: 1.5 },
       { type: "jelly", x: 0, y: 3 },
       { type: "jelly", x: 4, y: 4 },
     ],
@@ -274,6 +278,7 @@ const holes = [
     cup: { x: 3, y: 0 },
     things: [
       { type: "fan", x: 0, y: 3, dir: ">", reach: 6 },
+      { type: "apple", x: 3, y: 3 }, // grab it in the wind for 1 shot back!
       { type: "portal", x: 6, y: 6, link: "A" },
       { type: "portal", x: 6, y: 1, link: "A" },
       { type: "slime", x: 5, y: 1 },
@@ -325,6 +330,7 @@ const holes = [
     things: [
       { type: "fan", x: 0, y: 6, dir: ">", reach: 4 },
       { type: "fan", x: 4, y: 3, dir: "<", reach: 4 },
+      { type: "sock", x: 2, y: 5 }, // PEE-YOO!
       { type: "slime", x: 2, y: 1 },
       { type: "portal", x: 0, y: 8, link: "A" },
       { type: "portal", x: 4, y: 1, link: "A" },
@@ -426,6 +432,10 @@ const holes = [
     cup: { x: 3, y: 0 },
     things: [
       { type: "fan", x: 6, y: 4, dir: "<", reach: 6 },
+      { type: "fries", x: 3, y: 7 },
+      { type: "beartrap", x: 5, y: 3 },
+      { type: "pumpkin", x: 1, y: 3 },
+      { type: "apple", x: 0, y: 0 },
       { type: "slime", x: 3, y: 3 },
       { type: "noodle", x: 1, y: 6 },
       { type: "jelly", x: 5, y: 6 },
