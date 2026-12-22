@@ -12,8 +12,6 @@ const mazeFloorColor = "#8a7a5a";
 const mazeJumpPower = 2.6;    // how hard you jump in the maze
 const mazeGravity = 9;        // how fast you come back down
 
-let trapFlash = 0; // the screen glows red for a moment after a trap gets you
-
 // Where you are, measured in grid squares (not pixels), from the middle of your box.
 function eyeSpot() {
   return {
@@ -59,10 +57,12 @@ function castRay(angle) {
 function updateMaze3D(seconds) {
   if (keysDown.arrowleft || keysDown.a || touchDown.left) player.angle -= turnSpeed * seconds;
   if (keysDown.arrowright || keysDown.d || touchDown.right) player.angle += turnSpeed * seconds;
+  if (trapTimers.spin > 0) player.angle += mazeSpinSpeed * seconds; // a spin trap twirls you around
 
   let walk = 0;
-  if (keysDown.arrowup || keysDown.w || touchDown.up) walk += mazeSpeed * seconds;
-  if (keysDown.arrowdown || keysDown.s || touchDown.down) walk -= mazeSpeed * seconds;
+  const speed = mazeSpeed * trapSpeed(); // trapSpeed() is slower in mud (traps.js)
+  if (keysDown.arrowup || keysDown.w || touchDown.up) walk += speed * seconds;
+  if (keysDown.arrowdown || keysDown.s || touchDown.down) walk -= speed * seconds;
 
   // Move one way at a time, so you can slide along a wall instead of sticking to it.
   const moveX = Math.cos(player.angle) * walk;
@@ -79,20 +79,13 @@ function updateMaze3D(seconds) {
   if (player.jumpHeight === 0) player.jumpSpeed = 0; // landed
 
   // Traps only get you when your feet touch the floor, so you can jump over them.
+  tickTraps(seconds);
   const eye = eyeSpot();
-  const under = thingAt(Math.floor(eye.x), Math.floor(eye.y));
-  if (under === "trap" && player.jumpHeight === 0) fallInTrap();
-  trapFlash = Math.max(0, trapFlash - seconds);
+  if (player.jumpHeight === 0) stepOnSquare(Math.floor(eye.x), Math.floor(eye.y));
 
   for (const square of squaresTouching(player)) {
     if (square.thing === "treasure") winLevel();
   }
-}
-
-function fallInTrap() {
-  respawn();
-  trapFlash = 0.6;
-  help.textContent = "💥 A hidden trap! Back to the start. (Space or ⤒ jumps over traps.)";
 }
 
 function drawMaze3D() {
@@ -126,11 +119,7 @@ function drawMaze3D() {
 
   drawTreasure3D(wallDistances, eyeHeight);
   // Traps are NOT drawn here. That's what makes them invisible!
-
-  if (trapFlash > 0) {
-    pen.fillStyle = "rgba(255,0,0," + trapFlash + ")";
-    pen.fillRect(0, 0, canvas.width, canvas.height);
-  }
+  drawTrapEffects(canvas.width / 2, canvas.height / 2);
 }
 
 function drawTreasure3D(wallDistances, eyeHeight) {

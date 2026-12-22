@@ -126,7 +126,8 @@ function startPlaying() {
   touchButtons.hidden = false;
   playButton.textContent = "✏️ Edit";
   if (gameType === "maze") help.textContent = "Left and right to turn. Up and down to walk. Space or ⤒ to jump. Find the 💎 treasure, and watch out for invisible traps!";
-  else help.textContent = "Arrow keys or A/D to run. Up, W or Space to jump. Reach the flag!";
+  else help.textContent = "Arrow keys or A/D to run. Up, W or Space to jump. Reach the flag, and watch out for invisible traps!";
+  resetTraps();
   coinsGrabbed = 0;
   coinsLeft = [];
   level.grid.forEach((line, row) => line.forEach((thing, col) => {
@@ -254,14 +255,23 @@ function update(seconds) {
   if (mode !== "play") return;
   if (gameType === "maze") return updateMaze3D(seconds); // this lives in maze3d.js
 
-  const goLeft = keysDown.arrowleft || keysDown.a || touchDown.left;
-  const goRight = keysDown.arrowright || keysDown.d || touchDown.right;
+  let goLeft = keysDown.arrowleft || keysDown.a || touchDown.left;
+  let goRight = keysDown.arrowright || keysDown.d || touchDown.right;
   const jump = keysDown.arrowup || keysDown.w || keysDown[" "] || touchDown.jump;
 
+  // A spin trap swaps left and right for a while (traps.js).
+  if (trapTimers.spin > 0) {
+    const wasLeft = goLeft;
+    goLeft = goRight;
+    goRight = wasLeft;
+  }
+
   // Move sideways one step, and step back if we bumped a block.
+  // trapSpeed() makes you slow in mud.
+  const speed = playerSpeed * trapSpeed();
   let moveX = 0;
-  if (goLeft) moveX -= playerSpeed * seconds;
-  if (goRight) moveX += playerSpeed * seconds;
+  if (goLeft) moveX -= speed * seconds;
+  if (goRight) moveX += speed * seconds;
   player.x += moveX;
   if (hitsBlock(player)) player.x -= moveX;
 
@@ -292,6 +302,12 @@ function update(seconds) {
       coinsGrabbed++;
     }
   }
+
+  // Traps go off when the middle of the runner is in their square.
+  tickTraps(seconds);
+  const middleCol = Math.floor((player.x + playerSize / 2) / tileSize);
+  const middleRow = Math.floor((player.y + playerSize / 2) / tileSize);
+  stepOnSquare(middleCol, middleRow);
 }
 
 function winLevel() {
@@ -327,16 +343,18 @@ function drawThing(thing, col, row) {
     pen.fillRect(x, y, tileSize, tileSize);
     pen.strokeStyle = "rgba(0,0,0,0.3)"; // a dark edge so walls look like stone blocks
     pen.strokeRect(x + 1, y + 1, tileSize - 2, tileSize - 2);
-  } else if (thing === "trap") {
-    // You only see traps while building. In the 3D maze they're invisible!
-    pen.fillStyle = "#222";
+  } else if (isTrap(thing)) {
+    // You only see traps while building. When you play, they're invisible!
+    if (mode !== "edit") return;
+    pen.fillStyle = "rgba(0,0,0,0.5)";
     pen.beginPath();
-    pen.arc(x + tileSize / 2, y + tileSize / 2, tileSize / 2.5, 0, Math.PI * 2);
+    pen.arc(x + tileSize / 2, y + tileSize / 2, tileSize / 2.2, 0, Math.PI * 2);
     pen.fill();
-    pen.fillStyle = "red";
-    pen.font = "bold 20px system-ui";
+    pen.font = "24px system-ui";
     pen.textAlign = "center";
-    pen.fillText("?", x + tileSize / 2, y + tileSize / 2 + 7);
+    pen.textBaseline = "middle";
+    pen.fillText(trapPictures[thing], x + tileSize / 2, y + tileSize / 2);
+    pen.textBaseline = "alphabetic";
   } else if (thing === "treasure") {
     pen.font = "30px system-ui";
     pen.textAlign = "center";
@@ -383,6 +401,7 @@ function draw() {
     pen.globalAlpha = 1;
   } else {
     drawPlayer(player.x, player.y);
+    drawTrapEffects(player.x + playerSize / 2, player.y + playerSize / 2); // dark and flashes
     pen.fillStyle = "black";
     pen.font = "22px system-ui";
     pen.textAlign = "left";

@@ -15,3 +15,4 @@
 - Maze maker: draw walls, add a treasure, play it top-down
 - 3D maze: play your maze from inside, first person (the mini-map was taken out to make it harder)
 - Jumping in the 3D maze, and invisible traps you can jump over
+- Five kinds of invisible traps in both games: hole, spin, mud, zap, dark
