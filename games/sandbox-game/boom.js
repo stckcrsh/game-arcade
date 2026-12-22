@@ -52,6 +52,7 @@ function explodeTNT(tnt) {
   tnt.goneTime = 0;
   removeSolid(tnt);
   earn(tntCoins, tnt.x, 1.5, tnt.z);
+  addWanted(1, "Kaboom!", tnt.x, tnt.z);
   for (let n = 0; n < 8; n++) addPiece(tnt.x, 0.6, tnt.z, 0.15, 0.9, 0.3, n % 2 ? "#c62828" : "#8b1a1a", 0, 0, 9);
   explosion(tnt.x, 0.6, tnt.z, 1, "tnt");
 }
@@ -82,6 +83,7 @@ function explosion(x, y, z, power, source) {
   const reach = 9 * power * blastSize;
   for (const body of balls) blastBody(body, x, y, z, reach, 20 * power, false);
   if (!myCar) blastBody(player, x, y, z, reach, 16 * power, true);
+  blastPolice(x, z, reach); // police cars spin round, dizzy
   for (const w of walkers) {
     const distance = Math.hypot(w.x - x, w.z - z);
     if (distance > reach) continue;
@@ -139,6 +141,7 @@ function blastBody(body, x, y, z, reach, strength, isPlayer) {
 // ----- Cars blowing up -----
 function makeWreck(car, reward = carCoins) {
   if (reward > 0) earn(reward, car.x, 2, car.z);
+  if (reward > 0) addWanted(1, "Kaboom!", car.x, car.z);
   wrecks.push({ x: car.x, z: car.z, facing: car.facing, y: 0, vy: 9, flip: 0, flipSpeed: (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 3),
     time: 0, puff: 0, vx: 0, vz: 0 });
   for (let n = 0; n < 6; n++) { // doors, wheels and bits fly off

@@ -26,6 +26,11 @@ const carAcceleration = 10;   // how quickly your car speeds up
 const steerSpeed = 2;         // how quickly your car turns
 const rivalCount = 3;         // how many cars race against you (up to 5). 0 = race the clock instead
 const rivalSpeed = 18;        // how fast the rival racers drive. Bigger = harder races!
+const policeOn = true;        // false = no police at all
+const policeSpeed = 22;       // how fast police cars drive (they get faster with more stars)
+const maxPolice = 4;          // the most police cars that can chase you at once
+const escapeTime = 6;         // seconds out of sight before you lose a wanted star
+const bustFine = 10;          // coins you pay for each star when you get busted
 const roomDrawDistance = 28;  // insides of buildings only get drawn this close
 const blastSize = 1;          // how big explosions are. Try 2 for MEGA booms!
 const breakSpeed = 6;         // how fast your car must go to smash lamps, hydrants and fences
@@ -296,6 +301,7 @@ function moveBody(body, seconds, bounce) {
   hitTraffic(body, bounce);
   hitWalkers(body, bounce);
   hitMyCars(body, bounce);
+  hitPolice(body, bounce);
   touchTNT(body);
 }
 
@@ -362,6 +368,7 @@ function update(seconds) {
   updateBoom(seconds);
   updateBackpack(seconds);
   updateRaces(seconds);
+  updatePolice(seconds);
   // Two small steps are steadier than one big one, so fast balls don't slip through things.
   physicsStep(seconds / 2);
   physicsStep(seconds / 2);
@@ -466,6 +473,7 @@ function drawHud() {
   const forRace = raceHint();
   if (faintTime > 0) hint = "You fainted...";
   else if (player.rag) hint = "Whoaaa! You went flying! Getting back up...";
+  else if (stars > 0) hint = "🚨 The police are chasing you! Get far away, or hide inside a shop.";
   else if (forRace) hint = forRace;
   else if (myCar) hint = "Driving! Up = gas, Down = brake and back up, Space = honk, E = get out.";
   else if (stand) hint = "Press E (or tap BUY) to buy the " + itemTypes[stand.item].name + " for " + itemTypes[stand.item].price + " coins.";
@@ -485,6 +493,7 @@ function drawHud() {
   drawSpeechBubbles();
   drawBackpackHud(performance.now() / 1000);
   drawRaceHud();
+  drawWantedHud();
   if (showSpeed) {
     pen.font = "bold 15px system-ui";
     pen.strokeText(framesPerSecond + " frames per second", 16, 82);
@@ -534,6 +543,7 @@ function draw(seconds) {
   drawBoom(eye);
   drawBackpackThings(eye, time);
   drawRaces(eye, time);
+  drawPolice(eye, time);
   if (player.rag) {
     drawPerson(playerLook, ragdollPose(player, player, 1, time, true));
   } else if (!myCar) { // when you drive, drawMyCars shows you in the driver's seat instead

@@ -27,13 +27,15 @@ function getInCar(found) {
   if (found.kind === "left") {
     car = found.thing;
     leftCars.splice(leftCars.indexOf(car), 1);
-  } else if (found.kind === "traffic") { // the driver lets you borrow it
+  } else if (found.kind === "traffic") { // taking a car from its driver is stealing!
     const t = found.thing;
     trafficCars.splice(trafficCars.indexOf(t), 1);
+    addWanted(1, "You stole a car!");
     car = { x: t.x, z: t.z, facing: t.facing, color: t.color, model: t.model };
   } else { // a parked car: take its two solids out of the city
     const s = found.thing;
     const cell = cellAt(s.x, s.z);
+    addWanted(1, "You stole a car!");
     cell.solids = cell.solids.filter((o) => !((o.kind === "car" || o.kind === "cabin") && o.x === s.x && o.z === s.z));
     car = { x: s.x, z: s.z, facing: s.facing, color: s.color, model: s.model };
   }
@@ -148,6 +150,7 @@ function carBumpsWorld(car) {
     hitCityEdge(point);
     for (const other of leftCars) hitCar(point, other, 0);
     for (const other of rivals) hitCar(point, other, 0); // you can bump into the cars you race
+    hitPolice(point, 0);
     const moveX = point.x - px, moveZ = point.z - pz;
     if (Math.hypot(moveX, moveZ) > 0.01) {
       car.x += moveX;

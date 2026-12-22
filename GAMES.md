@@ -12,7 +12,7 @@ Status is one of: building, playable, shared.
 | Dance Battle Studio | `dance-battle-studio` | Kick trees for points, sell them at the shelter, and build your dance studio; dance battles coming next | shared |
 | Snowy Races | `snowy-races` | 3D: snowboard down a mountain, dodge trees, and (soon) race computer riders for points | shared |
 | Mushroom Links | `mushroom-links` | Solo playtest of the real-time hex golf board game: roll dice to walk or build club shots, 3 mushroom-forest holes, fewest strokes then fastest time | shared |
-| Sandbox Game | `sandbox-game` | 3D giant physics city: walk around, drive any car, go into shops and cafés, kick balls, smash things, blow up TNT and cars, send people flying, do backflips, earn coins by smashing and racing, buy cars, food and toy blasters, keep your health and food up | shared |
+| Sandbox Game | `sandbox-game` | 3D giant physics city: walk around, drive any car, go into shops and cafés, kick balls, smash things, blow up TNT and cars, send people flying, do backflips, earn coins by smashing and racing, buy cars, food and toy blasters, escape police chases, keep your health and food up | shared |
 | Periscope Putt | `periscope-putt` | 3D mini golf where you don't know where your ball is: guess on the map, then stand the phone up and look through a periscope | shared |
 | Unicorn Dash | `unicorn-dash` | Side-scrolling runner: a unicorn double jumps from cloud to cloud, slides on rainbows and gets shot from rainbow cannons; don't fall through the gaps | shared |
-| Can't Die | `cant-die` | 3D: an unstoppable creature tries to die, but no trap works, until a guy on the last level just taps it | building |
+| Can't Die | `cant-die` | 3D: an unstoppable creature mixes traps in a pot and jumps through lava obbys to find what knocks it out; ending cutscene where a guy taps it with a sword and it burns to a crisp | building |

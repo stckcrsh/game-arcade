@@ -28,3 +28,4 @@
 - New car models (truck, sports, super), car shops to buy them, races that win coins
 - Rival racers to race against, with places and prizes
 - Diamond Speedster: a really, really fast diamond car
+- Police chases with wanted stars, busted and escaping

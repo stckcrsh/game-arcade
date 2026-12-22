@@ -174,6 +174,7 @@ function wakeUp() {
   player.vx = player.vy = player.vz = 0;
   health = 100;
   food = Math.max(food, 60);
+  clearWanted(); // a fresh start: the police forget about you
   note("You feel better! Eat food to stay healthy.");
 }
 
