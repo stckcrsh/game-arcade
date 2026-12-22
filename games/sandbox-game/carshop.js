@@ -173,3 +173,68 @@ function drawBalloons(thing, time) {
 function drawTireStack(thing) {
   for (let n = 0; n < 4; n++) shape3D("ball", thing.x, 0.3 + n * 0.24, thing.z, 0.45, 0.13, 0.45, n % 2 ? "#2a2a2a" : "#1a1a1a"); // a pile of tires
 }
+
+// ----- A free Diamond Speedster that shows up somewhere in the city -----
+// Every diamondEvery seconds (a setting in game.js), one appears parked on a street,
+// with a sparkly beam over it. Find it and it's yours. The police don't mind!
+let wildDiamond = null; // the free diamond car waiting to be found, or null
+let diamondClock = 20; // the first one comes quite soon
+
+function updateWildDiamond(seconds) {
+  if (wildDiamond) return; // only one at a time
+  diamondClock -= seconds;
+  if (diamondClock > 0) return;
+  diamondClock = diamondEvery;
+  // Pick a street that isn't too close, and isn't too far either.
+  for (let tries = 0; tries < 30; tries++) {
+    const cell = cells[1 + Math.floor(Math.random() * (cityBlocks - 2))][1 + Math.floor(Math.random() * (cityBlocks - 2))];
+    const spot = { x: cell.x + (Math.random() * 2 - 1) * 7, z: cell.z - 12.6 };
+    const distance = Math.hypot(spot.x - player.x, spot.z - player.z);
+    if (distance < 40 || distance > 110) continue;
+    // Tow away any parked car in the way.
+    cell.solids = cell.solids.filter((s) => !((s.kind === "car" || s.kind === "cabin") && Math.abs(s.x - spot.x) < 4 && Math.abs(s.z - spot.z) < 3));
+    wildDiamond = { ...spot, facing: Math.PI / 2, color: "#b9f2ff", glow: "#ffffff", model: "diamond", owned: true, speed: 0, vx: 0, vz: 0, braking: false };
+    leftCars.push(wildDiamond);
+    note("💎 A Diamond Speedster appeared somewhere in the city! Look for the sparkly beam!");
+    beep([1319, 1568, 2093], 0.1);
+    return;
+  }
+}
+
+// Called when you get into a car you left (or found): was it the free diamond car?
+function checkFoundDiamond(car) {
+  if (car !== wildDiamond) return;
+  wildDiamond = null;
+  diamondClock = diamondEvery;
+  note("💎 You found the Diamond Speedster! It's yours, and the police don't mind!");
+  beep([1047, 1319, 1568, 2093], 0.1);
+}
+
+// A sparkly beam over the free diamond car, so you can find it from far away.
+function drawWildDiamond(eye, time) {
+  if (!wildDiamond) return;
+  const d = wildDiamond;
+  shape3D("box", d.x, 24, d.z, 1, 40, 1, "#b9f2ff", 1, 0.3 + Math.sin(time * 4) * 0.1); // starts high, above the camera
+  for (let n = 0; n < 6; n++) { // sparkles spinning round the beam
+    const a = time * 2 + n * 1.05;
+    shape3D("ball", d.x + Math.cos(a) * 1.5, 5 + n * 3 + Math.sin(time * 3 + n), d.z + Math.sin(a) * 1.5, 0.2, 0.2, 0.2, "#ffffff", 1);
+  }
+}
+
+// A label floating over it, when it's not too far away.
+function drawWildDiamondLabel() {
+  if (!wildDiamond) return;
+  const distance = Math.hypot(wildDiamond.x - player.x, wildDiamond.z - player.z);
+  if (distance > 120) return;
+  const spot = toScreen(wildDiamond.x, 4, wildDiamond.z);
+  if (!spot) return;
+  pen.textAlign = "center";
+  pen.font = "bold 16px system-ui";
+  pen.strokeStyle = "rgba(0,0,0,0.6)";
+  pen.lineWidth = 4;
+  pen.fillStyle = "#b9f2ff";
+  const words = "💎 Free Diamond Speedster! " + Math.round(distance) + "m";
+  pen.strokeText(words, spot.x, spot.y);
+  pen.fillText(words, spot.x, spot.y);
+  pen.textAlign = "left";
+}

@@ -27,6 +27,7 @@ function getInCar(found) {
   if (found.kind === "left") {
     car = found.thing;
     leftCars.splice(leftCars.indexOf(car), 1);
+    checkFoundDiamond(car); // the free diamond car? (in carshop.js)
   } else if (found.kind === "traffic") { // taking a car from its driver is stealing!
     const t = found.thing;
     trafficCars.splice(trafficCars.indexOf(t), 1);

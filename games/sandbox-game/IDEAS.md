@@ -29,3 +29,4 @@
 - Rival racers to race against, with places and prizes
 - Diamond Speedster: a really, really fast diamond car
 - Police chases with wanted stars, busted and escaping
+- Free Diamond Speedsters that show up around the city (police don't mind)
