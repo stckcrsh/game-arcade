@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Make a Game</title>
+  <style>
+    body { margin: 0; background: #1b1035; color: white; font-family: system-ui, sans-serif; text-align: center; }
+    h1 { margin: 12px; font-size: 1.6rem; }
+    button {
+      font-size: 1rem; padding: 8px 12px; margin: 3px; border: none; border-radius: 10px;
+      background: #3d2a78; color: white; cursor: pointer;
+    }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button.picked { background: #ffb300; color: black; }
+    #menu button { display: block; width: 280px; margin: 12px auto; font-size: 1.3rem; padding: 16px; }
+    /* touch-action stops phones from scrolling while you play. */
+    canvas { display: block; margin: 6px auto; max-width: 100%; max-height: 70vh; touch-action: none; }
+    #touch-buttons button { font-size: 1.8rem; width: 80px; height: 64px; touch-action: none; user-select: none; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1>🛠️ Make a Game</h1>
+
+  <!-- The menu: pick what kind of game to make. -->
+  <div id="menu">
+    <h2>What do you want to make?</h2>
+    <button id="pick-platformer">🏃 Platformer</button>
+    <button disabled>🌀 Maze (coming soon)</button>
+    <button disabled>🎲 Mix and Match (coming soon)</button>
+  </div>
+
+  <!-- The maker: build a level, then play it. -->
+  <div id="maker" hidden>
+    <div id="tools">
+      <button data-tool="block" class="picked">🧱 Block</button>
+      <button data-tool="spike">🔺 Spike</button>
+      <button data-tool="coin">🪙 Coin</button>
+      <button data-tool="flag">🚩 Flag</button>
+      <button data-tool="start">🙂 Start</button>
+      <button data-tool="eraser">🧽 Eraser</button>
+      <button id="clear-button">🗑️ Clear</button>
+    </div>
+    <div>
+      <button id="play-button">▶️ Play</button>
+      <button id="menu-button">🏠 Menu</button>
+    </div>
+    <canvas id="game" width="800" height="480"></canvas>
+    <div id="touch-buttons" hidden>
+      <button id="touch-left">◀</button>
+      <button id="touch-jump">⤒</button>
+      <button id="touch-right">▶</button>
+    </div>
+    <p id="help"></p>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
