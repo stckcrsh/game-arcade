@@ -9,6 +9,9 @@
 // So the top-left tile is x: 0, y: 0.
 //
 // fence: true puts a little fence around the edge.
+//
+// Portals come in pairs. Two portals with the same link letter ("A", "B", "C" or "D")
+// are partners: roll into one and you pop out of the other.
 
 const holes = [
   {
@@ -197,6 +200,31 @@ const holes = [
       { type: "jelly", x: 0, y: 0 },
       { type: "jelly", x: 4, y: 0 },
       { type: "noodle", x: 2, y: 3 },
+    ],
+  },
+  {
+    name: "Portal Panic",
+    fence: true,
+    // The cup is across the lake. One portal pair takes you there... the other is a trick!
+    map: [
+      "00000",
+      "00000",
+      "00000",
+      ".....",
+      ".....",
+      ".....",
+      "00000",
+      "00000",
+      "00000",
+    ],
+    start: { x: 2, y: 8 },
+    cup: { x: 2, y: 0 },
+    things: [
+      { type: "portal", x: 0, y: 6, link: "A" },
+      { type: "portal", x: 4, y: 2, link: "A" },
+      { type: "portal", x: 4, y: 6, link: "B" },
+      { type: "portal", x: 0, y: 8, link: "B" },
+      { type: "jelly", x: 2, y: 1 },
     ],
   },
 ];

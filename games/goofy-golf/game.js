@@ -197,6 +197,7 @@ function hitThings(ball) {
     if (thing.type === "jelly") hitJelly(ball, thing, spot);
     if (thing.type === "noodle") hitNoodle(ball, spot);
     if (thing.type === "chicken") hitChicken(ball, spot);
+    if (thing.type === "portal") hitPortal(ball, thing, spot);
   }
 }
 
@@ -247,6 +248,29 @@ function hitChicken(ball, spot) {
   ball.vz = chickenKick;
   ball.flying = true;
   showMessage("BAWK!");
+}
+
+// Portals with the same link letter are partners. Go in one, come out the other.
+const portalSize = 0.3;
+const partnerOf = (portal) => hole.things.find((other) =>
+  other !== portal && other.type === "portal" && other.link === portal.link);
+
+function hitPortal(ball, portal, spot) {
+  const near = directionFrom(spot, ball).far < portalSize;
+  // You just came out of this portal, so it waits until you roll off it.
+  // Otherwise you'd zip back and forth forever!
+  if (ball.cameOutOf === portal) {
+    if (!near) ball.cameOutOf = null;
+    return;
+  }
+  const partner = partnerOf(portal);
+  if (!near || !partner) return;
+  const exit = thingSpot(partner);
+  ball.x = exit.x;
+  ball.y = exit.y;
+  ball.z = exit.z; // the ball keeps its speed, so it shoots out the same way it went in
+  ball.cameOutOf = partner;
+  showMessage("ZWOOP!");
 }
 
 // ===== PLAYING A SHOT =====
@@ -487,8 +511,17 @@ const tools = {
   jelly: { emoji: "🍮", name: "Jelly" },
   noodle:  { emoji: "🍝", name: "Noodle" },
   chicken: { emoji: "🐔", name: "Chicken" },
+  portal:  { emoji: "🌀", name: "Portal (put down two to link them)" },
 };
-const obstacles = ["jelly", "noodle", "chicken"]; // the tools that put a goofy thing down
+const obstacles = ["jelly", "noodle", "chicken", "portal"]; // the tools that put a goofy thing down
+const portalDots = { A: "🟣", B: "🟠", C: "🔵", D: "🟡" }; // how each portal pair looks on the grid
+
+// A new portal joins a portal that has no partner yet, or starts a new pair.
+function pickPortalLink() {
+  const howMany = (link) => myHole.things.filter((t) => t.type === "portal" && t.link === link).length;
+  const links = Object.keys(portalDots);
+  return links.find((link) => howMany(link) === 1) || links.find((link) => howMany(link) === 0);
+}
 let tool = "grass";
 let myHole = null; // the hole you are building right now
 let buildNumber = null; // which saved build myHole is, or null if it's not saved yet
@@ -595,10 +628,20 @@ function useTool(x, y) {
     if (tool === "start" || tool === "cup") myHole[tool] = { x, y }; // there's only one, so it moves
     // Tapping the same obstacle again takes it away.
     if (obstacles.includes(tool) && !(old && old.type === tool)) {
-      myHole.things.push({ type: tool, x, y, walk: chickenWalk });
+      const thing = { type: tool, x, y, walk: chickenWalk };
+      if (tool === "portal") thing.link = pickPortalLink();
+      if (tool === "portal" && !thing.link) {
+        tip.textContent = "That's all the portals! Take one away first.";
+      } else {
+        myHole.things.push(thing);
+      }
     }
   }
   paintTiles();
+  // A portal with no partner does nothing, so give a hint.
+  const lonely = myHole.things.find((t) => t.type === "portal" &&
+    !myHole.things.some((o) => o !== t && o.type === "portal" && o.link === t.link));
+  if (lonely && !tip.textContent) tip.textContent = `Put down one more portal to link it with ${portalDots[lonely.link]}!`;
 }
 
 // You have to get it in the cup yourself, so everyone knows it can be done.
@@ -621,7 +664,7 @@ function paintTiles() {
     // Show the arrow for a ramp, or how tall a hill is.
     let label = rampArrows[tile] || (/[1-9]/.test(tile) ? tile : "");
     const thing = thingAt(x, y);
-    if (thing) label = tools[thing.type].emoji;
+    if (thing) label = thing.type === "portal" ? portalDots[thing.link] : tools[thing.type].emoji;
     if (isAt(myHole.start, x, y)) label = tools.start.emoji;
     if (isAt(myHole.cup, x, y)) label = tools.cup.emoji;
     square.textContent = label;
@@ -966,6 +1009,21 @@ function drawThing(thing) {
   if (thing.type === "jelly") drawJelly(thing, spot);
   if (thing.type === "noodle") drawNoodle(place, spot);
   if (thing.type === "chicken") drawChicken(spot);
+  if (thing.type === "portal") drawPortal(thing, spot);
+}
+
+// Each pair of portals has its own color, so you can tell which ones go together.
+const portalColors = { A: "#b47cff", B: "#ff9f1c", C: "#3ab0ff", D: "#ffd83d" };
+
+function drawPortal(portal, spot) {
+  const color = portalColors[portal.link] || "white";
+  oval(color, spot.x, spot.y, 27, 15);
+  oval("#2b2350", spot.x, spot.y, 20, 11);
+  // Three sparkles spin around inside, so it looks swirly.
+  for (let i = 0; i < 3; i++) {
+    const angle = clock * 4 + i * Math.PI * 2 / 3;
+    oval(color, spot.x + Math.cos(angle) * 12, spot.y + Math.sin(angle) * 6, 4, 3);
+  }
 }
 
 function drawBall(player) {
@@ -1015,7 +1073,9 @@ function listItems() {
     const spot = thingSpot(thing);
     // The noodle is long, so wait until all the tiles under it are drawn.
     const extra = thing.type === "noodle" ? 2 : 0;
-    return { layer: layerOf(spot) + extra, depth: spot.x + spot.y, draw: () => drawThing(thing) };
+    // Portals lie flat, so draw them before a ball that's sitting on top.
+    const flat = thing.type === "portal" ? -1 : 0;
+    return { layer: layerOf(spot) + extra, depth: spot.x + spot.y + flat, draw: () => drawThing(thing) };
   });
   for (const player of players) {
     const waitingAtStart = player !== currentPlayer() && player.shots[holeNumber] === 0;

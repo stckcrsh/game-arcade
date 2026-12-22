@@ -23,4 +23,5 @@
 - Save builds and a My builds button
 - 3 more holes: Noodle Party, Hopper Islands, Chicken Stairs
 - Leaderboard of best scores on this device
+- Portals, the Portal Panic hole, and a Portal tool in the builder
 - 3 more holes: Zig Zag Snake, Roller Coaster, Sky Tower
