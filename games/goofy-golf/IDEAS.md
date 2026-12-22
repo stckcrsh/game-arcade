@@ -4,6 +4,7 @@
 
 - Pick the real name
 - Course builder: delete a build, warn before leaving without saving
+- Fan and slime tools in the builder
 
 ## Someday (suggestions, he decides)
 
@@ -24,4 +25,5 @@
 - 3 more holes: Noodle Party, Hopper Islands, Chicken Stairs
 - Leaderboard of best scores on this device
 - Portals, the Portal Panic hole, and a Portal tool in the builder
+- Fans and slime, and 8 more holes (11-18) that all use portals
 - 3 more holes: Zig Zag Snake, Roller Coaster, Sky Tower

@@ -12,6 +12,9 @@
 //
 // Portals come in pairs. Two portals with the same link letter ("A", "B", "C" or "D")
 // are partners: roll into one and you pop out of the other.
+//
+// Fans blow wind the way "dir" points (^ v < >, like ramps), for "reach" tiles.
+// Fans can even float over water. Slime is a sticky puddle that slows the ball down.
 
 const holes = [
   {
@@ -225,6 +228,212 @@ const holes = [
       { type: "portal", x: 4, y: 6, link: "B" },
       { type: "portal", x: 0, y: 8, link: "B" },
       { type: "jelly", x: 2, y: 1 },
+    ],
+  },
+  {
+    name: "Slime Time",
+    fence: true,
+    // A band of slime blocks the middle. Blast through it, or take the portal around it.
+    map: [
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+    ],
+    start: { x: 2, y: 8 },
+    cup: { x: 2, y: 0 },
+    things: [
+      { type: "slime", x: 1, y: 4 },
+      { type: "slime", x: 2, y: 4 },
+      { type: "slime", x: 3, y: 4 },
+      { type: "slime", x: 2, y: 2 },
+      { type: "portal", x: 4, y: 7, link: "A" },
+      { type: "portal", x: 0, y: 2, link: "A" },
+      { type: "jelly", x: 0, y: 4 },
+      { type: "jelly", x: 4, y: 4 },
+    ],
+  },
+  {
+    name: "Windy Bridge",
+    fence: false, // no fence! The wind can blow you right off the bridge.
+    map: [
+      "0000000",
+      "0000000",
+      "...0...",
+      "...0...",
+      "...0...",
+      "0000000",
+      "0000000",
+    ],
+    start: { x: 3, y: 6 },
+    cup: { x: 3, y: 0 },
+    things: [
+      { type: "fan", x: 0, y: 3, dir: ">", reach: 6 },
+      { type: "portal", x: 6, y: 6, link: "A" },
+      { type: "portal", x: 6, y: 1, link: "A" },
+      { type: "slime", x: 5, y: 1 },
+    ],
+  },
+  {
+    name: "Portal Maze",
+    fence: true,
+    // Four islands. Only portals (or a brave Hop) get you from one to the next.
+    map: [
+      "000.000",
+      "000.000",
+      "000.000",
+      ".......",
+      "000.000",
+      "000.000",
+      "000.000",
+    ],
+    start: { x: 1, y: 5 },
+    cup: { x: 5, y: 0 },
+    things: [
+      { type: "portal", x: 2, y: 5, link: "A" }, // bottom left to bottom right
+      { type: "portal", x: 4, y: 5, link: "A" },
+      { type: "portal", x: 5, y: 4, link: "B" }, // bottom right to top left
+      { type: "portal", x: 1, y: 2, link: "B" },
+      { type: "portal", x: 2, y: 1, link: "C" }, // top left to top right
+      { type: "portal", x: 4, y: 2, link: "C" },
+      { type: "portal", x: 6, y: 6, link: "D" }, // a trick! back to the start
+      { type: "portal", x: 0, y: 6, link: "D" },
+    ],
+  },
+  {
+    name: "Fan Club",
+    fence: true,
+    // Two fans blow opposite ways. Ride the wind or fight it!
+    map: [
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+    ],
+    start: { x: 2, y: 8 },
+    cup: { x: 2, y: 0 },
+    things: [
+      { type: "fan", x: 0, y: 6, dir: ">", reach: 4 },
+      { type: "fan", x: 4, y: 3, dir: "<", reach: 4 },
+      { type: "slime", x: 2, y: 1 },
+      { type: "portal", x: 0, y: 8, link: "A" },
+      { type: "portal", x: 4, y: 1, link: "A" },
+    ],
+  },
+  {
+    name: "Slime Slide",
+    fence: true,
+    map: [
+      "22222",
+      "22222",
+      "^^^^^",
+      "11111",
+      "11111",
+      "^^^^^",
+      "00000",
+      "00000",
+      "00000",
+    ],
+    start: { x: 2, y: 8 },
+    cup: { x: 2, y: 0 },
+    things: [
+      { type: "slime", x: 1, y: 4 },
+      { type: "slime", x: 3, y: 4 },
+      { type: "slime", x: 2, y: 6 },
+      { type: "portal", x: 0, y: 8, link: "A" },
+      { type: "portal", x: 4, y: 3, link: "A" },
+      { type: "chicken", x: 2, y: 1, walk: 1.5 },
+    ],
+  },
+  {
+    name: "Wind Tunnel",
+    fence: true,
+    // A fan behind the cup blows right at you. Hit it hard!
+    map: [
+      "000",
+      "000",
+      "000",
+      "000",
+      "000",
+      "000",
+      "000",
+      "000",
+      "000",
+      "000",
+      "000",
+    ],
+    start: { x: 1, y: 10 },
+    cup: { x: 1, y: 1 },
+    things: [
+      { type: "fan", x: 1, y: 0, dir: "v", reach: 6 },
+      { type: "slime", x: 1, y: 6 },
+      { type: "portal", x: 0, y: 9, link: "A" },
+      { type: "portal", x: 2, y: 4, link: "A" },
+    ],
+  },
+  {
+    name: "Teleport Tower",
+    fence: true,
+    // Each floor is too tall to roll up. Find the portal to the next floor!
+    map: [
+      "33333",
+      "33333",
+      ".....",
+      "11111",
+      "11111",
+      "00000",
+      "00000",
+    ],
+    start: { x: 2, y: 6 },
+    cup: { x: 2, y: 0 },
+    things: [
+      { type: "portal", x: 0, y: 6, link: "A" }, // ground floor to the middle
+      { type: "portal", x: 4, y: 4, link: "A" },
+      { type: "portal", x: 0, y: 3, link: "B" }, // middle to the top
+      { type: "portal", x: 4, y: 1, link: "B" },
+      { type: "portal", x: 4, y: 6, link: "C" }, // a trick! middle back to the ground
+      { type: "portal", x: 2, y: 3, link: "C" },
+      { type: "slime", x: 1, y: 1 },
+      { type: "jelly", x: 3, y: 0 },
+    ],
+  },
+  {
+    name: "Grand Finale",
+    fence: true,
+    // Everything at once!
+    map: [
+      "1111111",
+      "1111111",
+      "..^^^..",
+      "0000000",
+      "0000000",
+      "000.000",
+      "000.000",
+      "0000000",
+      "0000000",
+    ],
+    start: { x: 3, y: 8 },
+    cup: { x: 3, y: 0 },
+    things: [
+      { type: "fan", x: 6, y: 4, dir: "<", reach: 6 },
+      { type: "slime", x: 3, y: 3 },
+      { type: "noodle", x: 1, y: 6 },
+      { type: "jelly", x: 5, y: 6 },
+      { type: "chicken", x: 3, y: 1, walk: 2 },
+      { type: "portal", x: 0, y: 8, link: "A" },
+      { type: "portal", x: 6, y: 1, link: "A" },
+      { type: "portal", x: 6, y: 8, link: "B" }, // a trick! into the slime
+      { type: "portal", x: 3, y: 4, link: "B" },
     ],
   },
 ];

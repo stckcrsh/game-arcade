@@ -6,6 +6,8 @@ const grassDrag = 2;      // bigger = the ball stops sooner
 const jellyBounce = 6;    // how hard jellies throw the ball
 const noodleSpeed = 1.6;  // how fast the noodle spins
 const chickenKick = 5;    // how high chickens kick the ball
+const fanPower = 12;      // how hard fans blow
+const slimeStick = 5;     // bigger = slime stops the ball faster
 const shotsPerTurn = 1;   // shots you get before passing the phone
 const mostShots = 10;     // after this many shots, the hole is over for you
 const builderWide = 7;    // how many squares across the course builder has
@@ -111,7 +113,10 @@ function thingSpot(thing) {
   const walked = thing.type === "chicken" ? Math.sin(clock * 1.2) * thing.walk : 0;
   const x = thing.x + 0.5 + walked;
   const y = thing.y + 0.5;
-  return { x, y, z: groundHeight(x, y) };
+  const ground = groundHeight(x, y);
+  // Fans can float over water, so you can put one in a lake.
+  if (thing.type === "fan" && ground === water) return { x, y, z: 0 };
+  return { x, y, z: ground };
 }
 
 // ===== BALL PHYSICS =====
@@ -190,7 +195,7 @@ function slowDownAndSlide(ball, seconds) {
 }
 
 // ===== GOOFY OBSTACLES =====
-function hitThings(ball) {
+function hitThings(ball, seconds) {
   for (const thing of hole.things) {
     const spot = thingSpot(thing);
     if (Math.abs(ball.z - spot.z) > 0.8) continue; // flew right over it
@@ -198,7 +203,33 @@ function hitThings(ball) {
     if (thing.type === "noodle") hitNoodle(ball, spot);
     if (thing.type === "chicken") hitChicken(ball, spot);
     if (thing.type === "portal") hitPortal(ball, thing, spot);
+    if (thing.type === "fan") blowFan(ball, thing, spot, seconds);
+    if (thing.type === "slime") hitSlime(ball, spot, seconds);
   }
+}
+
+// A fan blows a stream of wind the way it points (^ v < > like ramps).
+// The wind is strongest close to the fan and fades out at the end of its reach.
+function blowFan(ball, fan, spot, seconds) {
+  const [dx, dy] = uphill[fan.dir];
+  const along = (ball.x - spot.x) * dx + (ball.y - spot.y) * dy; // how far down the stream
+  const side = (ball.x - spot.x) * dy - (ball.y - spot.y) * dx;  // how far to the side of it
+  if (along < 0 || along > fan.reach || Math.abs(side) > 0.5) return;
+  const strength = fanPower * (1 - along / fan.reach);
+  ball.vx += dx * strength * seconds;
+  ball.vy += dy * strength * seconds;
+}
+
+// Slime is a sticky puddle that slows a rolling ball way down.
+function hitSlime(ball, spot, seconds) {
+  const inside = directionFrom(spot, ball).far < 0.45;
+  if (inside && !ball.flying) {
+    const slow = Math.exp(-slimeStick * seconds);
+    ball.vx *= slow;
+    ball.vy *= slow;
+    if (!ball.inSlime) showMessage("SPLORCH!");
+  }
+  ball.inSlime = inside; // so the message shows once when you roll in, not every moment
 }
 
 // Which way is the ball from this spot, and how far?
@@ -323,7 +354,7 @@ function rollBall(seconds) {
   moveAcross(ball, seconds);
   moveUpAndDown(ball, oldGround, seconds);
   slowDownAndSlide(ball, seconds);
-  hitThings(ball);
+  hitThings(ball, seconds);
 
   const speed = Math.hypot(ball.vx, ball.vy);
   if (isInCup(ball)) {
@@ -1010,6 +1041,44 @@ function drawThing(thing) {
   if (thing.type === "noodle") drawNoodle(place, spot);
   if (thing.type === "chicken") drawChicken(spot);
   if (thing.type === "portal") drawPortal(thing, spot);
+  if (thing.type === "fan") drawFan(thing, place, spot);
+  if (thing.type === "slime") drawSlime(spot);
+}
+
+// Little white puffs fly down the stream so you can see where the wind goes.
+// They're drawn after everything else, so the tiles don't cover them.
+function drawWind(fan) {
+  const place = thingSpot(fan);
+  const [dx, dy] = uphill[fan.dir];
+  for (let i = 0; i < 5; i++) {
+    const far = ((clock * 2.5 + i * fan.reach / 5) % fan.reach) + 0.3;
+    const side = Math.sin(clock * 3 + i * 2) * 0.25;
+    const puff = onMap(place.x + dx * far + dy * side, place.y + dy * far - dx * side, place.z + 0.3);
+    oval("rgba(255,255,255,0.6)", puff.x, puff.y, 9 * (1 - far / (fan.reach + 0.5)) + 3, 4);
+  }
+}
+
+function drawFan(fan, place, spot) {
+  // The fan: a gray stand with three spinning blades.
+  oval("rgba(0,0,0,0.2)", spot.x, spot.y, 20, 10);
+  line("#6b6680", 7, spot, { x: spot.x, y: spot.y - 26 });
+  oval("#9a94b3", spot.x, spot.y - 34, 19, 19);
+  for (let i = 0; i < 3; i++) {
+    const angle = clock * 12 + i * Math.PI * 2 / 3;
+    line("white", 6, { x: spot.x, y: spot.y - 34 },
+      { x: spot.x + Math.cos(angle) * 15, y: spot.y - 34 + Math.sin(angle) * 15 });
+  }
+  oval("#2b2350", spot.x, spot.y - 34, 4, 4);
+}
+
+function drawSlime(spot) {
+  oval("#3fa83a", spot.x, spot.y, 36, 19);
+  oval("#7cf05a", spot.x, spot.y - 2, 31, 15);
+  // Bubbles that grow and pop.
+  for (let i = 0; i < 3; i++) {
+    const grow = (clock * 0.8 + i / 3) % 1;
+    oval("rgba(255,255,255,0.6)", spot.x - 14 + i * 13, spot.y - 3 + (i % 2) * 5, grow * 5, grow * 4);
+  }
 }
 
 // Each pair of portals has its own color, so you can tell which ones go together.
@@ -1074,7 +1143,7 @@ function listItems() {
     // The noodle is long, so wait until all the tiles under it are drawn.
     const extra = thing.type === "noodle" ? 2 : 0;
     // Portals lie flat, so draw them before a ball that's sitting on top.
-    const flat = thing.type === "portal" ? -1 : 0;
+    const flat = thing.type === "portal" || thing.type === "slime" ? -1 : 0;
     return { layer: layerOf(spot) + extra, depth: spot.x + spot.y + flat, draw: () => drawThing(thing) };
   });
   for (const player of players) {
@@ -1105,6 +1174,7 @@ function drawCourse() {
     items.filter((item) => item.layer === layer).forEach((item) => item.draw());
     eachTile((column, row) => drawFences(column, row, true));
   }
+  hole.things.filter((thing) => thing.type === "fan").forEach(drawWind);
 }
 
 // If the cup is off the screen, a little arrow at the edge shows where it is.
