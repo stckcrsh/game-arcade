@@ -29,3 +29,4 @@
 - Apple (his idea: 1 shot back and a doctor runs away), sock, pumpkin, duck, bear trap, french fries
 - Add your own builds to your course (only on your device)
 - 3 more holes: Zig Zag Snake, Roller Coaster, Sky Tower
+- Practice level tutorial: 3 learning holes with signs

@@ -57,6 +57,7 @@ let playerNumber = 0; // whose turn it is
 let holeNumber = 0;
 let course = holes; // the holes we are playing right now
 let testing = false; // true while you test a hole from the builder
+let practicing = false; // true while you play the practice holes (the tutorial)
 let hole = holes[0];
 let shotsThisTurn = 0;
 let mode = "menu"; // menu, aim, rolling or waiting
@@ -469,6 +470,7 @@ function hitBall() {
     ball.flying = true;
   }
   player.shots[holeNumber]++;
+  player.hasHit = true; // apples can bring shots back to 0, so remember this separately
   shotsThisTurn++;
   rollingTime = 0;
   aim.showing = false;
@@ -531,6 +533,7 @@ function startHole(number) {
     player.shots[number] = 0;
     player.done = false;
     player.applesEaten = []; // every player gets their own apples on each hole
+    player.hasHit = false;
   }
   // A different player goes first on each hole.
   playerNumber = number % players.length;
@@ -538,7 +541,27 @@ function startHole(number) {
   const cupY = hole.cup.y + 0.5;
   // Begin by looking at the cup, then glide to the ball.
   Object.assign(camera, onMap(cupX, cupY, groundHeight(cupX, cupY)));
+  if (hole.sign) return showSign();
   startTurn(players.length > 1);
+}
+
+// ===== PRACTICE (THE TUTORIAL) =====
+// One player, the practice holes from holes.js, and no player screen first.
+function startPractice() {
+  course = practiceHoles;
+  practicing = true;
+  players = allPlayers.slice(0, 1);
+  players[0].shots = [];
+  startHole(0);
+}
+
+// A practice hole starts with a big sign that teaches one thing.
+function showSign() {
+  openPanel(`
+    <div class="big">${hole.sign.icon}</div>
+    <h1>${hole.name}</h1>
+    <p>${hole.sign.words}</p>`,
+    [["Got it!", () => startTurn(false)]]);
 }
 
 function startTurn(needsPass) {
@@ -662,11 +685,12 @@ function howManyButtons() {
 function showMenu() {
   course = mainCourse(); // the holes from holes.js, plus your own builds you added
   testing = false;
+  practicing = false;
   openPanel(`
     <div class="big">⛳</div>
     <h1>Goofy Golf</h1>
     <p>Pull back, let go, and dodge the silly stuff.<br>How many players?</p>`,
-    [...howManyButtons(), ["🛠️ Build a course", showBuilder], ["📂 My builds", showMyBuilds],
+    [...howManyButtons(), ["🎓 Practice", startPractice], ["🛠️ Build a course", showBuilder], ["📂 My builds", showMyBuilds],
      ["🏆 Leaderboard", () => showLeaderboard()]]);
 }
 
@@ -997,6 +1021,7 @@ function showLeaderboard(newScores = []) {
 
 function scoreTitle(lastHole, best, winners) {
   if (!lastHole) return "Scores";
+  if (practicing) return "Practice done! You're ready!";
   if (players.length === 1) return `You finished in ${best} shots!`;
   if (winners.length > 1) return "It's a tie!";
   return `${safeText(nameOf(winners[0]))} wins!`;
@@ -1007,7 +1032,7 @@ function showScores() {
   const best = Math.min(...players.map(total));
   const winners = players.filter((player) => total(player) === best);
   // Only the normal course goes on the leaderboard, and only once per game.
-  if (lastHole && !testing && newOnBoard === null) newOnBoard = addToLeaderboard();
+  if (lastHole && !testing && !practicing && newOnBoard === null) newOnBoard = addToLeaderboard();
   const heads = course.map((_, i) => `<th>${i + 1}</th>`).join("");
   const rows = players.map((player) => {
     const cells = course.map((_, i) => `<td>${player.shots[i] ?? "-"}</td>`).join("");
@@ -1018,7 +1043,9 @@ function showScores() {
     <h1>${scoreTitle(lastHole, best, winners)}</h1>
     <table><tr><th>Hole</th>${heads}<th>All</th></tr>${rows}</table>
     <p>Fewest shots wins.</p>`,
-    lastHole
+    lastHole && practicing
+      ? [["Play the real course", showMenu]]
+      : lastHole
       ? (!testing
         ? [["Play again", showMenu], ["🏆 Leaderboard", () => showLeaderboard(newOnBoard)]]
         : [["Back to builder", showBuilder], ["Menu", showMenu]])
@@ -1449,7 +1476,7 @@ function listItems() {
     return { layer: layerOf(spot) + extra, depth: spot.x + spot.y + flat, draw: () => drawThing(thing) };
   });
   for (const player of players) {
-    const waitingAtStart = player !== currentPlayer() && player.shots[holeNumber] === 0;
+    const waitingAtStart = player !== currentPlayer() && !player.hasHit;
     if (player.done || waitingAtStart) continue;
     const ball = player.ball;
     items.push({ layer: layerOf(ball), depth: ball.x + ball.y, draw: () => drawBall(player) });
@@ -1550,8 +1577,11 @@ function update(seconds) {
   }
   if (mode === "aim") aimWithKeys(seconds);
   moveCamera(seconds);
-  const firstShot = mode === "aim" && !aim.showing && currentPlayer().shots[holeNumber] === 0;
-  document.getElementById("hint").textContent = firstShot ? "Drag back like a slingshot, then let go!" : "";
+  const firstShot = mode === "aim" && !aim.showing && !currentPlayer().hasHit;
+  const aiming = mode === "aim" && !aim.showing;
+  // Practice holes keep their tip showing the whole time you aim.
+  const hint = aiming && hole.tip ? hole.tip : firstShot ? "Drag back like a slingshot, then let go!" : "";
+  document.getElementById("hint").textContent = hint;
 }
 
 let lastTime = performance.now();

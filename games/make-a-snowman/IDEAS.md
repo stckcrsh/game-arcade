@@ -10,3 +10,4 @@
 - Shop with coins and toppings to decorate the snowman
 - Put decorations anywhere on the snowman yourself by tapping
 - Upgrades shop for speed and income
+- Practice coach that teaches new players one step at a time

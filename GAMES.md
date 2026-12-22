@@ -4,16 +4,16 @@ Status is one of: building, playable, shared.
 
 | Game | Folder | What it is | Status |
 |---|---|---|---|
-| Goofy Golf | `goofy-golf` | Tilted mini golf with silly obstacles, for 1-4 players passing one phone, with a course builder | shared |
-| Dragon Simulator EX | `dragon-simulator-ex` | 3D dragon survivor game: fly, land, buy breaths, fight police, helicopters and enemy dragons across four worlds | shared |
+| Goofy Golf | `goofy-golf` | Tilted mini golf with silly obstacles, for 1-4 players passing one phone, with practice holes and a course builder | shared |
+| Dragon Simulator EX | `dragon-simulator-ex` | 3D dragon survivor game: fly, land, buy breaths, fight police, helicopters and enemy dragons across four worlds, with a practice coach | shared |
 | Monster Bash | `wild-monster-world` | 3D: explore, catch wild monsters, battle, and teleport with a map to areas you have unlocked | shared |
-| Make a Snowman | `make-a-snowman` | 3D: roll snowballs down a hill, grab powder, dodge rocks, stack a snowman for points, and buy toppings to decorate it | shared |
+| Make a Snowman | `make-a-snowman` | 3D: roll snowballs down a hill, grab powder, dodge rocks, stack a snowman for points, and buy toppings to decorate it, with a practice coach | shared |
 | Beast Legends | `beast-legends` | Top-down beast catching: pick a starter, walk in tall grass, pick powers and catch 12 made-up beasts, with a practice tutorial | shared |
-| Dance Battle Studio | `dance-battle-studio` | Kick trees for points, sell them at the shelter, and build your dance studio; dance battles coming next | shared |
+| Dance Battle Studio | `dance-battle-studio` | Kick trees for points, sell them at the shelter, and build your dance studio; dance battles coming next, with a practice coach | shared |
 | Snowy Races | `snowy-races` | 3D: snowboard race against 3 computer riders, with boosts, bumps, flips and points for place, speed, stability and tricks | shared |
-| Mushroom Links | `mushroom-links` | Solo playtest of the real-time hex golf board game: roll dice to walk or build club shots, 3 mushroom-forest holes, fewest strokes then fastest time | shared |
-| Sandbox Game | `sandbox-game` | 3D giant physics city: walk around, drive any car, go into shops and cafés, kick balls, smash things, blow up TNT and cars, send people flying, do backflips, earn coins by smashing and racing, buy cars, food and toy blasters, escape police chases, keep your health and food up | shared |
-| Periscope Putt | `periscope-putt` | 3D mini golf where you don't know where your ball is: guess on the map, then stand the phone up and look through a periscope | shared |
-| Unicorn Dash | `unicorn-dash` | Side-scrolling runner: a unicorn double jumps from cloud to cloud, slides on rainbows and gets shot from rainbow cannons; don't fall through the gaps | shared |
-| Can't Die | `cant-die` | 3D: an unstoppable creature mixes traps in a pot and jumps through lava obbys to find what knocks it out; ending cutscene where a guy taps it with a sword and it burns to a crisp | building |
-| Make a Game | `make-a-game` | A game maker: build your own platformer level or 3D maze with invisible traps, or mix and match a hero, goal, enemies, walls with locks and keys, and a world, then play it | shared |
+| Mushroom Links | `mushroom-links` | Solo playtest of the real-time hex golf board game: roll dice to walk or build club shots, 3 mushroom-forest holes, fewest strokes then fastest time, with a practice coach | shared |
+| Sandbox Game | `sandbox-game` | 3D giant physics city: walk around, drive any car, go into shops and cafés, kick balls, smash things, blow up TNT and cars, send people flying, do backflips, earn coins by smashing and racing, buy cars, food and toy blasters, escape police chases, keep your health and food up, with a practice coach | shared |
+| Periscope Putt | `periscope-putt` | 3D mini golf where you don't know where your ball is: guess on the map, then stand the phone up and look through a periscope, with a practice coach | shared |
+| Unicorn Dash | `unicorn-dash` | Side-scrolling runner: a unicorn double jumps from cloud to cloud, slides on rainbows and gets shot from rainbow cannons; don't fall through the gaps; starts with a practice run | shared |
+| Can't Die | `cant-die` | 3D: an unstoppable creature mixes traps in a pot and jumps through lava obbys to find what knocks it out; ending cutscene where a guy taps it with a sword and it burns to a crisp, with a practice coach | shared |
+| Make a Game | `make-a-game` | A game maker: build your own platformer level or 3D maze with invisible traps, or mix and match a hero, goal, enemies, walls with locks and keys, and a world, then play it, with a practice coach | shared |

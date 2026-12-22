@@ -9,5 +9,6 @@ The main rules are in the `CLAUDE.md` at the top of the workspace.
 - **How it is built:** `config.js` holds every rule, number, die face, club and hole map (letters per hex, flat-top hexes, odd columns shifted down). `game.js` has `traceShot(plan)`, which is pure, so the preview and the real shot always match. Hex math is in axial coordinates (`neighborOf`). The board is drawn on canvas. The panel is HTML, rebuilt by `renderPanel()`, with one click handler using `data-act`.
 - **Playtest 2 changes (2026-12-22):** shots went too far, so Power and Tricky faces are 1 lower than V2 (V2 originals are in comments in `config.js`). `powerTrickyInterchangeable: true` lets P and T dice fit any flight slot; the club's letters become a guide only.
 - **Not in solo (needs other players):** freeze, blast and the SHOT freeze of other golfers. Not built yet: patrol enemy, rotating plant, characters.
+- **Practice coach (tutorial):** `coach.js` (loaded last in index.html) shows a yellow box with one lesson at a time; each lesson has words and a `done()` check (optional `start`, `when`). The lessons are at the bottom of `coach.js`. When finished or skipped (✕), localStorage remembers it (the save name is at the end of `startCoach`), so it only shows the first time.
 - **Known bugs:**
 - **Coding ideas he has learned here:**

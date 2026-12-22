@@ -447,3 +447,60 @@ const holes = [
     ],
   },
 ];
+
+// ===== PRACTICE HOLES: the tutorial! =====
+// These teach new players how to golf. "sign" is the big screen before the hole,
+// and "tip" is the little reminder at the bottom while you aim.
+const practiceHoles = [
+  {
+    name: "Practice 1: Roll",
+    sign: { icon: "👆", words: "Drag back anywhere, like pulling a slingshot. Pull far for a strong shot. Let go to hit!<br>On a keyboard: arrows aim, space hits." },
+    tip: "Drag back, then let go! Get it in the cup.",
+    fence: true,
+    map: [
+      "000",
+      "000",
+      "000",
+      "000",
+      "000",
+    ],
+    start: { x: 1, y: 4 },
+    cup: { x: 1, y: 0 },
+    things: [],
+  },
+  {
+    name: "Practice 2: Hop",
+    sign: { icon: "🦘", words: "Water ahead! A rolling ball bonks the fence.<br>Tap the <b>Shot</b> button (or press H) to switch to <b>Hop</b>, then jump over!" },
+    tip: "Tap the Shot button to pick Hop, then jump the water!",
+    fence: true,
+    map: [
+      "000",
+      "000",
+      "...",
+      "000",
+      "000",
+    ],
+    start: { x: 1, y: 4 },
+    cup: { x: 1, y: 0 },
+    things: [],
+  },
+  {
+    name: "Practice 3: Goofy Stuff",
+    sign: { icon: "🍮", words: "Silly things are everywhere! A jelly bounces your ball away.<br>Go around it, or bounce off it if you're sneaky." },
+    tip: "Watch out for the jelly!",
+    fence: true,
+    map: [
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+      "00000",
+    ],
+    start: { x: 2, y: 5 },
+    cup: { x: 2, y: 0 },
+    things: [
+      { type: "jelly", x: 2, y: 2 },
+    ],
+  },
+];

@@ -38,3 +38,4 @@ These are all her ideas, from her first idea list.
 - Everything in 3D: outside, the studio and the kids.
 - A Trick Shop with 8 tricks to buy, and a bag that holds every trick (no limit) with 4 on your buttons.
 - A combo for every pair of tricks (66!), with cool effects and a "combos found" counter.
+- Practice coach that teaches new players one step at a time

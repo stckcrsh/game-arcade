@@ -13,5 +13,6 @@ The main rules are in the `CLAUDE.md` at the top of the workspace.
 - **Upgrades:** when you die you earn stars (2 per wave reached). The shop sells Speed, Toughness and Damage upgrades with stars, up to level 10, and you keep them forever, even after a rebirth. Settings are in `UPGRADE_RULES` and `UPGRADES` (config.js), the code in `upgrades.js`.
 - **Rebirth:** once you own the breath in `REBIRTH.needs` (Black Hole), the shop lets you start over (0 coins, only fire) for +25% coins and +10% power per rebirth, forever. Settings are in `REBIRTH` (config.js), the code at the bottom of `shop.js`.
 - **Adding an enemy:** stats in `ENEMIES` (config.js), a drawing with the same name in `enemyModels` (models.js), and a line in `startWave` (game.js).
+- **Practice coach (tutorial):** `coach.js` (loaded last in index.html) shows a yellow box with one lesson at a time; each lesson has words and a `done()` check (optional `start`, `when`). The lessons are at the bottom of `coach.js`. When finished or skipped (✕), localStorage remembers it (the save name is at the end of `startCoach`), so it only shows the first time.
 - **Known bugs:** none known. Not yet tried on a real phone or tablet.
 - **Coding ideas he has learned here:**

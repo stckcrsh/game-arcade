@@ -18,6 +18,18 @@ const maneColors = ["hotpink", "orange", "yellow", "limegreen", "deepskyblue", "
 const skyTop = "#7ec8ff";
 const skyBottom = "#ffd1f0";
 
+// ===== PRACTICE RUN: the tutorial! =====
+// Your first run starts with these clouds, in order. After that, clouds are random.
+// gap = space before the cloud, y = how far down it is, sign = words above it.
+const practiceClouds = [
+  { gap: 120, y: 380, width: 300, sign: "Big gap! Jump, then tap again in the air to DOUBLE JUMP!" },
+  { gap: 280, y: 350, width: 300, sign: "A rainbow! Land on it and slide! 🌈" },
+  { gap: 380, y: 360, width: 320, rainbow: true, cannon: true, sign: "Run into the cannon to blast off! 💥" },
+  { gap: 60, y: 400, width: 1100, finish: true, sign: "Practice done! Now run as far as you can! ⭐" },
+];
+let practiceDone = false; // true after you reach the last practice cloud
+let practiceLeft = [];    // practice clouds not made yet
+
 // ===== SETUP =====
 const canvas = document.getElementById("game");
 const pen = canvas.getContext("2d"); // we draw with this
@@ -43,6 +55,9 @@ function startGame() {
   rainbows = [];
   // A long first cloud so you don't fall right away.
   clouds = [{ x: 0, y: 380, width: 500 }];
+  // Until you finish the practice run, every run starts with it.
+  practiceLeft = practiceDone ? [] : [...practiceClouds];
+  if (!practiceDone) clouds[0].sign = "Tap or press Space to jump!";
   score = 0;
   isOver = false;
 }
@@ -51,6 +66,7 @@ startGame();
 // Make a new cloud after the last one, with a gap in between.
 // Sometimes a rainbow bridges the gap, and sometimes the cloud gets a cannon.
 function addCloud() {
+  if (practiceLeft.length > 0) return addPracticeCloud(practiceLeft.shift());
   const last = clouds[clouds.length - 1];
   const makeRainbow = Math.random() < rainbowChance;
   let gap = smallestGap + Math.random() * (biggestGap - smallestGap);
@@ -70,6 +86,19 @@ function addCloud() {
     });
   } else if (Math.random() < cannonChance && width > 180) {
     cloud.cannon = { used: false };
+  }
+  clouds.push(cloud);
+}
+
+// A practice cloud is planned ahead, not random, so every new player gets the same lessons.
+function addPracticeCloud(plan) {
+  const last = clouds[clouds.length - 1];
+  const cloud = {
+    x: last.x + last.width + plan.gap, y: plan.y, width: plan.width,
+    cannon: plan.cannon ? { used: false } : null, sign: plan.sign, finish: plan.finish,
+  };
+  if (plan.rainbow) {
+    rainbows.push({ startX: last.x + last.width - 20, startY: last.y, endX: cloud.x + 20, endY: cloud.y, height: 130 });
   }
   clouds.push(cloud);
 }
@@ -173,6 +202,7 @@ function update(seconds) {
       unicorn.speedY = 0;
       unicorn.onCloud = true;
       unicorn.jumpsLeft = jumpsAllowed;
+      if (cloud.finish) practiceDone = true;
     }
   }
 
@@ -248,6 +278,21 @@ function drawCloud(cloud) {
     pen.arc(puffX, cloud.y + 8, 18, 0, Math.PI * 2);
     pen.fill();
   }
+}
+
+// A practice sign floats above its cloud: a white box with words in it.
+function drawSign(cloud) {
+  pen.font = "bold 18px system-ui";
+  pen.textAlign = "center";
+  const wide = pen.measureText(cloud.sign).width + 24;
+  const x = cloud.x + Math.max(wide / 2, cloud.width / 2); // keeps a long sign on its cloud
+  const y = cloud.y - 110;
+  pen.fillStyle = "rgba(255, 255, 255, 0.9)";
+  pen.beginPath();
+  pen.roundRect(x - wide / 2, y - 20, wide, 34, 10);
+  pen.fill();
+  pen.fillStyle = "purple";
+  pen.fillText(cloud.sign, x, y + 3);
 }
 
 // A rainbow is 6 colored lines that follow the same arch, one under the other.
@@ -427,6 +472,7 @@ function draw() {
   for (const cloud of clouds) drawCloud(cloud);
   for (const cloud of clouds) {
     if (cloud.cannon) drawCannon(cloud);
+    if (cloud.sign) drawSign(cloud);
   }
   drawSparkles();
   drawUnicorn();

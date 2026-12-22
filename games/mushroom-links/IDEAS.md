@@ -13,3 +13,4 @@
 
 ## Done
 - First playable: 3 holes, all dice variants, 7 clubs, terrain, shot preview, score by strokes then time.
+- Practice coach that teaches new players one step at a time
