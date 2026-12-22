@@ -16,4 +16,4 @@ Status is one of: building, playable, shared.
 | Periscope Putt | `periscope-putt` | 3D mini golf where you don't know where your ball is: guess on the map, then stand the phone up and look through a periscope | shared |
 | Unicorn Dash | `unicorn-dash` | Side-scrolling runner: a unicorn double jumps from cloud to cloud, slides on rainbows and gets shot from rainbow cannons; don't fall through the gaps | shared |
 | Can't Die | `cant-die` | 3D: an unstoppable creature mixes traps in a pot and jumps through lava obbys to find what knocks it out; ending cutscene where a guy taps it with a sword and it burns to a crisp | building |
-| Make a Game | `make-a-game` | A game maker: build your own platformer level or 3D maze with invisible traps, or mix and match a hero, goal, enemies and world, then play it | shared |
+| Make a Game | `make-a-game` | A game maker: build your own platformer level or 3D maze with invisible traps, or mix and match a hero, goal, enemies, walls with locks and keys, and a world, then play it | shared |

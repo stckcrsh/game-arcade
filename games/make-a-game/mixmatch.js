@@ -3,16 +3,19 @@
 // ===== MIX SETTINGS: change these numbers and see what happens! =====
 const heroSpeed = 260;      // how fast you move
 const enemySpeed = 120;     // how fast enemies move
-const enemyCount = 4;       // how many enemies there are
+const enemyCount = 4;       // how many enemies of each kind there are
 const starsToWin = 10;      // catch this many stars to win
 const surviveSeconds = 30;  // survive this long to win
 const startHearts = 3;      // how many hits you can take
 const hitSize = 32;         // how close two things must be to touch
+const wallPieces = 10;      // how many wall pieces get built
+const heroHalf = 14;        // half the hero's width, for bumping into walls
 
-// The four choices, and what you picked. These names match the buttons in index.html.
-let mix = loadMix() || { hero: "🐱", goal: "catch", enemy: "ghost", world: "space" };
+// The five choices, and what you picked. These names match the buttons in index.html.
+let mix = loadMix() || {};
+mix = Object.assign({ hero: "🐱", goal: "catch", enemy: "ghost", world: "space", walls: "none" }, mix);
 
-const enemyPictures = { ghost: "👻", bee: "🐝", meteor: "☄️", none: "" };
+const enemyPictures = { ghost: "👻", bee: "🐝", meteor: "☄️" };
 const worlds = {
   space: { color: "#0b0b2e", stuff: "✨" },
   forest: { color: "#2e7d32", stuff: "🌲" },
@@ -29,10 +32,18 @@ for (let i = 0; i < 18; i++) {
 let hero = {};
 let enemies = [];
 let stars = [];
+let keys = [];        // keys lying on the ground
+let keysHeld = 0;     // keys in your pocket
+let bonusHeart = null;
+let mixWalls = [];    // a grid like the other games: "", "wall" or "lock"
 let hearts = 0;
 let starsCaught = 0;
 let timeLeft = 0;
 let hurtTime = 0; // after a hit you blink and can't be hit again for a moment
+
+// The locked room is on the right side. The flag (or a bonus heart) sits inside it.
+const room = { left: 15, top: 3, bottom: 9 };       // grid squares
+const doorSpot = { col: 15, row: 6 };
 const flagSpot = { x: canvas.width - 50, y: canvas.height / 2 };
 
 // Your picks are saved in this browser with localStorage.
@@ -49,7 +60,7 @@ const mixPicker = document.getElementById("mix-picker");
 
 // Every row of choice buttons: clicking one remembers it and lights it up.
 mixPicker.querySelectorAll("[data-pick]").forEach((row) => {
-  const choice = row.dataset.pick; // "hero", "goal", "enemy" or "world"
+  const choice = row.dataset.pick; // "hero", "goal", "enemy", "walls" or "world"
   row.querySelectorAll("button").forEach((button) => {
     if (button.dataset.value === mix[choice]) button.classList.add("picked");
     button.addEventListener("click", () => {
@@ -82,19 +93,25 @@ function startMix() {
   starsCaught = 0;
   timeLeft = surviveSeconds;
   hurtTime = 0;
+  keysHeld = 0;
 
   // For the flag goal, start on the left so the flag is far away.
   if (mix.goal === "flag") hero = { x: 50, y: canvas.height / 2 };
   else hero = { x: canvas.width / 2, y: canvas.height / 2 };
 
+  buildWalls();
+
+  // "All" means every kind of enemy attacks at once!
   enemies = [];
-  if (mix.enemy !== "none") {
-    for (let i = 0; i < enemyCount; i++) enemies.push(makeEnemy());
+  const kinds = mix.enemy === "all" ? ["ghost", "bee", "meteor"] : [mix.enemy];
+  for (const kind of kinds) {
+    if (!enemyPictures[kind]) continue; // "none" has no enemies
+    for (let i = 0; i < enemyCount; i++) enemies.push(makeEnemy(kind));
   }
 
   stars = [];
   if (mix.goal === "catch") {
-    for (let i = 0; i < 3; i++) stars.push(randomSpotAwayFromHero());
+    for (let i = 0; i < 3; i++) stars.push(randomOpenSpot());
   }
 
   const goalWords = {
@@ -102,26 +119,109 @@ function startMix() {
     dodge: "Survive for " + surviveSeconds + " seconds!",
     flag: "Get to the flag!",
   };
-  help.textContent = "Arrow keys or WASD to move. " + goalWords[mix.goal];
+  let words = "Arrow keys or WASD to move. " + goalWords[mix.goal];
+  if (mix.walls === "locks") words += " Grab the 🔑 to open the 🔒.";
+  help.textContent = words;
 }
 
-// A random spot that isn't right on top of you, so nothing starts touching you.
-function randomSpotAwayFromHero() {
-  for (let tries = 0; tries < 100; tries++) {
+// ===== WALLS, LOCKS AND KEYS =====
+function buildWalls() {
+  mixWalls = makeEmptyGrid();
+  keys = [];
+  bonusHeart = null;
+  if (mix.walls === "none") return;
+
+  // With locks: build a room around the flag, with a locked door.
+  if (mix.walls === "locks") {
+    for (let col = room.left; col < columns; col++) {
+      mixWalls[room.top][col] = "wall";
+      mixWalls[room.bottom][col] = "wall";
+    }
+    for (let row = room.top; row <= room.bottom; row++) mixWalls[row][room.left] = "wall";
+    mixWalls[doorSpot.row][doorSpot.col] = "lock";
+    // No flag to find? Then the room hides an extra heart.
+    if (mix.goal !== "flag") bonusHeart = { x: flagSpot.x, y: flagSpot.y };
+  }
+
+  // Wall pieces in random places: some go sideways, some go up and down.
+  for (let i = 0; i < wallPieces; i++) {
+    const across = Math.random() < 0.5;
+    const length = 2 + Math.floor(Math.random() * 4);
+    let col = Math.floor(Math.random() * columns);
+    let row = Math.floor(Math.random() * rows);
+    for (let step = 0; step < length; step++) {
+      if (okForWall(col, row)) mixWalls[row][col] = "wall";
+      if (across) col++;
+      else row++;
+    }
+  }
+
+  // The key goes somewhere on the left side, so you have to go get it.
+  if (mix.walls === "locks") {
+    for (let tries = 0; tries < 200; tries++) {
+      const spot = randomOpenSpot();
+      if (spot.x < canvas.width / 2) { keys.push(spot); break; }
+    }
+  }
+}
+
+// Keep walls away from where you start and away from the locked room.
+function okForWall(col, row) {
+  if (col < 0 || col >= columns || row < 0 || row >= rows) return false;
+  const nearHero = Math.abs(col * tileSize + tileSize / 2 - hero.x) < tileSize * 2.5 &&
+                   Math.abs(row * tileSize + tileSize / 2 - hero.y) < tileSize * 2.5;
+  const nearRoom = mix.walls === "locks" && col >= room.left - 2 && row >= room.top - 1 && row <= room.bottom + 1;
+  const nearFlag = mix.goal === "flag" && col >= columns - 3 && Math.abs(row - doorSpot.row) <= 1;
+  return !nearHero && !nearRoom && !nearFlag;
+}
+
+function wallAt(x, y) {
+  const col = Math.floor(x / tileSize);
+  const row = Math.floor(y / tileSize);
+  if (col < 0 || col >= columns || row < 0 || row >= rows) return "";
+  return mixWalls[row][col];
+}
+
+// Does the hero's box bump a wall? Touching a lock with a key opens it.
+function heroHitsWall() {
+  const corners = [
+    [hero.x - heroHalf, hero.y - heroHalf], [hero.x + heroHalf, hero.y - heroHalf],
+    [hero.x - heroHalf, hero.y + heroHalf], [hero.x + heroHalf, hero.y + heroHalf],
+  ];
+  let bumped = false;
+  for (const [x, y] of corners) {
+    const thing = wallAt(x, y);
+    if (thing === "lock" && keysHeld > 0) {
+      keysHeld--;
+      mixWalls[Math.floor(y / tileSize)][Math.floor(x / tileSize)] = ""; // the door opens!
+      help.textContent = "🔓 Unlocked!";
+    } else if (thing === "wall" || thing === "lock") {
+      bumped = true;
+    }
+  }
+  return bumped;
+}
+
+// A random spot that isn't in a wall, inside the locked room, or right on top of you.
+function randomOpenSpot() {
+  for (let tries = 0; tries < 300; tries++) {
     const spot = { x: 30 + Math.random() * (canvas.width - 60), y: 30 + Math.random() * (canvas.height - 60) };
+    const inRoom = mix.walls === "locks" && spot.x > room.left * tileSize - 20;
+    if (wallAt(spot.x, spot.y) || inRoom) continue;
     if (Math.hypot(spot.x - hero.x, spot.y - hero.y) > 200) return spot;
   }
-  return { x: canvas.width - 30, y: 30 };
+  return { x: 30, y: 30 };
 }
 
-function makeEnemy() {
-  const enemy = randomSpotAwayFromHero();
-  if (mix.enemy === "bee") {
-    // Bees fly in a random direction and bounce off the edges.
+function makeEnemy(kind) {
+  const enemy = randomOpenSpot();
+  enemy.kind = kind;
+  if (kind === "bee") {
+    // Bees fly in a random direction and bounce off edges and walls.
     const direction = Math.random() * Math.PI * 2;
     enemy.speedX = Math.cos(direction) * enemySpeed * 1.4;
     enemy.speedY = Math.sin(direction) * enemySpeed * 1.4;
-  } else if (mix.enemy === "meteor") {
+  } else if (kind === "meteor") {
     // Meteors start above the screen and fall down.
     enemy.y = -Math.random() * canvas.height;
     enemy.speedY = enemySpeed * (1.5 + Math.random());
@@ -139,12 +239,25 @@ function updateMix(seconds) {
     if (touching(enemy, hero) && hurtTime === 0) getHurt();
   }
 
+  // Pick up keys and the bonus heart.
+  keys = keys.filter((key) => {
+    if (!touching(key, hero)) return true;
+    keysHeld++;
+    help.textContent = "🔑 Got a key! Now find the 🔒.";
+    return false; // picked up, so take it off the ground
+  });
+  if (bonusHeart && touching(bonusHeart, hero)) {
+    hearts++;
+    bonusHeart = null;
+    help.textContent = "💖 Extra heart!";
+  }
+
   // Check the goal you picked.
   if (mix.goal === "catch") {
     stars.forEach((star, i) => {
       if (!touching(star, hero)) return;
       starsCaught++;
-      stars[i] = randomSpotAwayFromHero(); // a new star pops up somewhere else
+      stars[i] = randomOpenSpot(); // a new star pops up somewhere else
     });
     if (starsCaught >= starsToWin) winLevel();
   } else if (mix.goal === "dodge") {
@@ -157,30 +270,46 @@ function updateMix(seconds) {
 
 function moveHero(seconds) {
   const step = heroSpeed * seconds;
-  if (keysDown.arrowleft || keysDown.a || touchDown.left) hero.x -= step;
-  if (keysDown.arrowright || keysDown.d || touchDown.right) hero.x += step;
-  if (keysDown.arrowup || keysDown.w || touchDown.up) hero.y -= step;
-  if (keysDown.arrowdown || keysDown.s || touchDown.down) hero.y += step;
+  let moveX = 0;
+  let moveY = 0;
+  if (keysDown.arrowleft || keysDown.a || touchDown.left) moveX -= step;
+  if (keysDown.arrowright || keysDown.d || touchDown.right) moveX += step;
+  if (keysDown.arrowup || keysDown.w || touchDown.up) moveY -= step;
+  if (keysDown.arrowdown || keysDown.s || touchDown.down) moveY += step;
+
+  // Move one way at a time, and step back if we bumped a wall.
+  hero.x += moveX;
+  if (heroHitsWall()) hero.x -= moveX;
+  hero.y += moveY;
+  if (heroHitsWall()) hero.y -= moveY;
+
   // Stay on the screen.
   hero.x = Math.max(20, Math.min(canvas.width - 20, hero.x));
   hero.y = Math.max(20, Math.min(canvas.height - 20, hero.y));
 }
 
 function moveEnemy(enemy, seconds) {
-  if (mix.enemy === "ghost") {
-    // Ghosts float slowly straight toward you.
+  if (enemy.kind === "ghost") {
+    // Ghosts float slowly straight toward you, right through walls!
     const dx = hero.x - enemy.x;
     const dy = hero.y - enemy.y;
     const distance = Math.hypot(dx, dy) || 1;
     enemy.x += (dx / distance) * enemySpeed * 0.8 * seconds;
     enemy.y += (dy / distance) * enemySpeed * 0.8 * seconds;
-  } else if (mix.enemy === "bee") {
+  } else if (enemy.kind === "bee") {
+    // Bounce: hitting an edge or a wall flips the direction.
     enemy.x += enemy.speedX * seconds;
+    if (enemy.x < 20 || enemy.x > canvas.width - 20 || wallAt(enemy.x, enemy.y)) {
+      enemy.x -= enemy.speedX * seconds;
+      enemy.speedX = -enemy.speedX;
+    }
     enemy.y += enemy.speedY * seconds;
-    // Bounce: hitting an edge flips the direction.
-    if (enemy.x < 20 || enemy.x > canvas.width - 20) enemy.speedX = -enemy.speedX;
-    if (enemy.y < 20 || enemy.y > canvas.height - 20) enemy.speedY = -enemy.speedY;
-  } else if (mix.enemy === "meteor") {
+    if (enemy.y < 20 || enemy.y > canvas.height - 20 || wallAt(enemy.x, enemy.y)) {
+      enemy.y -= enemy.speedY * seconds;
+      enemy.speedY = -enemy.speedY;
+    }
+  } else if (enemy.kind === "meteor") {
+    // Meteors fly high over the walls.
     enemy.y += enemy.speedY * seconds;
     // Fell off the bottom? Start again at the top somewhere new.
     if (enemy.y > canvas.height + 40) {
@@ -221,35 +350,58 @@ function drawMixWorld() {
   pen.globalAlpha = 1;
 }
 
+function drawMixWalls() {
+  mixWalls.forEach((line, row) => line.forEach((thing, col) => {
+    const x = col * tileSize;
+    const y = row * tileSize;
+    if (thing === "wall") {
+      pen.fillStyle = "#8a8a99";
+      pen.fillRect(x, y, tileSize, tileSize);
+      pen.strokeStyle = "rgba(0,0,0,0.35)";
+      pen.strokeRect(x + 1, y + 1, tileSize - 2, tileSize - 2);
+    } else if (thing === "lock") {
+      pen.fillStyle = "#b07a2a";
+      pen.fillRect(x, y, tileSize, tileSize);
+      drawEmoji("🔒", x + tileSize / 2, y + tileSize / 2, 28);
+    }
+  }));
+}
+
 function drawMix() {
   drawMixWorld();
 
   // On the picker screen, show a preview of the game you're mixing.
   if (mode === "edit") {
     drawEmoji(mix.hero, canvas.width / 2, canvas.height / 2, 80);
-    const enemy = enemyPictures[mix.enemy];
-    if (enemy) {
-      drawEmoji(enemy, 150, 120, 50);
-      drawEmoji(enemy, 650, 360, 50);
-    }
+    const kinds = mix.enemy === "all" ? ["ghost", "bee", "meteor"] : [mix.enemy];
+    kinds.forEach((kind, i) => {
+      if (!enemyPictures[kind]) return;
+      drawEmoji(enemyPictures[kind], 150 + i * 70, 120, 50);
+      drawEmoji(enemyPictures[kind], 650 - i * 70, 360, 50);
+    });
     const goalPicture = { catch: "⭐", dodge: "⏱️", flag: "🚩" }[mix.goal];
     drawEmoji(goalPicture, 650, 120, 50);
+    if (mix.walls === "walls") drawEmoji("🧱", 150, 360, 50);
+    if (mix.walls === "locks") drawEmoji("🔒🔑", 150, 360, 50);
     return;
   }
 
+  drawMixWalls();
   if (mix.goal === "flag") drawEmoji("🚩", flagSpot.x, flagSpot.y, 44);
+  if (bonusHeart) drawEmoji("💖", bonusHeart.x, bonusHeart.y, 34);
+  for (const key of keys) drawEmoji("🔑", key.x, key.y, 32);
   for (const star of stars) drawEmoji("⭐", star.x, star.y, 32);
-  for (const enemy of enemies) drawEmoji(enemyPictures[mix.enemy], enemy.x, enemy.y, 36);
+  for (const enemy of enemies) drawEmoji(enemyPictures[enemy.kind], enemy.x, enemy.y, 36);
 
   // Blink after getting hit: skip drawing the hero every other little moment.
   const blinkOff = hurtTime > 0 && Math.floor(hurtTime * 10) % 2 === 0;
   if (!blinkOff) drawEmoji(mix.hero, hero.x, hero.y, 40);
 
-  // Hearts and goal on the top.
+  // Hearts, keys and goal on the top.
   pen.font = "24px system-ui";
   pen.textAlign = "left";
   pen.fillStyle = "white";
-  pen.fillText("❤️".repeat(Math.max(0, hearts)), 12, 32);
+  pen.fillText("❤️".repeat(Math.max(0, hearts)) + "  " + "🔑".repeat(keysHeld), 12, 32);
   pen.textAlign = "right";
   if (mix.goal === "catch") pen.fillText("⭐ " + starsCaught + " / " + starsToWin, canvas.width - 12, 32);
   if (mix.goal === "dodge") pen.fillText("⏱️ " + Math.ceil(Math.max(0, timeLeft)), canvas.width - 12, 32);

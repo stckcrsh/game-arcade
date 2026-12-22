@@ -16,3 +16,4 @@
 - Jumping in the 3D maze, and invisible traps you can jump over
 - Five kinds of invisible traps in both games: hole, spin, mud, zap, dark
 - Mix and Match: pick a hero, a goal (catch stars, survive, reach the flag), enemies (ghosts, bees, meteors) and a world
+- Mix and Match: all enemies at once, random walls, and a locked room with a key
