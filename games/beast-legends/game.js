@@ -5,6 +5,8 @@ const catchBonus = 0.15;      // extra chance to catch (bigger = easier)
 const starterLevel = 5;
 const wildLowestLevel = 2;
 const wildHighestLevel = 5;
+const showPractice = true;    // false skips the practice lessons at the start
+const practiceBeast = "Voltwing"; // the wild beast you meet in practice
 
 // ===== POWERS =====
 // power = how hard it hits.  hitChance = how often it hits (1 = always, 0.7 = 7 out of 10 times).
@@ -100,6 +102,16 @@ let grassWalked = 0;      // how far you have walked in grass since the last che
 let toast = "";           // a short message on the map
 let toastTime = 0;
 
+// ===== PRACTICE (THE TUTORIAL) =====
+// The coach box shows one lesson at a time. Doing what it says moves to the next one.
+const lessons = [
+  "Walk with the arrow keys, or drag your finger. Go to the tall grass! 🌿",
+  "A practice battle! Tap 1 Attack, then pick a power.",
+  "It's weak now! Tap 2 Throw Orb to catch it! 🔮",
+  "You caught it! Walk to the healing house 🏠 in the top left.",
+];
+let lesson = showPractice ? 0 : -1; // which lesson we are on; -1 means practice is over
+
 function makeBeast(name, level) {
   const kind = beastKinds[name];
   const maxHp = kind.baseHp + level * 4;
@@ -172,7 +184,7 @@ function pickStarter(name) {
   team.push(makeBeast(name, starterLevel));
   caught[name] = true;
   mode = "explore";
-  showToast("You picked " + name + "! Walk into the tall grass.");
+  showToast("You picked " + name + "!");
 }
 
 // ===== EXPLORING =====
@@ -236,6 +248,16 @@ function update(seconds) {
 
   const tile = tileAt(player.x, player.y);
   if (tile === "H") healTeam();
+  if (tile === "H" && lesson === 3) {
+    lesson = -1;
+    showToast("Practice done! Now catch all 12 beasts!");
+  }
+  // In practice, the first step into tall grass always finds a beast.
+  if (tile === "g" && lesson === 0) {
+    lesson = 1;
+    startBattle(practiceBeast);
+    return;
+  }
 
   // Walking in tall grass can wake up a wild beast.
   if (tile === "g" && (moveX || moveY)) {
@@ -272,11 +294,13 @@ function myBeast() {
   return team.find((beast) => beast.hp > 0);
 }
 
-function startBattle() {
+// Practice passes in which beast to meet. Otherwise it's a random one.
+function startBattle(practiceName) {
   const names = Object.keys(beastKinds);
-  const name = names[randomWhole(0, names.length - 1)];
+  const name = practiceName || names[randomWhole(0, names.length - 1)];
+  const level = practiceName ? wildLowestLevel : randomWhole(wildLowestLevel, wildHighestLevel);
   battle = {
-    wild: makeBeast(name, randomWhole(wildLowestLevel, wildHighestLevel)),
+    wild: makeBeast(name, level),
     busy: false,
     menu: "main",    // "main" or "powers"
     animation: null, // what is moving right now
@@ -316,6 +340,11 @@ function usePower(powerName) {
   const mine = myBeast();
   battle.menu = "main";
   battle.message = hit(mine, battle.wild, powerName, "mine");
+  // The practice beast can't faint, so you get to try catching it.
+  if (lesson === 1 || lesson === 2) {
+    battle.wild.hp = Math.max(1, battle.wild.hp);
+    if (battle.wild.hp < battle.wild.maxHp) lesson = 2;
+  }
   if (battle.wild.hp > 0) { later(1.3, wildTurn); return; }
   later(1.3, () => {
     mine.level += 1;
@@ -331,7 +360,8 @@ function throwOrb() {
   battle.message = "You threw a Beast Orb...";
   animate("mine", "🔮", false);
   // Weaker beasts are easier to catch.
-  const chance = (1 - wild.hp / wild.maxHp) * 0.7 + catchBonus;
+  let chance = (1 - wild.hp / wild.maxHp) * 0.7 + catchBonus;
+  if (lesson === 2) chance = 1; // in practice, a weak beast is always caught
   setTimeout(() => { battle.orbOut = true; }, 600); // the orb lands and the beast goes inside
   later(2, () => {
     battle.orbOut = false;
@@ -340,6 +370,7 @@ function throwOrb() {
       team.push(wild);
       caught[wild.name] = true;
       battle.message = "GOTCHA! " + wild.name + " joined your team!";
+      if (lesson === 1 || lesson === 2) lesson = 3;
       later(2, endBattle);
     } else {
       battle.message = "Oh no! " + wild.name + " broke free!";
@@ -356,7 +387,9 @@ function runAway() {
 function wildTurn() {
   const mine = myBeast();
   const wildPowers = beastKinds[battle.wild.name].powers;
-  const powerName = wildPowers[randomWhole(0, wildPowers.length - 1)];
+  // The practice beast only uses Tackle, so it can't beat you.
+  const practicing = lesson === 1 || lesson === 2;
+  const powerName = practicing ? "Tackle" : wildPowers[randomWhole(0, wildPowers.length - 1)];
   battle.message = "Wild " + hit(battle.wild, mine, powerName, "wild");
   // Wait for the attack to finish moving before it's your turn.
   later(1.2, () => {
@@ -379,6 +412,11 @@ function wildTurn() {
 function endBattle() {
   battle = null;
   mode = "explore";
+  // Ran away from the practice beast? Go find it again in the grass.
+  if (lesson === 1 || lesson === 2) {
+    lesson = 0;
+    grassWalked = 0;
+  }
 }
 
 // ===== DRAW: show things =====
@@ -443,6 +481,18 @@ function drawExplore() {
     pen.fillRect(150, 420, 500, 40);
     drawText(toast, 400, 440, 18, "white");
   }
+  drawCoach(60, 45, 680, 18);
+}
+
+// The yellow practice box. x and y are its top-left corner, wide is how wide it is.
+function drawCoach(x, y, wide, size) {
+  if (lesson < 0) return;
+  pen.fillStyle = "#ffe14d";
+  pen.fillRect(x, y, wide, 44);
+  pen.strokeStyle = "#1b1440";
+  pen.lineWidth = 3;
+  pen.strokeRect(x, y, wide, 44);
+  drawText("🎓 " + lessons[lesson], x + wide / 2, y + 22, size, "#1b1440");
 }
 
 function drawHealthBar(beast, x, y) {
@@ -540,6 +590,7 @@ function drawBattle() {
   drawText(battle.message, 400, 375, 20, "white");
   if (battle.menu === "main") drawMainButtons();
   else drawPowerButtons(mine);
+  if (lesson === 1 || lesson === 2) drawCoach(10, 290, 500, 15); // left of your health bar
 }
 
 function drawMainButtons() {

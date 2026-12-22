@@ -8,7 +8,7 @@ Status is one of: building, playable, shared.
 | Dragon Simulator EX | `dragon-simulator-ex` | 3D dragon survivor game: fly, land, buy breaths, fight police, helicopters and enemy dragons across four worlds | shared |
 | Monster Bash | `wild-monster-world` | 3D: explore, catch wild monsters, battle, and teleport with a map to areas you have unlocked | shared |
 | Make a Snowman | `make-a-snowman` | 3D: roll snowballs down a hill, grab powder, dodge rocks, stack a snowman for points, and buy toppings to decorate it | shared |
-| Beast Legends | `beast-legends` | Top-down beast catching: pick a starter, walk in tall grass, pick powers and catch 12 made-up beasts | shared |
+| Beast Legends | `beast-legends` | Top-down beast catching: pick a starter, walk in tall grass, pick powers and catch 12 made-up beasts, with a practice tutorial | shared |
 | Dance Battle Studio | `dance-battle-studio` | Kick trees for points, sell them at the shelter, and build your dance studio; dance battles coming next | shared |
 | Snowy Races | `snowy-races` | 3D: snowboard down a mountain, dodge trees, and (soon) race computer riders for points | shared |
 | Mushroom Links | `mushroom-links` | Solo playtest of the real-time hex golf board game: roll dice to walk or build club shots, 3 mushroom-forest holes, fewest strokes then fastest time | shared |
