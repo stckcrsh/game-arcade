@@ -209,6 +209,8 @@ function dieAtPlace(place) {
 }
 function fits(die, place) {
   if (place.type === "skill") return die.kind === "S";
+  // With this test switch on, any Power or Tricky die fits any flight slot.
+  if (RULES.powerTrickyInterchangeable) return die.kind === "P" || die.kind === "T";
   return BAG[clubIndex].flight[place.i].includes(die.kind);
 }
 function clearPlace(place) {
@@ -681,6 +683,7 @@ function dieHtml(die, extraClass = "") {
 
 function slotLabel(place) {
   if (place.type === "skill") return "S";
+  if (RULES.powerTrickyInterchangeable) return "P/T";
   return BAG[clubIndex].flight[place.i].join("/");
 }
 
@@ -707,7 +710,8 @@ function renderClubCard() {
     const place = { type: "flight", i };
     const die = dieAtPlace(place);
     const glow = selected && !die && fits(selected, place) ? " fits" : "";
-    html += `<div class="slotCol"><button class="slot${die ? " full" : ""}${glow}" data-act="slot" data-type="flight" data-i="${i}">${die ? dieHtml(die) : accepts.join("/")}</button>`;
+    const label = RULES.powerTrickyInterchangeable ? "P/T" : accepts.join("/");
+    html += `<div class="slotCol"><button class="slot${die ? " full" : ""}${glow}" data-act="slot" data-type="flight" data-i="${i}">${die ? dieHtml(die) : label}</button>`;
     if (die && die.kind === "T") {
       html += `<button class="mini" data-act="curve" data-i="${i}">${setup.curve[i] < 0 ? "↰ left" : "right ↱"}</button>`;
     }

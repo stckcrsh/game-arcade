@@ -16,6 +16,7 @@ const CONFIG = {
     ballHexesPerSecond: 9,     // how fast the ball flies across the board
     clockRunsDuringShot: false,// false = the clock pauses while the ball flies (like the SHOT! freeze)
 
+    powerTrickyInterchangeable: true, // true = Power and Tricky dice fit ANY flight slot (club letters are just a guide)
     allowSkillStacking: false, // true = two Skill dice may change the same flight die
     keepDiceWhenSwitchingClub: true, // true = banked dice move to the new club if they fit
     golferCanUsePipes: true,   // true = walking onto a pipe takes the golfer to the matching pipe
@@ -44,15 +45,17 @@ const CONFIG = {
   //  Every die should have exactly one M face.
   // ---------------------------------------------------------------
   diceTypes: {
-    P1: { name: "Standard Power",    kind: "P", faces: "1M 2 2C 3 3* 4" },
-    P2: { name: "Heavy Power",       kind: "P", faces: "1M 2 3C 4 4* 5" },
-    P3: { name: "Consistent Power",  kind: "P", faces: "2M 2C 2 3 3* 3" },
-    P4: { name: "Lucky Power",       kind: "P", faces: "1C 2C 2* 3M 3* 4" },
+    // Playtest 2: Power and Tricky faces are 1 lower than the V2 rules (never below 0).
+    // The V2 originals are in the comment at the end of each line, to switch back.
+    P1: { name: "Standard Power",    kind: "P", faces: "0M 1 1C 2 2* 3" },   // V2: 1M 2 2C 3 3* 4
+    P2: { name: "Heavy Power",       kind: "P", faces: "0M 1 2C 3 3* 4" },   // V2: 1M 2 3C 4 4* 5
+    P3: { name: "Consistent Power",  kind: "P", faces: "1M 1C 1 2 2* 2" },   // V2: 2M 2C 2 3 3* 3
+    P4: { name: "Lucky Power",       kind: "P", faces: "0C 1C 1* 2M 2* 3" }, // V2: 1C 2C 2* 3M 3* 4
 
-    T1: { name: "Standard Tricky",   kind: "T", faces: "0C 1M 1* 1 2 2C" },
-    T2: { name: "Wide Tricky",       kind: "T", faces: "0M 1 1C 2 2* 3" },
-    T3: { name: "Consistent Tricky", kind: "T", faces: "1M 1C 1* 2 2 2C" },
-    T4: { name: "Lucky Tricky",      kind: "T", faces: "0* 1C 1* 1M 2C 2" },
+    T1: { name: "Standard Tricky",   kind: "T", faces: "0C 0M 0* 0 1 1C" },  // V2: 0C 1M 1* 1 2 2C
+    T2: { name: "Wide Tricky",       kind: "T", faces: "0M 0 0C 1 1* 2" },   // V2: 0M 1 1C 2 2* 3
+    T3: { name: "Consistent Tricky", kind: "T", faces: "0M 0C 0* 1 1 1C" },  // V2: 1M 1C 1* 2 2 2C
+    T4: { name: "Lucky Tricky",      kind: "T", faces: "0* 0C 0* 0M 1C 1" }, // V2: 0* 1C 1* 1M 2C 2
 
     S1: { name: "Standard Skill",    kind: "S", faces: "0* ±1M ±1C ±1 ±2 ±2*" },
     S2: { name: "Precision Skill",   kind: "S", faces: "±1M ±1C ±1 ±2 ±2* ±2" },
