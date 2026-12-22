@@ -4,7 +4,6 @@
 
 - 3D platformer
 - Maze monsters that walk around and send you back to the start
-- Mix and match: pick a player, a goal (catch, dodge, reach the flag) and enemies, and the game builds itself
 
 ## Someday
 
@@ -16,3 +15,4 @@
 - 3D maze: play your maze from inside, first person with a mini-map you can turn off with `showMap`
 - Jumping in the 3D maze, and invisible traps you can jump over
 - Five kinds of invisible traps in both games: hole, spin, mud, zap, dark
+- Mix and Match: pick a hero, a goal (catch stars, survive, reach the flag), enemies (ghosts, bees, meteors) and a world

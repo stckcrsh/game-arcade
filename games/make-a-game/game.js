@@ -96,6 +96,13 @@ function showMenu() {
 // Picking a game type from the menu loads that type's level and tools.
 function pickGame(type) {
   gameType = type;
+  // Phone buttons: the platformer only goes left and right, the others go all four ways.
+  // Mix and Match has no jumping.
+  document.getElementById("touch-up").hidden = type === "platformer";
+  document.getElementById("touch-down").hidden = type === "platformer";
+  document.getElementById("touch-jump").hidden = type === "mix";
+  if (type === "mix") return startMixPicking(); // Mix and Match has no grid (mixmatch.js)
+
   level = loadLevel() || makeStarterLevel();
   // Only show the tool buttons that belong to this game type.
   tools.querySelectorAll("[data-game]").forEach((button) => {
@@ -103,10 +110,6 @@ function pickGame(type) {
   });
   // Start with the first tool of this type picked.
   pickTool(tools.querySelector('[data-game="' + gameType + '"]'));
-  // The maze needs a down button on phones, and the jump button becomes "up".
-  // The maze needs walk-forward and walk-back buttons on phones too.
-  document.getElementById("touch-up").hidden = gameType !== "maze";
-  document.getElementById("touch-down").hidden = gameType !== "maze";
   startEditing();
 }
 
@@ -115,6 +118,7 @@ function startEditing() {
   menu.hidden = true;
   maker.hidden = false;
   tools.hidden = false;
+  mixPicker.hidden = true;
   touchButtons.hidden = true;
   playButton.textContent = "▶️ Play";
   help.textContent = "Pick a tool, then click or drag on the grid to build.";
@@ -152,9 +156,13 @@ function respawn() {
 
 document.getElementById("pick-platformer").addEventListener("click", () => pickGame("platformer"));
 document.getElementById("pick-maze").addEventListener("click", () => pickGame("maze"));
+document.getElementById("pick-mix").addEventListener("click", () => pickGame("mix"));
 document.getElementById("menu-button").addEventListener("click", showMenu);
 playButton.addEventListener("click", () => {
-  if (mode === "edit") startPlaying();
+  if (gameType === "mix") {
+    if (mode === "edit") startMix();
+    else startMixPicking();
+  } else if (mode === "edit") startPlaying();
   else startEditing();
 });
 document.getElementById("clear-button").addEventListener("click", () => {
@@ -194,7 +202,7 @@ function placeThing(event) {
 }
 
 canvas.addEventListener("pointerdown", (event) => {
-  if (mode !== "edit") return;
+  if (mode !== "edit" || gameType === "mix") return; // Mix and Match has no grid to paint
   painting = true;
   placeThing(event);
 });
@@ -254,6 +262,7 @@ function hitsBlock(box) {
 function update(seconds) {
   if (mode !== "play") return;
   if (gameType === "maze") return updateMaze3D(seconds); // this lives in maze3d.js
+  if (gameType === "mix") return updateMix(seconds);     // this lives in mixmatch.js
 
   let goLeft = keysDown.arrowleft || keysDown.a || touchDown.left;
   let goRight = keysDown.arrowright || keysDown.d || touchDown.right;
@@ -379,6 +388,11 @@ function drawPlayer(x, y) {
 
 function draw() {
   if (mode === "menu") return; // nothing to draw until a game type is picked
+  if (gameType === "mix") {
+    drawMix(); // mixmatch.js
+    drawWinScreen();
+    return;
+  }
   // Playing a maze? Show it in 3D instead (that's in maze3d.js).
   if (gameType === "maze" && mode !== "edit") {
     drawMaze3D();

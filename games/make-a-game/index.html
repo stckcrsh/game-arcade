@@ -17,6 +17,8 @@
     /* touch-action stops phones from scrolling while you play. */
     canvas { display: block; margin: 6px auto; max-width: 100%; max-height: 70vh; touch-action: none; }
     #touch-buttons button { font-size: 1.8rem; width: 80px; height: 64px; touch-action: none; user-select: none; }
+    #mix-picker div { margin: 4px; }
+    #mix-picker b { display: inline-block; width: 80px; text-align: right; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -28,7 +30,7 @@
     <h2>What do you want to make?</h2>
     <button id="pick-platformer">🏃 Platformer</button>
     <button id="pick-maze">🌀 Maze</button>
-    <button disabled>🎲 Mix and Match (coming soon)</button>
+    <button id="pick-mix">🎲 Mix and Match</button>
   </div>
 
   <!-- The maker: build a level, then play it. -->
@@ -51,6 +53,33 @@
       <button data-tool="eraser">🧽 Eraser</button>
       <button id="clear-button">🗑️ Clear</button>
     </div>
+    <!-- Mix and Match: pick one button from each row. data-value is what the game reads. -->
+    <div id="mix-picker" hidden>
+      <div data-pick="hero"><b>You:</b>
+        <button data-value="🐱">🐱</button>
+        <button data-value="🐶">🐶</button>
+        <button data-value="🤖">🤖</button>
+        <button data-value="🦖">🦖</button>
+        <button data-value="🐸">🐸</button>
+      </div>
+      <div data-pick="goal"><b>Goal:</b>
+        <button data-value="catch">⭐ Catch stars</button>
+        <button data-value="dodge">⏱️ Survive</button>
+        <button data-value="flag">🚩 Reach the flag</button>
+      </div>
+      <div data-pick="enemy"><b>Enemies:</b>
+        <button data-value="ghost">👻 Ghosts</button>
+        <button data-value="bee">🐝 Bees</button>
+        <button data-value="meteor">☄️ Meteors</button>
+        <button data-value="none">😴 None</button>
+      </div>
+      <div data-pick="world"><b>World:</b>
+        <button data-value="space">🚀 Space</button>
+        <button data-value="forest">🌲 Forest</button>
+        <button data-value="lava">🌋 Lava</button>
+        <button data-value="beach">🏖️ Beach</button>
+      </div>
+    </div>
     <div>
       <button id="play-button">▶️ Play</button>
       <button id="menu-button">🏠 Menu</button>
@@ -69,5 +98,7 @@
   <script src="traps.js"></script>
   <script src="maze3d.js"></script>
   <script src="game.js"></script>
+  <!-- mixmatch.js goes after game.js because it uses the canvas that game.js sets up. -->
+  <script src="mixmatch.js"></script>
 </body>
 </html>
