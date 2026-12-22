@@ -27,17 +27,20 @@
   <div id="menu">
     <h2>What do you want to make?</h2>
     <button id="pick-platformer">🏃 Platformer</button>
-    <button disabled>🌀 Maze (coming soon)</button>
+    <button id="pick-maze">🌀 Maze</button>
     <button disabled>🎲 Mix and Match (coming soon)</button>
   </div>
 
   <!-- The maker: build a level, then play it. -->
   <div id="maker" hidden>
     <div id="tools">
-      <button data-tool="block" class="picked">🧱 Block</button>
-      <button data-tool="spike">🔺 Spike</button>
-      <button data-tool="coin">🪙 Coin</button>
-      <button data-tool="flag">🚩 Flag</button>
+      <!-- data-game says which kind of game a tool belongs to. -->
+      <button data-tool="block" data-game="platformer">🧱 Block</button>
+      <button data-tool="spike" data-game="platformer">🔺 Spike</button>
+      <button data-tool="coin" data-game="platformer">🪙 Coin</button>
+      <button data-tool="flag" data-game="platformer">🚩 Flag</button>
+      <button data-tool="wall" data-game="maze">🪨 Wall</button>
+      <button data-tool="treasure" data-game="maze">💎 Treasure</button>
       <button data-tool="start">🙂 Start</button>
       <button data-tool="eraser">🧽 Eraser</button>
       <button id="clear-button">🗑️ Clear</button>
@@ -50,6 +53,7 @@
     <div id="touch-buttons" hidden>
       <button id="touch-left">◀</button>
       <button id="touch-jump">⤒</button>
+      <button id="touch-down" hidden>▼</button>
       <button id="touch-right">▶</button>
     </div>
     <p id="help"></p>

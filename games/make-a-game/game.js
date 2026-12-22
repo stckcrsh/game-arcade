@@ -8,22 +8,27 @@ const playerColor = "orange";
 const skyColor = "#7ec8ff";
 const blockColor = "#4caf50";
 
+// Maze settings
+const mazeSpeed = 180;     // how fast you walk in the maze
+const floorColor = "#e8d8b0";
+const wallColor = "#6d6d7a";
+
 // ===== SETUP =====
 const canvas = document.getElementById("game");
 const pen = canvas.getContext("2d"); // we draw with this
 const columns = canvas.width / tileSize;
 const rows = canvas.height / tileSize;
-const saveName = "make-a-game-platformer"; // the name of the save in this browser
-
+let gameType = "platformer"; // which kind of game you're making: "platformer" or "maze"
 let mode = "menu";      // "menu", "edit", "play" or "win"
 let tool = "block";     // what you place when you click in the editor
-let level = loadLevel() || makeStarterLevel();
+let level = null;       // gets loaded when you pick a game type
 let player = {};
 let coinsLeft = [];     // coins still waiting to be grabbed while playing
 let coinsGrabbed = 0;
 
 // ===== THE LEVEL =====
-// A level is a grid. Each square holds "", "block", "spike", "coin" or "flag".
+// A level is a grid. Each square holds "", "block", "spike", "coin", "flag",
+// or for mazes "wall" or "treasure".
 function makeEmptyGrid() {
   const grid = [];
   for (let row = 0; row < rows; row++) grid.push(new Array(columns).fill(""));
@@ -31,6 +36,7 @@ function makeEmptyGrid() {
 }
 
 function makeStarterLevel() {
+  if (gameType === "maze") return makeStarterMaze();
   const grid = makeEmptyGrid();
   for (let col = 0; col < columns; col++) grid[rows - 1][col] = "block"; // the floor
   grid[rows - 2][8] = "spike";
@@ -42,14 +48,32 @@ function makeStarterLevel() {
   return { grid: grid, start: { col: 1, row: rows - 2 } };
 }
 
+function makeStarterMaze() {
+  const grid = makeEmptyGrid();
+  // A wall all the way around the edge.
+  for (let col = 0; col < columns; col++) { grid[0][col] = "wall"; grid[rows - 1][col] = "wall"; }
+  for (let row = 0; row < rows; row++) { grid[row][0] = "wall"; grid[row][columns - 1] = "wall"; }
+  // A few walls inside to make it a maze.
+  for (let row = 1; row < 8; row++) grid[row][5] = "wall";
+  for (let row = 4; row < rows - 1; row++) grid[row][10] = "wall";
+  for (let row = 1; row < 8; row++) grid[row][15] = "wall";
+  grid[2][columns - 2] = "treasure";
+  return { grid: grid, start: { col: 2, row: rows - 3 } };
+}
+
+// Each game type gets its own save, so a maze doesn't wipe out your platformer.
+function saveName() {
+  return "make-a-game-" + gameType;
+}
+
 // localStorage keeps your level in this browser, so it's still there next time.
 function saveLevel() {
-  localStorage.setItem(saveName, JSON.stringify(level));
+  localStorage.setItem(saveName(), JSON.stringify(level));
 }
 
 function loadLevel() {
   try {
-    const saved = JSON.parse(localStorage.getItem(saveName));
+    const saved = JSON.parse(localStorage.getItem(saveName()));
     if (saved && saved.grid && saved.grid.length === rows) return saved;
   } catch (problem) {}
   return null;
@@ -69,6 +93,22 @@ function showMenu() {
   maker.hidden = true;
 }
 
+// Picking a game type from the menu loads that type's level and tools.
+function pickGame(type) {
+  gameType = type;
+  level = loadLevel() || makeStarterLevel();
+  // Only show the tool buttons that belong to this game type.
+  tools.querySelectorAll("[data-game]").forEach((button) => {
+    button.hidden = button.dataset.game !== gameType;
+  });
+  // Start with the first tool of this type picked.
+  pickTool(tools.querySelector('[data-game="' + gameType + '"]'));
+  // The maze needs a down button on phones, and the jump button becomes "up".
+  document.getElementById("touch-down").hidden = gameType !== "maze";
+  document.getElementById("touch-jump").textContent = gameType === "maze" ? "▲" : "⤒";
+  startEditing();
+}
+
 function startEditing() {
   mode = "edit";
   menu.hidden = true;
@@ -84,7 +124,8 @@ function startPlaying() {
   tools.hidden = true;
   touchButtons.hidden = false;
   playButton.textContent = "✏️ Edit";
-  help.textContent = "Arrow keys or A/D to run. Up, W or Space to jump. Reach the flag!";
+  if (gameType === "maze") help.textContent = "Arrow keys or WASD to walk. Find the treasure!";
+  else help.textContent = "Arrow keys or A/D to run. Up, W or Space to jump. Reach the flag!";
   coinsGrabbed = 0;
   coinsLeft = [];
   level.grid.forEach((line, row) => line.forEach((thing, col) => {
@@ -94,16 +135,18 @@ function startPlaying() {
 }
 
 function respawn() {
-  // Stand the runner on the bottom middle of the start square.
+  // Platformer: stand on the bottom of the start square. Maze: stand in the middle.
+  const gapAbove = gameType === "maze" ? (tileSize - playerSize) / 2 : tileSize - playerSize;
   player = {
     x: level.start.col * tileSize + (tileSize - playerSize) / 2,
-    y: level.start.row * tileSize + (tileSize - playerSize),
+    y: level.start.row * tileSize + gapAbove,
     speedY: 0,
     onGround: false,
   };
 }
 
-document.getElementById("pick-platformer").addEventListener("click", startEditing);
+document.getElementById("pick-platformer").addEventListener("click", () => pickGame("platformer"));
+document.getElementById("pick-maze").addEventListener("click", () => pickGame("maze"));
 document.getElementById("menu-button").addEventListener("click", showMenu);
 playButton.addEventListener("click", () => {
   if (mode === "edit") startPlaying();
@@ -116,12 +159,13 @@ document.getElementById("clear-button").addEventListener("click", () => {
 });
 
 // Tool buttons: remember which one is picked and light it up.
+function pickTool(button) {
+  tool = button.dataset.tool;
+  tools.querySelectorAll("[data-tool]").forEach((b) => b.classList.remove("picked"));
+  button.classList.add("picked");
+}
 tools.querySelectorAll("[data-tool]").forEach((button) => {
-  button.addEventListener("click", () => {
-    tool = button.dataset.tool;
-    tools.querySelectorAll("[data-tool]").forEach((b) => b.classList.remove("picked"));
-    button.classList.add("picked");
-  });
+  button.addEventListener("click", () => pickTool(button));
 });
 
 // ===== BUILDING: click or drag on the grid =====
@@ -154,7 +198,7 @@ window.addEventListener("pointerup", () => { painting = false; });
 
 // ===== CONTROLS for playing =====
 const keysDown = {};
-const touchDown = { left: false, right: false, jump: false };
+const touchDown = { left: false, right: false, jump: false, down: false };
 
 window.addEventListener("keydown", (event) => {
   keysDown[event.key.toLowerCase()] = true;
@@ -176,10 +220,12 @@ function holdButton(id, name) {
 holdButton("touch-left", "left");
 holdButton("touch-right", "right");
 holdButton("touch-jump", "jump");
+holdButton("touch-down", "down");
 
 // ===== UPDATE: move the runner =====
 function thingAt(col, row) {
   if (col < 0 || col >= columns) return "block"; // the sides are walls
+  if (gameType === "maze" && (row < 0 || row >= rows)) return "wall"; // mazes are closed all around
   if (row < 0 || row >= rows) return "";          // the top and bottom are open
   return level.grid[row][col];
 }
@@ -196,11 +242,32 @@ function squaresTouching(box) {
 }
 
 function hitsBlock(box) {
-  return squaresTouching(box).some((square) => square.thing === "block");
+  return squaresTouching(box).some((square) => square.thing === "block" || square.thing === "wall");
+}
+
+// In a maze there's no gravity: you walk up, down, left and right.
+function updateMaze(seconds) {
+  let moveX = 0;
+  let moveY = 0;
+  if (keysDown.arrowleft || keysDown.a || touchDown.left) moveX -= mazeSpeed * seconds;
+  if (keysDown.arrowright || keysDown.d || touchDown.right) moveX += mazeSpeed * seconds;
+  if (keysDown.arrowup || keysDown.w || touchDown.jump) moveY -= mazeSpeed * seconds;
+  if (keysDown.arrowdown || keysDown.s || touchDown.down) moveY += mazeSpeed * seconds;
+
+  // Move one way at a time, so you can slide along a wall instead of sticking to it.
+  player.x += moveX;
+  if (hitsBlock(player)) player.x -= moveX;
+  player.y += moveY;
+  if (hitsBlock(player)) player.y -= moveY;
+
+  for (const square of squaresTouching(player)) {
+    if (square.thing === "treasure") winLevel();
+  }
 }
 
 function update(seconds) {
   if (mode !== "play") return;
+  if (gameType === "maze") return updateMaze(seconds);
 
   const goLeft = keysDown.arrowleft || keysDown.a || touchDown.left;
   const goRight = keysDown.arrowright || keysDown.d || touchDown.right;
@@ -270,6 +337,17 @@ function drawThing(thing, col, row) {
     pen.beginPath();
     pen.arc(x + tileSize / 2, y + tileSize / 2, tileSize / 4, 0, Math.PI * 2);
     pen.fill();
+  } else if (thing === "wall") {
+    pen.fillStyle = wallColor;
+    pen.fillRect(x, y, tileSize, tileSize);
+    pen.strokeStyle = "rgba(0,0,0,0.3)"; // a dark edge so walls look like stone blocks
+    pen.strokeRect(x + 1, y + 1, tileSize - 2, tileSize - 2);
+  } else if (thing === "treasure") {
+    pen.font = "30px system-ui";
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    pen.fillText("💎", x + tileSize / 2, y + tileSize / 2);
+    pen.textBaseline = "alphabetic"; // put it back so other text isn't moved
   } else if (thing === "flag") {
     pen.fillStyle = "white";
     pen.fillRect(x + 8, y + 2, 4, tileSize - 2);
@@ -287,7 +365,8 @@ function drawPlayer(x, y) {
 }
 
 function draw() {
-  pen.fillStyle = skyColor;
+  if (mode === "menu") return; // nothing to draw until a game type is picked
+  pen.fillStyle = gameType === "maze" ? floorColor : skyColor;
   pen.fillRect(0, 0, canvas.width, canvas.height);
 
   level.grid.forEach((line, row) => line.forEach((thing, col) => drawThing(thing, col, row)));
@@ -306,7 +385,7 @@ function draw() {
     pen.fillStyle = "black";
     pen.font = "22px system-ui";
     pen.textAlign = "left";
-    pen.fillText("🪙 " + coinsGrabbed, 12, 30);
+    if (gameType === "platformer") pen.fillText("🪙 " + coinsGrabbed, 12, 30);
   }
 
   if (mode === "win") {
@@ -317,7 +396,7 @@ function draw() {
     pen.textAlign = "center";
     pen.fillText("🎉 You won! 🎉", canvas.width / 2, canvas.height / 2);
     pen.font = "28px system-ui";
-    pen.fillText("Coins: " + coinsGrabbed, canvas.width / 2, canvas.height / 2 + 50);
+    if (gameType === "platformer") pen.fillText("Coins: " + coinsGrabbed, canvas.width / 2, canvas.height / 2 + 50);
   }
 }
 
