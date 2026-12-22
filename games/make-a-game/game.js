@@ -104,8 +104,9 @@ function pickGame(type) {
   // Start with the first tool of this type picked.
   pickTool(tools.querySelector('[data-game="' + gameType + '"]'));
   // The maze needs a down button on phones, and the jump button becomes "up".
+  // The maze needs walk-forward and walk-back buttons on phones too.
+  document.getElementById("touch-up").hidden = gameType !== "maze";
   document.getElementById("touch-down").hidden = gameType !== "maze";
-  document.getElementById("touch-jump").textContent = gameType === "maze" ? "▲" : "⤒";
   startEditing();
 }
 
@@ -124,7 +125,7 @@ function startPlaying() {
   tools.hidden = true;
   touchButtons.hidden = false;
   playButton.textContent = "✏️ Edit";
-  if (gameType === "maze") help.textContent = "Arrow keys or WASD to walk. Find the treasure!";
+  if (gameType === "maze") help.textContent = "Left and right to turn. Up and down to walk. Space or ⤒ to jump. Find the 💎 treasure, and watch out for invisible traps!";
   else help.textContent = "Arrow keys or A/D to run. Up, W or Space to jump. Reach the flag!";
   coinsGrabbed = 0;
   coinsLeft = [];
@@ -142,6 +143,9 @@ function respawn() {
     y: level.start.row * tileSize + gapAbove,
     speedY: 0,
     onGround: false,
+    angle: 0, // which way you face in the 3D maze (0 = to the right)
+    jumpHeight: 0, // how high off the floor you are in the 3D maze
+    jumpSpeed: 0,
   };
 }
 
@@ -198,7 +202,7 @@ window.addEventListener("pointerup", () => { painting = false; });
 
 // ===== CONTROLS for playing =====
 const keysDown = {};
-const touchDown = { left: false, right: false, jump: false, down: false };
+const touchDown = { left: false, right: false, jump: false, up: false, down: false };
 
 window.addEventListener("keydown", (event) => {
   keysDown[event.key.toLowerCase()] = true;
@@ -220,6 +224,7 @@ function holdButton(id, name) {
 holdButton("touch-left", "left");
 holdButton("touch-right", "right");
 holdButton("touch-jump", "jump");
+holdButton("touch-up", "up");
 holdButton("touch-down", "down");
 
 // ===== UPDATE: move the runner =====
@@ -245,29 +250,9 @@ function hitsBlock(box) {
   return squaresTouching(box).some((square) => square.thing === "block" || square.thing === "wall");
 }
 
-// In a maze there's no gravity: you walk up, down, left and right.
-function updateMaze(seconds) {
-  let moveX = 0;
-  let moveY = 0;
-  if (keysDown.arrowleft || keysDown.a || touchDown.left) moveX -= mazeSpeed * seconds;
-  if (keysDown.arrowright || keysDown.d || touchDown.right) moveX += mazeSpeed * seconds;
-  if (keysDown.arrowup || keysDown.w || touchDown.jump) moveY -= mazeSpeed * seconds;
-  if (keysDown.arrowdown || keysDown.s || touchDown.down) moveY += mazeSpeed * seconds;
-
-  // Move one way at a time, so you can slide along a wall instead of sticking to it.
-  player.x += moveX;
-  if (hitsBlock(player)) player.x -= moveX;
-  player.y += moveY;
-  if (hitsBlock(player)) player.y -= moveY;
-
-  for (const square of squaresTouching(player)) {
-    if (square.thing === "treasure") winLevel();
-  }
-}
-
 function update(seconds) {
   if (mode !== "play") return;
-  if (gameType === "maze") return updateMaze(seconds);
+  if (gameType === "maze") return updateMaze3D(seconds); // this lives in maze3d.js
 
   const goLeft = keysDown.arrowleft || keysDown.a || touchDown.left;
   const goRight = keysDown.arrowright || keysDown.d || touchDown.right;
@@ -342,6 +327,16 @@ function drawThing(thing, col, row) {
     pen.fillRect(x, y, tileSize, tileSize);
     pen.strokeStyle = "rgba(0,0,0,0.3)"; // a dark edge so walls look like stone blocks
     pen.strokeRect(x + 1, y + 1, tileSize - 2, tileSize - 2);
+  } else if (thing === "trap") {
+    // You only see traps while building. In the 3D maze they're invisible!
+    pen.fillStyle = "#222";
+    pen.beginPath();
+    pen.arc(x + tileSize / 2, y + tileSize / 2, tileSize / 2.5, 0, Math.PI * 2);
+    pen.fill();
+    pen.fillStyle = "red";
+    pen.font = "bold 20px system-ui";
+    pen.textAlign = "center";
+    pen.fillText("?", x + tileSize / 2, y + tileSize / 2 + 7);
   } else if (thing === "treasure") {
     pen.font = "30px system-ui";
     pen.textAlign = "center";
@@ -366,6 +361,12 @@ function drawPlayer(x, y) {
 
 function draw() {
   if (mode === "menu") return; // nothing to draw until a game type is picked
+  // Playing a maze? Show it in 3D instead (that's in maze3d.js).
+  if (gameType === "maze" && mode !== "edit") {
+    drawMaze3D();
+    drawWinScreen();
+    return;
+  }
   pen.fillStyle = gameType === "maze" ? floorColor : skyColor;
   pen.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -388,6 +389,10 @@ function draw() {
     if (gameType === "platformer") pen.fillText("🪙 " + coinsGrabbed, 12, 30);
   }
 
+  drawWinScreen();
+}
+
+function drawWinScreen() {
   if (mode === "win") {
     pen.fillStyle = "rgba(0,0,0,0.5)";
     pen.fillRect(0, 0, canvas.width, canvas.height);

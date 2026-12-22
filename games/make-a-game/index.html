@@ -41,6 +41,7 @@
       <button data-tool="flag" data-game="platformer">🚩 Flag</button>
       <button data-tool="wall" data-game="maze">🪨 Wall</button>
       <button data-tool="treasure" data-game="maze">💎 Treasure</button>
+      <button data-tool="trap" data-game="maze">🕳️ Trap</button>
       <button data-tool="start">🙂 Start</button>
       <button data-tool="eraser">🧽 Eraser</button>
       <button id="clear-button">🗑️ Clear</button>
@@ -52,13 +53,15 @@
     <canvas id="game" width="800" height="480"></canvas>
     <div id="touch-buttons" hidden>
       <button id="touch-left">◀</button>
-      <button id="touch-jump">⤒</button>
+      <button id="touch-up" hidden>▲</button>
       <button id="touch-down" hidden>▼</button>
+      <button id="touch-jump">⤒</button>
       <button id="touch-right">▶</button>
     </div>
     <p id="help"></p>
   </div>
 
+  <script src="maze3d.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
