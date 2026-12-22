@@ -11,6 +11,7 @@ const ceilingColor = "#2a2350";
 const mazeFloorColor = "#8a7a5a";
 const mazeJumpPower = 2.6;    // how hard you jump in the maze
 const mazeGravity = 9;        // how fast you come back down
+const showMap = true;         // true = little map in the corner, false = no map (harder!)
 
 // Where you are, measured in grid squares (not pixels), from the middle of your box.
 function eyeSpot() {
@@ -120,6 +121,32 @@ function drawMaze3D() {
   drawTreasure3D(wallDistances, eyeHeight);
   // Traps are NOT drawn here. That's what makes them invisible!
   drawTrapEffects(canvas.width / 2, canvas.height / 2);
+  if (showMap && trapTimers.dark === 0) drawMiniMap(); // no map while the lights are out!
+}
+
+// A tiny map in the corner, so you don't get totally lost.
+// It shows walls and treasure, but never traps!
+function drawMiniMap() {
+  const size = 6; // how big each square is on the map
+  pen.fillStyle = "rgba(0,0,0,0.4)";
+  pen.fillRect(8, 8, columns * size, rows * size);
+  level.grid.forEach((line, row) => line.forEach((thing, col) => {
+    if (isSolid(thing)) pen.fillStyle = "white";
+    else if (thing === "treasure") pen.fillStyle = "cyan";
+    else return;
+    pen.fillRect(8 + col * size, 8 + row * size, size, size);
+  }));
+  // You are the orange dot. The little line shows which way you're facing.
+  const eye = eyeSpot();
+  pen.fillStyle = playerColor;
+  pen.beginPath();
+  pen.arc(8 + eye.x * size, 8 + eye.y * size, 3, 0, Math.PI * 2);
+  pen.fill();
+  pen.strokeStyle = playerColor;
+  pen.beginPath();
+  pen.moveTo(8 + eye.x * size, 8 + eye.y * size);
+  pen.lineTo(8 + (eye.x + Math.cos(player.angle)) * size, 8 + (eye.y + Math.sin(player.angle)) * size);
+  pen.stroke();
 }
 
 function drawTreasure3D(wallDistances, eyeHeight) {
