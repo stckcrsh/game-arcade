@@ -30,3 +30,4 @@
 - Diamond Speedster: a really, really fast diamond car
 - Police chases with wanted stars, busted and escaping
 - Free Diamond Speedsters that show up around the city (police don't mind)
+- A car shop right next to the start

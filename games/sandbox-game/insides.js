@@ -41,11 +41,41 @@ function makeHollow(b, cell) {
     things: [],
     worker: null,
   };
-  // Shops get a sign you can spot from the street: green for food, orange for blasters.
+  styleShop(b);
+  furnish(b, cell);
+}
+
+// Shops get a sign you can spot from the street: green for food, orange for blasters, blue for cars.
+function styleShop(b) {
+  const type = b.room.type;
   if (type === "food") { b.signColor = "#2a9d8f"; b.signShape = "ball"; b.room.wallColor = "#e2f5d7"; }
   if (type === "blaster") { b.signColor = "#ff6b35"; b.signShape = "cone"; b.room.wallColor = "#d7ecf5"; }
   if (type === "cars") { b.signColor = "#3a86ff"; b.signShape = "box"; b.room.wallColor = "#f8f9fa"; b.room.floorColor = "#d9d2c5"; }
+}
+
+// Turn a room into a different kind of room: take out the old furniture and worker, put in new ones.
+function changeRoom(b, type) {
+  const cell = cellAt(b.x, b.z);
+  cell.solids = cell.solids.filter((s) => !(s.kind === "furniture" && Math.abs(s.x - b.x) < b.w / 2 && Math.abs(s.z - b.z) < b.d / 2));
+  if (b.room.worker) workers.splice(workers.indexOf(b.room.worker), 1);
+  b.room.type = type;
+  b.room.things = [];
+  b.room.worker = null;
+  styleShop(b);
   furnish(b, cell);
+}
+
+// Make the building with its door closest to where you start into a car shop.
+function carShopNearStart() {
+  let best = null, bestDistance = Infinity;
+  for (const cell of cells.flat()) {
+    for (const s of cell.solids) {
+      if (!s.hollow) continue;
+      const distance = Math.hypot(s.x - player.x, s.z - s.d / 2 - player.z); // from you to its front door
+      if (distance < bestDistance) { best = s; bestDistance = distance; }
+    }
+  }
+  if (best) changeRoom(best, "cars");
 }
 
 // Add one thing to the room. Solid things get bumped into.

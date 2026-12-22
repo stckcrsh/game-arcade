@@ -32,6 +32,8 @@ const maxPolice = 4;          // the most police cars that can chase you at once
 const escapeTime = 6;         // seconds out of sight before you lose a wanted star
 const bustFine = 10;          // coins you pay for each star when you get busted
 const diamondEvery = 90;      // seconds between free Diamond Speedsters showing up in the city
+const startWithDiamond = false; // true = start the game with a free Diamond Speedster parked nearby
+const carShopAtStart = true;   // put a car shop right next to where you start
 const roomDrawDistance = 28;  // insides of buildings only get drawn this close
 const blastSize = 1;          // how big explosions are. Try 2 for MEGA booms!
 const breakSpeed = 6;         // how fast your car must go to smash lamps, hydrants and fences
@@ -151,6 +153,11 @@ addPeople();
 addPigeons();
 setUpBackpack();
 setUpRaces();
+if (carShopAtStart) {
+  carShopNearStart(); // in insides.js
+  note("🚗 There's a car shop right next to you! Look for the blue sign.");
+}
+if (startWithDiamond) addStartDiamond(); // a diamond car of your own, right at the start
 
 // ===== CONTROLS =====
 const keysDown = {};

@@ -31,7 +31,7 @@ function buyCar(key, stand) {
   const cell = cellAt(shop.x, shop.z);
   const model = carModels[key];
   const color = pickWith(Math.random, model.colors);
-  const spot = { x: shop.x, z: cell.z - 12.6 }; // the parking lane in front of the shop
+  const spot = { x: shop.x, z: cell.z - 11.8 }; // the parking lane in front of the shop
   // If a parked car is in the way, it gets towed away.
   cell.solids = cell.solids.filter((s) => !((s.kind === "car" || s.kind === "cabin") && Math.abs(s.x - spot.x) < 4 && Math.abs(s.z - spot.z) < 3));
   const glow = model.glow ? model.glow[model.colors.indexOf(color)] : null;
@@ -188,7 +188,7 @@ function updateWildDiamond(seconds) {
   // Pick a street that isn't too close, and isn't too far either.
   for (let tries = 0; tries < 30; tries++) {
     const cell = cells[1 + Math.floor(Math.random() * (cityBlocks - 2))][1 + Math.floor(Math.random() * (cityBlocks - 2))];
-    const spot = { x: cell.x + (Math.random() * 2 - 1) * 7, z: cell.z - 12.6 };
+    const spot = { x: cell.x + (Math.random() * 2 - 1) * 7, z: cell.z - 11.8 };
     const distance = Math.hypot(spot.x - player.x, spot.z - player.z);
     if (distance < 40 || distance > 110) continue;
     // Tow away any parked car in the way.
@@ -237,4 +237,13 @@ function drawWildDiamondLabel() {
   pen.strokeText(words, spot.x, spot.y);
   pen.fillText(words, spot.x, spot.y);
   pen.textAlign = "left";
+}
+
+// ----- Your own Diamond Speedster, waiting for you when the game starts -----
+function addStartDiamond() {
+  const park = cells[startCell][startCell];
+  const spot = { x: player.x + 12, z: park.z - 11.8 }; // in the parking lane, just down the street from you
+  park.solids = park.solids.filter((s) => !((s.kind === "car" || s.kind === "cabin") && Math.abs(s.x - spot.x) < 4 && Math.abs(s.z - spot.z) < 3));
+  leftCars.push({ ...spot, facing: Math.PI / 2, color: "#b9f2ff", glow: "#ffffff", model: "diamond", owned: true, speed: 0, vx: 0, vz: 0, braking: false });
+  note("💎 Your Diamond Speedster is parked just down the street! Walk up to it and press E.");
 }
