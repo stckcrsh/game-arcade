@@ -28,5 +28,6 @@
 - Fan and slime in the builder; mushroom (his idea: slows you by 1.5) and trampoline
 - Apple (his idea: 1 shot back and a doctor runs away), sock, pumpkin, duck, bear trap, french fries
 - Add your own builds to your course (only on your device)
+- Christmas mode: snow, Santa hats, candy-cane flag (switch: christmas)
 - 3 more holes: Zig Zag Snake, Roller Coaster, Sky Tower
 - Practice level tutorial: 3 learning holes with signs

@@ -1,4 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
+const christmas = true;   // 🎄 snow, Santa hats and candy canes! Set to false after Christmas
 const strongestShot = 11; // how fast the ball goes at full power
 const hopPower = 6;       // how high a Hop shot jumps
 const gravity = 18;       // smaller = floaty, like the moon
@@ -43,6 +44,8 @@ const canvas = document.getElementById("game");
 const pen = canvas.getContext("2d"); // we draw with this
 const panel = document.getElementById("panel");
 const shotButton = document.getElementById("shotButton");
+// Dark words are hard to read on the dark Christmas sky, so make the hint white.
+if (christmas) document.getElementById("hint").style.color = "white";
 
 const tileWide = 88;   // size of one tile on the screen
 const tileTall = 50;
@@ -687,9 +690,9 @@ function showMenu() {
   testing = false;
   practicing = false;
   openPanel(`
-    <div class="big">⛳</div>
+    <div class="big">${christmas ? "🎄⛳🎅" : "⛳"}</div>
     <h1>Goofy Golf</h1>
-    <p>Pull back, let go, and dodge the silly stuff.<br>How many players?</p>`,
+    <p>${christmas ? "🎁 Merry Christmas! 🎁<br>" : ""}Pull back, let go, and dodge the silly stuff.<br>How many players?</p>`,
     [...howManyButtons(), ["🎓 Practice", startPractice], ["🛠️ Build a course", showBuilder], ["📂 My builds", showMyBuilds],
      ["🏆 Leaderboard", () => showLeaderboard()]]);
 }
@@ -1180,8 +1183,9 @@ function drawTile(column, row) {
   shape("#b9743f", [left, front, deep(front), deep(left)]);
   shape("#96582c", [front, right, deep(right), deep(front)]);
   const light = (column + row) % 2 === 0;
-  const flatColor = light ? "#7ddb6c" : "#69ca5a";
-  const rampColor = light ? "#d6ee72" : "#c3df58";
+  // At Christmas the grass is covered in snow.
+  const flatColor = christmas ? (light ? "#f4f9ff" : "#e1ecf8") : (light ? "#7ddb6c" : "#69ca5a");
+  const rampColor = christmas ? (light ? "#cfe3f5" : "#bdd5ee") : (light ? "#d6ee72" : "#c3df58");
   shape(uphill[tile] ? rampColor : flatColor, [back, right, front, left]);
 }
 
@@ -1207,7 +1211,13 @@ function drawCup() {
   const spot = onMap(x, y, groundHeight(x, y));
   oval("#2b2350", spot.x, spot.y, 20, 11);
   line("white", 4, spot, { x: spot.x, y: spot.y - 80 });
-  pen.fillStyle = "#e8476a";
+  if (christmas) {
+    // Red stripes turn the pole into a candy cane.
+    for (let up = 6; up < 80; up += 14) {
+      line("#e8364a", 4, { x: spot.x, y: spot.y - up }, { x: spot.x, y: spot.y - up - 6 });
+    }
+  }
+  pen.fillStyle = christmas ? "#2fa84f" : "#e8476a";
   pen.beginPath();
   pen.moveTo(spot.x, spot.y - 82);
   pen.lineTo(spot.x + 34 + Math.sin(clock * 5) * 3, spot.y - 68);
@@ -1439,6 +1449,35 @@ function drawBall(player) {
   pen.textAlign = "center";
   pen.fillStyle = "black";
   pen.fillText(player.face, spot.x, spot.y - 6);
+  if (christmas) drawSantaHat(spot.x, spot.y - 29);
+}
+
+// A floppy red Santa hat that sits on top of the ball.
+function drawSantaHat(x, y) {
+  const flop = Math.sin(clock * 4) * 2; // it wiggles a little
+  pen.fillStyle = "#e8364a";
+  pen.beginPath();
+  pen.moveTo(x - 14, y);
+  pen.lineTo(x + 14, y);
+  pen.lineTo(x + 18 + flop, y - 18);
+  pen.fill();
+  oval("white", x + 18 + flop, y - 18, 5, 5); // the fluffy ball on the tip
+  oval("white", x, y, 16, 5);                 // the fluffy brim
+}
+
+// ===== SNOW =====
+// Each snowflake has its own spot across the screen, speed and size.
+const snowflakes = Array.from({ length: 70 }, () => ({
+  across: Math.random(), start: Math.random(), speed: 0.04 + Math.random() * 0.06, size: 1.5 + Math.random() * 2.5,
+}));
+
+function drawSnow(wide, tall) {
+  for (const flake of snowflakes) {
+    // % (remainder) wraps a flake back to the top after it falls off the bottom.
+    const y = ((flake.start + clock * flake.speed) % 1) * (tall + 20) - 10;
+    const x = flake.across * wide + Math.sin(clock + flake.start * 10) * 15; // drifts side to side
+    oval("rgba(255,255,255,0.85)", x, y, flake.size, flake.size);
+  }
 }
 
 function drawAim() {
@@ -1541,7 +1580,7 @@ function draw() {
   const zoom = keepBetween(Math.min(wide / 420, tall / 600), 0.6, 1.6);
 
   pen.setTransform(sharp, 0, 0, sharp, 0, 0);
-  pen.fillStyle = "#6fc8f0";
+  pen.fillStyle = christmas ? "#2f4f8f" : "#6fc8f0"; // a snowy night sky at Christmas
   pen.fillRect(0, 0, wide, tall);
   if (!panel.hidden) return; // a menu is covering the course
 
@@ -1552,6 +1591,7 @@ function draw() {
   if (aim.showing && mode === "aim") drawAim();
 
   pen.setTransform(sharp, 0, 0, sharp, 0, 0);
+  if (christmas) drawSnow(wide, tall);
   drawCupArrow(wide, tall, zoom);
 }
 
