@@ -34,6 +34,10 @@ const bustFine = 10;          // coins you pay for each star when you get busted
 const diamondEvery = 90;      // seconds between free Diamond Speedsters showing up in the city
 const startWithDiamond = false; // true = start the game with a free Diamond Speedster parked nearby
 const carShopAtStart = true;   // put a car shop right next to where you start
+const skyPrices = 0.5;         // things in Sky City cost this much of the normal price (0.5 = half price)
+const skyMoney = 2;           // coins you earn in Sky City are multiplied by this
+const heliClimb = 9;          // how fast a helicopter goes up when you hold jump
+const heliSink = 3;           // how fast it floats down when you let go
 const roomDrawDistance = 28;  // insides of buildings only get drawn this close
 const blastSize = 1;          // how big explosions are. Try 2 for MEGA booms!
 const breakSpeed = 6;         // how fast your car must go to smash lamps, hydrants and fences
@@ -152,6 +156,7 @@ addTraffic();
 addPeople();
 addPigeons();
 setUpBackpack();
+setUpSky(); // Sky City, high above the clouds (in sky.js)
 setUpRaces();
 if (carShopAtStart) {
   carShopNearStart(); // in insides.js
@@ -378,6 +383,7 @@ function update(seconds) {
   updateRaces(seconds);
   updatePolice(seconds);
   updateWildDiamond(seconds);
+  updateSky(seconds);
   // Two small steps are steadier than one big one, so fast balls don't slip through things.
   physicsStep(seconds / 2);
   physicsStep(seconds / 2);
@@ -484,16 +490,19 @@ function drawHud() {
   else if (player.rag) hint = "Whoaaa! You went flying! Getting back up...";
   else if (stars > 0) hint = "🚨 The police are chasing you! Get far away, or hide inside a shop.";
   else if (forRace) hint = forRace;
+  else if (myCar && myCar.model === "heli") hint = "Flying! Hold Space (or UP) to go up, let go to float down. Arrows to fly and turn. E = get out.";
   else if (myCar) hint = "Driving! Up = gas, Down = brake and back up, Space = honk, E = get out.";
-  else if (stand) hint = "Press E (or tap BUY) to buy the " + itemTypes[stand.item].name + " for " + itemTypes[stand.item].price + " coins.";
+  else if (stand) hint = "Press E (or tap BUY) to buy the " + itemTypes[stand.item].name + " for " + priceOf(stand) + " coins.";
   else if (nearCar) hint = "Press E (or tap CAR) to get in the car!";
+  else if (nearElevator()) hint = "Stand in the glowing ring to ride the Sky Elevator!";
+  else if (inSky()) hint = "☁️ Sky City! Half price, double coins, and no police. Don't fall off the edge!";
   else if (food < 25) hint = "You're hungry! Find a shop with a green sign to buy food, then press its number to eat.";
   else if (heldItem()) hint = "Hold F (or SHOOT) to fire your " + heldItem().name + ". Press its number again to put it away.";
   else if (player.y < roomHeight && roomAround(player.x, player.z)) hint = "You're inside! Walk out the front door to leave.";
   pen.strokeText(hint, 16, 58);
   pen.fillText(hint, 16, 58);
 
-  drawRoundButton(jumpButton(), myCar ? "HONK" : "JUMP", jumpFinger !== null);
+  drawRoundButton(jumpButton(), myCar ? (myCar.model === "heli" ? "UP" : "HONK") : "JUMP", jumpFinger !== null);
   const c = carButton();
   if (c.shown) drawRoundButton(c, myCar ? "OUT" : stand ? "BUY" : "CAR", false);
   const s = shootButton();
@@ -532,6 +541,7 @@ function draw(seconds) {
   const room = myCar || player.y > roomHeight ? null : roomAround(player.x, player.z);
   let back = cameraDistance, up = cameraHeight;
   if (myCar) { back = 11; up = 4.5; }
+  if (myCar && myCar.model === "heli") { back = 14; up = 6; } // further back, to see more when you fly
   if (room) { back = 3.4; up = 1.3; }
   const eye = [player.x - forwardX * back, player.y + up, player.z - forwardZ * back];
   if (room) { // keep the camera inside the room, so the walls don't block the view
@@ -555,11 +565,15 @@ function draw(seconds) {
   drawRaces(eye, time);
   drawPolice(eye, time);
   drawWildDiamond(eye, time);
+  drawSkyCity(eye, time);
+  drawClouds(eye, time);
+  drawStalls(eye, time);
+  drawElevator(time);
   if (player.rag) {
     drawPerson(playerLook, ragdollPose(player, player, 1, time, true));
   } else if (!myCar) { // when you drive, drawMyCars shows you in the driver's seat instead
     drawPerson(playerLook, {
-      x: player.x, feet: player.y - player.r, z: player.z, turn: player.turn, walk: player.walk,
+      x: player.x, feet: player.y - player.r, z: player.z, floor: floorUnder(player.x, player.z, player.y), turn: player.turn, walk: player.walk,
       run: keepBetween(Math.hypot(player.vx, player.vz) / playerSpeed, 0, 1), // 0 = standing, 1 = full speed
       onGround: player.onGround, time, blinkOffset: 0, closeUp: true,
       holding: heldItem() ? heldItem().key : null, // the blaster in your hand

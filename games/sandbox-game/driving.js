@@ -10,11 +10,12 @@ const carBox = { x: 0, z: 0, w: 1.9, d: 4, h: 1.6 }; // a car's size, as if it p
 // Find a car close enough to get into.
 function nearestCar() {
   let best = null, bestDistance = 3.2;
-  function check(x, z, kind, thing) {
+  function check(x, z, kind, thing, y = 0) {
+    if (Math.abs(player.y - 0.7 - y) > 2.5) return; // too far above or below (like a helicopter up in the sky)
     const distance = Math.hypot(x - player.x, z - player.z);
     if (distance < bestDistance) { bestDistance = distance; best = { kind, thing }; }
   }
-  for (const car of leftCars) check(car.x, car.z, "left", car);
+  for (const car of leftCars) check(car.x, car.z, "left", car, car.y || 0);
   for (const car of trafficCars) check(car.x, car.z, "traffic", car);
   for (const solid of solidsNear(player.x, player.z)) {
     if (solid.kind === "car") check(solid.x, solid.z, "parked", solid);
@@ -51,9 +52,10 @@ function getOutOfCar() {
   // Climb out of the driver's door, on the car's left side.
   player.x = myCar.x + Math.cos(myCar.facing) * 2.3;
   player.z = myCar.z - Math.sin(myCar.facing) * 2.3;
-  player.y = 0.7;
+  player.y = (myCar.y || 0) + 0.7; // a helicopter might be up in the air!
   player.vx = player.vy = player.vz = 0;
   myCar.speed = myCar.vx = myCar.vz = 0;
+  myCar.vy = 0;
   myCar.braking = false;
   leftCars.push(myCar);
   myCar = null;
@@ -105,13 +107,13 @@ function hitCar(body, car, bounce) {
   const cvx = car.vx || 0, cvz = car.vz || 0;
   const rvx = body.vx - cvx, rvz = body.vz - cvz;
   const local = {
-    x: dx * c - dz * s, y: body.y, z: dx * s + dz * c,
+    x: dx * c - dz * s, y: body.y - (car.y || 0), z: dx * s + dz * c, // y: a helicopter can be up high
     vx: rvx * c - rvz * s, vy: body.vy, vz: rvx * s + rvz * c, r: body.r, onGround: false,
   };
   hitSolid(local, carBox, bounce);
   body.x = car.x + local.x * c + local.z * s;
   body.z = car.z - local.x * s + local.z * c;
-  body.y = local.y;
+  body.y = local.y + (car.y || 0);
   body.vy = local.vy;
   body.vx = local.vx * c + local.vz * s + cvx;
   body.vz = -local.vx * s + local.vz * c + cvz;
@@ -164,6 +166,7 @@ function carBumpsWorld(car) {
 
 function driveCar(controls, seconds) {
   const car = myCar;
+  if (car.model === "heli") { flyHeli(controls, seconds); return; } // helicopters fly instead (in sky.js)
   car.braking = false;
   if (controls.walk > 0) { // gas
     car.speed += pickupOf(car) * controls.walk * seconds * (car.speed < 0 ? 2 : 1);
@@ -205,14 +208,14 @@ function driveCar(controls, seconds) {
 function drawMyCars(eye) {
   for (const car of leftCars) {
     const distance = Math.hypot(car.x - eye[0], car.z - eye[2]);
-    if (distance < closeDistance) drawCar(car);
+    if (distance < closeDistance || car.model === "heli") drawCar(car);
     else if (distance < viewDistance) drawFarCar(car);
   }
   if (!myCar) return;
   drawCar(myCar);
   // You, sitting in the driver's seat.
   save3D();
-  move3D(myCar.x, 0, myCar.z);
+  move3D(myCar.x, myCar.y || 0, myCar.z);
   turnY(myCar.facing);
   const seat = carModels[myCar.model || "classic"].seat; // low cars have low seats
   move3D(0.45, seat[0], seat[1]);

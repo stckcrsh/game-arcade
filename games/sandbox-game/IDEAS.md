@@ -3,6 +3,7 @@
 ## Next
 
 ## Someday
+- More things in Sky City: a sky race, jump pads, a parachute when you fall
 - Remember your coins and cars when you come back (localStorage)
 - Elevator to upper floors and the roof
 - Missions or jobs that earn pretend coins
@@ -32,3 +33,4 @@
 - Free Diamond Speedsters that show up around the city (police don't mind)
 - A car shop right next to the start
 - Practice coach that teaches new players one step at a time
+- Helicopters to buy and fly, and Sky City above the clouds (half price, double coins, no police, Sky Elevator)

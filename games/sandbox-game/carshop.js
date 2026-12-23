@@ -10,12 +10,14 @@ const carModels = {
   super:   { name: "Super Car", speed: 1.8, pickup: 1.9, seat: [-1.05, -0.3], price: 160, colors: ["#80ff00", "#8338ec", "#ff006e", "#f8f9fa"], glow: ["#00e5ff", "#ff00ff", "#00ff9d", "#ffd23f"] },
   // The fastest car in the city, made of shining diamond!
   diamond: { name: "Diamond Speedster", speed: 2.6, pickup: 3, seat: [-1.1, -0.35], price: 500, colors: ["#b9f2ff"], glow: ["#ffffff"] },
+  // A helicopter! speed is how fast it flies forward. Buy one at the helicopter stalls (in sky.js).
+  heli: { name: "Helicopter", speed: 1.4, pickup: 1, seat: [-0.1, 0.6], price: 250, colors: ["#e63946", "#3a86ff", "#ffbe0b", "#2a9d8f"] },
 };
-const carIcons = { truck: "🛻", sports: "🏎️", super: "⚡", diamond: "💎" };
+const carIcons = { truck: "🛻", sports: "🏎️", super: "⚡", diamond: "💎", heli: "🚁" };
 
 // The car shop sells the new models. They go in the same list as everything else for sale,
 // so the price tags and the BUY button work for them too.
-for (const key of ["truck", "sports", "super", "diamond"]) {
+for (const key of ["truck", "sports", "super", "diamond", "heli"]) {
   itemTypes[key] = { key, name: carModels[key].name, icon: carIcons[key], price: carModels[key].price, car: true };
 }
 shopItems.cars = ["truck", "sports", "super", "diamond"];
@@ -27,6 +29,12 @@ function randomModel(randomMaker) {
 
 // Buying a car: it gets parked on the street right outside the shop, and it's yours.
 function buyCar(key, stand) {
+  if (stand.spawn) { // a helicopter: it appears on the helipad next to the stall
+    const model = carModels[key];
+    leftCars.push({ x: stand.spawn.x, y: stand.spawn.y, z: stand.spawn.z, facing: 0, color: pickWith(Math.random, model.colors), model: key, owned: true, speed: 0, vx: 0, vz: 0, braking: false });
+    note("Your " + model.name + " is on the helipad! Press E next to it to fly.");
+    return;
+  }
   const shop = roomAround(stand.x, stand.z);
   const cell = cellAt(shop.x, shop.z);
   const model = carModels[key];
@@ -47,9 +55,10 @@ function pickupOf(car) { return carAcceleration * carModels[car.model || "classi
 // Like drawCar: +z is the front of the car, +x is its left side.
 function drawFancyCar(car) {
   save3D();
-  move3D(car.x, 0, car.z);
+  move3D(car.x, car.y || 0, car.z); // y is how high up it is: only helicopters leave the ground
   turnY(car.facing);
-  if (car.model === "sports") drawSportsCar(car);
+  if (car.model === "heli") drawHeli(car); // in sky.js
+  else if (car.model === "sports") drawSportsCar(car);
   else if (car.model === "super") drawSuperCar(car);
   else if (car.model === "diamond") drawDiamondCar(car);
   else drawTruck(car);

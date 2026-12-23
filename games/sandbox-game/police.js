@@ -13,6 +13,7 @@ let siren = null;       // the siren sound, while police are near
 // Trouble! x and z are where it happened. Police only notice trouble near you.
 function addWanted(amount, why, x = player.x, z = player.z) {
   if (!policeOn || faintTime > 0) return;
+  if (inSky()) return; // the police can't reach Sky City!
   if (Math.hypot(x - player.x, z - player.z) > 60) return;
   const before = stars;
   stars = Math.min(5, stars + amount);
@@ -91,6 +92,7 @@ function updateCop(cop, seconds) {
 
 function updatePolice(seconds) {
   starFlash -= seconds;
+  if (stars > 0 && inSky()) { clearWanted(); note("☁️ The police can't reach Sky City! You got away!"); }
   if (stars === 0) { police.length = 0; updateSiren(); return; }
   // More stars, more police.
   const wanted = Math.min(stars, maxPolice);
@@ -110,7 +112,7 @@ function updatePolice(seconds) {
 
   // Caught! A police car right next to you while you're going slow.
   const yourSpeed = myCar ? Math.abs(myCar.speed) : Math.hypot(player.vx, player.vz);
-  if (nearest < 4 && yourSpeed < 4 && !insideSomewhere()) bustTime += seconds;
+  if (nearest < 4 && yourSpeed < 4 && player.y < 5 && !insideSomewhere()) bustTime += seconds;
   else bustTime = Math.max(0, bustTime - seconds);
   if (bustTime > 1.5) busted();
   updateSiren(nearest);

@@ -96,7 +96,7 @@ function drawPerson(look, pose) {
   const breathe = (1 - run) * Math.sin(pose.time * 2) * 0.012;
   const blink = ((pose.time + pose.blinkOffset) % 3.5) < 0.12 ? 0.15 : 1; // close the eyes for a moment now and then
 
-  shape3D("disc", pose.x, 0.12, pose.z, 0.5 * look.size, 1, 0.5 * look.size, "#333333", 0, 0.35); // shadow
+  shape3D("disc", pose.x, (pose.floor || 0) + 0.12, pose.z, 0.5 * look.size, 1, 0.5 * look.size, "#333333", 0, 0.35); // shadow
   save3D();
   move3D(pose.x, pose.feet + bounce, pose.z);
   turnY(pose.turn);

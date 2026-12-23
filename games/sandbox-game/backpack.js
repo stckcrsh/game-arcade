@@ -65,6 +65,7 @@ function beep(pitches, length, wave = "sine") {
 
 // Get coins for something, and show how many floating up from where it happened.
 function earn(amount, x, y, z) {
+  if (inSky()) amount *= skyMoney; // everything pays more in Sky City
   coins += amount;
   coinPopups.push({ x, y, z, amount, time: 0 });
   if (coinPopups.length > 30) coinPopups.shift();
@@ -112,6 +113,8 @@ function useSlot(n) {
 // ----- Shopping -----
 // Stands in shops hold one thing for sale each. Is there one right next to you?
 function standNearby() {
+  const stall = stallNearby(); // the market stalls outside (in sky.js)
+  if (stall) return stall;
   if (myCar || player.rag || player.y > roomHeight) return null;
   const room = roomAround(player.x, player.z);
   if (!room) return null;
@@ -126,18 +129,19 @@ function standNearby() {
 
 function buyFrom(stand) {
   const item = itemTypes[stand.item];
-  const worker = roomAround(stand.x, stand.z).room.worker;
-  if (coins < item.price) {
-    note("You need " + item.price + " coins. Find gold coins around the city!");
+  const price = priceOf(stand); // cheaper in Sky City
+  const worker = stand.seller || roomAround(stand.x, stand.z).room.worker;
+  if (coins < price) {
+    note("You need " + price + " coins. Find gold coins around the city!");
     if (worker) say(worker, "Come back with more coins!");
     return;
   }
   if (item.car) {
-    coins -= item.price;
+    coins -= price;
     buyCar(stand.item, stand); // cars go on the street, not in your backpack
   } else {
     if (!addToInventory(stand.item)) return;
-    coins -= item.price;
+    coins -= price;
     note("You got a " + item.name + "! " + item.icon);
   }
   if (worker) say(worker, pickWith(Math.random, ["Thank you!", "Enjoy!", "Great choice!"]));
@@ -201,6 +205,12 @@ function updateBackpack(seconds) {
 // ----- Gold coins -----
 // Coins sit on the sidewalks. When you grab one, it pops up somewhere else.
 function placeCoin(coin) {
+  if (coin.sky) { // a Sky City coin: somewhere in the middle of Sky City
+    coin.x = skyCenter.x + (Math.random() * 2 - 1) * 24;
+    coin.z = skyCenter.z + (Math.random() * 2 - 1) * 24;
+    coin.spin = Math.random() * 6;
+    return;
+  }
   const cell = cells[1 + Math.floor(Math.random() * (cityBlocks - 2))][1 + Math.floor(Math.random() * (cityBlocks - 2))];
   const along = (Math.random() * 2 - 1) * 9;
   const side = Math.random() < 0.5 ? -walkPath : walkPath;
@@ -214,10 +224,11 @@ function updateCoins(seconds) {
   const reach = myCar ? 2.5 : 1.3; // a car can scoop up coins from further away
   for (const coin of goldCoins) {
     coin.spin += seconds * 3;
-    if (Math.abs(coin.x - you.x) > reach || Math.abs(coin.z - you.z) > reach || player.y > 3.5) continue;
+    if (Math.abs(coin.x - you.x) > reach || Math.abs(coin.z - you.z) > reach || Math.abs(player.y - (coin.sky ? skyHeight : 0)) > 3.5) continue;
     if (Math.hypot(coin.x - you.x, coin.z - you.z) > reach) continue;
-    coins += coinValue;
-    note("+" + coinValue + " coins!");
+    const value = coin.sky ? coinValue * skyMoney : coinValue; // Sky City coins are worth more
+    coins += value;
+    note("+" + value + " coins!");
     beep([988, 1319], 0.06, "square");
     placeCoin(coin);
   }
@@ -340,7 +351,7 @@ function drawBackpackThings(eye, time) {
   for (const coin of goldCoins) {
     if (Math.hypot(coin.x - eye[0], coin.z - eye[2]) > detailDistance) continue;
     save3D();
-    move3D(coin.x, 1 + Math.sin(time * 2 + coin.spin) * 0.1, coin.z);
+    move3D(coin.x, (coin.sky ? skyHeight : 0) + 1 + Math.sin(time * 2 + coin.spin) * 0.1, coin.z);
     turnY(coin.spin);
     shape3D("ball", 0, 0, 0, 0.35, 0.35, 0.07, "#ffd23f", 0.6);
     shape3D("ball", 0, 0, 0, 0.24, 0.24, 0.09, "#f4b400", 0.6); // the middle of the coin
@@ -402,6 +413,10 @@ function drawItemModel(key) {
     shape3D("box", 0, 0, 0, 0.18, 0.3, 0.12, "#06d6a0");
     shape3D("box", 0, 0, 0.065, 0.12, 0.12, 0.01, "#ff9f1c");            // label with an orange on it
     shape3D("box", 0.04, 0.2, 0, 0.02, 0.14, 0.02, "#ffffff");           // straw
+  } else if (key === "heli") { // a toy helicopter to show what you can buy
+    move3D(0, -0.2, 0);
+    stretch3D(0.11, 0.11, 0.11);
+    drawHeli({ color: "#3a86ff", flying: true });
   }
 }
 
@@ -553,15 +568,18 @@ function drawBackpackHud(time) {
 // Inside a shop, a price tag floats over each stand.
 function drawPriceTags() {
   const room = myCar || player.y > roomHeight ? null : roomAround(player.x, player.z);
-  if (!room) return;
+  let stands = room ? room.room.things : [];
+  if (!myCar) { // and the market stalls close by, outside or in Sky City
+    stands = stands.concat(skyStands.filter((s) => Math.abs(player.y - s.floor) < 4 && Math.hypot(s.x - player.x, s.z - player.z) < 7));
+  }
   pen.textAlign = "center";
   pen.font = "bold 13px system-ui";
-  for (const thing of room.room.things) {
+  for (const thing of stands) {
     if (thing.kind !== "stand" && thing.kind !== "carStand") continue;
-    const spot = toScreen(thing.x, thing.tagY || 1.75, thing.z);
+    const spot = toScreen(thing.x, (thing.floor || 0) + (thing.tagY || 1.75), thing.z);
     if (!spot) continue;
     const item = itemTypes[thing.item];
-    const words = item.icon + " " + item.name + ": " + item.price + " coins";
+    const words = item.icon + " " + item.name + ": " + priceOf(thing) + " coins";
     const width = pen.measureText(words).width + 12;
     pen.fillStyle = "#fff6c2";
     pen.beginPath();
