@@ -18,3 +18,4 @@ Status is one of: building, playable, shared.
 | Can't Die | `cant-die` | 3D: an unstoppable creature mixes traps in a pot and jumps through lava obbys to find what knocks it out; ending cutscene where a guy taps it with a sword and it burns to a crisp, with a practice coach | shared |
 | Make a Game | `make-a-game` | A game maker: build your own platformer level or 3D maze with invisible traps, or mix and match a hero, goal, enemies, walls with locks and keys, and a world, then play it, with a practice coach | shared |
 | Wind-Up Clash | `windup-clash` | Wind-up toy strategy: send toys marching across 5 lanes before their springs run out; play a friend online with a room code (Trystero), or the computer | shared |
+| Shadow Fights | `shadow-fights` | Fighting game against the computer: pick Robots, Animals or Ninjas on the menu, punch and knock them out or off the platform, best of 3 rounds | building |
