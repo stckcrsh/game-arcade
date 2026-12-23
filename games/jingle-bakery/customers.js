@@ -5,8 +5,14 @@ const customerSpeed = 3;
 const leavingCustomers = []; // happy customers walking away with their cookie
 
 // Each kind of customer. Try adding colors or a new one!
-const customerKinds = ["snowman", "penguin", "kid"];
+const customerKinds = ["snowman", "penguin", "kid", "reindeer"];
 const kidCoats = ["#8e44ad", "#e67e22", "#16a085", "#2980b9"];
+const santaChance = 0.08; // how often Santa himself comes to buy a cookie (0.08 = 8 out of 100)
+
+function pickCustomerKind() {
+  if (Math.random() < santaChance) return "santa";
+  return customerKinds[Math.floor(Math.random() * customerKinds.length)];
+}
 
 // Where the customer at this place in line stands: in front of the counter, one behind another.
 function lineSpot(counter, place) {
@@ -17,7 +23,7 @@ function addCustomer(counter) {
   counter.line.push({
     x: counter.x + (Math.random() - 0.5) * 6, z: roomDepth + 9, // start out in the snow
     facing: Math.PI, walkTime: 0, here: false,
-    kind: customerKinds[Math.floor(Math.random() * customerKinds.length)],
+    kind: pickCustomerKind(),
     coat: kidCoats[Math.floor(Math.random() * kidCoats.length)],
     cookie: null,
   });
@@ -117,6 +123,44 @@ function drawKidCustomer(customer) {
   shape3D("ball", 0, 2.35, 0, 0.12, 0.12, 0.12, "#ffffff");       // pom-pom
 }
 
+function drawSantaCustomer(customer) {
+  const swing = Math.sin(customer.walkTime * 10) * 0.2;
+  shape3D("box", -0.22, 0.3, swing, 0.28, 0.6, 0.3, "#1c1c24");   // black boots
+  shape3D("box", 0.22, 0.3, -swing, 0.28, 0.6, 0.3, "#1c1c24");
+  shape3D("ball", 0, 1.15, 0, 0.62, 0.7, 0.55, "#d62828");        // big red belly
+  shape3D("box", 0, 1.05, 0, 1.2, 0.14, 1.05, "#1c1c24");         // belt
+  shape3D("box", 0, 1.05, 0.53, 0.25, 0.18, 0.04, "#ffd700");     // buckle
+  shape3D("ball", 0, 2.0, 0, 0.36, 0.36, 0.36, "#f5c9a0");        // head
+  shape3D("ball", 0, 1.82, 0.18, 0.34, 0.3, 0.24, "#ffffff");     // fluffy beard
+  shape3D("ball", 0, 2.0, 0.34, 0.07, 0.06, 0.06, "#ff9a8a");     // rosy nose
+  shape3D("ball", -0.12, 2.1, 0.31, 0.05, 0.06, 0.05, "#111111"); // eyes
+  shape3D("ball", 0.12, 2.1, 0.31, 0.05, 0.06, 0.05, "#111111");
+  shape3D("box", 0, 2.28, 0, 0.78, 0.14, 0.78, "#ffffff");        // hat's white brim
+  shape3D("cone", 0, 2.3, 0, 0.34, 0.75, 0.34, "#d62828");        // hat
+  shape3D("ball", 0, 3.05, 0, 0.12, 0.12, 0.12, "#ffffff");       // pom-pom
+}
+
+function drawReindeerCustomer(customer) {
+  const swing = Math.sin(customer.walkTime * 12) * 0.2;
+  for (const [x, z, s] of [[-0.25, 0.45, swing], [0.25, 0.45, -swing], [-0.25, -0.45, -swing], [0.25, -0.45, swing]]) {
+    shape3D("box", x, 0.4, z + s, 0.16, 0.8, 0.16, "#5a3a22");    // four legs
+  }
+  shape3D("box", 0, 1.05, 0, 0.7, 0.6, 1.3, "#8b5a2b");           // body
+  shape3D("ball", 0, 1.05, -0.7, 0.12, 0.12, 0.12, "#f3e6d0");    // fluffy tail
+  shape3D("box", 0, 1.5, 0.55, 0.3, 0.6, 0.3, "#8b5a2b");         // neck
+  shape3D("ball", 0, 1.9, 0.7, 0.3, 0.28, 0.38, "#8b5a2b");       // head
+  shape3D("ball", 0, 1.85, 1.05, 0.1, 0.1, 0.1, "#1c1c24");       // nose
+  shape3D("ball", -0.14, 2.0, 0.95, 0.05, 0.06, 0.05, "#111111"); // eyes
+  shape3D("ball", 0.14, 2.0, 0.95, 0.05, 0.06, 0.05, "#111111");
+  for (const side of [-1, 1]) {
+    shape3D("box", side * 0.2, 2.35, 0.6, 0.07, 0.5, 0.07, "#d9b98c");         // antlers
+    shape3D("box", side * 0.32, 2.5, 0.6, 0.25, 0.07, 0.07, "#d9b98c");
+    shape3D("ball", side * 0.3, 1.95, 0.58, 0.12, 0.06, 0.06, "#8b5a2b");      // ears
+  }
+  shape3D("box", 0, 1.3, 0.55, 0.38, 0.1, 0.38, "#e01b24");       // red collar
+  shape3D("ball", 0, 1.2, 0.76, 0.08, 0.08, 0.08, "#ffd700", 0.4); // a little jingle bell
+}
+
 function drawCustomer(customer) {
   save3D();
   move3D(customer.x, 0, customer.z);
@@ -124,6 +168,8 @@ function drawCustomer(customer) {
   if (customer.kind === "snowman") drawSnowmanCustomer(customer);
   if (customer.kind === "penguin") drawPenguinCustomer(customer);
   if (customer.kind === "kid") drawKidCustomer(customer);
+  if (customer.kind === "santa") drawSantaCustomer(customer);
+  if (customer.kind === "reindeer") drawReindeerCustomer(customer);
   // A customer who bought one holds it up happily.
   if (customer.cookie !== null) drawCookie(customer.cookie, 0, 1.5, 0.7, 0.4);
   restore3D();

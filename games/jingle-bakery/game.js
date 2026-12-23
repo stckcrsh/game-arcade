@@ -168,6 +168,7 @@ function sellCookie(kind, counter) {
   const price = cookieKinds[kind].price;
   coins += price;
   cookiesSold += 1;
+  playSaleSound(); // in christmas.js
   popUp("+" + price, counter.x + (Math.random() - 0.5) * 2, 3, counter.z);
   saveGame();
   refreshShop();
@@ -188,6 +189,7 @@ function update(seconds) {
   moveElf(seconds);
   updateOvens(seconds);
   updateCustomers(seconds); // in customers.js
+  updateSnow(seconds);      // in christmas.js
   updateHelpers(seconds);   // in helpers.js
   updateCounters();
 
@@ -283,6 +285,7 @@ function drawOven(oven) {
   shape3D("box", 0, 1.1, 1.31, 1.8, 1.2, 0.05, ready ? "#ffcc66" : "#ff6a00", 0.8); // glowing window
   shape3D("box", 0, 2.1, 1.35, 1.6, 0.12, 0.12, "#c0c0c0");     // handle
   shape3D("box", 0.8, 3.6, -1, 0.5, 1.8, 0.5, "#3a3f47");       // chimney pipe
+  drawOvenHat(); // in christmas.js
 
   if (ready) {
     // The cookie sits on top, bobbing so you notice it.
@@ -302,6 +305,7 @@ function drawCounter(counter) {
   shape3D("box", x, 2.05, z, 3, 0.15, 2.6, "#ffffff");      // white top
   shape3D("box", x - 0.6, 2.4, z, 0.8, 0.5, 0.6, "#f1c40f"); // cash box
   drawCookie(counter.section, x + 0.6, 2.25, z, 0.35);       // a sample cookie
+  drawCounterGarland(counter); // in christmas.js
 }
 
 function drawTree() {
@@ -354,6 +358,7 @@ function draw() {
   drawTree();
   ovens.forEach(drawOven);
   counters.forEach(drawCounter);
+  drawChristmas(); // in christmas.js
   drawCustomers(); // in customers.js
   drawHelpers();   // in helpers.js
   drawElf(player, elfColor, "#c0392b");

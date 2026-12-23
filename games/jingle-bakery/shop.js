@@ -42,6 +42,7 @@ function buyCookie() {
 
 function afterBuying(message) {
   popUp(message, player.x, 3.5, player.z);
+  playBuySound(); // in christmas.js
   saveGame();
   refreshShop();
 }

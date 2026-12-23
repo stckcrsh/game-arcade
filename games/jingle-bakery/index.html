@@ -22,6 +22,7 @@
       background: #c0392b; color: white; cursor: pointer; box-shadow: 0 4px 0 #7a1f16;
     }
     #shop button:disabled { background: #6b6b6b; box-shadow: 0 4px 0 #3d3d3d; opacity: 0.8; cursor: default; }
+    #soundButton { position: fixed; top: 70px; right: 62px; font: 1rem system-ui, sans-serif; padding: 4px 10px; border: 3px solid white; border-radius: 12px; background: #1e5631; color: white; cursor: pointer; }
     #startOverButton { position: fixed; top: 70px; right: 12px; padding: 4px 10px; font-size: 1rem; background: #1e5631; box-shadow: none; }
     #help { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 1rem; text-shadow: 0 2px 4px black; pointer-events: none; }
     /* The "+5" that floats up when you sell a cookie. */
@@ -41,10 +42,12 @@
     <button id="cookieButton">🍪 Cookie</button>
   </div>
   <button id="startOverButton" title="Start a new bakery">↺</button>
+  <button id="soundButton" title="Sound on or off">🔊</button>
   <div id="help">Arrow keys, or touch and drag, to walk. Grab cookies from the ovens and sell them to customers at the counter!</div>
   <script src="engine3d.js"></script>
   <script src="cookies.js"></script>
   <script src="game.js"></script>
+  <script src="christmas.js"></script>
   <script src="customers.js"></script>
   <script src="helpers.js"></script>
   <script src="shop.js"></script>

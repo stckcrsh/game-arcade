@@ -19,3 +19,4 @@
 - Saves your bakery in the browser
 - Customers (snowmen, penguins, kids) line up and buy cookies
 - Each new cookie adds a new section of the bakery, and every cookie stays
+- Christmasified: snow, garland, wreaths, oven Santa hats, Santa and reindeer customers, bell sounds
