@@ -14,6 +14,9 @@ const trapPictures = {
   "trap-mud": "🟫",  // makes you slow
   "trap-zap": "✨",  // teleports you to a random spot
   "trap-dark": "🌑", // the lights go out
+  // Portals work like traps, so they're invisible too!
+  "portal-purple": "🟣", // takes you to a blue portal
+  "portal-blue": "🔵",   // takes you to a purple portal
 };
 
 let trapTimers = { spin: 0, mud: 0, dark: 0 }; // seconds left for each trap that lasts a while
@@ -73,7 +76,27 @@ function springTrap(thing) {
   } else if (thing === "trap-dark") {
     trapTimers.dark = trapTime;
     flash("black", "🌑 Dark trap! Who turned off the lights?");
+  } else if (thing === "portal-purple") {
+    if (goThroughPortal("portal-blue")) flash("purple", "🟣 Whoosh! A hidden portal!");
+  } else if (thing === "portal-blue") {
+    if (goThroughPortal("portal-purple")) flash("blue", "🔵 Whoosh! A hidden portal!");
   }
+}
+
+// Find every portal of the other color, and come out of one of them.
+// If there are none, nothing happens. Returns true if you went somewhere.
+function goThroughPortal(otherColor) {
+  const exits = [];
+  level.grid.forEach((line, row) => line.forEach((thing, col) => {
+    if (thing === otherColor) exits.push({ col, row });
+  }));
+  if (exits.length === 0) return false;
+  const exit = exits[Math.floor(Math.random() * exits.length)];
+  player.x = exit.col * tileSize + (tileSize - playerSize) / 2;
+  player.y = exit.row * tileSize + (tileSize - playerSize) / 2;
+  // Pretend we already stepped on the exit, so it doesn't send us right back.
+  lastTrapSquare = exit.col + "," + exit.row;
+  return true;
 }
 
 function flash(color, message) {
