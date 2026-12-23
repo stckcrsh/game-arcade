@@ -237,7 +237,7 @@ function drawPlayer() {
 
   if (player.invisibleTimer > 0) {
     // Almost invisible. You can see yourself a tiny bit, but the enemy can't.
-    drawNinja(player, { suit: "#9b4dff", band: "#d9b3ff", eyes: "#ffffff", alpha: 0.15 });
+    drawNinja(player, Object.assign({}, playerLook, { suit: "#9b4dff", band: "#d9b3ff", belt: "#d9b3ff", aura: "None", alpha: 0.15 }));
   } else if (player.dashTimer > 0) {
     // A trail of shadows behind you as you zoom.
     for (let i = 1; i <= 3; i++) {
@@ -245,7 +245,7 @@ function drawPlayer() {
         x: player.x - Math.sin(player.dashAngle) * i * 0.7,
         z: player.z - Math.cos(player.dashAngle) * i * 0.7,
       });
-      drawNinja(ghost, { suit: "#000000", band: "#6a2bbf", eyes: "#d9b3ff", alpha: 0.5 - i * 0.12 });
+      drawNinja(ghost, Object.assign({}, playerLook, { suit: "#000000", band: "#6a2bbf", belt: "#6a2bbf", aura: "None", alpha: 0.5 - i * 0.12 }));
     }
     drawNinja(player, playerLook);
   } else {

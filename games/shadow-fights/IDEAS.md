@@ -1,7 +1,7 @@
 # Ideas for Shadow Fights
 
 ## Next
-- Make your own ninja (character maker)
+
 
 ## Someday
 - The computer ninja uses shadow powers too
@@ -14,3 +14,6 @@
 - Shadow energy bar
 - Six shadow powers, in his order: Shadow Clone, Invisibility, Shadow Ball, Shadow Dash, Shadow Beam, Sneak Attack
 - Practice coach that teaches new players one step at a time
+- Ninja maker: name, colors, masks, hats, back things, auras, sizes, random button, saved in the browser
+- More detailed ninjas: feet, hands, belt knot, chest wrap, flapping headband
+- Random-looking enemy every match

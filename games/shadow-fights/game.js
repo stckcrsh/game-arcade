@@ -35,11 +35,12 @@ const sneakCost = 50;        // energy a Sneak Attack uses up
 const sneakTime = 0.6;       // seconds you spend as a shadow puddle before you pop up
 const sneakDamage = 20;
 
-// The ninjas' colors. Soon you'll make your own ninja!
-const playerLook = { suit: "#1a1a24", band: "#9b4dff", eyes: "#d9b3ff" };
-const enemyLook = { suit: "#141414", band: "#c81e1e", eyes: "#ff4040" };
-// alpha 0.5 means half see-through, like a shadow.
-const cloneLook = { suit: "#5a2a9e", band: "#c08cff", eyes: "#ffffff", alpha: 0.45 };
+// How the ninjas look. Your ninja (playerLook) comes from the ninja maker in maker.js.
+// The enemy gets a random look every match.
+let enemyLook = { name1: "Red", name2: "Shadow", suit: "#141414", band: "#c81e1e", belt: "#c81e1e",
+  eyes: "#ff4040", mask: "Oni", hat: "Horns", back: "Katana", aura: "None", size: "Medium" };
+// Your clone looks like you, but purple and see-through. alpha 0.5 means half see-through.
+const cloneLook = { suit: "#5a2a9e", band: "#c08cff", belt: "#c08cff", eyes: "#ffffff", alpha: 0.45 };
 
 // ===== SETUP =====
 const canvas = document.getElementById("game");
@@ -87,6 +88,7 @@ function startRound() {
 }
 
 function startMatch() {
+  enemyLook = randomNinja(); // a new enemy every match (maker.js)
   playerWins = 0;
   enemyWins = 0;
   startRound();
@@ -136,11 +138,10 @@ function buttonAt(spot) {
 
 canvas.addEventListener("pointerdown", (event) => {
   if (event.pointerType === "touch") usingTouch = true;
-  if (screen === "title" || screen === "matchOver") {
-    startMatch();
-    return;
-  }
   const spot = findSpot(event);
+  if (screen === "title") { titleTap(spot); return; } // these two are in maker.js
+  if (screen === "maker") { makerTap(spot); return; }
+  if (screen === "matchOver") { startMatch(); return; }
   if (spot.x < canvas.width / 2) {
     stick = { id: event.pointerId, startX: spot.x, startY: spot.y, x: spot.x, y: spot.y };
   } else {
@@ -378,6 +379,11 @@ function drawFootShadow(fighter) {
 }
 
 function draw3D() {
+  if (screen === "maker") {
+    drawMaker3D(); // a close-up of your ninja, in maker.js
+    finishFrame();
+    return;
+  }
   // The camera follows the middle of the two ninjas, from in front and above.
   const midX = player ? (player.x + enemy.x) / 2 : 0;
   const midZ = player ? (player.z + enemy.z) / 2 : 0;
@@ -386,7 +392,7 @@ function draw3D() {
   if (player) {
     drawPlayer(); // in powers.js, because powers change how you look
     drawNinja(enemy, enemyLook);
-    if (clone) drawNinja(clone, cloneLook);
+    if (clone) drawNinja(clone, Object.assign({}, playerLook, cloneLook)); // your look, with clone colors on top
     drawPowers3D(); // Shadow Balls, the Shadow Beam and more
     if (!playerIsHidden() && player.invisibleTimer <= 0) drawFootShadow(player);
     drawFootShadow(enemy);
@@ -395,7 +401,7 @@ function draw3D() {
 }
 
 // ===== DRAW 2D: health bars, words and buttons on top =====
-function drawHealthBar(fighter, x, wins, color, alignRight) {
+function drawHealthBar(fighter, look, x, wins, color, alignRight) {
   const width = 300;
   pen.fillStyle = "#300";
   pen.fillRect(x, 20, width, 22);
@@ -405,6 +411,14 @@ function drawHealthBar(fighter, x, wins, color, alignRight) {
   pen.strokeStyle = "white";
   pen.lineWidth = 2;
   pen.strokeRect(x, 20, width, 22);
+  // The ninja's name, inside the bar.
+  pen.font = "bold 15px system-ui";
+  pen.textAlign = alignRight ? "right" : "left";
+  pen.lineWidth = 3;
+  pen.strokeStyle = "black";
+  pen.strokeText(ninjaName(look), alignRight ? x + width - 8 : x + 8, 37);
+  pen.fillStyle = "white";
+  pen.fillText(ninjaName(look), alignRight ? x + width - 8 : x + 8, 37);
   // A star for each round won.
   pen.font = "22px system-ui";
   pen.textAlign = alignRight ? "right" : "left";
@@ -466,12 +480,16 @@ function drawFlat() {
 
   if (screen === "title") {
     drawBigWords("SHADOW FIGHTS", 200, 64);
-    drawBigWords("Press Enter or tap to fight", 280, 26);
+    drawTitleButtons(); // in maker.js
+    return;
+  }
+  if (screen === "maker") {
+    drawMakerFlat(); // in maker.js
     return;
   }
 
-  drawHealthBar(player, 30, playerWins, "#b36bff", false);
-  drawHealthBar(enemy, 470, enemyWins, "#ff4040", true);
+  drawHealthBar(player, playerLook, 30, playerWins, "#b36bff", false);
+  drawHealthBar(enemy, enemyLook, 470, enemyWins, "#ff4040", true);
   drawEnergyBar();
   drawPowerKeys(); // in powers.js
   drawTouchControls();
@@ -494,4 +512,6 @@ function gameLoop(now) {
   drawFlat();
   requestAnimationFrame(gameLoop);
 }
-requestAnimationFrame(gameLoop);
+// Wait until every file (powers.js, maker.js...) has loaded before starting,
+// or the loop might try to use a function that is not there yet.
+window.addEventListener("load", () => requestAnimationFrame(gameLoop));
