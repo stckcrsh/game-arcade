@@ -494,8 +494,9 @@ function drawHud() {
   else if (myCar) hint = "Driving! Up = gas, Down = brake and back up, Space = honk, E = get out.";
   else if (stand) hint = "Press E (or tap BUY) to buy the " + itemTypes[stand.item].name + " for " + priceOf(stand) + " coins.";
   else if (nearCar) hint = "Press E (or tap CAR) to get in the car!";
-  else if (nearElevator()) hint = "Stand in the glowing ring to ride the Sky Elevator!";
-  else if (inSky()) hint = "☁️ Sky City! Half price, double coins, and no police. Don't fall off the edge!";
+  else if (nearElevator()) hint = "Stand in the glowing ring to ride the Sky Elevator to " + nearElevator().to + "!";
+  else if (skyRoomAt(player.x, player.z, player.y)) hint = "You're inside " + skyRoomAt(player.x, player.z, player.y).name + "! Walk out the door to leave.";
+  else if (inSky()) hint = "☁️ " + inSky().name + "! Half price, double coins, and no police. Don't fall off the edge!";
   else if (food < 25) hint = "You're hungry! Find a shop with a green sign to buy food, then press its number to eat.";
   else if (heldItem()) hint = "Hold F (or SHOOT) to fire your " + heldItem().name + ". Press its number again to put it away.";
   else if (player.y < roomHeight && roomAround(player.x, player.z)) hint = "You're inside! Walk out the front door to leave.";
@@ -513,6 +514,7 @@ function drawHud() {
   drawRaceHud();
   drawWantedHud();
   drawWildDiamondLabel();
+  drawSkyLabels();
   if (showSpeed) {
     pen.font = "bold 15px system-ui";
     pen.strokeText(framesPerSecond + " frames per second", 16, 82);
@@ -538,7 +540,7 @@ function draw(seconds) {
   cameraTurn += (player.turn - cameraTurn) * Math.min(1, 4 * seconds);
   const forwardX = Math.sin(cameraTurn), forwardZ = Math.cos(cameraTurn);
   // The camera is further back when you drive, and close in when you're inside a building.
-  const room = myCar || player.y > roomHeight ? null : roomAround(player.x, player.z);
+  const room = myCar ? null : player.y > roomHeight ? skyRoomAt(player.x, player.z, player.y) : roomAround(player.x, player.z); // sky rooms are in sky.js
   let back = cameraDistance, up = cameraHeight;
   if (myCar) { back = 11; up = 4.5; }
   if (myCar && myCar.model === "heli") { back = 14; up = 6; } // further back, to see more when you fly
@@ -565,7 +567,7 @@ function draw(seconds) {
   drawRaces(eye, time);
   drawPolice(eye, time);
   drawWildDiamond(eye, time);
-  drawSkyCity(eye, time);
+  drawSkyCities(eye, time);
   drawClouds(eye, time);
   drawStalls(eye, time);
   drawElevator(time);

@@ -205,12 +205,7 @@ function updateBackpack(seconds) {
 // ----- Gold coins -----
 // Coins sit on the sidewalks. When you grab one, it pops up somewhere else.
 function placeCoin(coin) {
-  if (coin.sky) { // a Sky City coin: somewhere in the middle of Sky City
-    coin.x = skyCenter.x + (Math.random() * 2 - 1) * 24;
-    coin.z = skyCenter.z + (Math.random() * 2 - 1) * 24;
-    coin.spin = Math.random() * 6;
-    return;
-  }
+  if (coin.sky) { placeSkyCoin(coin); return; } // a coin up in a sky city (in sky.js)
   const cell = cells[1 + Math.floor(Math.random() * (cityBlocks - 2))][1 + Math.floor(Math.random() * (cityBlocks - 2))];
   const along = (Math.random() * 2 - 1) * 9;
   const side = Math.random() < 0.5 ? -walkPath : walkPath;
@@ -224,7 +219,8 @@ function updateCoins(seconds) {
   const reach = myCar ? 2.5 : 1.3; // a car can scoop up coins from further away
   for (const coin of goldCoins) {
     coin.spin += seconds * 3;
-    if (Math.abs(coin.x - you.x) > reach || Math.abs(coin.z - you.z) > reach || Math.abs(player.y - (coin.sky ? skyHeight : 0)) > 3.5) continue;
+    if (coin.wait > 0) continue; // a Coin Vault coin that hasn't come back yet
+    if (Math.abs(coin.x - you.x) > reach || Math.abs(coin.z - you.z) > reach || Math.abs(player.y - (coin.y || 0)) > 3.5) continue;
     if (Math.hypot(coin.x - you.x, coin.z - you.z) > reach) continue;
     const value = coin.sky ? coinValue * skyMoney : coinValue; // Sky City coins are worth more
     coins += value;
@@ -349,9 +345,9 @@ function shotHitsBall(shot) {
 // ----- Drawing things in the world -----
 function drawBackpackThings(eye, time) {
   for (const coin of goldCoins) {
-    if (Math.hypot(coin.x - eye[0], coin.z - eye[2]) > detailDistance) continue;
+    if (coin.wait > 0 || Math.hypot(coin.x - eye[0], coin.z - eye[2]) > detailDistance) continue;
     save3D();
-    move3D(coin.x, (coin.sky ? skyHeight : 0) + 1 + Math.sin(time * 2 + coin.spin) * 0.1, coin.z);
+    move3D(coin.x, (coin.y || 0) + 1 + Math.sin(time * 2 + coin.spin) * 0.1, coin.z);
     turnY(coin.spin);
     shape3D("ball", 0, 0, 0, 0.35, 0.35, 0.07, "#ffd23f", 0.6);
     shape3D("ball", 0, 0, 0, 0.24, 0.24, 0.09, "#f4b400", 0.6); // the middle of the coin

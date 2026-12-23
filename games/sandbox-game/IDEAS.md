@@ -34,3 +34,4 @@
 - A car shop right next to the start
 - Practice coach that teaches new players one step at a time
 - Helicopters to buy and fly, and Sky City above the clouds (half price, double coins, no police, Sky Elevator)
+- Bigger Sky City with 5 buildings to go in, and Rainbow Island with a rainbow bridge
