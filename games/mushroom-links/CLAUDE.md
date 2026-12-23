@@ -10,5 +10,6 @@ The main rules are in the `CLAUDE.md` at the top of the workspace.
 - **Playtest 2 changes (2026-12-22):** shots went too far, so Power and Tricky faces are 1 lower than V2 (V2 originals are in comments in `config.js`). `powerTrickyInterchangeable: true` lets P and T dice fit any flight slot; the club's letters become a guide only.
 - **Not in solo (needs other players):** freeze, blast and the SHOT freeze of other golfers. Not built yet: patrol enemy, rotating plant, characters.
 - **Practice coach (tutorial):** `coach.js` (loaded last in index.html) shows a yellow box with one lesson at a time; each lesson has words and a `done()` check (optional `start`, `when`). The lessons are at the bottom of `coach.js`. When finished or skipped (✕), localStorage remembers it (the save name is at the end of `startCoach`), so it only shows the first time.
+- **Christmas:** `christmas = true` at the top of config.js: snow over the board, a Santa hat on the golfer, blinking lights on giant mushrooms and a green flag. Tile colors are not changed, so the terrain is still easy to read. Set it to false after Christmas.
 - **Known bugs:**
 - **Coding ideas he has learned here:**

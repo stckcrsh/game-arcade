@@ -14,3 +14,4 @@
 ## Done
 - First playable: 3 holes, all dice variants, 7 clubs, terrain, shot preview, score by strokes then time.
 - Practice coach that teaches new players one step at a time
+- Christmas mode: snow, a Santa hat on the golfer, lights on the giant mushrooms and a green flag (switch: christmas)

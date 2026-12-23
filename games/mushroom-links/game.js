@@ -912,6 +912,7 @@ function drawCell(cell) {
       for (const [dx, dy, r] of [[-0.3, -0.18, 0.1], [0.12, -0.38, 0.09], [0.32, -0.12, 0.08]]) {
         pen.beginPath(); pen.arc(x + dx * s, y + dy * s, r * s, 0, Math.PI * 2); pen.fill();
       }
+      if (christmas) drawMushroomLights(x, y);
       break;
     case "~":
     case "^":
@@ -938,7 +939,7 @@ function drawCell(cell) {
       pen.beginPath(); pen.arc(x, y + s * 0.2, s * 0.25, 0, Math.PI * 2); pen.fill();
       pen.strokeStyle = "#333"; pen.lineWidth = 2;
       pen.beginPath(); pen.moveTo(x, y + s * 0.2); pen.lineTo(x, y - s * 0.65); pen.stroke();
-      pen.fillStyle = "#e23b3b";
+      pen.fillStyle = christmas ? "#2e9e4f" : "#e23b3b"; // a green flag at Christmas
       pen.beginPath(); pen.moveTo(x, y - s * 0.65); pen.lineTo(x + s * 0.45, y - s * 0.5); pen.lineTo(x, y - s * 0.35); pen.fill();
       break;
     case "o":
@@ -997,6 +998,48 @@ function drawGolfer(x, y) {
   pen.beginPath(); pen.arc(x, y - SIZE * 0.2, SIZE * 0.32, Math.PI, 0); pen.fill();
   pen.fillStyle = "white";
   pen.beginPath(); pen.arc(x - SIZE * 0.12, y - SIZE * 0.33, SIZE * 0.06, 0, Math.PI * 2); pen.arc(x + SIZE * 0.14, y - SIZE * 0.3, SIZE * 0.05, 0, Math.PI * 2); pen.fill();
+  if (christmas) drawSantaHat(x, y - SIZE * 0.45);
+}
+
+// ===== CHRISTMAS =====
+// A floppy Santa hat on top of the golfer's mushroom cap.
+function drawSantaHat(x, y) {
+  pen.fillStyle = "#e02b2b";
+  pen.beginPath();
+  pen.moveTo(x - SIZE * 0.25, y + SIZE * 0.05);
+  pen.lineTo(x + SIZE * 0.25, y + SIZE * 0.05);
+  pen.lineTo(x + SIZE * 0.35, y - SIZE * 0.35);
+  pen.fill();
+  pen.fillStyle = "white";
+  pen.fillRect(x - SIZE * 0.28, y, SIZE * 0.56, SIZE * 0.1);                 // fluffy edge
+  pen.beginPath(); pen.arc(x + SIZE * 0.35, y - SIZE * 0.35, SIZE * 0.08, 0, Math.PI * 2); pen.fill(); // pom-pom
+}
+
+// Little lights around a giant mushroom's cap that blink on and off.
+const lightColors = ["#ff3b3b", "#ffd23f", "#4fb8ff", "#7dff8a"];
+function drawMushroomLights(x, y) {
+  const now = performance.now() / 1000;
+  for (let i = 0; i < 5; i++) {
+    const turn = Math.PI + (i + 0.5) / 5 * Math.PI; // along the curve of the cap
+    const on = Math.sin(now * 4 + i + x) > 0;
+    pen.fillStyle = on ? lightColors[i % 4] : "rgba(80,80,80,0.6)";
+    pen.beginPath(); pen.arc(x + Math.cos(turn) * SIZE * 0.62, y + Math.sin(turn) * SIZE * 0.62, SIZE * 0.07, 0, Math.PI * 2); pen.fill();
+  }
+}
+
+// Snowflakes drift down over the whole board. They don't change the game.
+const flakes = Array.from({ length: 60 }, () => ({
+  across: Math.random(), start: Math.random(), speed: 0.03 + Math.random() * 0.05, size: 1.2 + Math.random() * 2,
+}));
+function drawSnowfall() {
+  const now = performance.now() / 1000;
+  pen.fillStyle = "rgba(255, 255, 255, 0.8)";
+  for (const flake of flakes) {
+    // % (remainder) wraps a flake back to the top after it falls off the bottom.
+    const y = ((flake.start + now * flake.speed) % 1) * (canvas.height + 20) - 10;
+    const x = flake.across * canvas.width + Math.sin(now + flake.start * 10) * 12;
+    pen.beginPath(); pen.arc(x, y, flake.size, 0, Math.PI * 2); pen.fill();
+  }
 }
 
 function drawPathLine(path, color) {
@@ -1064,6 +1107,7 @@ function draw() {
   const g = centerOf(golfer);
   drawGolfer(g.x, g.y);
   drawBall(ballSpot.x, ballSpot.y);
+  if (christmas) drawSnowfall();
 }
 
 // Tap the board to walk.
