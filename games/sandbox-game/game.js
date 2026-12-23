@@ -43,6 +43,7 @@ const snowAmount = 400;       // how many snowflakes fall round you
 const sleighSpeed = 16;       // how fast Santa's sleigh flies
 const presentEvery = 12;      // seconds between presents Santa drops near you
 const presentCoins = 15;      // coins inside each present
+const redNoseName = "Beacon";  // the name of the red-nosed reindeer. Give him any name you like!
 const roomDrawDistance = 28;  // insides of buildings only get drawn this close
 const blastSize = 1;          // how big explosions are. Try 2 for MEGA booms!
 const breakSpeed = 6;         // how fast your car must go to smash lamps, hydrants and fences
@@ -497,9 +498,11 @@ function drawHud() {
   else if (player.rag) hint = "Whoaaa! You went flying! Getting back up...";
   else if (stars > 0) hint = "🚨 The police are chasing you! Get far away, or hide inside a shop.";
   else if (forRace) hint = forRace;
-  else if (myCar && myCar.model === "heli") hint = "Flying! Hold Space (or UP) to go up, let go to float down. Arrows to fly and turn. E = get out.";
+  else if (myCar && flies(myCar)) hint = "Flying! Hold Space (or UP) to go up, let go to float down. Arrows to fly and turn. E = get out.";
+  else if (myCar && isReindeer(myCar)) hint = "Giddy up! Up = gallop, Down = slow down, arrows to turn, E = hop off.";
   else if (myCar) hint = "Driving! Up = gas, Down = brake and back up, Space = honk, E = get out.";
   else if (stand) hint = "Press E (or tap BUY) to buy the " + itemTypes[stand.item].name + " for " + priceOf(stand) + " coins.";
+  else if (nearCar && nearCar.kind === "deer") hint = "Press E (or tap CAR) to ride the reindeer!";
   else if (nearCar) hint = "Press E (or tap CAR) to get in the car!";
   else if (nearElevator()) hint = "Stand in the glowing ring to ride the Sky Elevator to " + nearElevator().to + "!";
   else if (skyRoomAt(player.x, player.z, player.y)) hint = "You're inside " + skyRoomAt(player.x, player.z, player.y).name + "! Walk out the door to leave.";
@@ -510,7 +513,7 @@ function drawHud() {
   pen.strokeText(hint, 16, 58);
   pen.fillText(hint, 16, 58);
 
-  drawRoundButton(jumpButton(), myCar ? (myCar.model === "heli" ? "UP" : "HONK") : "JUMP", jumpFinger !== null);
+  drawRoundButton(jumpButton(), myCar ? (flies(myCar) ? "UP" : "HONK") : "JUMP", jumpFinger !== null);
   const c = carButton();
   if (c.shown) drawRoundButton(c, myCar ? "OUT" : stand ? "BUY" : "CAR", false);
   const s = shootButton();
@@ -551,7 +554,7 @@ function draw(seconds) {
   const room = myCar ? null : player.y > roomHeight ? skyRoomAt(player.x, player.z, player.y) : roomAround(player.x, player.z); // sky rooms are in sky.js
   let back = cameraDistance, up = cameraHeight;
   if (myCar) { back = 11; up = 4.5; }
-  if (myCar && myCar.model === "heli") { back = 14; up = 6; } // further back, to see more when you fly
+  if (myCar && flies(myCar)) { back = 14; up = 6; } // further back, to see more when you fly
   if (room) { back = 3.4; up = 1.3; }
   const eye = [player.x - forwardX * back, player.y + up, player.z - forwardZ * back];
   if (room) { // keep the camera inside the room, so the walls don't block the view

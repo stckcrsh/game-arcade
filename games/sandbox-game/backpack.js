@@ -409,6 +409,10 @@ function drawItemModel(key) {
     shape3D("box", 0, 0, 0, 0.18, 0.3, 0.12, "#06d6a0");
     shape3D("box", 0, 0, 0.065, 0.12, 0.12, 0.01, "#ff9f1c");            // label with an orange on it
     shape3D("box", 0.04, 0.2, 0, 0.02, 0.14, 0.02, "#ffffff");           // straw
+  } else if (key === "sleigh") { // a toy sleigh with its reindeer
+    move3D(0, -0.2, -0.3);
+    stretch3D(0.08, 0.08, 0.08);
+    drawSleighModel(performance.now() / 1000, false, true);
   } else if (key === "heli") { // a toy helicopter to show what you can buy
     move3D(0, -0.2, 0);
     stretch3D(0.11, 0.11, 0.11);

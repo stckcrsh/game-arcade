@@ -81,7 +81,7 @@ function buildSkyCity(C) {
   // Market stalls: food, blasters and helicopters.
   addStall(C.x - 13, C.z - 22, ["apple", "sandwich", "pizza", "juice"], "#2a9d8f", null, top);
   addStall(C.x + 13, C.z - 22, ["foam", "splat", "mega", "rocket"], "#ff6b35", null, top);
-  addStall(C.x - 22, C.z + 6, ["heli"], "#3a86ff", { x: C.x - 24, z: C.z + 18, y: top }, top); // helicopters appear on the helipad
+  addStall(C.x - 22, C.z + 6, ["heli", "sleigh"], "#3a86ff", { x: C.x - 24, z: C.z + 18, y: top }, top); // helicopters appear on the helipad
   // The Sky Elevator: a glowing ring in the park below, and one right above it here.
   const ground = { x: C.x + 0.5, z: C.z - 6, y: 0, to: "Sky City", beam: true };
   const up = { x: C.x + 0.5, z: C.z - 6, y: top, to: "the ground" };
@@ -121,7 +121,7 @@ function addGroundHeliStall() {
   const park = cells[startCell][startCell];
   const street = { x: park.x - 11.8, z: park.z + 1, y: 0 };
   park.solids = park.solids.filter((s) => !((s.kind === "car" || s.kind === "cabin") && Math.abs(s.x - street.x) < 3 && Math.abs(s.z - street.z) < 6));
-  addStall(park.x - 8, park.z + 1.6, ["heli"], "#3a86ff", street, 0);
+  addStall(park.x - 8, park.z + 1.6, ["heli", "sleigh"], "#3a86ff", street, 0);
 }
 
 function addSkyTower(city, x, z, w, d, h, color) {
@@ -309,7 +309,7 @@ function flyHeli(controls, seconds) {
 // A helicopter left in the air falls down until it lands.
 function updateParkedHelis(seconds) {
   for (const car of leftCars) {
-    if (car.model !== "heli") continue;
+    if (!flies(car)) continue;
     car.flying = false;
     const floor = floorUnder(car.x, car.z, car.y || 0);
     if ((car.y || 0) <= floor) continue;

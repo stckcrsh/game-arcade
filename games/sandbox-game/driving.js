@@ -17,6 +17,7 @@ function nearestCar() {
   }
   for (const car of leftCars) check(car.x, car.z, "left", car, car.y || 0);
   for (const car of trafficCars) check(car.x, car.z, "traffic", car);
+  for (const deer of parkDeer) check(deer.x, deer.z, "deer", deer); // reindeer in the parks (in winter.js)
   for (const solid of solidsNear(player.x, player.z)) {
     if (solid.kind === "car") check(solid.x, solid.z, "parked", solid);
   }
@@ -29,6 +30,11 @@ function getInCar(found) {
     car = found.thing;
     leftCars.splice(leftCars.indexOf(car), 1);
     checkFoundDiamond(car); // the free diamond car? (in carshop.js)
+  } else if (found.kind === "deer") { // hop on a reindeer! (no police stars for this)
+    const deer = found.thing;
+    parkDeer.splice(parkDeer.indexOf(deer), 1);
+    car = { x: deer.x, z: deer.z, facing: deer.turn, color: "#8b5a2b", model: deer.redNose ? "rednose" : "reindeer", owned: true };
+    note(deer.redNose ? "🦌🔴 You're riding " + redNoseName + ", the fastest reindeer of all!" : "🦌 Giddy up! You're riding a reindeer!");
   } else if (found.kind === "traffic") { // taking a car from its driver is stealing!
     const t = found.thing;
     trafficCars.splice(trafficCars.indexOf(t), 1);
@@ -136,7 +142,7 @@ function carBumpsWorld(car) {
     const point = makeBody(px, 0.8, pz, 1, 1000);
     point.vx = car.vx;
     point.vz = car.vz;
-    checkRam(point, car); // hit another car fast enough and it goes BOOM
+    if (!isReindeer(car)) checkRam(point, car); // hit another car fast enough and it goes BOOM (reindeer just bump)
     touchTNT(point);
     for (const solid of solidsNear(px, pz)) {
       if (solid.noCollide) continue;
@@ -166,7 +172,7 @@ function carBumpsWorld(car) {
 
 function driveCar(controls, seconds) {
   const car = myCar;
-  if (car.model === "heli") { flyHeli(controls, seconds); return; } // helicopters fly instead (in sky.js)
+  if (flies(car)) { flyHeli(controls, seconds); return; } // helicopters and sleighs fly instead (in sky.js)
   car.braking = false;
   if (controls.walk > 0) { // gas
     car.speed += pickupOf(car) * controls.walk * seconds * (car.speed < 0 ? 2 : 1);
@@ -208,7 +214,7 @@ function driveCar(controls, seconds) {
 function drawMyCars(eye) {
   for (const car of leftCars) {
     const distance = Math.hypot(car.x - eye[0], car.z - eye[2]);
-    if (distance < closeDistance || car.model === "heli") drawCar(car);
+    if (distance < closeDistance || flies(car)) drawCar(car);
     else if (distance < viewDistance) drawFarCar(car);
   }
   if (!myCar) return;
@@ -218,7 +224,7 @@ function drawMyCars(eye) {
   move3D(myCar.x, myCar.y || 0, myCar.z);
   turnY(myCar.facing);
   const seat = carModels[myCar.model || "classic"].seat; // low cars have low seats
-  move3D(0.45, seat[0], seat[1]);
+  move3D(seat[2] === undefined ? 0.45 : seat[2], seat[0], seat[1]); // the third number, if there is one, is how far to the side
   shape3D("box", 0, 1.55, 0, 0.55, 0.3, 0.32, playerLook.shirt);
   drawHead(playerLook, 1, true);
   restore3D();

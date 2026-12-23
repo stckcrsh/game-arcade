@@ -11,13 +11,18 @@ const carModels = {
   // The fastest car in the city, made of shining diamond!
   diamond: { name: "Diamond Speedster", speed: 2.6, pickup: 3, seat: [-1.1, -0.35], price: 500, colors: ["#b9f2ff"], glow: ["#ffffff"] },
   // A helicopter! speed is how fast it flies forward. Buy one at the helicopter stalls (in sky.js).
-  heli: { name: "Helicopter", speed: 1.4, pickup: 1, seat: [-0.1, 0.6], price: 250, colors: ["#e63946", "#3a86ff", "#ffbe0b", "#2a9d8f"] },
+  heli: { name: "Helicopter", speed: 1.4, pickup: 1, seat: [-0.1, 0.6], flies: true, price: 250, colors: ["#e63946", "#3a86ff", "#ffbe0b", "#2a9d8f"] },
+  // Santa's kind of sleigh: it flies just like a helicopter (hold jump to go up). seat has a third number: how far to the side.
+  sleigh: { name: "Flying Sleigh", speed: 1.3, pickup: 1, seat: [-0.1, 0.35, 0], price: 300, colors: ["#c1121f"], flies: true },
+  // Reindeer from the parks (in winter.js). You can't buy them: just hop on!
+  reindeer: { name: "Reindeer", speed: 0.8, pickup: 1.8, seat: [0.3, -0.05, 0] },
+  rednose: { name: "Red-Nosed Reindeer", speed: 1.3, pickup: 2.4, seat: [0.3, -0.05, 0] },
 };
-const carIcons = { truck: "🛻", sports: "🏎️", super: "⚡", diamond: "💎", heli: "🚁" };
+const carIcons = { truck: "🛻", sports: "🏎️", super: "⚡", diamond: "💎", heli: "🚁", sleigh: "🛷" };
 
 // The car shop sells the new models. They go in the same list as everything else for sale,
 // so the price tags and the BUY button work for them too.
-for (const key of ["truck", "sports", "super", "diamond", "heli"]) {
+for (const key of ["truck", "sports", "super", "diamond", "heli", "sleigh"]) {
   itemTypes[key] = { key, name: carModels[key].name, icon: carIcons[key], price: carModels[key].price, car: true };
 }
 shopItems.cars = ["truck", "sports", "super", "diamond"];
@@ -32,7 +37,7 @@ function buyCar(key, stand) {
   if (stand.spawn) { // a helicopter: it appears on the helipad next to the stall
     const model = carModels[key];
     leftCars.push({ x: stand.spawn.x, y: stand.spawn.y, z: stand.spawn.z, facing: 0, color: pickWith(Math.random, model.colors), model: key, owned: true, speed: 0, vx: 0, vz: 0, braking: false });
-    note("Your " + model.name + " is on the helipad! Press E next to it to fly.");
+    note("Your " + model.name + " is waiting for you! Press E next to it to fly.");
     return;
   }
   const shop = roomAround(stand.x, stand.z);
@@ -47,6 +52,9 @@ function buyCar(key, stand) {
   note("Your new " + model.name + " is parked outside! Press E next to it to drive.");
 }
 
+// Does it fly? (helicopters and sleighs)
+function flies(car) { return !!carModels[car.model || "classic"].flies; }
+
 // How fast this car goes, and how quickly it speeds up.
 function topSpeedOf(car) { return driveTopSpeed * carModels[car.model || "classic"].speed; }
 function pickupOf(car) { return carAcceleration * carModels[car.model || "classic"].pickup; }
@@ -58,6 +66,8 @@ function drawFancyCar(car) {
   move3D(car.x, car.y || 0, car.z); // y is how high up it is: only helicopters leave the ground
   turnY(car.facing);
   if (car.model === "heli") drawHeli(car); // in sky.js
+  else if (car.model === "sleigh") drawFlyingSleigh(car); // these three are in winter.js
+  else if (isReindeer(car)) drawRideDeer(car);
   else if (car.model === "sports") drawSportsCar(car);
   else if (car.model === "super") drawSuperCar(car);
   else if (car.model === "diamond") drawDiamondCar(car);
