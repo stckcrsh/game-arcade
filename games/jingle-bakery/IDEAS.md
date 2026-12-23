@@ -3,11 +3,11 @@
 ## Next
 
 - Upgrades: faster ovens, faster helpers, carry more cookies
-- More customers who line up at the counter
+- Make customers want a certain cookie
 
 ## Someday
 
-- A bigger bakery: buy a new room when the first one is full
+- Decorations to buy for the bakery
 
 ## Done
 
@@ -17,3 +17,5 @@
 - Hire helper elves that carry cookies for you
 - New cookies: Gingerbread, Candy Cane, Snowflake Sugar, Golden Star
 - Saves your bakery in the browser
+- Customers (snowmen, penguins, kids) line up and buy cookies
+- Each new cookie adds a new section of the bakery, and every cookie stays

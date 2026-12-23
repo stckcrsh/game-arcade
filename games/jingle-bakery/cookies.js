@@ -4,7 +4,7 @@
 // Try adding your own cookie to the end of this list!
 const cookieKinds = [
   { name: "Chocolate Chip", emoji: "🍪", price: 5, unlockCost: 0, color: "#c68642", dotColor: "#3b2314" },
-  { name: "Gingerbread", emoji: "🧑‍🍳", price: 15, unlockCost: 60, color: "#8b4513", dotColor: "#ffffff" },
+  { name: "Gingerbread", emoji: "🤎", price: 15, unlockCost: 60, color: "#8b4513", dotColor: "#ffffff" },
   { name: "Candy Cane", emoji: "🍬", price: 40, unlockCost: 300, color: "#ffffff", dotColor: "#e01b24" },
   { name: "Snowflake Sugar", emoji: "❄️", price: 100, unlockCost: 1200, color: "#bfe8ff", dotColor: "#ffffff" },
   { name: "Golden Star", emoji: "⭐", price: 300, unlockCost: 5000, color: "#ffd700", dotColor: "#fff6b0" },

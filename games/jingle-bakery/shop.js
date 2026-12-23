@@ -1,17 +1,23 @@
 // ===== SHOP: spend coins to grow your bakery =====
-const firstOvenPrice = 25;   // the 2nd oven costs this
-const firstHelperPrice = 40; // the 1st helper costs this
-const maxHelpers = 5;
+const firstOvenPrice = 25;   // the first extra oven costs this
+const firstHelperPrice = 40; // the first helper costs this
+const priceGrowth = 1.7;     // each one costs this many times more than the one before
+const maxHelpers = 8;
 const saveName = "jingle-bakery-save"; // where the browser keeps your bakery
 
-// Each one costs double the one before, so the game keeps getting bigger.
-function ovenPrice() { return firstOvenPrice * 2 ** (ovens.length - 1); }
-function helperPrice() { return firstHelperPrice * 2 ** helpers.length; }
+// Every section comes with one free oven, so only count the extra ones.
+function ovenPrice() {
+  const extraOvens = ovens.length - counters.length;
+  return Math.round(firstOvenPrice * priceGrowth ** extraOvens);
+}
+function helperPrice() { return Math.round(firstHelperPrice * priceGrowth ** helpers.length); }
 
+// Buy an oven for the section you're standing in.
 function buyOven() {
-  if (ovens.length >= ovenSpots.length || coins < ovenPrice()) return;
+  const section = sectionAt(player.x);
+  if (ovensIn(section) >= ovensPerSection || coins < ovenPrice()) return;
   coins -= ovenPrice();
-  addOven();
+  addOven(section);
   afterBuying("New oven! 🔥");
 }
 
@@ -22,13 +28,16 @@ function buyHelper() {
   afterBuying("New helper! 🧝");
 }
 
+// Learn a new cookie: the bakery gets a new section for it, with its own oven and counter.
 function buyCookie() {
   if (cookiesKnown >= cookieKinds.length) return;
   const next = cookieKinds[cookiesKnown];
   if (coins < next.unlockCost) return;
   coins -= next.unlockCost;
   cookiesKnown += 1;
-  afterBuying(next.emoji + " " + next.name + "!");
+  addSection();
+  addOven(counters.length - 1);
+  afterBuying(next.emoji + " New " + next.name + " shop! Walk right →");
 }
 
 function afterBuying(message) {
@@ -42,10 +51,12 @@ function refreshShop() {
   document.getElementById("coins").textContent = "🪙 " + coins;
   document.getElementById("sold").textContent = "Cookies sold: " + cookiesSold;
 
-  setButton("ovenButton", "🔥 Oven", ovens.length >= ovenSpots.length ? null : ovenPrice());
+  const section = sectionAt(player.x);
+  const here = cookieKinds[section].emoji;
+  setButton("ovenButton", "🔥 Oven for " + here, ovensIn(section) >= ovensPerSection ? null : ovenPrice());
   setButton("helperButton", "🧝 Helper", helpers.length >= maxHelpers ? null : helperPrice());
   const next = cookieKinds[cookiesKnown];
-  setButton("cookieButton", next ? next.emoji + " " + next.name : "All cookies", next ? next.unlockCost : null);
+  setButton("cookieButton", next ? next.emoji + " " + next.name + " shop" : "All cookies", next ? next.unlockCost : null);
 }
 
 // price null means you already have them all.
@@ -57,7 +68,11 @@ function setButton(id, words, price) {
 
 // ===== SAVING: the browser remembers your bakery (only on this device) =====
 function saveGame() {
-  const save = { coins, cookiesSold, ovens: ovens.length, helpers: helpers.length, cookiesKnown };
+  const save = {
+    coins, cookiesSold, cookiesKnown,
+    ovenSections: ovens.map((oven) => oven.section), // which section each oven is in
+    helpers: helpers.length,
+  };
   localStorage.setItem(saveName, JSON.stringify(save));
 }
 
@@ -67,8 +82,20 @@ function loadGame() {
   coins = save.coins || 0;
   cookiesSold = save.cookiesSold || 0;
   cookiesKnown = keepBetween(save.cookiesKnown || 1, 1, cookieKinds.length);
-  const ovenCount = keepBetween(save.ovens || 1, 1, ovenSpots.length);
-  while (ovens.length < ovenCount) addOven();
+  for (let i = 0; i < cookiesKnown; i++) addSection();
+
+  // Older saves only counted ovens, so give each section one and put the rest in the first section.
+  let ovenSections = save.ovenSections;
+  if (!Array.isArray(ovenSections)) {
+    ovenSections = counters.map((counter) => counter.section);
+    for (let i = ovenSections.length; i < (save.ovens || 0); i++) ovenSections.push(0);
+  }
+  for (const section of ovenSections) {
+    if (section < counters.length && ovensIn(section) < ovensPerSection) addOven(section);
+  }
+  // Every section needs at least one oven.
+  for (const counter of counters) if (ovensIn(counter.section) === 0) addOven(counter.section);
+
   const helperCount = keepBetween(save.helpers || 0, 0, maxHelpers);
   while (helpers.length < helperCount) addHelper();
 }
