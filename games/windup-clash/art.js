@@ -355,7 +355,65 @@ function drawToyArt(kindIndex, side, look) {
   pen.save();
   if (side === 1) pen.scale(-1, 1);
   toyPainters[kindIndex](teamPaint[side], look);
+  if (christmas) {
+    const [x, y, size] = hatSpots[kindIndex];
+    drawSantaHat(x, y, size);
+  }
   pen.restore();
+}
+
+// ===== CHRISTMAS =====
+// Where the Santa hat sits on each toy: x, y and how big. Same order as toyPainters.
+const hatSpots = [[13, -9, 6], [25, -4, 6], [0, -30, 9], [-6, -15, 6], [20, -29, 8]];
+
+// A Santa hat that flops backward (toys face right, so back is to the left).
+function drawSantaHat(x, y, size) {
+  pen.beginPath();
+  pen.moveTo(x - size, y);
+  pen.lineTo(x + size, y);
+  pen.quadraticCurveTo(x + size * 0.2, y - size * 1.8, x - size * 1.4, y - size * 1.1);
+  pen.closePath();
+  paint("#e02b2b", 1.5);
+  roundBox(x - size * 1.15, y - size * 0.3, size * 2.3, size * 0.6, size * 0.3);
+  paint("#ffffff", 1.5);
+  circle(x - size * 1.4, y - size * 1.1, size * 0.35);
+  paint("#ffffff", 1.5);
+}
+
+// A string of blinking Christmas lights along the top and bottom of the lanes.
+const lightColors = ["#ff3b3b", "#ffd24a", "#4fb8ff", "#7dff8a", "#ff7de9"];
+function drawChristmasLights() {
+  const time = performance.now() / 1000;
+  for (const y of [topBarHeight + 4, trayTop - 4]) {
+    pen.strokeStyle = "#1f5a2c";
+    pen.lineWidth = 2;
+    pen.beginPath();
+    pen.moveTo(0, y);
+    for (let x = 30; x <= canvas.width; x += 30) pen.quadraticCurveTo(x - 15, y + 6, x, y);
+    pen.stroke();
+    for (let i = 0; i * 30 + 15 < canvas.width; i++) {
+      const on = Math.sin(time * 4 - i) > 0;
+      circle(i * 30 + 15, y + 4, 4);
+      pen.fillStyle = on ? lightColors[i % 5] : "#555066";
+      pen.fill();
+    }
+  }
+}
+
+// Snowflakes drift down over the board. Every computer makes its own, so they aren't sent online.
+const flakes = Array.from({ length: 70 }, () => ({
+  across: Math.random(), start: Math.random(), speed: 0.04 + Math.random() * 0.06, size: 1.5 + Math.random() * 2.5,
+}));
+function drawSnowfall() {
+  const time = performance.now() / 1000;
+  pen.fillStyle = "rgba(255, 255, 255, 0.8)";
+  for (const flake of flakes) {
+    // % (remainder) wraps a flake back to the top after it falls off the bottom.
+    const y = ((flake.start + time * flake.speed) % 1) * (trayTop + 20) - 10;
+    const x = flake.across * canvas.width + Math.sin(time + flake.start * 10) * 15;
+    circle(x, y, flake.size);
+    pen.fill();
+  }
 }
 
 // Is this toy touching an enemy right now? (Used to make it punch or chomp.)
@@ -918,6 +976,10 @@ function draw() {
   drawWinding(seconds);
   drawEffects();
   drawPops();
+  if (christmas) {
+    drawChristmasLights();
+    drawSnowfall();
+  }
   pen.restore();
 
   drawTopBar();

@@ -1,4 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
+const christmas = true;        // 🎄 Santa hats on the toys, lights and snow! Set to false after Christmas
 const pointsToWin = 10;        // first side to this many points wins
 const maxSprings = 10;         // most springs (toy money) you can save up
 const springsPerSecond = 0.8;  // how fast springs fill up

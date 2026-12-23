@@ -21,3 +21,4 @@
 - Full screen for phones
 - Play the computer
 - Practice coach that teaches new players one step at a time
+- Christmas mode: Santa hats on every toy, blinking lights along the lanes and snow (switch: christmas)
