@@ -84,10 +84,8 @@ startCoach([
     when: fighting, done: () => player.punchTimer > 0 },
   { words: "Get close and punch the other ninja! Hurt ninjas fly farther, so knock them off the edge!",
     when: fighting, done: () => enemy.health < startHealth },
-  { words: "Your purple SHADOW bar fills up by itself. When 1👥 lights up, press 1 (or 👥) for a Shadow Clone!",
-    when: fighting, done: () => clone !== null },
-  { words: "Keys 2 to 6 are more shadow powers: 👻 🔮 💨 ⚡ 🌑. Try one!",
-    when: fighting,
-    done: () => player.invisibleTimer > 0 || shadowBalls.length > 0 || player.dashTimer > 0 ||
-      player.beamTimer > 0 || player.sneakTimer > 0 },
+  { words: "Your purple SHADOW bar fills up by itself. When your power lights up, press 1 (or its button) to use it!",
+    when: fighting, done: () => powersUsedCount > 0 },
+  { words: "Win rounds to earn 🪙 coins. Then tap ⚡ POWERS on the title screen to buy more powers. You can use 3 at a time!",
+    when: () => screen === "matchOver" || screen === "title", done: () => screen === "shop" },
 ], "shadowFightsPractice", "top: 100px;");

@@ -1,35 +1,43 @@
 // ===== SHADOW POWERS =====
 // Each power uses up shadow energy. The energy bar fills up again by itself.
-// The numbers for powers are in the settings at the top of game.js.
+// You can have 3 powers at a time, on keys 1, 2 and 3. Buy more in the POWERS shop (shop.js).
+// The numbers for these first six powers are in the settings at the top of game.js.
 
-// The list of powers: the key to press, its picture, and what it costs.
-// "start" is the function that runs when you use it.
+// The list of powers. Each one has:
+//   name: a short code name    icon: its picture    title: its real name
+//   cost: shadow energy it uses     price: coins to buy it in the shop
+//   starter: true if you can pick it as your first free power
+//   about: what it does         start: the function that runs when you use it
+// More powers are added to this list in morepowers.js.
 const powerList = [
-  { name: "clone",     key: "1", icon: "👥", cost: cloneCost,     start: startClone },
-  { name: "invisible", key: "2", icon: "👻", cost: invisibleCost, start: startInvisible },
-  { name: "ball",      key: "3", icon: "🔮", cost: ballCost,      start: startShadowBall },
-  { name: "dash",      key: "4", icon: "💨", cost: dashCost,      start: startDash },
-  { name: "beam",      key: "5", icon: "⚡", cost: beamCost,      start: startBeam },
-  { name: "sneak",     key: "6", icon: "🌑", cost: sneakCost,     start: startSneak },
+  { name: "ball", icon: "🔮", title: "Shadow Ball", cost: ballCost, price: 80, starter: true,
+    about: "Throw a dark glowing orb.", start: startShadowBall },
+  { name: "dash", icon: "💨", title: "Shadow Dash", cost: dashCost, price: 80, starter: true,
+    about: "Zoom forward and slam into them.", start: startDash },
+  { name: "clone", icon: "👥", title: "Shadow Clone", cost: cloneCost, price: 150, starter: true,
+    about: "A ghost copy of you fights too.", start: startClone },
+  { name: "invisible", icon: "👻", title: "Invisibility", cost: invisibleCost, price: 120,
+    about: "The enemy can't find you. Punching shows you.", start: startInvisible },
+  { name: "beam", icon: "⚡", title: "Shadow Beam", cost: beamCost, price: 200,
+    about: "A huge laser. You stand still while it fires.", start: startBeam },
+  { name: "sneak", icon: "🌑", title: "Sneak Attack", cost: sneakCost, price: 180,
+    about: "Become a puddle, pop up behind them, hit hard.", start: startSneak },
 ];
 
-// Phone buttons for the powers: two rows of three, above JUMP and PUNCH.
-powerList.forEach((power, i) => {
-  buttons.push({
-    name: power.name, label: power.icon, power: power,
-    x: 600 + (i % 3) * 68, y: 225 + Math.floor(i / 3) * 68, size: 28,
-  });
-});
+function powerByName(name) {
+  return powerList.find((power) => power.name === name);
+}
 
 const heldLastFrame = {}; // so holding a key only uses the power once
+let powersUsedCount = 0;  // the practice coach checks this
 
-// You can't start a power while you're in the middle of a dash, beam or sneak.
+// You can't start a power while you're in the middle of a dash, beam, sneak or spin.
 function busyWithPower() {
-  return player.dashTimer > 0 || player.beamTimer > 0 || player.sneakTimer > 0;
+  return player.dashTimer > 0 || player.beamTimer > 0 || player.sneakTimer > 0 || player.spinTimer > 0;
 }
 
 function canUsePower(power) {
-  if (player.energy < power.cost || busyWithPower()) return false;
+  if (!power || player.energy < power.cost || busyWithPower()) return false;
   if (power.name === "clone" && clone) return false;
   if (power.name === "invisible" && player.invisibleTimer > 0) return false;
   return true;
@@ -43,6 +51,7 @@ function powersChangeWants(wants) {
     wants.jump = false;
   }
   if (busyWithPower()) wants.punch = false;
+  morePowersChangeWants(wants); // speed boost, tornado spin (morepowers.js)
 }
 
 // A shadow puddle can't be seen or hit.
@@ -53,15 +62,17 @@ function playerIsHidden() {
 function updatePowers(seconds) {
   player.energy = Math.min(100, player.energy + energyFillSpeed * seconds);
 
-  // Start a power when its key or button is first pressed.
-  for (const power of powerList) {
-    const held = keysDown[power.key] || (power.name === "clone" && keysDown.q) || pressing(power.name);
-    if (held && !heldLastFrame[power.name] && canUsePower(power)) {
+  // Start a power when its key (1, 2 or 3) or its button is first pressed.
+  equippedPowers().forEach((power, slot) => {
+    const held = keysDown[String(slot + 1)] || pressing("slot" + slot);
+    if (held && !heldLastFrame[slot] && canUsePower(power)) {
       player.energy -= power.cost;
+      powersUsedCount++;
+      showMessage(power.title.toUpperCase() + "!", 0.7);
       power.start();
     }
-    heldLastFrame[power.name] = held;
-  }
+    heldLastFrame[slot] = held;
+  });
 
   updateInvisible(seconds);
   updateShadowBalls(seconds);
@@ -69,7 +80,9 @@ function updatePowers(seconds) {
   updateBeam(seconds);
   updateSneak(seconds);
   if (clone) updateClone(seconds);
+  updateMorePowers(seconds); // morepowers.js
 }
+
 
 // ----- The enemy can't fight what it can't see -----
 // When you're invisible or a puddle, it goes after your clone, or wanders around.
@@ -88,6 +101,7 @@ function enemyWants(seconds) {
   const target = enemyTarget();
   const wants = computerWants(enemy, target, seconds, computerSpeed);
   if (target === enemy.wanderSpot) wants.punch = false; // nothing to punch
+  enemyEffects(wants); // frozen or slowed by a power (morepowers.js)
   return wants;
 }
 
@@ -99,7 +113,6 @@ function startClone() {
   clone.y = player.y;
   clone.health = cloneHealth;
   clone.timeLeft = cloneTime;
-  showMessage("SHADOW CLONE!", 0.8);
 }
 
 function updateClone(seconds) {
@@ -116,7 +129,6 @@ function updateClone(seconds) {
 // ----- 2. Invisibility: the enemy loses track of you -----
 function startInvisible() {
   player.invisibleTimer = invisibleTime;
-  showMessage("INVISIBLE!", 0.8);
 }
 
 function updateInvisible(seconds) {
@@ -173,7 +185,6 @@ function updateDash(seconds) {
 function startBeam() {
   player.beamTimer = beamTime;
   player.beamAngle = player.angle;
-  showMessage("SHADOW BEAM!", 0.6);
 }
 
 function updateBeam(seconds) {
@@ -242,9 +253,9 @@ function drawPlayer() {
       });
       drawNinja(ghost, Object.assign({}, playerLook, { suit: "#000000", band: "#6a2bbf", belt: "#6a2bbf", aura: "None", alpha: 0.5 - i * 0.12 }));
     }
-    drawNinja(player, playerLook);
+    drawNinja(playerForDrawing(), boostedLook(playerLook)); // giant mode, tornado spin (morepowers.js)
   } else {
-    drawNinja(player, playerLook);
+    drawNinja(playerForDrawing(), boostedLook(playerLook)); // giant mode, tornado spin (morepowers.js)
   }
 }
 
@@ -276,17 +287,19 @@ function drawPowers3D() {
     shape3D("ball", x - 0.15, 0.1, z, 0.06, 0.04, 0.06, "#d9b3ff", 1); // eyes in the puddle
     shape3D("ball", x + 0.15, 0.1, z, 0.06, 0.04, 0.06, "#d9b3ff", 1);
   }
+
+  drawMorePowers3D(); // the 20 newer powers (morepowers.js)
 }
 
-// On a computer: show each power's key, dim if you don't have enough energy.
+// On a computer: show your 3 powers and their keys, dim if you don't have enough energy.
 function drawPowerKeys() {
   if (usingTouch) return; // phones get buttons instead
   pen.font = "18px system-ui";
   pen.textAlign = "left";
-  powerList.forEach((power, i) => {
+  equippedPowers().forEach((power, slot) => {
     pen.globalAlpha = canUsePower(power) ? 1 : 0.35;
     pen.fillStyle = "white";
-    pen.fillText(power.key + power.icon, 30 + i * 52, 115);
+    pen.fillText((slot + 1) + power.icon, 30 + slot * 60, 115);
   });
   pen.globalAlpha = 1;
 }

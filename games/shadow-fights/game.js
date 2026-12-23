@@ -11,6 +11,9 @@ const computerSpeed = 5;     // how fast the computer ninja walks
 const computerThinkTime = 0.4; // seconds the computer waits before punching
 const roundsToWin = 2;       // win this many rounds to win the match
 const lavaDamage = 25;       // damage each second you stand in lava
+const roundCoins = 20;       // coins for winning a round
+const matchWinCoins = 40;    // extra coins for winning a match
+const matchLoseCoins = 10;   // coins for trying, even if you lose
 const iceSlide = 0.3;        // on ice, how much push is left after a second (bigger = more slide)
 const cameraZoomOut = 0.7;   // how much the camera backs away when the ninjas are far apart
 // The maps, and how big they are, are in maps.js.
@@ -49,7 +52,7 @@ const canvas = document.getElementById("game");
 const pen = canvas.getContext("2d"); // we draw health bars and words with this
 setUp3D();
 
-let screen = "title"; // "title", "fight", "roundOver" or "matchOver"
+let screen = "title"; // "title", "maker", "shop", "starter", "fight", "roundOver" or "matchOver"
 let player, enemy;
 let clone = null; // your Shadow Clone, when you have one
 let shadowBalls = []; // Shadow Balls flying through the air
@@ -77,6 +80,9 @@ function makeFighter(x, z) {
     energy: 0,      // shadow energy for powers
     // Power timers: each one is above 0 while that power is going.
     invisibleTimer: 0, dashTimer: 0, beamTimer: 0, sneakTimer: 0,
+    // Timers for the newer powers (morepowers.js): each one is above 0 while it lasts.
+    slowTimer: 0, stunTimer: 0, burnTimer: 0, shieldTimer: 0, speedTimer: 0,
+    giantTimer: 0, rageTimer: 0, spinTimer: 0, slamming: false,
   };
 }
 
@@ -86,6 +92,8 @@ function startRound() {
   enemy = makeFighter(starts[1][0], starts[1][1]);
   clone = null;
   shadowBalls = [];
+  projectiles = []; // thrown things from morepowers.js
+  zones = [];       // black holes, traps, meteors and more
   screen = "fight";
   showMessage("FIGHT!", 1);
 }
@@ -108,7 +116,8 @@ const keysDown = {};
 window.addEventListener("keydown", (event) => {
   keysDown[event.key.toLowerCase()] = true;
   if (event.key.startsWith("Arrow") || event.key === " ") event.preventDefault(); // don't scroll the page
-  if ((screen === "title" || screen === "matchOver") && event.key === "Enter") startMatch();
+  if (screen === "title" && event.key === "Enter") startMatch();
+  else if (screen === "matchOver" && event.key === "Enter") screen = "title";
 });
 window.addEventListener("keyup", (event) => {
   keysDown[event.key.toLowerCase()] = false;
@@ -144,7 +153,9 @@ canvas.addEventListener("pointerdown", (event) => {
   const spot = findSpot(event);
   if (screen === "title") { titleTap(spot); return; } // these two are in maker.js
   if (screen === "maker") { makerTap(spot); return; }
-  if (screen === "matchOver") { startMatch(); return; }
+  if (screen === "shop") { shopTap(spot); return; }       // these two are in shop.js
+  if (screen === "starter") { starterTap(spot); return; }
+  if (screen === "matchOver") { screen = "title"; return; }
   if (spot.x < canvas.width / 2) {
     stick = { id: event.pointerId, startX: spot.x, startY: spot.y, x: spot.x, y: spot.y };
   } else {
@@ -315,13 +326,15 @@ function checkPunch(attacker, target) {
   const gap = Math.hypot(dx, dz);
   if (gap < punchReach && Math.abs(target.y - attacker.y) < 1.5) {
     attacker.hitSomeone = true;
-    hurt(target, punchDamage, attacker.angle, 1);
+    // Rage and Giant Mode make punches stronger (morepowers.js).
+    hurt(target, punchDamage * punchBoost(attacker), attacker.angle, punchBoost(attacker));
   }
 }
 
 // Punches and powers all use this to hurt someone and knock them back.
 // angle is the way they get pushed. pushScale 2 means twice as hard.
 function hurt(target, damage, angle, pushScale) {
+  if (target.shieldTimer > 0) return; // the Shadow Shield blocks everything!
   target.health = Math.max(0, target.health - damage);
   target.hurtTimer = 0.3;
   // Hurt ninjas fly farther, so ring outs get easier.
@@ -347,15 +360,25 @@ function keepApart(a, b) {
 }
 
 function endRound(playerWon, how) {
-  if (playerWon) playerWins++;
-  else enemyWins++;
+  // Coins for winning a round. They're pretend coins, saved in this browser (shop.js).
+  let coins = 0;
+  if (playerWon) {
+    playerWins++;
+    coins += roundCoins;
+  } else {
+    enemyWins++;
+  }
 
   if (playerWins >= roundsToWin || enemyWins >= roundsToWin) {
+    const wonMatch = playerWins > enemyWins;
+    coins += wonMatch ? matchWinCoins : matchLoseCoins;
+    giveCoins(coins);
     screen = "matchOver";
-    showMessage(playerWins > enemyWins ? "YOU WIN! 🏆" : "YOU LOSE!", 999);
+    showMessage((wonMatch ? "YOU WIN! 🏆" : "YOU LOSE!") + "  +" + coins + "🪙", 999);
   } else {
+    giveCoins(coins);
     screen = "roundOver";
-    showMessage(how, 2);
+    showMessage(how + (coins ? "  +" + coins + "🪙" : ""), 2);
   }
 }
 
@@ -402,7 +425,7 @@ function draw3D() {
   }
   // The camera follows the middle of the two ninjas, from in front and above.
   // When they're far apart, it backs away so you can still see both.
-  const fighting = player && screen !== "title";
+  const fighting = player && (screen === "fight" || screen === "roundOver" || screen === "matchOver");
   const midX = fighting ? (player.x + enemy.x) / 2 : 0;
   const midZ = fighting ? (player.z + enemy.z) / 2 : 0;
   const apart = fighting ? Math.hypot(player.x - enemy.x, player.z - enemy.z) : 0;
@@ -508,6 +531,14 @@ function drawFlat() {
     drawMakerFlat(); // in maker.js
     return;
   }
+  if (screen === "shop") {
+    drawShopFlat(); // in shop.js
+    return;
+  }
+  if (screen === "starter") {
+    drawStarterFlat(); // in shop.js
+    return;
+  }
 
   drawHealthBar(player, playerLook, 30, playerWins, "#b36bff", false);
   drawHealthBar(enemy, enemyLook, 470, enemyWins, "#ff4040", true);
@@ -517,7 +548,7 @@ function drawFlat() {
 
   if (messageTimer > 0) {
     drawBigWords(message, 240, 60);
-    if (screen === "matchOver") drawBigWords("Press Enter or tap to play again", 300, 24);
+    if (screen === "matchOver") drawBigWords("Press Enter or tap to go on (spend your coins in POWERS!)", 300, 22);
   }
 }
 

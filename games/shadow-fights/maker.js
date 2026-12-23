@@ -91,7 +91,7 @@ const makerTop = 78, rowHeight = 34;
 const randomButton = { x: 470, y: 440, width: 130, height: 44 };
 const doneButton = { x: 620, y: 440, width: 150, height: 44 };
 const fightButton = { x: 250, y: 330, width: 300, height: 56 };
-const makeButton = { x: 250, y: 400, width: 300, height: 50 };
+const makeButton = { x: 150, y: 400, width: 240, height: 50 };
 
 function inside(spot, box) {
   return spot.x > box.x && spot.x < box.x + box.width && spot.y > box.y && spot.y < box.y + box.height;
@@ -112,6 +112,7 @@ const mapPicker = { x: 200, y: 250, width: 400, height: 50 };
 
 function titleTap(spot) {
   if (inside(spot, makeButton)) openMaker();
+  else if (inside(spot, powersButton)) screen = "shop";
   else if (inside(spot, mapPicker)) changeMap(spot.x < 400 ? -1 : 1);
   else if (inside(spot, fightButton)) startMatch();
 }
@@ -185,11 +186,12 @@ function drawMakerFlat() {
 
 function drawTitleButtons() {
   drawButton(fightButton, "⚔ FIGHT (Enter)", "#6a2bbf");
-  drawButton(makeButton, "🥷 MAKE YOUR NINJA (M)", "#3b1a66");
+  drawButton(makeButton, "🥷 MAKE NINJA (M)", "#3b1a66");
+  drawButton(powersButton, "⚡ POWERS (P)", "#3b1a66"); // the shop, in shop.js
   pen.fillStyle = "white";
   pen.font = "bold 20px system-ui";
   pen.textAlign = "center";
-  pen.fillText("You are " + ninjaName(playerLook), 400, 225);
+  pen.fillText("You are " + ninjaName(playerLook) + "   🪙 " + powerSave.coins, 400, 225);
 
   // The map picker
   pen.fillStyle = "rgba(10, 5, 25, 0.75)";

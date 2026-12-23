@@ -27,7 +27,7 @@ function drawNinja(fighter, look) {
   const swing = Math.sin(fighter.walkTime * 12) * 0.6; // legs and arms swing while walking
   const see = look.alpha || 1;
   const belt = look.belt || look.band;
-  const size = sizeScale[look.size] || 1;
+  const size = (sizeScale[look.size] || 1) * (look.boost || 1); // boost makes Giant Mode big
 
   save3D();
   move3D(fighter.x, fighter.y, fighter.z);
