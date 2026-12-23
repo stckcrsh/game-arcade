@@ -11,3 +11,4 @@
 - Put decorations anywhere on the snowman yourself by tapping
 - Upgrades shop for speed and income
 - Practice coach that teaches new players one step at a time
+- Christmas mode: snow, tree lights and stars, presents, and a free top hat with holly (switch: christmas)

@@ -1,4 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
+const christmas = true;     // 🎄 snow, tree lights and presents! Set to false after Christmas
 const playerSpeed = 300;    // how fast the snowball steers left and right
 const rollSpeed = 220;      // how fast the hill goes by
 const hillLength = 4000;    // how long one roll down the hill is
@@ -8,7 +9,7 @@ const growPerSecond = 3;    // the ball grows a little just from rolling
 const powderGrow = 6;       // extra size from a fresh powder patch
 const rockShrink = 10;      // how much size a rock knocks off
 const ballsInSnowman = 3;   // bottom, middle and head
-const skyColor = "#bcd7f0";
+const skyColor = christmas ? "#7f9fd0" : "#bcd7f0"; // a darker winter evening at Christmas
 const snowColor = "#f4f9ff";
 const ballColor = "#ffffff";
 
@@ -198,6 +199,7 @@ function drawTree(x, z) {
   shape3D("box", 0, 0.5, 0, 0.4, 1, 0.4, "#6b4226");
   shape3D("cone", 0, 1, 0, 1.4, 3, 1.4, "#2f6b3a");
   shape3D("cone", 0, 2.6, 0, 1, 2.2, 1, "#3c8248");
+  if (christmas) decorateTree(x + z);
   restore3D();
 }
 
@@ -278,6 +280,7 @@ function drawSnowman3D() {
 
   shape3D("disc", 0, 0, 0, 30, 1, 30, snowColor);
   for (let i = -2; i <= 2; i++) drawTree(i * 5, -14 - Math.abs(i) * 2);
+  if (christmas) drawPresentsAround(Math.max(2.5, (places[0] ? places[0].r : 1) + 1.5));
 
   for (const place of places) {
     shape3D("ball", 0, place.y, 0, place.r, place.r, place.r, ballColor);
@@ -303,6 +306,7 @@ function drawSnowman3D() {
       }
     }
     drawToppings();
+    if (christmas) drawChristmasTopHat(head);
   }
   finishFrame();
 }
@@ -332,6 +336,7 @@ function drawMiniSnowman() {
 
 function drawWords() {
   pen.clearRect(0, 0, canvas.width, canvas.height);
+  if (christmas) drawSnowfall();
   pen.font = "20px system-ui, sans-serif";
 
   if (mode === "rolling") {
@@ -382,5 +387,6 @@ function gameLoop(now) {
   draw();
   requestAnimationFrame(gameLoop);
 }
+if (christmas) document.querySelector("h1").textContent = "🎄 Make a Snowman 🎅";
 newSnowman();
 requestAnimationFrame(gameLoop);
