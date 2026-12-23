@@ -244,6 +244,34 @@ function drawMap() {
     }
   }
   map.decorate();
+  if (christmas) drawChristmas();
+}
+
+// ===== CHRISTMAS =====
+const lightColors = ["#ff3b3b", "#ffd23f", "#4fb8ff", "#ff7de9", "#7dff8a"];
+
+// A giant Christmas tree on its own floating rock, far behind every map, and falling snow.
+function drawChristmas() {
+  const x = -6, z = -30;
+  shape3D("disc", x, 0, z, 5, 1, 5, "#f4f9ff");
+  shape3D("cone", x, 0, z, 5, -4, 5, "#2a3148");
+  shape3D("box", x, 1, z, 1, 2, 1, "#6b4226");
+  shape3D("cone", x, 1.5, z, 4, 6, 4, "#1f6b35");
+  shape3D("cone", x, 5, z, 3, 5, 3, "#2a8445");
+  for (let i = 0; i < 14; i++) {
+    const up = 2.5 + (i % 4) * 1.6;
+    const out = 3.3 - (i % 4) * 0.7; // the tree gets thinner near the top
+    const twinkle = 0.5 + Math.sin(clock * 3 + i) * 0.5;
+    shape3D("ball", x + Math.sin(i * 2.4) * out, up, z + Math.cos(i * 2.4) * out, 0.35, 0.35, 0.35, lightColors[i % 5], twinkle);
+  }
+  shape3D("ball", x, 10.3, z, 0.7, 0.7, 0.7, "#ffe066", 1); // the star
+  // Snow falls all around the arena. % wraps each flake back to the top.
+  for (let i = 0; i < 80; i++) {
+    const fall = (clock * 0.08 + i * 0.37) % 1;
+    const fx = ((i * 137) % 400) / 10 - 20 + Math.sin(clock + i) * 0.5;
+    const fz = ((i * 59) % 300) / 10 - 18;
+    shape3D("ball", fx, 12 - fall * 14, fz, 0.07, 0.07, 0.07, "#ffffff", 1);
+  }
 }
 
 // A bamboo pole with rings every so often.

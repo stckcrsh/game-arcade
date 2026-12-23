@@ -102,7 +102,14 @@ function drawMask(look, see) {
 }
 
 function drawHat(look, see) {
-  if (look.hat === "Straw hat") {
+  if (christmas && look.hat === "None") {
+    // At Christmas, ninjas with no hat get a Santa hat.
+    shape3D("ball", 0, 2.24, 0, 0.32, 0.07, 0.32, "#ffffff", 0, see);
+    save3D(); move3D(0, 2.25, -0.03); turnX(-0.4);
+    shape3D("cone", 0, 0, 0, 0.28, 0.6, 0.28, "#e02b2b", 0, see);
+    shape3D("ball", 0, 0.6, 0, 0.1, 0.1, 0.1, "#ffffff", 0, see);
+    restore3D();
+  } else if (look.hat === "Straw hat") {
     shape3D("cone", 0, 2.28, 0, 0.8, 0.35, 0.8, "#d9b45a", 0, see);
   } else if (look.hat === "Hood") {
     shape3D("ball", 0, 2.1, -0.12, 0.4, 0.42, 0.42, look.suit, 0, see);

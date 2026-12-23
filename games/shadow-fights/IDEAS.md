@@ -21,3 +21,4 @@
 - The computer ninja jumps across gaps
 - Only 3 powers at a time, a starter power, coins, and a POWERS shop
 - 20 more powers (26 total): Shuriken Spread, Homing Wisp, Ice Shard, Fire Orb, Shockwave, Shadow Heal, Shadow Shield, Speed Boost, Giant Mode, Rage, Shadow Pull, Shadow Escape, Freeze Stare, Shadow Storm, Black Hole, Shadow Trap, Life Drain, Meteor, Tornado Spin, Moon Jump
+- Christmas mode: Santa hats on ninjas with no hat, a giant Christmas tree behind every map, and snow (switch: christmas)
