@@ -10,8 +10,10 @@ const knockback = 8;         // how hard a punch pushes
 const computerSpeed = 5;     // how fast the computer ninja walks
 const computerThinkTime = 0.4; // seconds the computer waits before punching
 const roundsToWin = 2;       // win this many rounds to win the match
-const arenaSize = 8;         // how big the round platform is
-const skyColor = "#120a24";  // the night sky
+const lavaDamage = 25;       // damage each second you stand in lava
+const iceSlide = 0.3;        // on ice, how much push is left after a second (bigger = more slide)
+const cameraZoomOut = 0.7;   // how much the camera backs away when the ninjas are far apart
+// The maps, and how big they are, are in maps.js.
 
 // Shadow powers
 const energyFillSpeed = 12;  // shadow energy you get each second (100 = full bar)
@@ -79,8 +81,9 @@ function makeFighter(x, z) {
 }
 
 function startRound() {
-  player = makeFighter(-3, 2);
-  enemy = makeFighter(3, -2);
+  const starts = currentMap().starts; // each map has its own starting spots (maps.js)
+  player = makeFighter(starts[0][0], starts[0][1]);
+  enemy = makeFighter(starts[1][0], starts[1][1]);
   clone = null;
   shadowBalls = [];
   screen = "fight";
@@ -206,11 +209,37 @@ function computerWants(me, target, seconds, speed) {
   let moveZ = target.z - me.z;
   const gap = Math.hypot(moveX, moveZ);
   if (gap < punchReach - 0.4) { moveX = 0; moveZ = 0; } // close enough, stop
+  let jump = target.y > 1 && Math.random() < 0.02;
 
-  // Near the edge? Walk back toward the middle.
-  if (Math.hypot(me.x, me.z) > arenaSize - 1.5) {
-    moveX = -me.x;
-    moveZ = -me.z;
+  if (me.onGround) me.leap = null; // landed, so the jump is over
+
+  // Look ahead before walking. Is there ground a step in front of me?
+  const length = Math.hypot(moveX, moveZ);
+  if (length > 0.1) {
+    const aheadX = me.x + moveX / length * 1.2;
+    const aheadZ = me.z + moveZ / length * 1.2;
+    const farX = me.x + moveX / length * 3;
+    const farZ = me.z + moveZ / length * 3;
+    if (!groundAt(aheadX, aheadZ)) {
+      if (groundAt(farX, farZ)) {
+        jump = true; // a gap with ground on the other side: jump over it!
+        me.leap = { x: moveX / length, z: moveZ / length }; // remember which way, to keep going in the air
+      } else {
+        const middle = nearestGroundMiddle(me.x, me.z); // the edge: go back to the middle
+        moveX = middle.x - me.x;
+        moveZ = middle.z - me.z;
+      }
+    }
+  }
+  // Flying through the air with no ground below? Keep going if I jumped a gap on purpose.
+  // Otherwise (like after a big punch), steer back toward the ground.
+  if (me.leap && !me.onGround) {
+    moveX = me.leap.x;
+    moveZ = me.leap.z;
+  } else if (!me.onGround && !groundAt(me.x, me.z)) {
+    const middle = nearestGroundMiddle(me.x, me.z);
+    moveX = middle.x - me.x;
+    moveZ = middle.z - me.z;
   }
 
   // Wait a little before punching, so the target has a chance.
@@ -223,7 +252,6 @@ function computerWants(me, target, seconds, speed) {
     }
   }
 
-  const jump = target.y > 1 && Math.random() < 0.02;
   return { moveX: moveX, moveZ: moveZ, speed: speed, jump: jump, punch: punch };
 }
 
@@ -256,14 +284,17 @@ function moveFighter(fighter, other, wants, seconds) {
   // Punch pushes slowly fade away. Gravity pulls down.
   fighter.x += fighter.pushX * seconds;
   fighter.z += fighter.pushZ * seconds;
-  fighter.pushX *= Math.pow(0.02, seconds);
-  fighter.pushZ *= Math.pow(0.02, seconds);
+  // On ice, pushes fade away much more slowly, so you slide!
+  const fade = currentMap().slippery ? iceSlide : 0.02;
+  fighter.pushX *= Math.pow(fade, seconds);
+  fighter.pushZ *= Math.pow(fade, seconds);
   fighter.vy -= gravity * seconds;
   fighter.y += fighter.vy * seconds;
+  keepOutOfPillars(fighter);
 
-  // Land on the platform, but only if you're over it and not already falling past it.
-  const overPlatform = Math.hypot(fighter.x, fighter.z) < arenaSize;
-  if (overPlatform && fighter.vy <= 0 && fighter.y <= 0 && fighter.y > -0.8) {
+  // Land on the ground, but only if you're over it and not already falling past it.
+  const overGround = groundAt(fighter.x, fighter.z);
+  if (overGround && fighter.vy <= 0 && fighter.y <= 0 && fighter.y > -0.8) {
     fighter.y = 0;
     fighter.vy = 0;
     fighter.onGround = true;
@@ -345,6 +376,9 @@ function update(seconds) {
   }
   checkPunch(player, enemy);
   updatePowers(seconds); // shadow powers live in powers.js
+  lavaBurn(player, seconds); // lava is in maps.js
+  lavaBurn(enemy, seconds);
+  if (clone) lavaBurn(clone, seconds);
 
   // Win a round by knock out, or by knocking them off the platform.
   if (enemy.health <= 0) endRound(true, "KNOCK OUT!");
@@ -354,28 +388,10 @@ function update(seconds) {
 }
 
 // ===== DRAW 3D: the world and the ninjas =====
-function drawArena() {
-  // The moon, glowing far away.
-  shape3D("ball", 7, 2.5, -40, 4, 4, 4, "#f4efd2", 1);
-
-  // The floating platform: a flat top with a rocky point underneath.
-  shape3D("disc", 0, 0, 0, arenaSize, 1, arenaSize, "#2b2440");
-  shape3D("disc", 0, 0.02, 0, arenaSize - 0.4, 1, arenaSize - 0.4, "#3a3152");
-  shape3D("cone", 0, 0, 0, arenaSize, -7, arenaSize, "#1a1426");
-
-  // Purple shadow lanterns floating around the edge.
-  for (let i = 0; i < 8; i++) {
-    const turn = i / 8 * Math.PI * 2;
-    const bob = Math.sin(clock * 2 + i) * 0.3;
-    shape3D("ball", Math.cos(turn) * (arenaSize + 1.5), 2.5 + bob, Math.sin(turn) * (arenaSize + 1.5),
-      0.35, 0.35, 0.35, "#b36bff", 1);
-  }
-}
-
-// A dark spot under a ninja that is over the platform, so you can tell where they'll land.
+// A dark spot under a ninja that is over the ground, so you can tell where they'll land.
 function drawFootShadow(fighter) {
-  if (Math.hypot(fighter.x, fighter.z) > arenaSize || fighter.y < -0.5) return;
-  shape3D("disc", fighter.x, 0.04, fighter.z, 0.6, 1, 0.6, "#000000", 0, 0.5);
+  if (!groundAt(fighter.x, fighter.z) || fighter.y < -0.5) return;
+  shape3D("disc", fighter.x, 0.09, fighter.z, 0.6, 1, 0.6, "#000000", 0, 0.5);
 }
 
 function draw3D() {
@@ -385,11 +401,16 @@ function draw3D() {
     return;
   }
   // The camera follows the middle of the two ninjas, from in front and above.
-  const midX = player ? (player.x + enemy.x) / 2 : 0;
-  const midZ = player ? (player.z + enemy.z) / 2 : 0;
-  startFrame([midX * 0.5, 6.5, midZ * 0.5 + 15], [midX * 0.6, 1.2, midZ * 0.6], skyColor);
-  drawArena();
-  if (player) {
+  // When they're far apart, it backs away so you can still see both.
+  const fighting = player && screen !== "title";
+  const midX = fighting ? (player.x + enemy.x) / 2 : 0;
+  const midZ = fighting ? (player.z + enemy.z) / 2 : 0;
+  const apart = fighting ? Math.hypot(player.x - enemy.x, player.z - enemy.z) : 0;
+  const back = Math.max(0, apart - 6) * cameraZoomOut;
+  startFrame([midX, 6.5 + back * 0.5, midZ + 15 + back], [midX, 1.2, midZ], currentMap().sky);
+  cameraFocus = { x: midX, z: midZ };
+  drawMap(); // in maps.js
+  if (fighting) {
     drawPlayer(); // in powers.js, because powers change how you look
     drawNinja(enemy, enemyLook);
     if (clone) drawNinja(clone, Object.assign({}, playerLook, cloneLook)); // your look, with clone colors on top
@@ -479,7 +500,7 @@ function drawFlat() {
   pen.clearRect(0, 0, canvas.width, canvas.height);
 
   if (screen === "title") {
-    drawBigWords("SHADOW FIGHTS", 200, 64);
+    drawBigWords("SHADOW FIGHTS", 150, 64);
     drawTitleButtons(); // in maker.js
     return;
   }

@@ -74,6 +74,8 @@ function leaveMaker() {
 // ----- Controls: up and down pick a row, left and right change it -----
 window.addEventListener("keydown", (event) => {
   if (screen === "title" && event.key.toLowerCase() === "m") openMaker();
+  if (screen === "title" && (event.key === "ArrowLeft" || event.key.toLowerCase() === "a")) changeMap(-1);
+  if (screen === "title" && (event.key === "ArrowRight" || event.key.toLowerCase() === "d")) changeMap(1);
   if (screen !== "maker") return;
   const key = event.key.toLowerCase();
   if (key === "arrowup" || key === "w") makerRow = (makerRow + makerRows.length - 1) % makerRows.length;
@@ -105,16 +107,21 @@ function makerTap(spot) {
   else if (spot.x > 290) changeChoice(rowNumber, 1); // the ▶ side
 }
 
+// The map picker on the title screen: tap ◀ or ▶ to change the map (maps.js).
+const mapPicker = { x: 200, y: 250, width: 400, height: 50 };
+
 function titleTap(spot) {
   if (inside(spot, makeButton)) openMaker();
-  else startMatch();
+  else if (inside(spot, mapPicker)) changeMap(spot.x < 400 ? -1 : 1);
+  else if (inside(spot, fightButton)) startMatch();
 }
 
 // ----- Drawing -----
 // In 3D: your ninja spins slowly on the platform, with the camera close up.
 function drawMaker3D() {
-  startFrame([-1.7, 2.3, 6.2], [-1.7, 1.3, 0], skyColor);
-  drawArena();
+  cameraFocus = { x: 0, z: 0 };
+  startFrame([-1.7, 2.3, 6.2], [-1.7, 1.3, 0], currentMap().sky);
+  drawMap();
   showcase.angle = clock * 0.8;
   drawNinja(showcase, playerLook);
 }
@@ -182,5 +189,19 @@ function drawTitleButtons() {
   pen.fillStyle = "white";
   pen.font = "bold 20px system-ui";
   pen.textAlign = "center";
-  pen.fillText("You are " + ninjaName(playerLook), 400, 300);
+  pen.fillText("You are " + ninjaName(playerLook), 400, 225);
+
+  // The map picker
+  pen.fillStyle = "rgba(10, 5, 25, 0.75)";
+  pen.fillRect(mapPicker.x, mapPicker.y, mapPicker.width, mapPicker.height);
+  pen.strokeStyle = "white";
+  pen.lineWidth = 2;
+  pen.strokeRect(mapPicker.x, mapPicker.y, mapPicker.width, mapPicker.height);
+  pen.fillStyle = "white";
+  pen.font = "bold 22px system-ui";
+  pen.fillText("◀", mapPicker.x + 25, mapPicker.y + 33);
+  pen.fillText("▶", mapPicker.x + mapPicker.width - 25, mapPicker.y + 33);
+  pen.fillText("🗺 " + currentMap().name, 400, mapPicker.y + 33);
+  pen.font = "14px system-ui";
+  pen.fillText("Map " + (mapNumber + 1) + " of " + maps.length + "  (left and right arrows)", 400, mapPicker.y + 68);
 }

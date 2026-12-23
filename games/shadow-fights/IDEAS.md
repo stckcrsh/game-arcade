@@ -17,3 +17,5 @@
 - Ninja maker: name, colors, masks, hats, back things, auras, sizes, random button, saved in the browser
 - More detailed ninjas: feet, hands, belt knot, chest wrap, flapping headband
 - Random-looking enemy every match
+- Six bigger, different maps: Moon Platform, Bamboo Forest, Sky Islands, Lava Volcano, Frozen Lake, Shadow Temple
+- The computer ninja jumps across gaps

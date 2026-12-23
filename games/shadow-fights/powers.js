@@ -78,10 +78,8 @@ function enemyTarget() {
   if (canSeeYou) return player;
   if (clone) return clone;
   if (!enemy.wanderSpot || Math.hypot(enemy.x - enemy.wanderSpot.x, enemy.z - enemy.wanderSpot.z) < 1) {
-    // Pick a new random spot near the middle to walk to.
-    const turn = Math.random() * Math.PI * 2;
-    const far = Math.random() * arenaSize * 0.6;
-    enemy.wanderSpot = { x: Math.cos(turn) * far, z: Math.sin(turn) * far, y: 0 };
+    // Pick a new random spot on the ground to walk to (maps.js).
+    enemy.wanderSpot = randomGroundSpot();
   }
   return enemy.wanderSpot;
 }
@@ -141,6 +139,7 @@ function updateShadowBalls(seconds) {
     ball.x += Math.sin(ball.angle) * ballSpeed * seconds;
     ball.z += Math.cos(ball.angle) * ballSpeed * seconds;
     ball.life -= seconds;
+    if (pillarAt(ball.x, ball.z)) ball.life = 0; // pillars block Shadow Balls
     const close = Math.hypot(enemy.x - ball.x, enemy.z - ball.z) < 1;
     if (close && Math.abs(enemy.y + 1.2 - ball.y) < 1.3) {
       hurt(enemy, ballDamage, ball.angle, 1.2);
@@ -199,12 +198,8 @@ function spotBehindEnemy() {
   // enemy.angle is the way the enemy faces, so "behind" is the other way.
   let x = enemy.x - Math.sin(enemy.angle) * 1.3;
   let z = enemy.z - Math.cos(enemy.angle) * 1.3;
-  // Don't pop up off the edge of the platform.
-  const far = Math.hypot(x, z);
-  if (far > arenaSize - 0.5) {
-    x = x / far * (arenaSize - 0.5);
-    z = z / far * (arenaSize - 0.5);
-  }
+  // Don't pop up off the edge or inside a pillar. Use the enemy's own spot instead.
+  if (!groundAt(x, z) || pillarAt(x, z)) return { x: enemy.x, z: enemy.z };
   return { x: x, z: z };
 }
 
