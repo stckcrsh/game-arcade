@@ -1,4 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
+const christmas = true; // 🎄 Santa hat, a Christmas tree, lights and snow! Set to false after Christmas
 const playerSpeed = 300; // how far the creature moves in one second
 const playerSize = 50;
 const playerColor = "#9370db"; // purple. 3D colors must be # codes
@@ -303,6 +304,57 @@ function drawRoom() {
   shape3D("box", -11, 0.5, 0, 0.5, 1, 15.5, wallColor); // left wall
   shape3D("box", 11, 0.5, 0, 0.5, 1, 15.5, wallColor); // right wall
   shape3D("box", 0, 0.5, 7.5, 22, 1, 0.5, wallColor); // front wall
+  if (christmas) {
+    drawWallLights();
+    drawChristmasTree(-9.6, -6.1);
+  }
+}
+
+// ===== CHRISTMAS =====
+const lightColors = ["#ff3b3b", "#ffd23f", "#4fb8ff", "#ff7de9", "#7dff8a"];
+
+// A string of lights along the top of the back wall. They blink one after another.
+function drawWallLights() {
+  for (let i = 0; i < 22; i++) {
+    const blink = Math.sin(clock * 4 - i) > 0 ? 1 : 0.3;
+    shape3D("ball", -10.5 + i, 1.08, -7.5, 0.14, 0.14, 0.14, lightColors[i % 5], blink);
+  }
+}
+
+// A Christmas tree in the back corner with presents under it. It's just for looks.
+function drawChristmasTree(x, z) {
+  shape3D("box", x, 0.3, z, 0.3, 0.6, 0.3, "#6b4226");
+  shape3D("cone", x, 0.5, z, 1, 2, 1, "#2f6b3a");
+  shape3D("cone", x, 1.6, z, 0.7, 1.5, 0.7, "#3c8248");
+  for (let i = 0; i < 6; i++) {
+    const up = 0.8 + (i % 3) * 0.55;
+    const out = 0.85 - (i % 3) * 0.25;
+    const twinkle = 0.6 + Math.sin(clock * 3 + i) * 0.4;
+    shape3D("ball", x + Math.sin(i * 2.4) * out, up, z + Math.cos(i * 2.4) * out, 0.11, 0.11, 0.11, lightColors[i % 5], twinkle);
+  }
+  shape3D("ball", x, 3.15, z, 0.2, 0.2, 0.2, "#ffe066", 1); // the star
+  const presents = [["#e02b2b", 1.1, 0.2], ["#4fb8ff", 0.4, 1.0], ["#2e9e4f", 1.2, 0.9]];
+  for (const [color, dx, dz] of presents) {
+    shape3D("box", x + dx, 0.2, z + dz, 0.4, 0.4, 0.4, color);
+    shape3D("box", x + dx, 0.2, z + dz, 0.1, 0.42, 0.42, "#ffd23f");
+    shape3D("box", x + dx, 0.2, z + dz, 0.42, 0.42, 0.1, "#ffd23f");
+  }
+}
+
+// Snowflakes fall on the flat word layer, in front of everything.
+const flakes = Array.from({ length: 60 }, () => ({
+  across: Math.random(), start: Math.random(), speed: 0.05 + Math.random() * 0.07, size: 1.5 + Math.random() * 2.5,
+}));
+function drawSnowfall() {
+  pen.fillStyle = "rgba(255, 255, 255, 0.8)";
+  for (const flake of flakes) {
+    // % (remainder) wraps a flake back to the top after it falls off the bottom.
+    const y = ((flake.start + clock * flake.speed) % 1) * (canvas.height + 20) - 10;
+    const x = flake.across * canvas.width + Math.sin(clock + flake.start * 10) * 15;
+    pen.beginPath();
+    pen.arc(x, y, flake.size, 0, Math.PI * 2);
+    pen.fill();
+  }
 }
 
 // The creature. Its body is drawn in creature3d.js.
@@ -384,6 +436,7 @@ function drawWords() {
     return;
   }
   pen.clearRect(0, 0, canvas.width, canvas.height); // see-through, so the 3D shows
+  if (christmas) drawSnowfall();
   pen.fillStyle = "white";
   pen.font = "22px system-ui, sans-serif";
   pen.textAlign = "left";

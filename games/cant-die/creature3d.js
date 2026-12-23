@@ -80,6 +80,17 @@ function drawHead(eyesClosed) {
 
   pointy(-0.22, 2.2, 0, 0, 0.4, 0.07, 0.32, look.horn); // horns lean outward
   pointy(0.22, 2.2, 0, 0, -0.4, 0.07, 0.32, look.horn);
+
+  if (christmas) {
+    // A Santa hat that sits between the horns, flopped back a little.
+    shape3D("ball", 0, 2.27, 0, 0.24, 0.06, 0.24, "#ffffff");
+    save3D();
+    move3D(0, 2.28, -0.02);
+    turnX(-0.35);
+    shape3D("cone", 0, 0, 0, 0.21, 0.5, 0.21, "#e02b2b");
+    shape3D("ball", 0, 0.5, 0, 0.08, 0.08, 0.08, "#ffffff");
+    restore3D();
+  }
 }
 
 function drawBodyAndTail(wag) {

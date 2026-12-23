@@ -17,3 +17,4 @@
 - Jumping and 3 obby levels: Feather Obby, Mix Obby (7 traps: saw, spike ball, acid, cannon, meteor, black hole, jellyfish), Stinky Sock Obby with moving platforms.
 - Double jump.
 - Practice coach that teaches new players one step at a time
+- Christmas mode: Santa hat, a Christmas tree with presents, blinking wall lights and snow (switch: christmas)
