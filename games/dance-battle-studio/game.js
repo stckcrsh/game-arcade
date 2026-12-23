@@ -1,4 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
+const christmas = true;       // 🎄 Santa hats, tree lights, presents and a Christmas tree! Set to false after Christmas
 const playerSpeed = 300;      // how far the dancer walks in one second
 const hairColor = "#5a3214";   // try "gold", "black" or "purple"
 const skinColor = "#f1c27d";
@@ -53,6 +54,8 @@ const seasonLooks = {
 };
 const season = findSeason();
 const look = seasonLooks[season];
+// At Christmas the trees turn green, like Christmas trees, even with snow on the ground.
+if (christmas) look.leaves = "#2f7a3e";
 
 // Snowflakes, petals or leaves drifting down.
 const flakes = [];
@@ -588,7 +591,7 @@ function drawWords() {
   pen.font = "bold 20px system-ui";
   pen.fillText("Points: " + points + "    Money: $" + money + "    Level: " + level, 16, 32);
   pen.textAlign = "right";
-  pen.fillText(season.toUpperCase(), canvas.width - 16, 32);
+  pen.fillText(christmas ? "🎄 MERRY CHRISTMAS" : season.toUpperCase(), canvas.width - 16, 32);
   drawPopupsAndMessage();
 }
 

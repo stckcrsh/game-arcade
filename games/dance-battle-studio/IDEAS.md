@@ -39,3 +39,4 @@ These are all her ideas, from her first idea list.
 - A Trick Shop with 8 tricks to buy, and a bag that holds every trick (no limit) with 4 on your buttons.
 - A combo for every pair of tricks (66!), with cool effects and a "combos found" counter.
 - Practice coach that teaches new players one step at a time
+- Christmas mode: Santa hats, green trees with lights and stars, roof lights, presents and a Christmas tree in the studio (switch: christmas)

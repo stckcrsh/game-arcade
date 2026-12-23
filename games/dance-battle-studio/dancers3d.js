@@ -216,6 +216,16 @@ function drawDancer3D(d, x, turn, bobPhase, z = 0, size = 1, ghost = null) {
   part("ball", -0.26, 1.96, -0.04, 0.09, 0.2, 0.14, hexColor(c.hair));
   part("ball", bob * 0.06, 1.95, -0.42, 0.14, 0.28, 0.14, hexColor(c.hair)); // ponytail
   part("ball", 0, 2.24, -0.3, 0.09, 0.07, 0.07, "#ff69b4");        // hair bow
+  if (christmas) {
+    // A Santa hat, tipped back a little so you can still see the face.
+    part("ball", 0, 2.27, -0.04, 0.33, 0.07, 0.31, "#ffffff");       // fluffy edge
+    save3D();
+    move3D(0, 2.28, -0.06);
+    turnX(-0.45);
+    part("cone", 0, 0, 0, 0.29, 0.55, 0.29, "#e02b2b");
+    part("ball", 0, 0.55, 0, 0.09, 0.09, 0.09, "#ffffff");          // pom-pom
+    restore3D();
+  }
 
   restore3D();
   partAlpha = 1;
