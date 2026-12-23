@@ -19,3 +19,4 @@
 - Mix and Match: all enemies at once, random walls, and a locked room with a key
 - Practice coach that teaches new players one step at a time
 - Invisible portals (purple and blue) in the platformer and the maze
+- Christmas mode: snow, Santa hat, presents, trees, North Pole world and Christmas heroes

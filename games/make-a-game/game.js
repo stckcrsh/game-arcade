@@ -7,6 +7,7 @@ const tileSize = 40;       // how big each square of the grid is
 const playerColor = "orange";
 const skyColor = "#7ec8ff";
 const blockColor = "#4caf50";
+const christmasMode = true; // 🎄 true = Christmas everywhere (snow, presents, trees). false = normal.
 
 // Maze settings
 const mazeSpeed = 180;     // how fast you walk in the maze
@@ -129,8 +130,8 @@ function startPlaying() {
   tools.hidden = true;
   touchButtons.hidden = false;
   playButton.textContent = "✏️ Edit";
-  if (gameType === "maze") help.textContent = "Left and right to turn. Up and down to walk. Space or ⤒ to jump. Find the 💎 treasure, and watch out for invisible traps!";
-  else help.textContent = "Arrow keys or A/D to run. Up, W or Space to jump. Reach the flag, and watch out for invisible traps!";
+  if (gameType === "maze") help.textContent = "Left and right to turn. Up and down to walk. Space or ⤒ to jump. Find the " + (christmasMode ? "🎁 present" : "💎 treasure") + ", and watch out for invisible traps!";
+  else help.textContent = "Arrow keys or A/D to run. Up, W or Space to jump. Reach the " + (christmasMode ? "🎄 tree" : "flag") + ", and watch out for invisible traps!";
   resetTraps();
   coinsGrabbed = 0;
   coinsLeft = [];
@@ -331,7 +332,7 @@ function drawThing(thing, col, row) {
   if (thing === "block") {
     pen.fillStyle = "#8d5a2b";
     pen.fillRect(x, y, tileSize, tileSize);
-    pen.fillStyle = blockColor;
+    pen.fillStyle = christmasMode ? "white" : blockColor; // snow or grass on top
     pen.fillRect(x, y, tileSize, tileSize / 4); // grass on top
   } else if (thing === "spike") {
     pen.fillStyle = "#666";
@@ -343,6 +344,7 @@ function drawThing(thing, col, row) {
   } else if (thing === "coin") {
     // While playing, a grabbed coin is gone.
     if (mode !== "edit" && !coinsLeft.includes(col + "," + row)) return;
+    if (christmasMode) return drawEmoji("🎁", x + tileSize / 2, y + tileSize / 2, 28); // a present!
     pen.fillStyle = "gold";
     pen.beginPath();
     pen.arc(x + tileSize / 2, y + tileSize / 2, tileSize / 4, 0, Math.PI * 2);
@@ -368,9 +370,10 @@ function drawThing(thing, col, row) {
     pen.font = "30px system-ui";
     pen.textAlign = "center";
     pen.textBaseline = "middle";
-    pen.fillText("💎", x + tileSize / 2, y + tileSize / 2);
+    pen.fillText(christmasMode ? "🎁" : "💎", x + tileSize / 2, y + tileSize / 2);
     pen.textBaseline = "alphabetic"; // put it back so other text isn't moved
   } else if (thing === "flag") {
+    if (christmasMode) return drawEmoji("🎄", x + tileSize / 2, y + tileSize / 2, 36); // the goal is a tree!
     pen.fillStyle = "white";
     pen.fillRect(x + 8, y + 2, 4, tileSize - 2);
     pen.fillStyle = "red";
@@ -384,6 +387,7 @@ function drawPlayer(x, y) {
   pen.fillStyle = "black"; // two eyes
   pen.fillRect(x + 7, y + 8, 5, 5);
   pen.fillRect(x + 18, y + 8, 5, 5);
+  if (christmasMode) drawSantaHat(x, y); // christmas.js
 }
 
 function draw() {
@@ -399,7 +403,8 @@ function draw() {
     drawWinScreen();
     return;
   }
-  pen.fillStyle = gameType === "maze" ? floorColor : skyColor;
+  if (gameType === "maze") pen.fillStyle = floorColor;
+  else pen.fillStyle = christmasMode ? christmasSky : skyColor; // christmasSky is in christmas.js
   pen.fillRect(0, 0, canvas.width, canvas.height);
 
   level.grid.forEach((line, row) => line.forEach((thing, col) => drawThing(thing, col, row)));
@@ -416,10 +421,10 @@ function draw() {
   } else {
     drawPlayer(player.x, player.y);
     drawTrapEffects(player.x + playerSize / 2, player.y + playerSize / 2); // dark and flashes
-    pen.fillStyle = "black";
+    pen.fillStyle = christmasMode ? "white" : "black"; // white shows up on the night sky
     pen.font = "22px system-ui";
     pen.textAlign = "left";
-    if (gameType === "platformer") pen.fillText("🪙 " + coinsGrabbed, 12, 30);
+    if (gameType === "platformer") pen.fillText((christmasMode ? "🎁 " : "🪙 ") + coinsGrabbed, 12, 30);
   }
 
   drawWinScreen();
@@ -432,9 +437,9 @@ function drawWinScreen() {
     pen.fillStyle = "white";
     pen.font = "bold 60px system-ui";
     pen.textAlign = "center";
-    pen.fillText("🎉 You won! 🎉", canvas.width / 2, canvas.height / 2);
+    pen.fillText(christmasMode ? "🎅 Ho ho ho! You won!" : "🎉 You won! 🎉", canvas.width / 2, canvas.height / 2);
     pen.font = "28px system-ui";
-    if (gameType === "platformer") pen.fillText("Coins: " + coinsGrabbed, canvas.width / 2, canvas.height / 2 + 50);
+    if (gameType === "platformer") pen.fillText((christmasMode ? "Presents: " : "Coins: ") + coinsGrabbed, canvas.width / 2, canvas.height / 2 + 50);
   }
 }
 
@@ -447,6 +452,7 @@ function gameLoop(now) {
   lastTime = now;
   update(seconds);
   draw();
+  if (christmasMode && mode !== "menu") drawSnow(seconds); // christmas.js
   requestAnimationFrame(gameLoop);
 }
 requestAnimationFrame(gameLoop);

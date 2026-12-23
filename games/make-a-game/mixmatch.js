@@ -21,6 +21,7 @@ const worlds = {
   forest: { color: "#2e7d32", stuff: "🌲" },
   lava: { color: "#5a1a0a", stuff: "🔥" },
   beach: { color: "#f2d27a", stuff: "🐚" },
+  northpole: { color: "#e8f0fa", stuff: "❄️" },
 };
 
 // Little decorations scattered around the world. Picked once so they don't jump around.
@@ -400,7 +401,8 @@ function drawMix() {
   // Hearts, keys and goal on the top.
   pen.font = "24px system-ui";
   pen.textAlign = "left";
-  pen.fillStyle = "white";
+  // Light worlds need dark words, or you can't read them.
+  pen.fillStyle = mix.world === "northpole" || mix.world === "beach" ? "#1b1035" : "white";
   pen.fillText("❤️".repeat(Math.max(0, hearts)) + "  " + "🔑".repeat(keysHeld), 12, 32);
   pen.textAlign = "right";
   if (mix.goal === "catch") pen.fillText("⭐ " + starsCaught + " / " + starsToWin, canvas.width - 12, 32);

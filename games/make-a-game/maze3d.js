@@ -91,9 +91,9 @@ function updateMaze3D(seconds) {
 
 function drawMaze3D() {
   // Ceiling on top, floor on the bottom.
-  pen.fillStyle = ceilingColor;
+  pen.fillStyle = christmasMode ? christmasSky : ceilingColor;
   pen.fillRect(0, 0, canvas.width, canvas.height / 2);
-  pen.fillStyle = mazeFloorColor;
+  pen.fillStyle = christmasMode ? "#dfe8f2" : mazeFloorColor; // snow on the floor at Christmas
   pen.fillRect(0, canvas.height / 2, canvas.width, canvas.height / 2);
 
   // How high your eyes are, compared to a wall (1 = the top of a wall).
@@ -170,7 +170,7 @@ function drawTreasure3D(wallDistances, eyeHeight) {
     pen.font = size + "px system-ui";
     pen.textAlign = "center";
     pen.textBaseline = "middle";
-    pen.fillText("💎", screenX, floorY - height * 0.35);
+    pen.fillText(christmasMode ? "🎁" : "💎", screenX, floorY - height * 0.35);
     pen.textBaseline = "alphabetic";
   }));
 }

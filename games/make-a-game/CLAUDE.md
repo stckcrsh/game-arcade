@@ -9,3 +9,4 @@ The main rules are in the `CLAUDE.md` at the top of the workspace.
 - **Practice coach (tutorial):** `coach.js` (loaded last in index.html) shows a yellow box with one lesson at a time; each lesson has words and a `done()` check (optional `start`, `when`). The lessons are at the bottom of `coach.js`. When finished or skipped (✕), localStorage remembers it (the save name is at the end of `startCoach`), so it only shows the first time.
 - **Known bugs:**
 - **Coding ideas he has learned here:**
+- **Christmas:** `christmasMode` (top of `game.js`) turns it on or off. When on: falling snow over every game, Santa hat on the platformer runner, night sky, snowy block tops, 🎁 instead of coins and the maze 💎, 🎄 instead of the platformer flag, snowy 3D maze floor, "Ho ho ho!" win screen, Christmas title. Snow, hat and sky color live in `christmas.js` (loaded after `mixmatch.js`). Mix and Match always has the 🎅 North Pole world and 🎅 ⛄ 🦌 heroes.
