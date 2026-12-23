@@ -15,6 +15,14 @@
     #coins { color: gold; font-size: 1.8rem; }
     #title { font-size: 1.4rem; }
     #sold { font-size: 1.1rem; }
+    /* The shop buttons along the bottom. */
+    #shop { position: fixed; bottom: 36px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 0 8px; }
+    #shop button, #startOverButton {
+      font: bold 1.05rem system-ui, sans-serif; padding: 10px 16px; border: 3px solid white; border-radius: 12px;
+      background: #c0392b; color: white; cursor: pointer; box-shadow: 0 4px 0 #7a1f16;
+    }
+    #shop button:disabled { background: #6b6b6b; box-shadow: 0 4px 0 #3d3d3d; opacity: 0.8; cursor: default; }
+    #startOverButton { position: fixed; top: 70px; right: 12px; padding: 4px 10px; font-size: 1rem; background: #1e5631; box-shadow: none; }
     #help { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 1rem; text-shadow: 0 2px 4px black; pointer-events: none; }
     /* The "+5" that floats up when you sell a cookie. */
     .popUp { position: fixed; color: gold; font-size: 2rem; font-weight: bold; text-shadow: 0 2px 4px black; pointer-events: none; transform: translate(-50%, -50%); }
@@ -27,8 +35,17 @@
     <span id="title">🎄 Jingle Bakery 🍪</span>
     <span id="sold">Cookies sold: 0</span>
   </div>
-  <div id="help">Arrow keys, or touch and drag, to walk. Grab cookies from the oven and sell them at the counter!</div>
+  <div id="shop">
+    <button id="ovenButton">🔥 Oven</button>
+    <button id="helperButton">🧝 Helper</button>
+    <button id="cookieButton">🍪 Cookie</button>
+  </div>
+  <button id="startOverButton" title="Start a new bakery">↺</button>
+  <div id="help">Arrow keys, or touch and drag, to walk. Grab cookies from the ovens and sell them at the counter!</div>
   <script src="engine3d.js"></script>
+  <script src="cookies.js"></script>
   <script src="game.js"></script>
+  <script src="helpers.js"></script>
+  <script src="shop.js"></script>
 </body>
 </html>
