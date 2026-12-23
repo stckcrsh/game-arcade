@@ -20,3 +20,4 @@
 - Shot preview with the whole path and bounces
 - Tilt fix try: ask iPhones for permission when the finger lifts
 - Practice coach that teaches new players one step at a time
+- Christmas mode: snowy ground, falling snow, presents, tree lights, snow on the barn and a candy-cane flag (switch: christmas)

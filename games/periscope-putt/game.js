@@ -9,9 +9,10 @@ const periscopeHeight = 1.2;  // how high the periscope pokes up out of the ball
 const turnSpeed = 2;          // how fast the arrow keys spin the periscope
 const secondsPerShot = 60;    // speed golf: each shot adds this many seconds to your score
 const showRealBall = false;   // true = cheat mode! You can see the secret ball on the map.
+const christmas = true;       // 🎄 snow, presents, tree lights and a candy-cane flag! Set to false after Christmas
 
 const grassColor = "#3fae4a";
-const outsideColor = "#2d7a35";
+const outsideColor = christmas ? "#eef5ff" : "#2d7a35"; // snow all around the course at Christmas
 const skyColor = "#9fd3ff";
 // Each wall has its own color, so you can tell which way you're looking.
 const topWallColor = "#e04040";
@@ -428,15 +429,67 @@ function drawWorld() {
   // The cup and its flag.
   shape3D("disc", cup.x, 0.02, cup.z, cupSize, 1, cupSize, "#111111");
   shape3D("box", cup.x, 1.5, cup.z, 0.08, 3, 0.08, "#ffffff");
-  shape3D("box", cup.x + 0.5, 2.7, cup.z, 1, 0.6, 0.05, "#ff3030");
+  if (christmas) {
+    // Red stripes turn the flag pole into a candy cane.
+    for (let up = 0.2; up < 2.8; up += 0.5) shape3D("box", cup.x, up, cup.z, 0.1, 0.2, 0.1, "#e02b2b");
+  }
+  shape3D("box", cup.x + 0.5, 2.7, cup.z, 1, 0.6, 0.05, christmas ? "#2e9e4f" : "#ff3030");
 
   for (const thing of landmarks) drawLandmark(thing);
+  if (christmas) drawPresents();
+}
+
+// ===== CHRISTMAS =====
+const ornamentColors = ["#ff3b3b", "#ffd23f", "#4fb8ff", "#ff7de9", "#7dff8a"];
+const presentColors = ["#e02b2b", "#2e9e4f", "#4fb8ff", "#b46bff"];
+
+// A pile of presents past the top and bottom walls. They're the same on every hole.
+function drawPresents() {
+  for (let i = 0; i < 8; i++) {
+    const x = [-7, -5, 5, 7][i % 4]; // kept away from the middle, where some landmarks are
+    const z = i < 4 ? course.top - 2 : course.bottom + 2;
+    const s = 0.7 + (i % 3) * 0.25;
+    shape3D("box", x, s / 2, z, s, s, s, presentColors[i % 4]);
+    shape3D("box", x, s / 2, z, s * 0.22, s * 1.02, s * 1.02, "#ffd23f"); // ribbons
+    shape3D("box", x, s / 2, z, s * 1.02, s * 1.02, s * 0.22, "#ffd23f");
+    shape3D("ball", x, s * 1.05, z, s * 0.3, s * 0.18, s * 0.3, "#ffd23f"); // bow
+  }
+}
+
+// Twinkly balls on the tree landmark and a star on top.
+function decorateTree(x, z) {
+  const now = performance.now() / 1000;
+  for (let i = 0; i < 7; i++) {
+    const up = 2 + (i % 3) * 0.8;
+    const out = 1.3 - (i % 3) * 0.37; // the tree gets thinner near the top
+    const twinkle = 0.6 + Math.sin(now * 3 + i) * 0.4;
+    shape3D("ball", x + Math.sin(i * 2.4) * out, up, z + Math.cos(i * 2.4) * out, 0.18, 0.18, 0.18, ornamentColors[i % 5], twinkle);
+  }
+  shape3D("ball", x, 5.1, z, 0.35, 0.35, 0.35, "#ffe066", 1);
+}
+
+// Snowflakes fall on the flat word layer, in front of everything.
+const flakes = Array.from({ length: 70 }, () => ({
+  across: Math.random(), start: Math.random(), speed: 0.05 + Math.random() * 0.07, size: 1.5 + Math.random() * 2.5,
+}));
+function drawSnowfall(w, h) {
+  const now = performance.now() / 1000;
+  pen.fillStyle = "rgba(255, 255, 255, 0.85)";
+  for (const flake of flakes) {
+    // % (remainder) wraps a flake back to the top after it falls off the bottom.
+    const y = ((flake.start + now * flake.speed) % 1) * (h + 20) - 10;
+    const x = flake.across * w + Math.sin(now + flake.start * 10) * 15;
+    pen.beginPath();
+    pen.arc(x, y, flake.size, 0, Math.PI * 2);
+    pen.fill();
+  }
 }
 
 function drawLandmark({ kind, x, z }) {
   if (kind === "barn") {
     shape3D("box", x, 1.25, z, 3, 2.5, 3, "#c0392b");
     shape3D("cone", x, 2.5, z, 2.3, 1.5, 2.3, "#6b3a1e");
+    if (christmas) shape3D("cone", x, 3.2, z, 1.2, 0.8, 1.2, "#ffffff"); // snow on the roof
   } else if (kind === "tower") {
     shape3D("box", x, 3.5, z, 1.5, 7, 1.5, "#2e86de");
     shape3D("ball", x, 7.4, z, 1, 1, 1, "#ffd23f", 0.6);
@@ -445,6 +498,7 @@ function drawLandmark({ kind, x, z }) {
   } else if (kind === "tree") {
     shape3D("box", x, 1, z, 0.6, 2, 0.6, "#7a4a24");
     shape3D("cone", x, 1.5, z, 1.6, 3.5, 1.6, "#1e8449");
+    if (christmas) decorateTree(x, z);
   } else if (kind === "cone") {
     shape3D("cone", x, 0, z, 1.5, 4, 1.5, "#ff8c1a");
   }
@@ -562,12 +616,13 @@ function drawPeriscopeView(w, h) {
 }
 
 function drawWords(w, h) {
+  if (christmas) drawSnowfall(w, h);
   pen.textAlign = "center";
   pen.fillStyle = "white";
   pen.shadowColor = "black";
   pen.shadowBlur = 4;
   pen.font = "bold 18px system-ui";
-  pen.fillText(`Hole ${holeNumber + 1}/${holes.length}: ${hole().name}`, w / 2, 26);
+  pen.fillText(`${christmas ? "🎄 " : ""}Hole ${holeNumber + 1}/${holes.length}: ${hole().name}`, w / 2, 26);
   pen.font = "16px system-ui";
   pen.fillText(`⛳ Shots ${shots}   ⏱ ${clockText(holeTime)}`, w / 2, 48);
 
