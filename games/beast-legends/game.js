@@ -7,6 +7,7 @@ const wildLowestLevel = 2;
 const wildHighestLevel = 5;
 const showPractice = true;    // false skips the practice lessons at the start
 const practiceBeast = "Voltwing"; // the wild beast you meet in practice
+const christmas = true;       // snow, lights, presents and a Santa hat! false turns it off
 
 // ===== POWERS =====
 // power = how hard it hits.  hitChance = how often it hits (1 = always, 0.7 = 7 out of 10 times).
@@ -447,7 +448,7 @@ function drawText(words, x, y, size, color, align = "center") {
 function drawPickStarter() {
   pen.fillStyle = "#1b1440";
   pen.fillRect(0, 0, canvas.width, canvas.height);
-  drawText("Pick your first beast!", 400, 70, 36, "white");
+  drawText(christmas ? "🎄 Merry Christmas! Pick your first beast! 🎁" : "Pick your first beast!", 400, 70, christmas ? 30 : 36, "white");
   starterCards().forEach((card, number) => {
     const name = starterNames[number];
     const kind = beastKinds[name];

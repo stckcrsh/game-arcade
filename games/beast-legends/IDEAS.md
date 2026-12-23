@@ -17,3 +17,4 @@
 - 3D map with trees, swaying grass, water and a healing house, 3D trainer, 3D battle arena
 - 3D models for all 12 beasts, your beast follows you
 - Practice tutorial with a coach box: grass, battle, catch, heal
+- Christmas mode: snow, tree lights, stars, presents, Santa hat
