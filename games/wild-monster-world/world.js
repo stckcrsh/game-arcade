@@ -68,10 +68,15 @@ function drawPerson(x, z, facing, look, size = 1) {
   shape3D("box", 0, 1.1, 0, 0.8, 0.85, 0.48, look.shirt);
   shape3D("ball", 0, 1.9, 0, 0.42, 0.44, 0.42, look.skin);
   for (const side of [-1, 1]) shape3D("ball", side * 0.16, 1.93, 0.38, 0.06, 0.08, 0.06, "#111111");
+  if (christmas) drawSantaHat();
+  else drawHat(look);
+  restore3D();
+}
+
+function drawHat(look) {
   shape3D("tube", 0, 2.12, 0, 0.62, 0.07, 0.62, look.hat);
   if (look.pointy) shape3D("cone", 0, 2.17, 0, 0.42, 0.95, 0.42, look.hat);
   else shape3D("ball", 0, 2.18, 0, 0.4, 0.34, 0.4, look.hat);
-  restore3D();
 }
 
 function drawPlayer3D(x, z, facing, walking) {
@@ -88,6 +93,7 @@ function drawTree(x, z, size) {
   shape3D("tube", x, 0, z, 0.3 * size, 1.3 * size, 0.3 * size, "#7a5230");
   shape3D("cone", x, size, z, 1.5 * size, 2.3 * size, 1.5 * size, "#3f8f47");
   shape3D("cone", x, 2.2 * size, z, 1.1 * size, 2 * size, 1.1 * size, "#56a955");
+  if (christmas) decorateTree(x, z, size);
 }
 
 function drawPalm(x, z) {
@@ -109,6 +115,7 @@ function drawPlace() {
   if (areaNumber === 2) drawVolcano();
   if (areaNumber === 3) drawSnow();
   if (areaNumber === 4) drawSkyIslands();
+  if (christmas) drawChristmas();
 
   // Arrows show which sides lead to another area.
   for (const side of [-1, 1]) {
@@ -225,13 +232,14 @@ function startCloseCamera() {
 function drawWalk3D() {
   startWalkCamera();
   drawPlace();
-  for (const coin of groundCoins) {
+  groundCoins.forEach((coin, i) => {
+    if (christmas) return drawPresent(to3DX(coin.x), to3DZ(coin.y), i);
     save3D();
     move3D(to3DX(coin.x), 0.7, to3DZ(coin.y));
     turnY(worldTime * 4);
     shape3D("ball", 0, 0, 0, 0.45, 0.45, 0.12, "#ffd23f", 0.6);
     restore3D();
-  }
+  });
   if (wild) {
     const hop = Math.abs(Math.sin(worldTime * 6)) * 0.25;
     drawMonster3D(wild.monster, to3DX(wild.x), to3DZ(wild.y), wild.facing || 0, 0.9, hop);

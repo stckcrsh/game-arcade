@@ -25,3 +25,4 @@
 - Two new worlds: Frosty Peaks and Sky Islands, with four new monsters
 - Smoother 3D graphics
 - Team menu: up to 7 monsters on your team, the rest in a box. The leader fights and follows you
+- Christmas mode: snow, tree lights, presents and Santa hats (turn off with the christmas setting)
