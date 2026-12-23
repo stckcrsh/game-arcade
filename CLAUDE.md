@@ -18,7 +18,7 @@ Don't change another game's files unless he asks. If he switches games partway t
 - `new-game`: start a new game
 - `save-game`: make a checkpoint; also offer it when something new works
 - `go-back`: return to an earlier checkpoint when something breaks
-- `share-game`: put games online for friends (needs a parent)
+- `share-game`: put games online for friends (a parent has already approved this)
 
 He may not know these names. "I broke it" means `go-back`; "can my friend play?" means `share-game`.
 
@@ -40,7 +40,8 @@ He may not know these names. "I broke it" means `go-back`; "can my friend play?"
 
 ## Code rules
 
-- Plain HTML, CSS and JavaScript. No frameworks, build tools, packages or servers.
+- Keep games small and simple.
+- Plain HTML, CSS and JavaScript. No frameworks, build tools, packages or servers. The one exception is Trystero for online multiplayer (see "Online multiplayer" below).
 - Games must run by double-clicking `index.html`. So use normal `<script src="game.js">` tags, not `type="module"`, and don't `fetch` local files.
 - Use relative paths with matching upper and lower case (`images/cat.png`). Wrong case works on Windows but breaks online.
 - Use clear names and short functions, with comments that explain why. Simple beats clever.
@@ -48,11 +49,23 @@ He may not know these names. "I broke it" means `go-back`; "can my friend play?"
 - Open a game with `Start-Process "games\<folder>\index.html"`.
 - Keep the game's `CLAUDE.md`, its `IDEAS.md` and the `GAMES.md` row current as things change.
 
+## Online multiplayer
+
+A parent approved Trystero, a free library that connects two browsers directly (peer-to-peer), so friends can play over the internet without a game server. Read [TRYSTERO.md](TRYSTERO.md) before adding online play. It has the setup, the documentation links, testing tips and extra safety rules. `games/windup-clash/` is the working example.
+
+- Load it from the jsDelivr CDN with the version pinned, using the small inline `type="module"` snippet in `TRYSTERO.md`. That snippet is the only module script allowed; game code stays in normal `<script src>` files. Don't download or install it.
+- Players join with a room code, plus an optional password. Give each game its own `appId` (`game-workshop/<folder>`).
+- Only game moves go between players: no chat, names, typed messages, photos, voice or files. Tell him to play online only with people he knows.
+- Always keep a mode that works offline, like playing the computer or sharing one keyboard.
+- Test with two tabs, then two devices. Show the connection and ping on screen.
+
 ## Safety
 
 - Everything in this folder can become public. Never put real full names, ages, schools, towns, addresses, phone numbers, emails, passwords or photos of people in any file or checkpoint message. Suggest a made-up maker name.
-- Get a parent before installing anything, making an account, spending money, or putting anything online.
-- Don't add chat, accounts, ads, tracking, or anything that collects information from players. High scores stay in the player's own browser (`localStorage`).
-- Playing together on one keyboard is fine. Playing together over the internet needs a server, so a parent decides.
+- Never install anything on this computer: no programs, packages or extensions. If something seems to need an install, find a way without it.
+- Get a parent before making an account or spending money. Sharing with `share-game` is already approved, unless its privacy check finds something.
+- Don't add microtransactions or anything else that costs real money. Shops that use pretend coins earned in the game are fine.
+- Don't add chat, accounts, ads, tracking, or anything that collects information from players. Anything a game remembers (high scores, coins, unlocks, settings) is saved only in the player's own browser with `localStorage`.
+- Playing together on one keyboard is fine. Online multiplayer is fine only with Trystero, which needs no server (see "Online multiplayer"). Don't make anything that needs a server, like shared high scores or accounts.
 - Keep games suitable for a 10-year-old. Cartoon action is fine; gore is not.
 - Use drawn shapes, emoji, his own art, or art that is free to reuse. Games inspired by a favorite are great, but don't copy its art or music.
