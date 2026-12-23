@@ -1,4 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
+const christmas = true;      // 🎄 Santa hats, tree lights, candy canes and presents! Set to false after Christmas
 const playerSpeed = 300;     // how fast you steer left and right
 const startSpeed = 200;      // how fast everyone goes at the start
 const topSpeed = 600;        // the fastest you can go without a boost
@@ -405,6 +406,32 @@ function drawTree(s) {
   shape3D("cone", 0, 1 + 1.6 * s, 0, 0.65 * s, 2.2 * s, 0.65 * s, "#3c8248");
   shape3D("cone", 0, 1 + 3.2 * s, 0, 0.3 * s, 0.7 * s, 0.3 * s, "#ffffff"); // snow on top
   shape3D("disc", 0, 0.03, 0, 1.1 * s, 1, 1.1 * s, "#dde8f3");          // shady snow under it
+  if (christmas) decorateTree(s);
+}
+
+// ===== CHRISTMAS =====
+const ornamentColors = ["#ff3b3b", "#ffd23f", "#4fb8ff", "#ff7de9", "#7dff8a"];
+
+// Twinkly balls on the tree and a glowing star on top.
+function decorateTree(s) {
+  const now = performance.now() / 1000;
+  for (let i = 0; i < 6; i++) {
+    const up = 1.3 + (i % 3) * 0.7 * s;
+    const out = (0.8 - (i % 3) * 0.2) * s;
+    const turn = i * 2.1;
+    const twinkle = 0.6 + Math.sin(now * 3 + i) * 0.4; // glow goes up and down
+    shape3D("ball", Math.sin(turn) * out, up, Math.cos(turn) * out, 0.13 * s, 0.13 * s, 0.13 * s, ornamentColors[i % 5], twinkle);
+  }
+  shape3D("ball", 0, 1 + 3.9 * s, 0, 0.22 * s, 0.22 * s, 0.22 * s, "#ffe066", 1); // the star
+}
+
+// A present with ribbons and a bow, sitting in the snow.
+function drawPresent(s, number) {
+  turnY(number);
+  shape3D("box", 0, s / 2, 0, s, s, s, ["#e02b2b", "#2e9e4f", "#4fb8ff", "#b46bff"][number % 4]);
+  shape3D("box", 0, s / 2, 0, s * 0.22, s * 1.02, s * 1.02, "#ffd23f");
+  shape3D("box", 0, s / 2, 0, s * 1.02, s * 1.02, s * 0.22, "#ffd23f");
+  shape3D("ball", 0, s * 1.05, 0, s * 0.3, s * 0.18, s * 0.3, "#ffd23f");
 }
 
 function drawBump() {
@@ -444,8 +471,15 @@ function drawThing3D(thing) {
   if (thing.kind === "lump") {
     const s = thing.size / 120;
     shape3D("ball", 0, 0, 0, s * 1.4, s * 0.6, s, "#e6eef8");
+    // Every other snow lump has a present on it. It's just for looks, you ride right through.
+    if (christmas && Math.round(thing.x) % 2 === 0) drawPresent(0.5, Math.round(thing.x));
   }
-  if (thing.kind === "pole") {
+  if (christmas && thing.kind === "pole") {
+    // Edge poles become candy canes: red and white stripes with a hook on top.
+    for (let i = 0; i < 6; i++) shape3D("box", 0, 0.15 + i * 0.28, 0, 0.13, 0.28, 0.13, i % 2 ? "#ffffff" : "#e02b2b");
+    shape3D("box", 0.15, 1.75, 0, 0.42, 0.13, 0.13, "#ffffff");
+    shape3D("box", 0.33, 1.6, 0, 0.13, 0.3, 0.13, "#e02b2b");
+  } else if (thing.kind === "pole") {
     shape3D("box", 0, 0.8, 0, 0.12, 1.6, 0.12, "#ff4d4d");
     shape3D("box", 0, 1.7, 0, 0.14, 0.2, 0.14, "#ffffff");
   }
@@ -467,8 +501,9 @@ function drawGate(dist, isFinish) {
       shape3D("box", x, 3.5, 0, 1, 0.5, 0.1, i % 2 ? "#ffffff" : "#111111");
       shape3D("box", x, 0.02, 0, 1, 0.02, 0.5, i % 2 ? "#111111" : "#ffffff"); // line on the snow
     } else {
-      shape3D("box", x, 3.8, 0, 1, 0.7, 0.1, i % 2 ? "#3a86ff" : "#ffffff");
-      shape3D("box", x, 0.02, 0, 1, 0.02, 0.3, "#3a86ff");
+      const stripe = christmas ? (i % 2 ? "#e02b2b" : "#2e9e4f") : (i % 2 ? "#3a86ff" : "#ffffff"); // red and green at Christmas
+      shape3D("box", x, 3.8, 0, 1, 0.7, 0.1, stripe);
+      shape3D("box", x, 0.02, 0, 1, 0.02, 0.3, christmas ? "#e02b2b" : "#3a86ff");
     }
   }
   restore3D();

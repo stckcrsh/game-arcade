@@ -85,6 +85,14 @@ function drawHead(look) {
   // Goggles: a strap all the way around, and big orange lenses on the front.
   shape3D("ball", 0, 1.64, 0, 0.255, 0.05, 0.255, "#222222");
   shape3D("box", 0, 1.64, -0.21, 0.4, 0.13, 0.06, "#ff9f1c", 0.3);
+  if (christmas) {
+    // A Santa hat: a red cone with a fluffy white edge and pom-pom.
+    shape3D("ball", 0, 1.74, 0, 0.27, 0.12, 0.27, "#e02b2b");
+    shape3D("cone", 0, 1.78, 0, 0.25, 0.5, 0.25, "#e02b2b");
+    shape3D("ball", 0, 1.72, 0, 0.29, 0.06, 0.29, "#ffffff");
+    shape3D("ball", 0, 2.28, 0, 0.09, 0.09, 0.09, "#ffffff");
+    return;
+  }
   shape3D("ball", 0, 1.74, 0, 0.27, 0.17, 0.27, look.hat);         // hat
   shape3D("ball", 0, 1.69, 0, 0.275, 0.04, 0.275, "#ffffff");      // stripe around the hat
   shape3D("ball", 0, 1.94, 0, 0.09, 0.09, 0.09, "#ffffff");        // pom-pom

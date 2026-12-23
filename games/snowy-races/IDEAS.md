@@ -18,3 +18,4 @@
 - Boost pads
 - Points for place, speed, stability, boosts and air/flips, with a button to collect them and go back to the top
 - Flips, snow spray, snowflakes, speed lines, camera shake
+- Christmas mode: Santa hats, tree lights, candy-cane poles, presents and a red-and-green start banner (switch: christmas)
