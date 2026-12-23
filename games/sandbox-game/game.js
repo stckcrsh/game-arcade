@@ -38,6 +38,11 @@ const skyPrices = 0.5;         // things in Sky City cost this much of the norma
 const skyMoney = 2;           // coins you earn in Sky City are multiplied by this
 const heliClimb = 9;          // how fast a helicopter goes up when you hold jump
 const heliSink = 3;           // how fast it floats down when you let go
+const snowOn = true;           // snow, reindeer and Santa's sleigh. false = no winter
+const snowAmount = 400;       // how many snowflakes fall round you
+const sleighSpeed = 16;       // how fast Santa's sleigh flies
+const presentEvery = 12;      // seconds between presents Santa drops near you
+const presentCoins = 15;      // coins inside each present
 const roomDrawDistance = 28;  // insides of buildings only get drawn this close
 const blastSize = 1;          // how big explosions are. Try 2 for MEGA booms!
 const breakSpeed = 6;         // how fast your car must go to smash lamps, hydrants and fences
@@ -64,7 +69,7 @@ const capColor = "#1d6fd1";
 const skyColor = "#9fd3ff";
 const roadColor = "#4a4d55";
 const sidewalkColor = "#b9b9b0";
-const grassColor = "#58b84f";
+const grassColor = snowOn ? "#eef4f8" : "#58b84f"; // snowy white in winter
 const lineColor = "#f2d24b";
 const windowColor = "#2a3f66";
 const buildingColors = ["#d9cbb3", "#c7d3dd", "#e8b4a0", "#a9b8a3", "#d6d0e8", "#f0e0a8", "#b0b8c8"];
@@ -157,6 +162,7 @@ addPeople();
 addPigeons();
 setUpBackpack();
 setUpSky(); // Sky City, high above the clouds (in sky.js)
+setUpWinter(); // snow, reindeer and Santa (in winter.js)
 setUpRaces();
 if (carShopAtStart) {
   carShopNearStart(); // in insides.js
@@ -384,6 +390,7 @@ function update(seconds) {
   updatePolice(seconds);
   updateWildDiamond(seconds);
   updateSky(seconds);
+  updateWinter(seconds);
   // Two small steps are steadier than one big one, so fast balls don't slip through things.
   physicsStep(seconds / 2);
   physicsStep(seconds / 2);
@@ -515,6 +522,7 @@ function drawHud() {
   drawWantedHud();
   drawWildDiamondLabel();
   drawSkyLabels();
+  drawWinterLabels();
   if (showSpeed) {
     pen.font = "bold 15px system-ui";
     pen.strokeText(framesPerSecond + " frames per second", 16, 82);
@@ -571,6 +579,7 @@ function draw(seconds) {
   drawClouds(eye, time);
   drawStalls(eye, time);
   drawElevator(time);
+  drawWinter(eye, time, !!room);
   if (player.rag) {
     drawPerson(playerLook, ragdollPose(player, player, 1, time, true));
   } else if (!myCar) { // when you drive, drawMyCars shows you in the driver's seat instead

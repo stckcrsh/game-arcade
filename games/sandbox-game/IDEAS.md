@@ -3,6 +3,7 @@
 ## Next
 
 ## Someday
+- Ride Santa's sleigh, a big Christmas tree with lights, snowball fights, snowmen
 - More things in Sky City: a sky race, jump pads, a parachute when you fall
 - Remember your coins and cars when you come back (localStorage)
 - Elevator to upper floors and the roof
@@ -35,3 +36,4 @@
 - Practice coach that teaches new players one step at a time
 - Helicopters to buy and fly, and Sky City above the clouds (half price, double coins, no police, Sky Elevator)
 - Bigger Sky City with 5 buildings to go in, and Rainbow Island with a rainbow bridge
+- Snow, reindeer, and Santa's sleigh dropping presents

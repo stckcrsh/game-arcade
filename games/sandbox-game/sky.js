@@ -405,11 +405,11 @@ function drawSkyCity(C, eye, time) {
   for (const t of C.trees) {
     if (C === skyCities[1]) { // lollipop trees on Rainbow Island
       shape3D("box", t.x, top + 1.5, t.z, 0.25, 3, 0.25, "#ffffff");
-      shape3D("ball", t.x, top + 3.6, t.z, 2, 2, 0.5, rainbow[Math.floor(t.x + t.z) % rainbow.length], 0.4);
-      shape3D("ball", t.x, top + 3.6, t.z, 1.2, 1.2, 0.55, "#ffffff", 0.4);
+      shape3D("ball", t.x, top + 3.6, t.z, 1.1, 1.1, 0.2, rainbow[Math.floor(t.x + t.z) % rainbow.length], 0.4);
+      shape3D("ball", t.x, top + 3.6, t.z, 0.6, 0.6, 0.22, "#ffffff", 0.4);
     } else { // pink blossom trees
       shape3D("box", t.x, top + 1.5, t.z, 0.8, 3, 0.8, "#7a4a24");
-      shape3D("ball", t.x, top + 4, t.z, 2, 2, 2, C.blossom, 0.2);
+      shape3D("ball", t.x, top + 3.8, t.z, 1.5, 1.4, 1.5, C.blossom, 0.2);
     }
   }
   // Fountains, with water bobbing up and down.
@@ -417,7 +417,7 @@ function drawSkyCity(C, eye, time) {
     shape3D("box", f.x, top + 0.4, f.z, 5, 0.8, 5, "#e8e2d6");
     shape3D("box", f.x, top + 0.82, f.z, 4.2, 0.05, 4.2, "#7fdcff", 0.5);
     shape3D("box", f.x, top + 1.8, f.z, 0.5, 2, 0.5, "#e8e2d6");
-    shape3D("ball", f.x, top + 3 + Math.sin(time * 4 + f.x) * 0.2, f.z, 0.7, 0.9, 0.7, "#b9f2ff", 0.8, 0.7);
+    shape3D("ball", f.x, top + 3 + Math.sin(time * 4 + f.x) * 0.2, f.z, 0.35, 0.45, 0.35, "#b9f2ff", 0.8, 0.7);
   }
   if (C === skyCities[1]) { // a big rainbow arch over the middle of Rainbow Island
     rainbow.forEach((color, n) => {
@@ -450,7 +450,7 @@ function drawSkyRoom(b, eye, time, close) {
   if (Math.hypot(b.x - eye[0], b.z - eye[2]) > 35) return;
   // Inside: a colored floor and a glowing lamp.
   shape3D("box", b.x, T + 0.06, b.z, b.w - 0.8, 0.04, b.d - 0.8, "#fff8ee", 0.3);
-  shape3D("ball", b.x, T + H - 0.3, b.z, 0.8, 0.3, 0.8, "#fffbe0", 1);
+  shape3D("ball", b.x, T + H - 0.3, b.z, 0.4, 0.15, 0.4, "#fffbe0", 1);
   for (const thing of b.things) drawSkyThing(thing, time);
   for (const coin of goldCoins) { // a sparkle where a vault coin will come back
     if (coin.vault && coin.wait > 0 && Math.abs(coin.x - b.x) < b.w / 2 && Math.abs(coin.z - b.z) < b.d / 2) {
@@ -472,9 +472,9 @@ function drawSkyThing(thing, time) {
     shape3D("box", x - thing.side * (w / 2 + 0.1), T + 1, z, 0.3, 0.06, 0.8, "#333333");   // buttons
     shape3D("ball", x - thing.side * (w / 2 + 0.1), T + 1.1, z + 0.2, 0.12, 0.12, 0.12, "#ff3030", 1);
   } else if (thing.kind === "goldPile") {
-    shape3D("ball", x, T + 0.3, z, w, h, d, "#ffd23f", 0.7);
-    shape3D("ball", x + 0.2, T + 0.65, z - 0.1, w * 0.6, h * 0.7, d * 0.6, "#f4b400", 0.7);
-    shape3D("ball", x - 0.3, T + 0.9, z + 0.2, 0.3, 0.3, 0.3, "#ffffff", 1); // a sparkle
+    shape3D("ball", x, T + 0.3, z, w / 2, h / 2, d / 2, "#ffd23f", 0.7);
+    shape3D("ball", x + 0.2, T + 0.55, z - 0.1, w * 0.3, h * 0.35, d * 0.3, "#f4b400", 0.7);
+    shape3D("ball", x - 0.3, T + 0.8, z + 0.2, 0.1, 0.1, 0.1, "#ffffff", 1); // a sparkle
   }
 }
 
@@ -572,8 +572,8 @@ function drawClouds(eye, time) {
 function drawHeli(car) {
   const c = car.color, time = performance.now() / 1000;
   const spin = car.flying ? time * 25 : 0.4; // the rotors only spin while you fly
-  shape3D("ball", 0, 1.1, 0, 2.2, 1.6, 3.8, c);                                // round body
-  shape3D("ball", 0, 1.75, 0.5, 2.0, 1.7, 2.8, "#9fd8ff", 0.3, 0.45);          // see-through glass bubble
+  shape3D("ball", 0, 1.1, 0, 1.1, 0.8, 1.9, c);                                // round body
+  shape3D("ball", 0, 1.6, 0.5, 0.95, 0.75, 1.3, "#9fd8ff", 0.3, 0.45);          // see-through glass bubble
   shape3D("box", 0, 1.45, 0.35, 2.05, 0.1, 2.2, "#ffffff");                    // a white stripe
   shape3D("box", 0, 1.4, -3.4, 0.4, 0.4, 3.4, c);                              // tail
   shape3D("box", 0, 1.9, -5.0, 0.1, 1.1, 0.7, c);                              // tail fin
