@@ -15,8 +15,13 @@ const hoofColor = "#b48cff";
 const hornColor = "gold";
 // The mane and tail use all of these colors, like a rainbow.
 const maneColors = ["hotpink", "orange", "yellow", "limegreen", "deepskyblue", "mediumpurple"];
-const skyTop = "#7ec8ff";
-const skyBottom = "#ffd1f0";
+// ===== CHRISTMAS! =====
+const skyTop = "#0b1d4a";    // dark winter night
+const skyBottom = "#5b3f8f";
+const snowAmount = 120;      // how many snowflakes fall at once
+const hatColor = "red";      // the unicorn's Santa hat
+const lightColors = ["red", "limegreen", "gold", "deepskyblue", "hotpink"]; // Christmas lights on the clouds
+const textColor = "white";
 
 // ===== PRACTICE RUN: the tutorial! =====
 // Your first run starts with these clouds, in order. After that, clouds are random.
@@ -42,6 +47,17 @@ const cloudHeight = 30;
 const rainbowColors = ["red", "orange", "yellow", "limegreen", "dodgerblue", "purple"];
 
 let unicorn, clouds, rainbows, score, isOver, sparkles;
+
+// Snowflakes are made once and keep falling forever, even after you fall.
+const snowflakes = [];
+for (let i = 0; i < snowAmount; i++) {
+  snowflakes.push({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    size: 1 + Math.random() * 3,
+    fallSpeed: 30 + Math.random() * 50,
+  });
+}
 
 // Start (or restart) the game.
 function startGame() {
@@ -258,6 +274,17 @@ function update(seconds) {
   if (unicorn.y > canvas.height + 50) isOver = true;
 }
 
+// Snow falls down and drifts left with the world. Flakes that leave the screen come back on the other side.
+function updateSnow(seconds) {
+  const speed = isOver ? 0 : currentSpeed();
+  for (const flake of snowflakes) {
+    flake.y += flake.fallSpeed * seconds;
+    flake.x -= speed * 0.3 * seconds; // far away snow moves slower
+    if (flake.y > canvas.height) flake.y = -5;
+    if (flake.x < 0) flake.x += canvas.width;
+  }
+}
+
 // ===== DRAW: show things =====
 function drawSky() {
   const sky = pen.createLinearGradient(0, 0, 0, canvas.height);
@@ -265,6 +292,37 @@ function drawSky() {
   sky.addColorStop(1, skyBottom);
   pen.fillStyle = sky;
   pen.fillRect(0, 0, canvas.width, canvas.height);
+
+  pen.fillStyle = "white";
+  for (const flake of snowflakes) {
+    pen.beginPath();
+    pen.arc(flake.x, flake.y, flake.size, 0, Math.PI * 2);
+    pen.fill();
+  }
+}
+
+// A string of Christmas lights hangs under each cloud. They twinkle on and off.
+function drawLights(cloud) {
+  const wireY = cloud.y + cloudHeight - 2;
+  pen.strokeStyle = "darkgreen";
+  pen.lineWidth = 2;
+  pen.beginPath();
+  pen.moveTo(cloud.x + 10, wireY);
+  pen.lineTo(cloud.x + cloud.width - 10, wireY);
+  pen.stroke();
+
+  const time = performance.now() / 1000;
+  let bulb = 0;
+  for (let x = cloud.x + 18; x < cloud.x + cloud.width - 10; x += 22) {
+    // Each bulb blinks at a slightly different moment.
+    pen.globalAlpha = Math.sin(time * 4 + bulb) > -0.3 ? 1 : 0.35;
+    pen.fillStyle = lightColors[bulb % lightColors.length];
+    pen.beginPath();
+    pen.ellipse(x, wireY + 6, 4, 6, 0, 0, Math.PI * 2);
+    pen.fill();
+    bulb += 1;
+  }
+  pen.globalAlpha = 1;
 }
 
 function drawCloud(cloud) {
@@ -310,7 +368,7 @@ function drawRainbow(rainbow) {
   });
 }
 
-// A cannon on wheels, with a rainbow-striped barrel pointing up into the sky.
+// A cannon on wheels, with a candy cane barrel pointing up into the sky.
 function drawCannon(cloud) {
   const x = cannonX(cloud);
   const y = cloud.y;
@@ -319,14 +377,14 @@ function drawCannon(cloud) {
   pen.save();
   pen.translate(x, y - 14);
   pen.rotate(-Math.PI / 4); // tip the barrel up at an angle
-  rainbowColors.forEach((color, i) => {
-    pen.fillStyle = color;
+  for (let i = 0; i < 6; i++) {
+    pen.fillStyle = i % 2 === 0 ? "red" : "white"; // even stripes red, odd stripes white
     pen.fillRect(i * 8 - 6, -10, 8, 20);
-  });
+  }
   pen.restore();
 
   // Wheel
-  pen.fillStyle = "#5a3d8a";
+  pen.fillStyle = "darkgreen";
   pen.beginPath();
   pen.arc(x, y - 10, 11, 0, Math.PI * 2);
   pen.fill();
@@ -395,7 +453,12 @@ function drawUnicorn() {
   pen.lineTo(x + 31, y - 31);
   pen.fill();
 
-  // Golden horn with stripes
+  // Rainbow mane down the neck
+  drawRainbowStrands(x + 12, y - 30, -0.6, 10);
+
+  drawSantaHat(x, y);
+
+  // Golden horn with stripes, poking out through the hat
   pen.fillStyle = hornColor;
   pen.beginPath();
   pen.moveTo(x + 33, y - 31);
@@ -412,9 +475,6 @@ function drawUnicorn() {
     pen.lineTo(hx + 2, hy - 2);
     pen.stroke();
   }
-
-  // Rainbow mane down the neck
-  drawRainbowStrands(x + 12, y - 30, -0.6, 10);
 
   // Eye with a shiny dot, eyelash, pink cheek and nostril
   pen.fillStyle = "black";
@@ -440,6 +500,26 @@ function drawUnicorn() {
   pen.fill();
 }
 
+// A floppy Santa hat on the unicorn's head. It bounces a little while running.
+function drawSantaHat(x, y) {
+  const flop = isStanding() ? Math.sin(unicorn.legTime * 20) * 2 : 4;
+  pen.fillStyle = hatColor;
+  pen.beginPath();
+  pen.moveTo(x + 20, y - 30);       // back of the brim
+  pen.lineTo(x + 42, y - 32);       // front of the brim
+  pen.lineTo(x + 14, y - 50 + flop); // the tip flops backward
+  pen.fill();
+
+  // Fluffy white trim and pom-pom
+  pen.fillStyle = "white";
+  pen.beginPath();
+  pen.roundRect(x + 18, y - 35, 26, 7, 4);
+  pen.fill();
+  pen.beginPath();
+  pen.arc(x + 13, y - 50 + flop, 5, 0, Math.PI * 2);
+  pen.fill();
+}
+
 function drawSparkles() {
   for (const sparkle of sparkles) {
     pen.globalAlpha = sparkle.life / 0.6; // fade out as it gets old
@@ -452,7 +532,7 @@ function drawSparkles() {
 }
 
 function drawWords() {
-  pen.fillStyle = "purple";
+  pen.fillStyle = textColor;
   pen.font = "bold 28px system-ui";
   pen.textAlign = "left";
   pen.fillText("Score: " + Math.floor(score), 20, 40);
@@ -471,6 +551,7 @@ function draw() {
   for (const rainbow of rainbows) drawRainbow(rainbow);
   for (const cloud of clouds) drawCloud(cloud);
   for (const cloud of clouds) {
+    drawLights(cloud);
     if (cloud.cannon) drawCannon(cloud);
     if (cloud.sign) drawSign(cloud);
   }
@@ -487,6 +568,7 @@ function gameLoop(now) {
   const seconds = keepBetween((now - lastTime) / 1000, 0, 0.05);
   lastTime = now;
   update(seconds);
+  updateSnow(seconds);
   draw();
   requestAnimationFrame(gameLoop);
 }
