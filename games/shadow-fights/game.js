@@ -1,64 +1,61 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
-const playerSpeed = 300;     // how far you walk in one second
-const jumpPower = 650;       // how high you jump
-const gravity = 1600;        // how fast things fall back down
+const playerSpeed = 7;       // how far you walk in one second
+const jumpPower = 9;         // how high you jump
+const gravity = 25;          // how fast things fall back down
 const startHealth = 100;     // health at the start of each round
 const punchDamage = 10;      // how much health one punch takes away
-const punchReach = 75;       // how far a punch reaches
+const punchReach = 1.8;      // how far a punch reaches
 const punchCooldown = 0.35;  // seconds before you can punch again
-const knockback = 250;       // how hard a punch pushes
-const computerSpeed = 200;   // how fast the computer walks
+const knockback = 8;         // how hard a punch pushes
+const computerSpeed = 5;     // how fast the computer ninja walks
 const computerThinkTime = 0.4; // seconds the computer waits before punching
 const roundsToWin = 2;       // win this many rounds to win the match
+const arenaSize = 8;         // how big the round platform is
+const skyColor = "#120a24";  // the night sky
 
-// The three modes on the menu. Each one has its own fighters and colors.
-const modes = [
-  { name: "Robots",  player: "🤖", enemy: "👾", sky: "#1b2440", ground: "#7a8899" },
-  { name: "Animals", player: "🐻", enemy: "🦈", sky: "#1d3a2a", ground: "#6b4f2a" },
-  { name: "Ninjas",  player: "🥷", enemy: "👺", sky: "#2a1838", ground: "#3a3a4a" },
-];
+// The ninjas' colors. Soon you'll make your own ninja!
+const playerLook = { suit: "#1a1a24", band: "#9b4dff", eyes: "#d9b3ff" };
+const enemyLook = { suit: "#141414", band: "#c81e1e", eyes: "#ff4040" };
 
 // ===== SETUP =====
 const canvas = document.getElementById("game");
-const pen = canvas.getContext("2d"); // we draw with this
+const pen = canvas.getContext("2d"); // we draw health bars and words with this
+setUp3D();
 
-// The platform you fight on. Fall off the sides and you lose the round!
-const platform = { left: 130, right: 670, y: 390 };
-
-let screen = "menu"; // "menu", "fight", "roundOver" or "matchOver"
-let mode = modes[0];
+let screen = "title"; // "title", "fight", "roundOver" or "matchOver"
 let player, enemy;
 let playerWins = 0;
 let enemyWins = 0;
 let message = "";
 let messageTimer = 0;
+let clock = 0; // counts seconds, for things that bob up and down
 
-function makeFighter(x, emoji, facing) {
+function makeFighter(x, z) {
   return {
-    x: x, y: platform.y, // x, y is where the feet are
-    vx: 0, vy: 0,        // speed sideways and up/down
-    pushX: 0,            // extra sideways speed from being punched
-    facing: facing,      // 1 = right, -1 = left
+    x: x, z: z, // where you stand on the floor
+    y: 0,       // how high up you are (0 = standing on the platform)
+    vy: 0,      // speed up and down
+    pushX: 0, pushZ: 0, // speed from being punched
+    angle: 0,   // which way you face
     health: startHealth,
-    emoji: emoji,
     onGround: true,
-    punchTimer: 0,       // above 0 while the fist is out
-    cooldown: 0,         // above 0 while waiting to punch again
-    hitSomeone: false,   // so one punch only hits once
-    hurtTimer: 0,        // above 0 while flashing after a hit
+    punchTimer: 0,  // above 0 while the fist is out
+    cooldown: 0,    // above 0 while waiting to punch again
+    hitSomeone: false, // so one punch only hits once
+    hurtTimer: 0,   // above 0 while blinking after a hit
+    walkTime: 0,    // counts up while walking, to swing arms and legs
     thinkTimer: computerThinkTime,
   };
 }
 
 function startRound() {
-  player = makeFighter(platform.left + 120, mode.player, 1);
-  enemy = makeFighter(platform.right - 120, mode.enemy, -1);
+  player = makeFighter(-3, 2);
+  enemy = makeFighter(3, -2);
   screen = "fight";
   showMessage("FIGHT!", 1);
 }
 
-function startMatch(modeNumber) {
-  mode = modes[modeNumber];
+function startMatch() {
   playerWins = 0;
   enemyWins = 0;
   startRound();
@@ -73,29 +70,22 @@ function showMessage(text, seconds) {
 const keysDown = {};
 
 window.addEventListener("keydown", (event) => {
-  keysDown[event.key] = true;
+  keysDown[event.key.toLowerCase()] = true;
   if (event.key.startsWith("Arrow") || event.key === " ") event.preventDefault(); // don't scroll the page
-
-  if (screen === "menu" && event.key >= "1" && event.key <= "3") startMatch(Number(event.key) - 1);
-  else if (screen === "matchOver" && (event.key === "Enter" || event.key === " ")) screen = "menu";
+  if ((screen === "title" || screen === "matchOver") && event.key === "Enter") startMatch();
 });
 window.addEventListener("keyup", (event) => {
-  keysDown[event.key] = false;
+  keysDown[event.key.toLowerCase()] = false;
 });
 
-// Buttons on the screen for phones. Each finger can press its own button.
+// On phones: drag on the left side to move, and tap buttons on the right.
 const buttons = [
-  { name: "left",  label: "◀", x: 60,  y: 455, size: 34 },
-  { name: "right", label: "▶", x: 150, y: 455, size: 34 },
-  { name: "jump",  label: "⬆", x: 650, y: 455, size: 34 },
-  { name: "punch", label: "👊", x: 740, y: 455, size: 34 },
+  { name: "jump",  label: "JUMP",  x: 630, y: 430, size: 42 },
+  { name: "punch", label: "PUNCH", x: 735, y: 385, size: 48 },
 ];
-const fingers = {}; // which button each finger is on
-
-// The menu boxes, one for each mode.
-function menuBox(number) {
-  return { x: 70 + number * 230, y: 190, width: 200, height: 200 };
-}
+const fingers = {};   // which button each finger is on
+let stick = null;     // the moving finger: where it started and where it is now
+let usingTouch = false;
 
 // The canvas can be shrunk to fit a phone, so turn screen spots into game spots.
 function findSpot(event) {
@@ -108,28 +98,37 @@ function findSpot(event) {
 
 function buttonAt(spot) {
   for (const button of buttons) {
-    if (Math.hypot(spot.x - button.x, spot.y - button.y) < button.size + 10) return button.name;
+    if (Math.hypot(spot.x - button.x, spot.y - button.y) < button.size + 15) return button.name;
   }
   return null;
 }
 
 canvas.addEventListener("pointerdown", (event) => {
+  if (event.pointerType === "touch") usingTouch = true;
+  if (screen === "title" || screen === "matchOver") {
+    startMatch();
+    return;
+  }
   const spot = findSpot(event);
-  if (screen === "menu") {
-    for (let i = 0; i < modes.length; i++) {
-      const box = menuBox(i);
-      if (spot.x > box.x && spot.x < box.x + box.width && spot.y > box.y && spot.y < box.y + box.height) startMatch(i);
-    }
-  } else if (screen === "matchOver") {
-    screen = "menu";
+  if (spot.x < canvas.width / 2) {
+    stick = { id: event.pointerId, startX: spot.x, startY: spot.y, x: spot.x, y: spot.y };
   } else {
     fingers[event.pointerId] = buttonAt(spot);
   }
 });
 canvas.addEventListener("pointermove", (event) => {
-  if (event.pointerId in fingers) fingers[event.pointerId] = buttonAt(findSpot(event));
+  const spot = findSpot(event);
+  if (stick && event.pointerId === stick.id) {
+    stick.x = spot.x;
+    stick.y = spot.y;
+  } else if (event.pointerId in fingers) {
+    fingers[event.pointerId] = buttonAt(spot);
+  }
 });
-function liftFinger(event) { delete fingers[event.pointerId]; }
+function liftFinger(event) {
+  delete fingers[event.pointerId];
+  if (stick && event.pointerId === stick.id) stick = null;
+}
 window.addEventListener("pointerup", liftFinger);
 window.addEventListener("pointercancel", liftFinger);
 
@@ -137,6 +136,7 @@ window.addEventListener("pointercancel", liftFinger);
 window.addEventListener("blur", () => {
   for (const key in keysDown) keysDown[key] = false;
   for (const id in fingers) delete fingers[id];
+  stick = null;
 });
 
 function pressing(buttonName) {
@@ -148,29 +148,40 @@ function keepBetween(number, smallest, biggest) {
   return Math.max(smallest, Math.min(biggest, number));
 }
 
-// Turn keys and buttons into what the player wants to do.
+// Turn keys and finger drags into what the player wants to do.
 function playerWants() {
-  let move = 0;
-  if (keysDown.ArrowLeft || keysDown.a || pressing("left")) move -= 1;
-  if (keysDown.ArrowRight || keysDown.d || pressing("right")) move += 1;
+  let moveX = 0, moveZ = 0;
+  if (keysDown.arrowleft || keysDown.a) moveX -= 1;
+  if (keysDown.arrowright || keysDown.d) moveX += 1;
+  if (keysDown.arrowup || keysDown.w) moveZ -= 1; // up means "away from the camera"
+  if (keysDown.arrowdown || keysDown.s) moveZ += 1;
+  if (stick) {
+    moveX = keepBetween((stick.x - stick.startX) / 50, -1, 1);
+    moveZ = keepBetween((stick.y - stick.startY) / 50, -1, 1);
+  }
   return {
-    move: move,
-    jump: keysDown.ArrowUp || keysDown.w || pressing("jump"),
-    punch: keysDown[" "] || keysDown.f || pressing("punch"),
+    moveX: moveX, moveZ: moveZ, speed: playerSpeed,
+    jump: keysDown[" "] || pressing("jump"),
+    punch: keysDown.f || keysDown.x || pressing("punch"),
   };
 }
 
-// The computer's brain: walk to you, stay on the platform, punch when close.
+// The computer's brain: walk to you, don't walk off the edge, punch when close.
 function computerWants(seconds) {
-  const gap = player.x - enemy.x;
-  let move = 0;
-  if (enemy.x < platform.left + 50) move = 1;        // too close to the left edge
-  else if (enemy.x > platform.right - 50) move = -1; // too close to the right edge
-  else if (Math.abs(gap) > punchReach - 15) move = Math.sign(gap);
+  let moveX = player.x - enemy.x;
+  let moveZ = player.z - enemy.z;
+  const gap = Math.hypot(moveX, moveZ);
+  if (gap < punchReach - 0.4) { moveX = 0; moveZ = 0; } // close enough, stop
+
+  // Near the edge? Walk back toward the middle.
+  if (Math.hypot(enemy.x, enemy.z) > arenaSize - 1.5) {
+    moveX = -enemy.x;
+    moveZ = -enemy.z;
+  }
 
   // Wait a little before punching, so you have a chance.
   let punch = false;
-  if (Math.abs(gap) < punchReach) {
+  if (gap < punchReach) {
     enemy.thinkTimer -= seconds;
     if (enemy.thinkTimer <= 0) {
       punch = true;
@@ -178,17 +189,27 @@ function computerWants(seconds) {
     }
   }
 
-  const jump = player.y < enemy.y - 60 && Math.random() < 0.02;
-  return { move: move, jump: jump, punch: punch, speed: computerSpeed };
+  const jump = player.y > 1 && Math.random() < 0.02;
+  return { moveX: moveX, moveZ: moveZ, speed: computerSpeed, jump: jump, punch: punch };
 }
 
-function moveFighter(fighter, wants, seconds) {
-  const speed = wants.speed || playerSpeed;
-  fighter.vx = wants.move * speed;
-  if (wants.move !== 0 && fighter.punchTimer <= 0) fighter.facing = wants.move;
+function moveFighter(fighter, other, wants, seconds) {
+  // Walking. Make diagonal moves the same speed as straight ones.
+  const length = Math.hypot(wants.moveX, wants.moveZ);
+  if (length > 0.1) {
+    const step = wants.speed * Math.min(length, 1) / length;
+    fighter.x += wants.moveX * step * seconds;
+    fighter.z += wants.moveZ * step * seconds;
+    fighter.walkTime += seconds;
+  } else {
+    fighter.walkTime = 0;
+  }
+
+  // Always face the other ninja, so punches go the right way.
+  fighter.angle = Math.atan2(other.x - fighter.x, other.z - fighter.z);
 
   if (wants.jump && fighter.onGround) {
-    fighter.vy = -jumpPower;
+    fighter.vy = jumpPower;
     fighter.onGround = false;
   }
 
@@ -198,16 +219,18 @@ function moveFighter(fighter, wants, seconds) {
     fighter.hitSomeone = false;
   }
 
-  // Gravity pulls down. The punch push slowly fades away.
-  fighter.vy += gravity * seconds;
+  // Punch pushes slowly fade away. Gravity pulls down.
+  fighter.x += fighter.pushX * seconds;
+  fighter.z += fighter.pushZ * seconds;
   fighter.pushX *= Math.pow(0.02, seconds);
-  fighter.x += (fighter.vx + fighter.pushX) * seconds;
+  fighter.pushZ *= Math.pow(0.02, seconds);
+  fighter.vy -= gravity * seconds;
   fighter.y += fighter.vy * seconds;
 
-  // Land on the platform, but only if you're above it.
-  const overPlatform = fighter.x > platform.left && fighter.x < platform.right;
-  if (overPlatform && fighter.vy >= 0 && fighter.y >= platform.y && fighter.y < platform.y + 30) {
-    fighter.y = platform.y;
+  // Land on the platform, but only if you're over it and not already falling past it.
+  const overPlatform = Math.hypot(fighter.x, fighter.z) < arenaSize;
+  if (overPlatform && fighter.vy <= 0 && fighter.y <= 0 && fighter.y > -0.8) {
+    fighter.y = 0;
     fighter.vy = 0;
     fighter.onGround = true;
   } else {
@@ -219,20 +242,37 @@ function moveFighter(fighter, wants, seconds) {
   fighter.hurtTimer -= seconds;
 }
 
-// If the fist is out and the other fighter is close, they get hit.
+// If the fist is out and the other ninja is close, they get hit.
 function checkPunch(attacker, target) {
   if (attacker.punchTimer <= 0 || attacker.hitSomeone) return;
-  const ahead = (target.x - attacker.x) * attacker.facing; // how far in front
-  const upDown = Math.abs(target.y - attacker.y);
-  if (ahead > 0 && ahead < punchReach && upDown < 60) {
+  const dx = target.x - attacker.x;
+  const dz = target.z - attacker.z;
+  const gap = Math.hypot(dx, dz);
+  if (gap < punchReach && Math.abs(target.y - attacker.y) < 1.5) {
     attacker.hitSomeone = true;
     target.health = Math.max(0, target.health - punchDamage);
     target.hurtTimer = 0.3;
-    // Hurt fighters fly farther, so ring-outs get easier.
-    const power = knockback + (startHealth - target.health) * 6;
-    target.pushX = attacker.facing * power;
-    target.vy = -250;
+    // Hurt ninjas fly farther, so ring outs get easier.
+    const power = knockback + (startHealth - target.health) * 0.12;
+    // Push them the way the puncher is facing.
+    target.pushX = Math.sin(attacker.angle) * power;
+    target.pushZ = Math.cos(attacker.angle) * power;
+    target.vy = 5;
     target.onGround = false;
+  }
+}
+
+// Ninjas are solid: if they get too close, slide them apart.
+function keepApart(a, b) {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const gap = Math.hypot(dx, dz);
+  const tooClose = 0.9 - gap;
+  if (tooClose > 0 && gap > 0.01 && Math.abs(a.y - b.y) < 1.5) {
+    a.x -= dx / gap * tooClose / 2;
+    a.z -= dz / gap * tooClose / 2;
+    b.x += dx / gap * tooClose / 2;
+    b.z += dz / gap * tooClose / 2;
   }
 }
 
@@ -250,77 +290,75 @@ function endRound(playerWon, how) {
 }
 
 function update(seconds) {
+  clock += seconds;
   messageTimer -= seconds;
 
   if (screen === "roundOver" && messageTimer <= 0) startRound();
   if (screen !== "fight") return;
 
-  moveFighter(player, playerWants(), seconds);
-  moveFighter(enemy, computerWants(seconds), seconds);
+  moveFighter(player, enemy, playerWants(), seconds);
+  moveFighter(enemy, player, computerWants(seconds), seconds);
+  keepApart(player, enemy);
   checkPunch(player, enemy);
   checkPunch(enemy, player);
 
-  // Win a round by knock out or by knocking them off the platform.
+  // Win a round by knock out, or by knocking them off the platform.
   if (enemy.health <= 0) endRound(true, "KNOCK OUT!");
   else if (player.health <= 0) endRound(false, "KNOCKED OUT!");
-  else if (enemy.y > canvas.height + 100) endRound(true, "RING OUT!");
-  else if (player.y > canvas.height + 100) endRound(false, "YOU FELL OFF!");
+  else if (enemy.y < -15) endRound(true, "RING OUT!");
+  else if (player.y < -15) endRound(false, "YOU FELL OFF!");
 }
 
-// ===== DRAW: show things =====
-function drawMenu() {
-  pen.fillStyle = "#0b0b14";
-  pen.fillRect(0, 0, canvas.width, canvas.height);
-  pen.textAlign = "center";
-  pen.fillStyle = "white";
-  pen.font = "bold 56px system-ui";
-  pen.fillText("SHADOW FIGHTS", 400, 100);
-  pen.font = "22px system-ui";
-  pen.fillText("Pick a mode (tap it, or press 1, 2 or 3)", 400, 150);
+// ===== DRAW 3D: the world and the ninjas =====
+function drawArena() {
+  // The moon, glowing far away.
+  shape3D("ball", -9, 4.5, -40, 4, 4, 4, "#f4efd2", 1);
 
-  for (let i = 0; i < modes.length; i++) {
-    const box = menuBox(i);
-    pen.fillStyle = modes[i].sky;
-    pen.fillRect(box.x, box.y, box.width, box.height);
-    pen.strokeStyle = "white";
-    pen.lineWidth = 3;
-    pen.strokeRect(box.x, box.y, box.width, box.height);
-    pen.font = "60px system-ui";
-    pen.fillText(modes[i].player + modes[i].enemy, box.x + 100, box.y + 100);
-    pen.fillStyle = "white";
-    pen.font = "bold 26px system-ui";
-    pen.fillText((i + 1) + ". " + modes[i].name, box.x + 100, box.y + 165);
+  // The floating platform: a flat top with a rocky point underneath.
+  shape3D("disc", 0, 0, 0, arenaSize, 1, arenaSize, "#2b2440");
+  shape3D("disc", 0, 0.02, 0, arenaSize - 0.4, 1, arenaSize - 0.4, "#3a3152");
+  shape3D("cone", 0, 0, 0, arenaSize, -7, arenaSize, "#1a1426");
+
+  // Purple shadow lanterns floating around the edge.
+  for (let i = 0; i < 8; i++) {
+    const turn = i / 8 * Math.PI * 2;
+    const bob = Math.sin(clock * 2 + i) * 0.3;
+    shape3D("ball", Math.cos(turn) * (arenaSize + 1.5), 2.5 + bob, Math.sin(turn) * (arenaSize + 1.5),
+      0.35, 0.35, 0.35, "#b36bff", 1);
   }
 }
 
-function drawFighter(fighter, isEnemy) {
-  // Flash while hurt.
-  if (fighter.hurtTimer > 0 && Math.floor(fighter.hurtTimer * 20) % 2 === 0) return;
-
-  pen.save();
-  pen.translate(fighter.x, fighter.y);
-  // A dark glow around each fighter: purple for you, red for the enemy.
-  pen.shadowColor = isEnemy ? "red" : "violet";
-  pen.shadowBlur = 20;
-  pen.font = "64px system-ui";
-  pen.textAlign = "center";
-  pen.fillText(fighter.emoji, 0, -8);
-  if (fighter.punchTimer > 0) {
-    pen.scale(fighter.facing, 1); // point the fist the way you face
-    pen.font = "36px system-ui";
-    pen.fillText("👊", 50, -30);
-  }
-  pen.restore();
+// A dark spot under a ninja that is over the platform, so you can tell where they'll land.
+function drawFootShadow(fighter) {
+  if (Math.hypot(fighter.x, fighter.z) > arenaSize || fighter.y < -0.5) return;
+  shape3D("disc", fighter.x, 0.04, fighter.z, 0.6, 1, 0.6, "#000000", 0, 0.5);
 }
 
-function drawHealthBar(fighter, x, wins, alignRight) {
+function draw3D() {
+  // The camera follows the middle of the two ninjas, from in front and above.
+  const midX = player ? (player.x + enemy.x) / 2 : 0;
+  const midZ = player ? (player.z + enemy.z) / 2 : 0;
+  startFrame([midX * 0.5, 6.5, midZ * 0.5 + 15], [midX * 0.6, 1.2, midZ * 0.6], skyColor);
+  drawArena();
+  if (player) {
+    drawNinja(player, playerLook);
+    drawNinja(enemy, enemyLook);
+    drawFootShadow(player);
+    drawFootShadow(enemy);
+  }
+  finishFrame();
+}
+
+// ===== DRAW 2D: health bars, words and buttons on top =====
+function drawHealthBar(fighter, x, wins, color, alignRight) {
   const width = 300;
-  pen.fillStyle = "#400";
+  pen.fillStyle = "#300";
   pen.fillRect(x, 20, width, 22);
-  pen.fillStyle = fighter.health > 30 ? "limegreen" : "orange";
+  pen.fillStyle = fighter.health > 30 ? color : "orange";
   const filled = width * fighter.health / startHealth;
   pen.fillRect(alignRight ? x + width - filled : x, 20, filled, 22);
   pen.strokeStyle = "white";
+  pen.lineWidth = 2;
   pen.strokeRect(x, 20, width, 22);
   // A star for each round won.
   pen.font = "22px system-ui";
@@ -328,50 +366,54 @@ function drawHealthBar(fighter, x, wins, alignRight) {
   pen.fillText("⭐".repeat(wins), alignRight ? x + width : x, 70);
 }
 
-function drawFight() {
-  pen.fillStyle = mode.sky;
-  pen.fillRect(0, 0, canvas.width, canvas.height);
+function drawBigWords(text, y, size) {
+  pen.textAlign = "center";
+  pen.font = "bold " + size + "px system-ui";
+  pen.lineWidth = 6;
+  pen.strokeStyle = "black";
+  pen.strokeText(text, 400, y);
+  pen.fillStyle = "white";
+  pen.fillText(text, 400, y);
+}
 
-  // The moon, for a spooky shadow feeling.
-  pen.fillStyle = "#eee8c8";
-  pen.beginPath();
-  pen.arc(400, 140, 60, 0, Math.PI * 2);
-  pen.fill();
-
-  pen.fillStyle = mode.ground;
-  pen.fillRect(platform.left, platform.y, platform.right - platform.left, 30);
-
-  drawFighter(player, false);
-  drawFighter(enemy, true);
-  drawHealthBar(player, 30, playerWins, false);
-  drawHealthBar(enemy, 470, enemyWins, true);
-
-  // Phone buttons.
+function drawTouchControls() {
+  if (!usingTouch) return;
   pen.textAlign = "center";
   for (const button of buttons) {
-    pen.fillStyle = pressing(button.name) ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.2)";
+    pen.fillStyle = pressing(button.name) ? "rgba(180,110,255,0.7)" : "rgba(255,255,255,0.25)";
     pen.beginPath();
     pen.arc(button.x, button.y, button.size, 0, Math.PI * 2);
     pen.fill();
     pen.fillStyle = "white";
-    pen.font = "30px system-ui";
-    pen.fillText(button.label, button.x, button.y + 11);
+    pen.font = "bold 18px system-ui";
+    pen.fillText(button.label, button.x, button.y + 6);
   }
-
-  if (messageTimer > 0) {
-    pen.fillStyle = "white";
-    pen.font = "bold 60px system-ui";
-    pen.fillText(message, 400, 260);
-    if (screen === "matchOver") {
-      pen.font = "24px system-ui";
-      pen.fillText("Tap or press Enter for the menu", 400, 310);
-    }
+  if (stick) {
+    pen.strokeStyle = "rgba(255,255,255,0.5)";
+    pen.lineWidth = 3;
+    pen.beginPath();
+    pen.arc(stick.startX, stick.startY, 50, 0, Math.PI * 2);
+    pen.stroke();
   }
 }
 
-function draw() {
-  if (screen === "menu") drawMenu();
-  else drawFight();
+function drawFlat() {
+  pen.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (screen === "title") {
+    drawBigWords("SHADOW FIGHTS", 200, 64);
+    drawBigWords("Press Enter or tap to fight", 280, 26);
+    return;
+  }
+
+  drawHealthBar(player, 30, playerWins, "#b36bff", false);
+  drawHealthBar(enemy, 470, enemyWins, "#ff4040", true);
+  drawTouchControls();
+
+  if (messageTimer > 0) {
+    drawBigWords(message, 240, 60);
+    if (screen === "matchOver") drawBigWords("Press Enter or tap to play again", 300, 24);
+  }
 }
 
 // ===== GAME LOOP: update and draw, over and over =====
@@ -382,7 +424,8 @@ function gameLoop(now) {
   const seconds = keepBetween((now - lastTime) / 1000, 0, 0.05);
   lastTime = now;
   update(seconds);
-  draw();
+  draw3D();
+  drawFlat();
   requestAnimationFrame(gameLoop);
 }
 requestAnimationFrame(gameLoop);
