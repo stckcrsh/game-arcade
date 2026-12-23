@@ -18,6 +18,22 @@ const energyFillSpeed = 12;  // shadow energy you get each second (100 = full ba
 const cloneCost = 50;        // energy a Shadow Clone uses up
 const cloneTime = 6;         // seconds your clone lasts
 const cloneHealth = 30;      // health your clone has (30 = three punches)
+const invisibleCost = 40;    // energy Invisibility uses up
+const invisibleTime = 4;     // seconds you stay invisible (punching makes you visible again)
+const ballCost = 30;         // energy a Shadow Ball uses up
+const ballSpeed = 14;        // how fast a Shadow Ball flies
+const ballDamage = 15;
+const dashCost = 25;         // energy a Shadow Dash uses up
+const dashSpeed = 25;        // how fast you zoom
+const dashTime = 0.25;       // seconds the dash lasts
+const dashDamage = 12;
+const beamCost = 60;         // energy a Shadow Beam uses up
+const beamTime = 0.8;        // seconds the beam shoots for
+const beamLength = 12;       // how far the beam reaches
+const beamDamage = 40;       // damage each second the beam is touching them
+const sneakCost = 50;        // energy a Sneak Attack uses up
+const sneakTime = 0.6;       // seconds you spend as a shadow puddle before you pop up
+const sneakDamage = 20;
 
 // The ninjas' colors. Soon you'll make your own ninja!
 const playerLook = { suit: "#1a1a24", band: "#9b4dff", eyes: "#d9b3ff" };
@@ -33,6 +49,7 @@ setUp3D();
 let screen = "title"; // "title", "fight", "roundOver" or "matchOver"
 let player, enemy;
 let clone = null; // your Shadow Clone, when you have one
+let shadowBalls = []; // Shadow Balls flying through the air
 let playerWins = 0;
 let enemyWins = 0;
 let message = "";
@@ -55,6 +72,8 @@ function makeFighter(x, z) {
     walkTime: 0,    // counts up while walking, to swing arms and legs
     thinkTimer: computerThinkTime,
     energy: 0,      // shadow energy for powers
+    // Power timers: each one is above 0 while that power is going.
+    invisibleTimer: 0, dashTimer: 0, beamTimer: 0, sneakTimer: 0,
   };
 }
 
@@ -62,6 +81,7 @@ function startRound() {
   player = makeFighter(-3, 2);
   enemy = makeFighter(3, -2);
   clone = null;
+  shadowBalls = [];
   screen = "fight";
   showMessage("FIGHT!", 1);
 }
@@ -93,7 +113,6 @@ window.addEventListener("keyup", (event) => {
 const buttons = [
   { name: "jump",  label: "JUMP",  x: 630, y: 430, size: 42 },
   { name: "punch", label: "PUNCH", x: 735, y: 385, size: 48 },
-  { name: "clone", label: "CLONE", x: 735, y: 280, size: 36 },
 ];
 const fingers = {};   // which button each finger is on
 let stick = null;     // the moving finger: where it started and where it is now
@@ -167,6 +186,7 @@ function playerWants() {
   if (keysDown.arrowright || keysDown.d) moveX += 1;
   if (keysDown.arrowup || keysDown.w) moveZ -= 1; // up means "away from the camera"
   if (keysDown.arrowdown || keysDown.s) moveZ += 1;
+  pen.globalAlpha = 1;
   if (stick) {
     moveX = keepBetween((stick.x - stick.startX) / 50, -1, 1);
     moveZ = keepBetween((stick.y - stick.startY) / 50, -1, 1);
@@ -175,7 +195,6 @@ function playerWants() {
     moveX: moveX, moveZ: moveZ, speed: playerSpeed,
     jump: keysDown[" "] || pressing("jump"),
     punch: keysDown.f || keysDown.x || pressing("punch"),
-    clone: keysDown.q || pressing("clone"),
   };
 }
 
@@ -264,16 +283,21 @@ function checkPunch(attacker, target) {
   const gap = Math.hypot(dx, dz);
   if (gap < punchReach && Math.abs(target.y - attacker.y) < 1.5) {
     attacker.hitSomeone = true;
-    target.health = Math.max(0, target.health - punchDamage);
-    target.hurtTimer = 0.3;
-    // Hurt ninjas fly farther, so ring outs get easier.
-    const power = knockback + (startHealth - target.health) * 0.12;
-    // Push them the way the puncher is facing.
-    target.pushX = Math.sin(attacker.angle) * power;
-    target.pushZ = Math.cos(attacker.angle) * power;
-    target.vy = 5;
-    target.onGround = false;
+    hurt(target, punchDamage, attacker.angle, 1);
   }
+}
+
+// Punches and powers all use this to hurt someone and knock them back.
+// angle is the way they get pushed. pushScale 2 means twice as hard.
+function hurt(target, damage, angle, pushScale) {
+  target.health = Math.max(0, target.health - damage);
+  target.hurtTimer = 0.3;
+  // Hurt ninjas fly farther, so ring outs get easier.
+  const power = (knockback + (startHealth - target.health) * 0.12) * pushScale;
+  target.pushX = Math.sin(angle) * power;
+  target.pushZ = Math.cos(angle) * power;
+  target.vy = 5;
+  target.onGround = false;
 }
 
 // Ninjas are solid: if they get too close, slide them apart.
@@ -311,12 +335,15 @@ function update(seconds) {
   if (screen !== "fight") return;
 
   const wants = playerWants();
+  powersChangeWants(wants); // some powers stop you walking or punching (powers.js)
   moveFighter(player, enemy, wants, seconds);
-  moveFighter(enemy, player, computerWants(enemy, player, seconds, computerSpeed), seconds);
-  keepApart(player, enemy);
+  moveFighter(enemy, enemyTarget(), enemyWants(seconds), seconds);
+  if (!playerIsHidden()) {
+    keepApart(player, enemy);
+    checkPunch(enemy, player);
+  }
   checkPunch(player, enemy);
-  checkPunch(enemy, player);
-  updatePowers(wants, seconds); // shadow powers live in powers.js
+  updatePowers(seconds); // shadow powers live in powers.js
 
   // Win a round by knock out, or by knocking them off the platform.
   if (enemy.health <= 0) endRound(true, "KNOCK OUT!");
@@ -357,10 +384,11 @@ function draw3D() {
   startFrame([midX * 0.5, 6.5, midZ * 0.5 + 15], [midX * 0.6, 1.2, midZ * 0.6], skyColor);
   drawArena();
   if (player) {
-    drawNinja(player, playerLook);
+    drawPlayer(); // in powers.js, because powers change how you look
     drawNinja(enemy, enemyLook);
     if (clone) drawNinja(clone, cloneLook);
-    drawFootShadow(player);
+    drawPowers3D(); // Shadow Balls, the Shadow Beam and more
+    if (!playerIsHidden() && player.invisibleTimer <= 0) drawFootShadow(player);
     drawFootShadow(enemy);
   }
   finishFrame();
@@ -388,7 +416,7 @@ function drawEnergyBar() {
   const width = 200;
   pen.fillStyle = "#1a0f2e";
   pen.fillRect(30, 48, width, 10);
-  pen.fillStyle = player.energy >= cloneCost ? "#e0b3ff" : "#6a2bbf";
+  pen.fillStyle = "#b36bff";
   pen.fillRect(30, 48, width * player.energy / 100, 10);
   pen.strokeStyle = "white";
   pen.lineWidth = 1;
@@ -413,6 +441,8 @@ function drawTouchControls() {
   if (!usingTouch) return;
   pen.textAlign = "center";
   for (const button of buttons) {
+    // Power buttons go dim when you do not have enough shadow energy.
+    pen.globalAlpha = button.power && !canUsePower(button.power) ? 0.35 : 1;
     pen.fillStyle = pressing(button.name) ? "rgba(180,110,255,0.7)" : "rgba(255,255,255,0.25)";
     pen.beginPath();
     pen.arc(button.x, button.y, button.size, 0, Math.PI * 2);
@@ -421,6 +451,7 @@ function drawTouchControls() {
     pen.font = "bold 18px system-ui";
     pen.fillText(button.label, button.x, button.y + 6);
   }
+  pen.globalAlpha = 1;
   if (stick) {
     pen.strokeStyle = "rgba(255,255,255,0.5)";
     pen.lineWidth = 3;
@@ -442,6 +473,7 @@ function drawFlat() {
   drawHealthBar(player, 30, playerWins, "#b36bff", false);
   drawHealthBar(enemy, 470, enemyWins, "#ff4040", true);
   drawEnergyBar();
+  drawPowerKeys(); // in powers.js
   drawTouchControls();
 
   if (messageTimer > 0) {
