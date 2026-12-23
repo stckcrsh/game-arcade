@@ -13,9 +13,17 @@ const roundsToWin = 2;       // win this many rounds to win the match
 const arenaSize = 8;         // how big the round platform is
 const skyColor = "#120a24";  // the night sky
 
+// Shadow powers
+const energyFillSpeed = 12;  // shadow energy you get each second (100 = full bar)
+const cloneCost = 50;        // energy a Shadow Clone uses up
+const cloneTime = 6;         // seconds your clone lasts
+const cloneHealth = 30;      // health your clone has (30 = three punches)
+
 // The ninjas' colors. Soon you'll make your own ninja!
 const playerLook = { suit: "#1a1a24", band: "#9b4dff", eyes: "#d9b3ff" };
 const enemyLook = { suit: "#141414", band: "#c81e1e", eyes: "#ff4040" };
+// alpha 0.5 means half see-through, like a shadow.
+const cloneLook = { suit: "#5a2a9e", band: "#c08cff", eyes: "#ffffff", alpha: 0.45 };
 
 // ===== SETUP =====
 const canvas = document.getElementById("game");
@@ -24,6 +32,7 @@ setUp3D();
 
 let screen = "title"; // "title", "fight", "roundOver" or "matchOver"
 let player, enemy;
+let clone = null; // your Shadow Clone, when you have one
 let playerWins = 0;
 let enemyWins = 0;
 let message = "";
@@ -45,12 +54,14 @@ function makeFighter(x, z) {
     hurtTimer: 0,   // above 0 while blinking after a hit
     walkTime: 0,    // counts up while walking, to swing arms and legs
     thinkTimer: computerThinkTime,
+    energy: 0,      // shadow energy for powers
   };
 }
 
 function startRound() {
   player = makeFighter(-3, 2);
   enemy = makeFighter(3, -2);
+  clone = null;
   screen = "fight";
   showMessage("FIGHT!", 1);
 }
@@ -82,6 +93,7 @@ window.addEventListener("keyup", (event) => {
 const buttons = [
   { name: "jump",  label: "JUMP",  x: 630, y: 430, size: 42 },
   { name: "punch", label: "PUNCH", x: 735, y: 385, size: 48 },
+  { name: "clone", label: "CLONE", x: 735, y: 280, size: 36 },
 ];
 const fingers = {};   // which button each finger is on
 let stick = null;     // the moving finger: where it started and where it is now
@@ -163,34 +175,36 @@ function playerWants() {
     moveX: moveX, moveZ: moveZ, speed: playerSpeed,
     jump: keysDown[" "] || pressing("jump"),
     punch: keysDown.f || keysDown.x || pressing("punch"),
+    clone: keysDown.q || pressing("clone"),
   };
 }
 
-// The computer's brain: walk to you, don't walk off the edge, punch when close.
-function computerWants(seconds) {
-  let moveX = player.x - enemy.x;
-  let moveZ = player.z - enemy.z;
+// The computer's brain: walk to the target, don't walk off the edge, punch when close.
+// "me" is the ninja doing the thinking. The enemy uses it, and so does your clone.
+function computerWants(me, target, seconds, speed) {
+  let moveX = target.x - me.x;
+  let moveZ = target.z - me.z;
   const gap = Math.hypot(moveX, moveZ);
   if (gap < punchReach - 0.4) { moveX = 0; moveZ = 0; } // close enough, stop
 
   // Near the edge? Walk back toward the middle.
-  if (Math.hypot(enemy.x, enemy.z) > arenaSize - 1.5) {
-    moveX = -enemy.x;
-    moveZ = -enemy.z;
+  if (Math.hypot(me.x, me.z) > arenaSize - 1.5) {
+    moveX = -me.x;
+    moveZ = -me.z;
   }
 
-  // Wait a little before punching, so you have a chance.
+  // Wait a little before punching, so the target has a chance.
   let punch = false;
   if (gap < punchReach) {
-    enemy.thinkTimer -= seconds;
-    if (enemy.thinkTimer <= 0) {
+    me.thinkTimer -= seconds;
+    if (me.thinkTimer <= 0) {
       punch = true;
-      enemy.thinkTimer = computerThinkTime * (0.5 + Math.random());
+      me.thinkTimer = computerThinkTime * (0.5 + Math.random());
     }
   }
 
-  const jump = player.y > 1 && Math.random() < 0.02;
-  return { moveX: moveX, moveZ: moveZ, speed: computerSpeed, jump: jump, punch: punch };
+  const jump = target.y > 1 && Math.random() < 0.02;
+  return { moveX: moveX, moveZ: moveZ, speed: speed, jump: jump, punch: punch };
 }
 
 function moveFighter(fighter, other, wants, seconds) {
@@ -296,11 +310,13 @@ function update(seconds) {
   if (screen === "roundOver" && messageTimer <= 0) startRound();
   if (screen !== "fight") return;
 
-  moveFighter(player, enemy, playerWants(), seconds);
-  moveFighter(enemy, player, computerWants(seconds), seconds);
+  const wants = playerWants();
+  moveFighter(player, enemy, wants, seconds);
+  moveFighter(enemy, player, computerWants(enemy, player, seconds, computerSpeed), seconds);
   keepApart(player, enemy);
   checkPunch(player, enemy);
   checkPunch(enemy, player);
+  updatePowers(wants, seconds); // shadow powers live in powers.js
 
   // Win a round by knock out, or by knocking them off the platform.
   if (enemy.health <= 0) endRound(true, "KNOCK OUT!");
@@ -312,7 +328,7 @@ function update(seconds) {
 // ===== DRAW 3D: the world and the ninjas =====
 function drawArena() {
   // The moon, glowing far away.
-  shape3D("ball", -9, 4.5, -40, 4, 4, 4, "#f4efd2", 1);
+  shape3D("ball", 7, 2.5, -40, 4, 4, 4, "#f4efd2", 1);
 
   // The floating platform: a flat top with a rocky point underneath.
   shape3D("disc", 0, 0, 0, arenaSize, 1, arenaSize, "#2b2440");
@@ -343,6 +359,7 @@ function draw3D() {
   if (player) {
     drawNinja(player, playerLook);
     drawNinja(enemy, enemyLook);
+    if (clone) drawNinja(clone, cloneLook);
     drawFootShadow(player);
     drawFootShadow(enemy);
   }
@@ -363,7 +380,23 @@ function drawHealthBar(fighter, x, wins, color, alignRight) {
   // A star for each round won.
   pen.font = "22px system-ui";
   pen.textAlign = alignRight ? "right" : "left";
-  pen.fillText("⭐".repeat(wins), alignRight ? x + width : x, 70);
+  pen.fillText("⭐".repeat(wins), alignRight ? x + width : x, 88);
+}
+
+// Your shadow energy, under your health bar. It glows when you can use a power.
+function drawEnergyBar() {
+  const width = 200;
+  pen.fillStyle = "#1a0f2e";
+  pen.fillRect(30, 48, width, 10);
+  pen.fillStyle = player.energy >= cloneCost ? "#e0b3ff" : "#6a2bbf";
+  pen.fillRect(30, 48, width * player.energy / 100, 10);
+  pen.strokeStyle = "white";
+  pen.lineWidth = 1;
+  pen.strokeRect(30, 48, width, 10);
+  pen.font = "14px system-ui";
+  pen.textAlign = "left";
+  pen.fillStyle = "white";
+  pen.fillText("SHADOW", 240, 58);
 }
 
 function drawBigWords(text, y, size) {
@@ -408,6 +441,7 @@ function drawFlat() {
 
   drawHealthBar(player, 30, playerWins, "#b36bff", false);
   drawHealthBar(enemy, 470, enemyWins, "#ff4040", true);
+  drawEnergyBar();
   drawTouchControls();
 
   if (messageTimer > 0) {
