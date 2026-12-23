@@ -15,4 +15,5 @@
 
 - 5 toys, lanes, springs and scoring
 - Online play with a friend using a room code
+- Optional room password
 - Play the computer

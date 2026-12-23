@@ -400,13 +400,15 @@ const net = {
   sendCommandAction: null,
   sendAgain: null,
 
-  async join(code) {
+  async join(code, password) {
     this.roomCode = code;
     // identity "none" gives every tab its own player, so two tabs on one computer can play.
-    this.room = window.joinRoom(
-      { appId: "game-workshop/windup-clash", identity: "none", maxUsers: 2 },
-      "room-" + code
-    );
+    const settings = { appId: "game-workshop/windup-clash", identity: "none", maxUsers: 2 };
+    // A password scrambles the "where are you?" messages, so only players
+    // who know it can find this room. Blank means no password.
+    if (password) settings.password = password;
+    this.locked = Boolean(password);
+    this.room = window.joinRoom(settings, "room-" + code);
     const self = await this.room.getSelf();
     this.myPeerId = self.peerId;
 
@@ -521,7 +523,8 @@ function showNetStatus() {
   const who = mode === "guest" ? "guest (Red)" : "host (Blue)";
   const friend = net.friendHere ? "friend connected" : "waiting for friend";
   const snaps = mode === "guest" ? " · updates/sec: " + net.snapshotsPerSecond : "";
-  line.textContent = "Room " + net.roomCode + " · " + friend + " · you are " + who + " · ping: " + net.ping + snaps;
+  const lock = net.locked ? " 🔒" : "";
+  line.textContent = "Room " + net.roomCode + lock + " · " + friend + " · you are " + who + " · ping: " + net.ping + snaps;
 }
 
 // ===== MENU =====
@@ -559,7 +562,7 @@ document.getElementById("onlineButton").addEventListener("click", async () => {
   }
   if (net.room) { showMenu("Already in room " + net.roomCode + ". Refresh to change rooms."); return; }
   menu.classList.add("hidden");
-  await net.join(code);
+  await net.join(code, document.getElementById("roomPassword").value);
 });
 
 window.addEventListener("trystero-loaded", showNetStatus);
