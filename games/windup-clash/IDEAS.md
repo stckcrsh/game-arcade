@@ -16,4 +16,7 @@
 - 5 toys, lanes, springs and scoring
 - Online play with a friend using a room code
 - Optional room password
+- Hold down longer to wind a toy up more (more stamina)
+- Full screen for phones
 - Play the computer
+- Practice coach that teaches new players one step at a time

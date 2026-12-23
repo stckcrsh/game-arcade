@@ -5,6 +5,8 @@ const springsPerSecond = 0.8;  // how fast springs fill up
 const startSprings = 5;        // springs at the start of a match
 const computerThinkTime = 2.2; // seconds between computer moves (smaller = harder)
 const sendsPerSecond = 15;     // how often the host tells the guest what's happening
+const fullWindHoldTime = 1.5;  // seconds you hold down to wind a toy all the way
+const smallestWind = 0.25;     // a quick tap still gives this much spring (0.25 = a quarter)
 
 // Every kind of toy. cost = springs, speed = steps per second,
 // wind = seconds of spring before it falls over, power = damage per second.
@@ -58,9 +60,11 @@ let chosenLane = 2;                 // lane for the keyboard arrow
 let computerTimer = computerThinkTime;
 
 // ===== RULES: only the host (or a computer game) runs these =====
-function launchToy(side, kindIndex, lane) {
+// windAmount is how much you wound it up: from smallestWind up to 1 (all the way).
+function launchToy(side, kindIndex, lane, windAmount = 1) {
   const kind = toyKinds[kindIndex];
-  if (match.phase !== "playing") return;
+  if (!kind || match.phase !== "playing") return;
+  windAmount = Math.max(smallestWind, Math.min(1, Number(windAmount) || 1));
   if (match.springs[side] < kind.cost) return;
   // Don't stack a new toy right on top of a friendly one at the start.
   const crowded = match.toys.some((toy) =>
@@ -70,7 +74,7 @@ function launchToy(side, kindIndex, lane) {
   match.springs[side] -= kind.cost;
   match.toys.push({
     id: nextToyId++, kind: kindIndex, side, lane,
-    x: edgeX[side], health: kind.health, wind: kind.wind, down: 0,
+    x: edgeX[side], health: kind.health, wind: kind.wind * windAmount, down: 0,
   });
 }
 
@@ -185,15 +189,48 @@ function computerMove(seconds) {
 }
 
 // ===== CONTROLS =====
-// When you press "go", this decides who should handle it.
-function tryLaunch(lane) {
-  if (mode === "menu" || match.phase !== "playing") return;
-  if (mode === "host" && !net.friendHere) return; // the game hasn't started yet
+function canLaunchNow() {
+  if (mode === "menu" || match.phase !== "playing") return false;
+  if (mode === "host" && !net.friendHere) return false; // the game hasn't started yet
+  return true;
+}
+
+// When you let go, this decides who should handle it.
+function tryLaunch(lane, windAmount) {
+  if (!canLaunchNow()) return;
   if (mode === "guest") {
-    net.sendCommand({ kind: chosenKind, lane }); // ask the host to do it
+    net.sendCommand({ kind: chosenKind, lane, wind: windAmount }); // ask the host to do it
   } else {
-    launchToy(mySide, chosenKind, lane);
+    launchToy(mySide, chosenKind, lane, windAmount);
   }
+}
+
+// ===== WINDING UP: hold down longer for more spring =====
+let winding = null; // while you're holding: { lane, startTime }
+
+function startWinding(lane) {
+  if (!canLaunchNow() || winding) return;
+  if (match.springs[mySide] < toyKinds[chosenKind].cost) return; // can't afford it yet
+  winding = { lane, startTime: performance.now() };
+}
+
+// How wound up the toy is right now, from smallestWind to 1.
+function windSoFar() {
+  if (!winding) return 0;
+  const heldSeconds = (performance.now() - winding.startTime) / 1000;
+  return Math.min(1, smallestWind + (1 - smallestWind) * (heldSeconds / fullWindHoldTime));
+}
+
+function finishWinding() {
+  if (!winding) return;
+  const amount = windSoFar();
+  const lane = winding.lane;
+  winding = null;
+  tryLaunch(lane, amount);
+}
+
+function laneAt(spot) {
+  return Math.max(0, Math.min(laneCount - 1, Math.floor((spot.y - topBarHeight) / laneHeight)));
 }
 
 window.addEventListener("keydown", (event) => {
@@ -202,12 +239,21 @@ window.addEventListener("keydown", (event) => {
   if (number >= 1 && number <= toyKinds.length) chosenKind = number - 1;
   if (event.key === "ArrowUp" || event.key === "w") chosenLane = Math.max(0, chosenLane - 1);
   if (event.key === "ArrowDown" || event.key === "s") chosenLane = Math.min(laneCount - 1, chosenLane + 1);
-  if (event.key === " " || event.key === "Enter") {
+  if (winding) winding.lane = chosenLane; // you can change lanes while winding
+  // Holding a key makes the computer "press" it again and again. event.repeat skips those.
+  if ((event.key === " " || event.key === "Enter") && !event.repeat) {
     if (match.phase === "over") playAgain();
-    else tryLaunch(chosenLane);
+    else startWinding(chosenLane); // hold Space to wind, let go to launch
   }
   if (event.key.startsWith("Arrow") || event.key === " ") event.preventDefault(); // don't scroll
 });
+
+window.addEventListener("keyup", (event) => {
+  if (event.key === " " || event.key === "Enter") finishWinding();
+});
+
+// If you click away from the game, drop the toy you were winding.
+window.addEventListener("blur", () => { winding = null; });
 
 // The canvas can be shrunk to fit a phone, so turn screen spots into game spots.
 function findSpot(event) {
@@ -225,10 +271,26 @@ canvas.addEventListener("pointerdown", (event) => {
     const card = Math.floor(spot.x / (canvas.width / toyKinds.length));
     chosenKind = Math.min(toyKinds.length - 1, card);
   } else if (spot.y >= topBarHeight) {
-    chosenLane = Math.floor((spot.y - topBarHeight) / laneHeight);
-    tryLaunch(chosenLane);
+    chosenLane = laneAt(spot);
+    startWinding(chosenLane); // hold your finger down to wind it up
   }
 });
+
+// Slide your finger up or down while winding to change lanes.
+canvas.addEventListener("pointermove", (event) => {
+  const spot = findSpot(event);
+  if (winding && spot.y >= topBarHeight && spot.y < trayTop) {
+    chosenLane = laneAt(spot);
+    winding.lane = chosenLane;
+  }
+});
+
+// Lifting your finger launches the toy.
+window.addEventListener("pointerup", finishWinding);
+window.addEventListener("pointercancel", () => { winding = null; });
+
+// A long press on a phone can pop up a menu. We use long presses, so stop that.
+canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 
 function playAgain() {
   if (mode === "computer" || mode === "host") startMatch();
@@ -320,7 +382,7 @@ function drawTopBar() {
   pen.textAlign = "center";
   pen.fillStyle = "#ccc";
   pen.font = "16px sans-serif";
-  pen.fillText("First to " + pointsToWin, canvas.width / 2, 30);
+  pen.fillText("First to " + pointsToWin, canvas.width / 2, 16);
 }
 
 function drawTray() {
@@ -375,9 +437,46 @@ function drawMiddleMessage() {
   pen.fillText(message, canvas.width / 2, laneMiddle(2));
 }
 
+// While you hold down, show the toy at your edge with a key ring that fills up.
+function drawWinding() {
+  if (!winding) return;
+  const amount = windSoFar();
+  const x = edgeX[mySide] + (mySide === 0 ? 20 : -20);
+  const y = laneMiddle(winding.lane);
+  const wobble = Math.sin(performance.now() / 40) * 0.15 * amount; // shakes more as it winds
+
+  pen.save();
+  pen.translate(x, y);
+  pen.rotate(wobble);
+  if (mySide === 0) pen.scale(-1, 1);
+  pen.globalAlpha = 0.85;
+  pen.font = "36px sans-serif";
+  pen.textAlign = "center";
+  pen.textBaseline = "middle";
+  pen.fillText(toyKinds[chosenKind].emoji, 0, 0);
+  pen.restore();
+
+  // The ring: grey track, then yellow for how much spring so far.
+  pen.lineWidth = 6;
+  pen.strokeStyle = "rgba(0,0,0,0.35)";
+  pen.beginPath();
+  pen.arc(x, y, 32, 0, Math.PI * 2);
+  pen.stroke();
+  pen.strokeStyle = amount >= 1 ? "#4cd964" : "#ffcc33"; // green when fully wound
+  pen.beginPath();
+  pen.arc(x, y, 32, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * amount);
+  pen.stroke();
+
+  pen.font = "bold 16px sans-serif";
+  pen.fillStyle = "#1b1630";
+  pen.textAlign = "center";
+  pen.fillText("🔑 " + Math.round(amount * 100) + "%", x + (mySide === 0 ? 30 : -30), y - 40);
+}
+
 function draw() {
   drawBoard();
   for (const toy of match.toys) drawToy(toy);
+  drawWinding();
   drawPops();
   drawTopBar();
   drawTray();
@@ -421,7 +520,7 @@ const net = {
 
     snapshot.onMessage((data) => this.receiveSnapshot(data));
     command.onMessage((data) => {
-      if (mode === "host") launchToy(1, data.kind, data.lane);
+      if (mode === "host") launchToy(1, data.kind, data.lane, data.wind);
     });
     again.onMessage(() => { if (mode === "host" && match.phase === "over") startMatch(); });
 
@@ -546,7 +645,19 @@ function showMenu(message) {
   document.getElementById("menuMessage").textContent = message || "";
 }
 
+// Fill the whole phone screen and turn sideways. Browsers only allow this
+// right after a tap, so the Play buttons call it. iPhones can't do it, and that's OK:
+// the page is already sized to fill the screen.
+function goFullScreen() {
+  const page = document.documentElement;
+  if (document.fullscreenElement || !page.requestFullscreen) return;
+  page.requestFullscreen()
+    .then(() => { if (screen.orientation && screen.orientation.lock) return screen.orientation.lock("landscape"); })
+    .catch(() => {}); // if the phone says no, just keep playing
+}
+
 document.getElementById("computerButton").addEventListener("click", () => {
+  goFullScreen();
   mode = "computer";
   mySide = 0;
   startMatch();
@@ -561,6 +672,7 @@ document.getElementById("onlineButton").addEventListener("click", async () => {
     return;
   }
   if (net.room) { showMenu("Already in room " + net.roomCode + ". Refresh to change rooms."); return; }
+  goFullScreen();
   menu.classList.add("hidden");
   await net.join(code, document.getElementById("roomPassword").value);
 });

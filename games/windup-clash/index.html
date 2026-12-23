@@ -2,59 +2,98 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- viewport-fit=cover lets the game use the whole phone screen, even around a notch. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <!-- These let "Add to Home Screen" open the game full screen, with no browser bars. -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#1b1630">
   <title>Wind-Up Clash</title>
   <style>
-    body { margin: 0; background: #1b1630; color: white; font-family: system-ui, sans-serif; text-align: center; }
-    h1 { margin: 10px; font-size: 1.5rem; }
-    #wrap { position: relative; display: inline-block; max-width: 100%; }
-    /* touch-action stops phones from scrolling while you play. */
-    canvas { display: block; max-width: 100%; max-height: 78vh; touch-action: none; border-radius: 10px; }
+    /* Fill the screen and never scroll. 100dvh is the screen height on phones, even with browser bars. */
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1630; }
+    body {
+      height: 100vh; height: 100dvh; display: flex; align-items: center; justify-content: center;
+      color: white; font-family: system-ui, sans-serif; text-align: center;
+      /* No text selecting or pop-up menus when you hold a finger down. */
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
+      /* Stay clear of a phone's notch and rounded corners. */
+      padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); box-sizing: border-box;
+    }
+    /* The game box is as big as fits on the screen, but keeps the board's shape (900 by 560). */
+    #wrap {
+      position: relative;
+      width: min(100%, 100vh * 900 / 560); /* for older phones */
+      width: min(100%, 100dvh * 900 / 560);
+      aspect-ratio: 900 / 560;
+    }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     #menu {
       position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 10px; background: rgba(20, 14, 40, 0.88); border-radius: 10px; padding: 10px;
+      gap: 8px; background: rgba(20, 14, 40, 0.92); padding: 10px; overflow-y: auto; box-sizing: border-box;
+      touch-action: pan-y; /* the menu can scroll on tiny screens */
     }
     #menu.hidden { display: none; }
-    #menu h2 { margin: 0; font-size: 1.6rem; }
+    #menu h1 { margin: 0; font-size: 1.7rem; }
     #menu p { margin: 0; max-width: 34em; }
-    #menu input { font-size: 1.3rem; width: 7em; text-align: center; text-transform: uppercase; padding: 6px; border-radius: 8px; border: none; }
+    #menu input { font-size: 1.2rem; width: 7em; text-align: center; text-transform: uppercase; padding: 6px; border-radius: 8px; border: none; user-select: text; -webkit-user-select: text; }
+    #menu #roomPassword { text-transform: none; }
     #menu button { font-size: 1.1rem; padding: 10px 18px; border-radius: 10px; border: none; cursor: pointer; background: #ffcc33; }
     #menu button.blue { background: #6ec6ff; }
     #menu .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
-    #menuMessage { min-height: 1.4em; color: #ffd27a; }
-    #net { font-family: ui-monospace, monospace; font-size: 0.85rem; color: #b9b2d9; margin: 6px; }
-    #help { color: #ccc; margin: 6px; font-size: 0.95rem; }
+    #menu .small { font-size: 0.85rem; color: #ccc; }
+    #menuMessage { min-height: 1.2em; color: #ffd27a; }
+    /* The online status sits on top of the game, under "First to 10". */
+    #net {
+      position: absolute; top: 5.5%; left: 50%; transform: translateX(-50%); margin: 0;
+      font-family: ui-monospace, monospace; font-size: clamp(8px, 1.4vw, 12px); color: #b9b2d9;
+      white-space: nowrap; pointer-events: none;
+    }
+    /* Short phone screens sideways: squeeze the menu so it all fits. */
+    @media (max-height: 480px) {
+      #menu { gap: 4px; }
+      #menu h1 { font-size: 1.2rem; }
+      #menu p { font-size: 0.8rem; }
+      #menu input { font-size: 1rem; padding: 3px; }
+      #menu button { font-size: 0.95rem; padding: 6px 14px; }
+    }
+    /* Phone held up and down: ask to turn it sideways, the board is wide. */
+    #turn { display: none; }
+    @media (orientation: portrait) and (max-width: 700px) {
+      #turn {
+        display: flex; position: fixed; inset: 0; z-index: 2000; align-items: center; justify-content: center;
+        flex-direction: column; background: #1b1630; font-size: 1.4rem; padding: 20px;
+      }
+    }
   </style>
 </head>
 <body>
-  <h1>⚙️ Wind-Up Clash ⚙️</h1>
   <div id="wrap">
     <canvas id="game" width="900" height="560"></canvas>
+    <p id="net">Online: loading…</p>
     <div id="menu">
-      <h2 id="menuTitle">Wind up your toys!</h2>
-      <p>Send toys marching across the floor. Each toy only has so much spring. Get toys to the far side to score!</p>
+      <h1>⚙️ Wind-Up Clash ⚙️</h1>
+      <p>Hold your finger on a lane to wind up a toy. Hold longer for more spring! Let go to send it marching. Get toys to the far side to score!</p>
       <div class="row">
         <label for="roomCode">Room code:</label>
         <input id="roomCode" maxlength="8" autocomplete="off">
-      </div>
-      <div class="row">
         <label for="roomPassword">Password:</label>
-        <input id="roomPassword" type="password" maxlength="30" autocomplete="off" placeholder="optional" style="text-transform: none;">
+        <input id="roomPassword" type="password" maxlength="30" autocomplete="off" placeholder="optional">
       </div>
-      <p style="font-size: 0.85rem; color: #ccc;">Both players must type the same password, or they won't find each other.</p>
+      <p class="small">Both players must type the same password, or they won't find each other.</p>
       <div class="row">
         <button id="onlineButton">🌐 Play a friend</button>
-      </div>
-      <div class="row">
         <button id="computerButton" class="blue">🤖 Play the computer</button>
       </div>
+      <p class="small">Keyboard: 1–5 picks a toy, ↑ ↓ picks a lane, hold Space to wind.</p>
       <p id="menuMessage"></p>
     </div>
   </div>
-  <p id="help">Pick a toy with 1–5 or tap a card. Pick a lane with ↑ ↓ and press Space, or just tap a lane.</p>
-  <p id="net">Online: loading…</p>
+  <div id="turn"><div style="font-size: 4rem;">🔄</div><p>Turn your phone sideways to play!</p></div>
 
   <script src="game.js"></script>
+  <script src="coach.js"></script>
   <!--
     This loads Trystero (the multiplayer library) from the internet.
     It runs after game.js, then tells game.js "I'm ready" with an event.
