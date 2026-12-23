@@ -27,5 +27,6 @@ Suggestions, he decides:
 - Rebirth: start over, stronger
 - 15 more breaths, 6 of them stronger than the black hole
 - Stars when you die, for Speed, Toughness and Damage upgrades
+- Christmas: North Pole world, snow, Santa hats, presents, Candy Cane breath (switch in config.js)
 - The shop opens when you die
 - Practice coach that teaches new players one step at a time

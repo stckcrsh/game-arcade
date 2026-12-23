@@ -30,6 +30,7 @@
     #stick { position: fixed; width: 120px; height: 120px; margin: -62px 0 0 -62px; border-radius: 50%; background: #fff3; border: 2px solid #fff8; pointer-events: none; }
     #knob { width: 54px; height: 54px; margin: 33px; border-radius: 50%; background: #fffb; }
 
+    #holiday { font-size: 24px; font-weight: 900; color: #ff6b6b; text-shadow: 0 2px 0 #fff; }
     #banner { position: fixed; top: 22%; width: 100%; text-align: center; font-size: min(11vw, 64px); font-weight: 900; color: #ffe066; text-shadow: 0 4px 0 #a03a12, 0 6px 14px #000; opacity: 0; pointer-events: none; white-space: pre-line; }
     #banner.pop { animation: pop 2.2s; }
     @keyframes pop { 0% { opacity: 0; transform: scale(.4); } 15%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
@@ -81,6 +82,7 @@
   <div id="title" class="screen">
     <div class="card">
       <h1>Dragon Simulator EX</h1>
+      <p id="holiday" hidden>🎄 Merry Christmas! 🎅</p>
       <p>Survive as many waves as you can!</p>
       <p><b>Touch:</b> slide your thumb to move, and use the buttons.</p>
       <p><b>Keyboard:</b> arrows or WASD to move, Space = breath, E = tail whip, Q = land or fly, R = swap breath, Esc = menu.</p>
@@ -129,6 +131,7 @@
   <script src="config.js"></script>
   <script src="engine3d.js"></script>
   <script src="models.js"></script>
+  <script src="christmas.js"></script>
   <script src="controls.js"></script>
   <script src="shop.js"></script>
   <script src="upgrades.js"></script>

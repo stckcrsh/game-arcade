@@ -38,6 +38,7 @@ function drawDragonBody(colors, inAir, moving, time) {
   shape3D("ball", 0, 0.5, 1.5, 0.55, 0.6, 0.6, skin);
   shape3D("ball", 0, 0.95, 2, 0.48, 0.55, 0.5, skin);
   shape3D("box", 0, 1.4, 2.5, 0.95, 0.75, 1, skin);
+  if (CHRISTMAS.on) drawSantaHat(0, 1.8, 2.45, 1);
   shape3D("box", 0, 1.3, 3.2, 0.7, 0.4, 0.8, skin);
   shape3D("box", 0, 1.02, 3.05, 0.6, 0.15, 0.9, belly);
   for (const side of [-1, 1]) {
@@ -105,6 +106,7 @@ const enemyModels = {
     shape3D("box", 0.2, 1.4, 0.27, 0.2, 0.2, 0.05, "#ffd84a", 1);
     shape3D("ball", 0, 2, 0, 0.38, 0.4, 0.38, "#e0a878");
     shape3D("box", 0, 2.3, 0.05, 0.85, 0.22, 0.85, "#1b2440");
+    if (CHRISTMAS.on) drawSantaHat(0, 2.45, 0.05, 0.8);
     shape3D("box", 0, 2.2, 0.5, 0.7, 0.08, 0.35, "#1b2440");
     shape3D("box", 0, 1.3, 0.8, 0.2, 0.25, 0.7, "#3a3a3a");
   },

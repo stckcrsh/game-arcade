@@ -49,6 +49,13 @@ const BREATHS = {
     slowSeconds: 1.5,
     slowTo: 0.6,
   },
+  candyCane: {
+    name: "Candy Cane", emoji: "🍬", price: 40, damage: 44, range: 14, width: 26,
+    colors: ["#ffffff", "#d62828", "#ff8fa3"],
+    about: "Sweet and minty! Makes enemies a bit slow.",
+    slowSeconds: 1,
+    slowTo: 0.7,
+  },
   water: {
     name: "Water", emoji: "💧", price: 60, damage: 45, range: 15, width: 30,
     colors: ["#bfeaff", "#4db5ff", "#1f7de0"],
@@ -356,4 +363,17 @@ const UPGRADES = {
   speed: { name: "Speed", emoji: "💨", about: "Fly and walk faster.", eachLevel: 0.08, firstCost: 3 },
   health: { name: "Toughness", emoji: "🛡️", about: "More health.", eachLevel: 0.15, firstCost: 3 },
   damage: { name: "Damage", emoji: "💪", about: "Every attack hurts more.", eachLevel: 0.1, firstCost: 4 },
+};
+
+// ===== CHRISTMAS: change on to false after the holidays =====
+const CHRISTMAS = {
+  on: true,
+  snowflakes: 80,     // more snow can slow down phones
+  // The North Pole is the first world while Christmas is on.
+  world: {
+    name: "North Pole", emoji: "🎄", sky: "#cfe8ff", outside: "#dfeef7", ground: "#f4f9fc", patches: "#e3eef5",
+    road: "#f7f7fa", roadLines: "#d62828", mountains: "#b9cfe0", mountainTops: "#ffffff",
+    tree: "christmas", trunk: "#6b4a30", leaves: "#1f6b3a", leaves2: "#2f8a4a",
+    walls: ["#b8743a", "#c6844a", "#a8652e"], roof: "#ffffff", glows: false,
+  },
 };

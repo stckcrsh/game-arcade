@@ -38,7 +38,8 @@ function stayInWorld(thing) {
 // number 0 is the first world in WORLDS. After the last one, it starts again.
 function buildWorld(number) {
   world.number = number;
-  world.look = WORLDS[number % WORLDS.length];
+  const worlds = allWorlds();
+  world.look = worlds[number % worlds.length];
   const spot = () => randomBetween(-WORLD.size, WORLD.size);
   world.patches = Array.from({ length: 25 }, () => ({ x: spot(), z: spot(), size: randomBetween(3, 8) }));
 
@@ -465,7 +466,8 @@ function draw() {
     if (flatDistance(thing, dragon) < 50) drawScenery(thing);
   }
   for (const enemy of enemies) drawEnemy(enemy, time);
-  for (const coin of coins) drawCoin(coin, time);
+  for (const coin of coins) CHRISTMAS.on ? drawPresent(coin, time) : drawCoin(coin, time);
+  if (CHRISTMAS.on) drawSnow(time);
   for (const cloud of clouds) drawCloud(cloud, time);
   drawDragon(dragon, time);
   if (dragon.breathing && currentBreath().hole) drawBlackHole(dragon.hole, time);
@@ -507,6 +509,7 @@ function openGame() {
   dragon = newDragon();
   setUpControls();
   showScreen("title");
+  find("holiday").hidden = !CHRISTMAS.on;
   requestAnimationFrame(gameLoop);
 }
 openGame();
