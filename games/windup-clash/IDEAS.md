@@ -8,10 +8,11 @@
 ## Someday
 
 - More toys (a ladder toy that climbs over others, a toy that swaps lanes)
-- Sounds for winding, marching and POW
 - Harder computer player
 
 ## Done
+
+- Polish: drawn tin toys with spinning wind-up keys, wood floor, sparks, confetti and bomb shockwaves, sounds, nicer cards and top bar, demo behind the menu
 
 - 5 toys, lanes, springs and scoring
 - Online play with a friend using a room code

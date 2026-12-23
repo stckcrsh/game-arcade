@@ -1,0 +1,926 @@
+// ===== ART: how everything looks =====
+// Every toy, the floor and the effects are drawn with shapes in code. No pictures!
+// game.js has the rules. This file only draws.
+
+// Paint for each team: main color, a lighter shine and a darker shadow.
+const teamPaint = [
+  { main: "#3d8bfd", light: "#9cc8ff", dark: "#1f4fa3" }, // Blue
+  { main: "#f2504b", light: "#ffa49b", dark: "#a3241f" }, // Red
+];
+const metal = { light: "#f4f6fa", mid: "#c3c9d4", dark: "#7d8596" };
+const inkColor = "#2a1d3d"; // the outline around everything
+const gold = "#ffd24a";
+
+// ===== LITTLE DRAWING HELPERS =====
+function roundBox(x, y, width, height, radius) {
+  pen.beginPath();
+  if (pen.roundRect) pen.roundRect(x, y, width, height, radius);
+  else pen.rect(x, y, width, height); // older browsers: square corners are fine
+}
+
+// Fill the current shape, then draw its outline.
+function paint(color, lineWidth = 2) {
+  pen.fillStyle = color;
+  pen.fill();
+  pen.lineWidth = lineWidth;
+  pen.strokeStyle = inkColor;
+  pen.stroke();
+}
+
+function circle(x, y, radius) {
+  pen.beginPath();
+  pen.arc(x, y, radius, 0, Math.PI * 2);
+}
+
+function oval(x, y, radiusX, radiusY, turn = 0) {
+  pen.beginPath();
+  pen.ellipse(x, y, radiusX, radiusY, turn, 0, Math.PI * 2);
+}
+
+// Big bold words with a dark outline, so they show up on anything.
+function outlinedText(text, x, y, size, color, align = "center") {
+  pen.font = "900 " + size + "px system-ui, sans-serif";
+  pen.textAlign = align;
+  pen.textBaseline = "middle";
+  pen.lineJoin = "round";
+  pen.lineWidth = Math.max(3, size / 5);
+  pen.strokeStyle = inkColor;
+  pen.strokeText(text, x, y);
+  pen.fillStyle = color;
+  pen.fillText(text, x, y);
+}
+
+function drawGear(x, y, radius, color) {
+  pen.save();
+  pen.translate(x, y);
+  pen.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const r = i % 2 === 0 ? radius : radius * 0.72; // teeth go out, then in
+    const angle = (i / 16) * Math.PI * 2;
+    pen.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
+  }
+  pen.closePath();
+  paint(color, 1.5);
+  circle(0, 0, radius * 0.3);
+  paint("#2a2148", 1);
+  pen.restore();
+}
+
+// The wind-up key on a toy's back. It spins around the stem, so from the
+// side it looks wide, then thin, then wide again (that's what cos does).
+function drawWindKey(x, y, angle) {
+  const spin = Math.cos(angle);
+  const facing = Math.abs(spin); // 1 = we see the whole key, 0 = edge-on
+  // The stem sticks out of the toy's back.
+  roundBox(x - 12, y - 2, 13, 4, 2);
+  paint(metal.mid, 1.2);
+  // The two loops you turn. They're gold, and shiny when they face us.
+  for (const up of [-1, 1]) {
+    oval(x - 16, y + up * 6 * spin, 5, Math.max(1.2, 6.5 * facing));
+    paint(facing > 0.5 ? "#ffe27a" : "#d9a520", 1.5);
+  }
+  circle(x - 16, y, 2.2);
+  paint(metal.mid, 1);
+}
+
+// ===== THE TOYS =====
+// Each toy is drawn facing right, standing on the ground at y = 18.
+// "look" has: step (walking), key (key turn), fight (true when hitting), time.
+
+function drawMouse(team, look) {
+  // Wheels with spokes that turn as it rolls.
+  for (const wheelX of [-10, 10]) {
+    circle(wheelX, 13, 5);
+    paint("#3a3550", 1.5);
+    pen.strokeStyle = metal.mid;
+    pen.lineWidth = 1.5;
+    pen.beginPath();
+    const turn = look.step * 1.5;
+    pen.moveTo(wheelX + Math.cos(turn) * 4, 13 + Math.sin(turn) * 4);
+    pen.lineTo(wheelX - Math.cos(turn) * 4, 13 - Math.sin(turn) * 4);
+    pen.stroke();
+  }
+  // Curly wire tail.
+  pen.strokeStyle = metal.dark;
+  pen.lineWidth = 2;
+  pen.beginPath();
+  pen.moveTo(-18, 6);
+  pen.quadraticCurveTo(-32, 8, -28, -4);
+  pen.quadraticCurveTo(-25, -10, -30, -12);
+  pen.stroke();
+  drawWindKey(-14, -4, look.key);
+  // Body shaped like a teardrop.
+  pen.beginPath();
+  pen.moveTo(-19, 9);
+  pen.quadraticCurveTo(-22, -15, 2, -13);
+  pen.quadraticCurveTo(20, -10, 24, 6);
+  pen.quadraticCurveTo(12, 12, -19, 9);
+  paint(team.main);
+  oval(-2, -5, 10, 4, -0.2);
+  pen.fillStyle = team.light;
+  pen.fill();
+  // Ear, eye, nose and whiskers.
+  circle(4, -15, 8);
+  paint(team.main);
+  circle(4, -15, 4);
+  pen.fillStyle = "#ffb3c7";
+  pen.fill();
+  circle(14, -3, 2.6);
+  pen.fillStyle = inkColor;
+  pen.fill();
+  circle(14.8, -3.8, 0.9);
+  pen.fillStyle = "white";
+  pen.fill();
+  circle(24, 5, 3);
+  paint("#ff7aa2", 1.5);
+  pen.strokeStyle = inkColor;
+  pen.lineWidth = 1;
+  pen.beginPath();
+  pen.moveTo(22, 3); pen.lineTo(31, 0);
+  pen.moveTo(22, 6); pen.lineTo(31, 7);
+  pen.stroke();
+}
+
+function drawTurtle(team, look) {
+  // Four stubby feet that take turns stepping.
+  for (let i = 0; i < 4; i++) {
+    const lift = Math.max(0, Math.sin(look.step + i * Math.PI)) * 3;
+    oval(-16 + i * 10.5, 14 - lift, 5, 4);
+    paint("#8fca5c", 1.5);
+  }
+  // Head pokes out more when it's shoving.
+  const push = look.fight ? 4 + Math.sin(look.time * 14) * 2 : 0;
+  oval(25 + push, 2, 8, 7);
+  paint("#8fca5c");
+  circle(28 + push, 0, 1.8);
+  pen.fillStyle = inkColor;
+  pen.fill();
+  drawWindKey(-24, -4, look.key);
+  // Shell dome.
+  pen.beginPath();
+  pen.moveTo(-25, 9);
+  pen.quadraticCurveTo(-24, -24, 0, -24);
+  pen.quadraticCurveTo(24, -24, 25, 9);
+  pen.closePath();
+  paint(team.main);
+  // Shell pattern.
+  pen.strokeStyle = team.dark;
+  pen.lineWidth = 2;
+  pen.beginPath();
+  pen.moveTo(-8, -20); pen.lineTo(-12, -6); pen.lineTo(-4, 4);
+  pen.moveTo(8, -20); pen.lineTo(12, -6); pen.lineTo(4, 4);
+  pen.moveTo(-12, -6); pen.lineTo(12, -6);
+  pen.moveTo(-20, -2); pen.lineTo(-12, -6);
+  pen.moveTo(20, -2); pen.lineTo(12, -6);
+  pen.stroke();
+  oval(-6, -16, 8, 3, -0.3);
+  pen.fillStyle = team.light;
+  pen.fill();
+  // Shiny metal rim.
+  roundBox(-27, 6, 54, 7, 3);
+  paint(metal.mid);
+  pen.fillStyle = metal.light;
+  pen.fillRect(-24, 7.5, 48, 2);
+}
+
+function drawBot(team, look) {
+  // Legs step up and down.
+  for (const side of [0, 1]) {
+    const lift = Math.max(0, Math.sin(look.step + side * Math.PI)) * 4;
+    roundBox(-9 + side * 10, 8 - lift, 7, 10, 2);
+    paint(metal.mid, 1.5);
+  }
+  drawWindKey(-14, -2, look.key);
+  // Back arm.
+  roundBox(-18, -6, 6, 12, 3);
+  paint(team.dark, 1.5);
+  // Body with a little dial on the chest.
+  roundBox(-14, -12, 28, 22, 5);
+  paint(team.main);
+  roundBox(-9, -7, 18, 11, 3);
+  paint(team.light, 1.5);
+  circle(0, -1.5, 3.5);
+  paint(metal.light, 1);
+  pen.strokeStyle = inkColor;
+  pen.lineWidth = 1.2;
+  pen.beginPath();
+  pen.moveTo(0, -1.5);
+  pen.lineTo(Math.cos(look.time * 3) * 3, -1.5 + Math.sin(look.time * 3) * 3);
+  pen.stroke();
+  // Antenna with a blinking light.
+  pen.strokeStyle = inkColor;
+  pen.lineWidth = 2;
+  pen.beginPath();
+  pen.moveTo(0, -30); pen.lineTo(0, -37);
+  pen.stroke();
+  circle(0, -38, 3);
+  paint(Math.sin(look.time * 6) > 0 ? gold : team.light, 1.5);
+  // Head with a glowing visor.
+  roundBox(-11, -31, 22, 19, 5);
+  paint(metal.light);
+  roundBox(-5, -26, 15, 8, 3);
+  paint("#2a2148", 1.5);
+  circle(5 + Math.sin(look.time * 2) * 2, -22, 2.2);
+  pen.fillStyle = "#7dffb0";
+  pen.fill();
+  // Punching arm: it shoots forward while fighting.
+  const punch = look.fight ? Math.max(0, Math.sin(look.time * 18)) * 13 : 0;
+  roundBox(10, -6, 8 + punch, 6, 3);
+  paint(metal.mid, 1.5);
+  circle(21 + punch, -3, 7);
+  paint(gold);
+  oval(19 + punch, -5, 2.5, 1.5);
+  pen.fillStyle = "white";
+  pen.fill();
+}
+
+function drawBomb(team, look) {
+  // Little feet that waddle.
+  for (const side of [0, 1]) {
+    const lift = Math.max(0, Math.sin(look.step + side * Math.PI)) * 3;
+    oval(-6 + side * 12, 15 - lift, 5, 3.5);
+    paint("#3a3550", 1.5);
+  }
+  drawWindKey(-15, 0, look.key);
+  // Round metal body with a team-colored belt.
+  circle(0, -1, 16);
+  paint("#3a3550");
+  pen.save();
+  circle(0, -1, 15);
+  pen.clip(); // only paint inside the ball
+  pen.fillStyle = team.main;
+  pen.fillRect(-20, 1, 40, 7);
+  pen.restore();
+  oval(-6, -9, 5, 3, -0.6);
+  pen.fillStyle = "rgba(255,255,255,0.45)";
+  pen.fill();
+  // Cap and fuse.
+  roundBox(-5, -21, 10, 6, 2);
+  paint(metal.mid, 1.5);
+  pen.strokeStyle = "#a07850";
+  pen.lineWidth = 2.5;
+  pen.beginPath();
+  pen.moveTo(0, -21);
+  pen.quadraticCurveTo(2, -30, 9, -30);
+  pen.stroke();
+  // The spark at the end flickers.
+  const flicker = 3 + Math.sin(look.time * 40) * 1.5;
+  circle(10, -31, flicker + 2);
+  pen.fillStyle = "rgba(255,140,40,0.8)";
+  pen.fill();
+  circle(10, -31, flicker);
+  pen.fillStyle = "#fff6a0";
+  pen.fill();
+  // One grumpy eye.
+  oval(7, -4, 5, 5.5);
+  paint("white", 1.5);
+  circle(8.5, -3, 2.4);
+  pen.fillStyle = inkColor;
+  pen.fill();
+  pen.strokeStyle = inkColor;
+  pen.lineWidth = 2.5;
+  pen.beginPath();
+  pen.moveTo(1, -12); pen.lineTo(12, -9);
+  pen.stroke();
+}
+
+function drawRex(team, look) {
+  // Tail.
+  pen.beginPath();
+  pen.moveTo(-12, -8);
+  pen.quadraticCurveTo(-26, -4, -34, 6);
+  pen.quadraticCurveTo(-22, 6, -10, 6);
+  pen.closePath();
+  paint(team.main);
+  // Big stomping legs.
+  for (const side of [0, 1]) {
+    const lift = Math.max(0, Math.sin(look.step + side * Math.PI)) * 4;
+    roundBox(-9 + side * 11, 4 - lift, 9, 14, 3);
+    paint(side === 0 ? team.dark : team.main, 1.5);
+  }
+  drawWindKey(-16, -8, look.key);
+  // Spikes down its back.
+  for (let i = 0; i < 3; i++) {
+    pen.beginPath();
+    pen.moveTo(-14 + i * 8, -12 + i * -1);
+    pen.lineTo(-10 + i * 8, -22 + i * -1);
+    pen.lineTo(-6 + i * 8, -13 + i * -1);
+    paint(gold, 1.5);
+  }
+  // Body.
+  oval(-2, -2, 18, 13);
+  paint(team.main);
+  oval(2, 3, 11, 6);
+  pen.fillStyle = team.light;
+  pen.fill();
+  // Tiny arm.
+  roundBox(10, -2, 8, 4, 2);
+  paint(team.main, 1.5);
+  // Jaw opens and snaps shut while chomping.
+  const open = look.fight ? Math.abs(Math.sin(look.time * 12)) * 0.6 : 0.12;
+  pen.save();
+  pen.translate(10, -14);
+  pen.rotate(open);
+  roundBox(0, 0, 22, 7, 3);
+  paint(team.dark);
+  pen.fillStyle = "white";
+  for (let i = 0; i < 4; i++) {
+    pen.beginPath();
+    pen.moveTo(5 + i * 4.5, 0); pen.lineTo(7 + i * 4.5, -3.5); pen.lineTo(9 + i * 4.5, 0);
+    pen.fill();
+  }
+  pen.restore();
+  // Head with teeth on top.
+  roundBox(6, -30, 28, 17, 7);
+  paint(team.main);
+  pen.fillStyle = "white";
+  for (let i = 0; i < 4; i++) {
+    pen.beginPath();
+    pen.moveTo(16 + i * 4.5, -13); pen.lineTo(18 + i * 4.5, -9.5); pen.lineTo(20 + i * 4.5, -13);
+    pen.fill();
+  }
+  oval(18, -23, 4.5, 4.5);
+  paint("white", 1.5);
+  circle(19.5, -23, 2.2);
+  pen.fillStyle = inkColor;
+  pen.fill();
+  circle(30, -25, 1.3);
+  pen.fill();
+}
+
+const toyPainters = [drawMouse, drawTurtle, drawBot, drawBomb, drawRex];
+
+// Draw one toy at (0, 0). side picks the paint, and red toys face left.
+function drawToyArt(kindIndex, side, look) {
+  pen.save();
+  if (side === 1) pen.scale(-1, 1);
+  toyPainters[kindIndex](teamPaint[side], look);
+  pen.restore();
+}
+
+// Is this toy touching an enemy right now? (Used to make it punch or chomp.)
+function isFighting(toy) {
+  const { other, gap } = toyInFront(toy);
+  return Boolean(other && other.side !== toy.side && gap < toySize - 2);
+}
+
+function drawToy(toy) {
+  const kind = toyKinds[toy.kind];
+  const groundY = laneMiddle(toy.lane) + 14;
+  const time = performance.now() / 1000;
+  const windLeft = Math.max(0, toy.wind / kind.wind);
+  const fallen = Math.min(1, toy.down * 4); // 0 = standing, 1 = flat on its back
+
+  // Soft shadow on the floor.
+  oval(toy.x, groundY + 4, 22, 5);
+  pen.fillStyle = "rgba(60,30,10,0.25)";
+  pen.fill();
+
+  const look = {
+    step: Math.abs(toy.x - edgeX[toy.side]) / 5,            // legs move as it walks
+    key: fallen ? 0 : time * (3 + 9 * windLeft) + toy.id,    // more spring = faster key
+    fight: fallen === 0 && isFighting(toy),
+    time: time + toy.id,
+  };
+  const bounce = fallen ? 0 : Math.abs(Math.sin(look.step * 0.5)) * 2;
+
+  pen.save();
+  pen.translate(toy.x, groundY - 14 - bounce);
+  // Falls over backwards when its spring runs out.
+  const backwards = toy.side === 0 ? -1 : 1;
+  pen.translate(0, 14);
+  pen.rotate(backwards * fallen * Math.PI / 2);
+  pen.translate(0, -14);
+  if (look.fight) pen.translate((Math.random() - 0.5) * 1.5, 0); // jiggles while fighting
+  drawToyArt(toy.kind, toy.side, look);
+  pen.restore();
+
+  if (fallen) return;
+  // Spring bar (yellow) always, health bar (green) only after it gets hurt.
+  const barY = groundY - 58;
+  roundBox(toy.x - 18, barY, 36, 5, 2.5);
+  pen.fillStyle = "rgba(42,29,61,0.6)";
+  pen.fill();
+  roundBox(toy.x - 18, barY, 36 * windLeft, 5, 2.5);
+  pen.fillStyle = windLeft < 0.25 ? "#ff9a3d" : gold;
+  pen.fill();
+  const healthLeft = Math.max(0, toy.health / kind.health);
+  if (healthLeft < 0.999) {
+    roundBox(toy.x - 18, barY - 7, 36, 5, 2.5);
+    pen.fillStyle = "rgba(42,29,61,0.6)";
+    pen.fill();
+    roundBox(toy.x - 18, barY - 7, 36 * healthLeft, 5, 2.5);
+    pen.fillStyle = "#4cd964";
+    pen.fill();
+  }
+}
+
+// ===== THE FLOOR =====
+// The floor never changes, so we paint it once onto a hidden canvas and copy it each frame.
+// That's much faster than drawing every plank 60 times a second.
+let floorPicture = null;
+
+function makeFloorPicture() {
+  const picture = document.createElement("canvas");
+  picture.width = canvas.width;
+  picture.height = canvas.height;
+  const floorPen = picture.getContext("2d");
+
+  // A "seeded" random: the same numbers every time, so the wood grain doesn't change.
+  let seed = 7;
+  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+  const top = topBarHeight;
+  for (let lane = 0; lane < laneCount; lane++) {
+    const y = top + lane * laneHeight;
+    // Each lane is a row of wooden planks.
+    let x = -random() * 200;
+    while (x < canvas.width) {
+      const plankWidth = 180 + random() * 140;
+      const shade = 0.92 + random() * 0.12;
+      floorPen.fillStyle = "rgb(" + Math.round(222 * shade) + "," + Math.round(178 * shade) + "," + Math.round(130 * shade) + ")";
+      floorPen.fillRect(x, y, plankWidth, laneHeight);
+      // Wood grain: wavy lines.
+      floorPen.strokeStyle = "rgba(120,70,30,0.13)";
+      floorPen.lineWidth = 1.2;
+      for (let g = 0; g < 6; g++) {
+        const grainY = y + 8 + random() * (laneHeight - 16);
+        floorPen.beginPath();
+        floorPen.moveTo(x, grainY);
+        for (let gx = 0; gx <= plankWidth; gx += 20) {
+          floorPen.lineTo(x + gx, grainY + Math.sin(gx / 30 + g) * 2.5);
+        }
+        floorPen.stroke();
+      }
+      // A knot in the wood sometimes.
+      if (random() < 0.35) {
+        floorPen.fillStyle = "rgba(120,70,30,0.18)";
+        floorPen.beginPath();
+        floorPen.ellipse(x + 30 + random() * (plankWidth - 60), y + 15 + random() * 50, 7, 4, 0, 0, Math.PI * 2);
+        floorPen.fill();
+      }
+      // Gap between planks.
+      floorPen.fillStyle = "rgba(90,50,20,0.35)";
+      floorPen.fillRect(x + plankWidth - 1.5, y, 1.5, laneHeight);
+      x += plankWidth;
+    }
+    // Line between lanes: dark crack, light edge.
+    floorPen.fillStyle = "rgba(90,50,20,0.45)";
+    floorPen.fillRect(0, y, canvas.width, 2);
+    floorPen.fillStyle = "rgba(255,240,210,0.35)";
+    floorPen.fillRect(0, y + 2, canvas.width, 1.5);
+  }
+
+  // Chalk line in the middle.
+  floorPen.strokeStyle = "rgba(255,255,255,0.35)";
+  floorPen.lineWidth = 3;
+  floorPen.setLineDash([12, 12]);
+  floorPen.beginPath();
+  floorPen.moveTo(canvas.width / 2, top);
+  floorPen.lineTo(canvas.width / 2, trayTop);
+  floorPen.stroke();
+  floorPen.setLineDash([]);
+
+  // Painted start zones at each end, with stripes.
+  for (let side = 0; side < 2; side++) {
+    const zoneX = side === 0 ? 0 : canvas.width - 22;
+    floorPen.fillStyle = teamPaint[side].main;
+    floorPen.globalAlpha = 0.75;
+    floorPen.fillRect(zoneX, top, 22, trayTop - top);
+    floorPen.globalAlpha = 0.35;
+    floorPen.fillStyle = "white";
+    for (let y = top; y < trayTop; y += 20) floorPen.fillRect(zoneX, y, 22, 8);
+    floorPen.globalAlpha = 1;
+  }
+
+  // Darker corners make the middle feel lit up.
+  const glow = floorPen.createRadialGradient(canvas.width / 2, 260, 150, canvas.width / 2, 260, 560);
+  glow.addColorStop(0, "rgba(0,0,0,0)");
+  glow.addColorStop(1, "rgba(40,20,40,0.35)");
+  floorPen.fillStyle = glow;
+  floorPen.fillRect(0, top, canvas.width, trayTop - top);
+  return picture;
+}
+
+function drawBoard() {
+  pen.fillStyle = "#1b1630";
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  if (!floorPicture) floorPicture = makeFloorPicture();
+  pen.drawImage(floorPicture, 0, 0);
+
+  // A soft glow on your side shows which lane the keyboard will use.
+  if (mode !== "menu" && match.phase === "playing") {
+    const y = topBarHeight + chosenLane * laneHeight;
+    const fromX = mySide === 0 ? 0 : canvas.width;
+    const shine = pen.createLinearGradient(fromX, 0, canvas.width / 2, 0);
+    shine.addColorStop(0, "rgba(255,255,255,0.28)");
+    shine.addColorStop(1, "rgba(255,255,255,0)");
+    pen.fillStyle = shine;
+    pen.fillRect(0, y, canvas.width, laneHeight);
+  }
+}
+
+// ===== EFFECTS: sparks, dust, confetti =====
+// These are only for looks, so each computer makes its own. They aren't sent online.
+let effects = [];
+let shake = 0; // how much the screen is shaking (from bombs)
+
+function burst(x, y, count, colors, speed, options = {}) {
+  for (let i = 0; i < count; i++) {
+    const angle = options.upward ? -Math.PI / 2 + (Math.random() - 0.5) * 2.2 : Math.random() * Math.PI * 2;
+    const power = speed * (0.4 + Math.random() * 0.8);
+    effects.push({
+      type: options.type || "bit",
+      x, y,
+      moveX: Math.cos(angle) * power,
+      moveY: Math.sin(angle) * power,
+      spin: Math.random() * 6,
+      size: (options.size || 4) * (0.6 + Math.random() * 0.8),
+      color: colors[Math.floor(Math.random() * colors.length)],
+      age: 0,
+      life: (options.life || 0.7) * (0.7 + Math.random() * 0.6),
+      gravity: options.gravity === undefined ? 500 : options.gravity,
+    });
+  }
+}
+
+function dustPuff(x, y) {
+  for (let i = 0; i < 6; i++) {
+    effects.push({ type: "puff", x: x + (Math.random() - 0.5) * 20, y, moveX: (Math.random() - 0.5) * 40,
+      moveY: -10 - Math.random() * 20, size: 6 + Math.random() * 6, age: 0, life: 0.5, gravity: 0, color: "#fff3dd" });
+  }
+}
+
+function shockwave(x, y) {
+  effects.push({ type: "ring", x, y, moveX: 0, moveY: 0, size: 10, age: 0, life: 0.45, gravity: 0, color: "#fff6a0" });
+}
+
+function updateEffects(seconds) {
+  for (const bit of effects) {
+    bit.age += seconds;
+    bit.moveY += bit.gravity * seconds;
+    bit.x += bit.moveX * seconds;
+    bit.y += bit.moveY * seconds;
+    bit.spin += seconds * 8;
+  }
+  effects = effects.filter((bit) => bit.age < bit.life);
+  shake = Math.max(0, shake - seconds * 30);
+}
+
+function drawEffects() {
+  for (const bit of effects) {
+    const fade = 1 - bit.age / bit.life;
+    pen.globalAlpha = Math.max(0, fade);
+    pen.save();
+    pen.translate(bit.x, bit.y);
+    if (bit.type === "puff") {
+      circle(0, 0, bit.size * (1 + bit.age * 2));
+      pen.fillStyle = bit.color;
+      pen.fill();
+    } else if (bit.type === "ring") {
+      circle(0, 0, 10 + (bit.age / bit.life) * 90);
+      pen.lineWidth = 8 * fade;
+      pen.strokeStyle = bit.color;
+      pen.stroke();
+    } else if (bit.type === "bolt") {
+      pen.rotate(bit.spin);
+      roundBox(-bit.size, -bit.size / 2, bit.size * 2, bit.size, 1.5);
+      paint(bit.color, 1);
+    } else if (bit.type === "spring") {
+      pen.rotate(bit.spin);
+      pen.strokeStyle = bit.color;
+      pen.lineWidth = 2;
+      pen.beginPath();
+      for (let i = 0; i <= 12; i++) pen.lineTo(i - 6, Math.sin(i * 1.6) * 4);
+      pen.stroke();
+    } else {
+      pen.rotate(bit.spin);
+      pen.fillStyle = bit.color;
+      pen.fillRect(-bit.size / 2, -bit.size / 4, bit.size, bit.size / 2);
+    }
+    pen.restore();
+  }
+  pen.globalAlpha = 1;
+}
+
+// ===== NOTICING WHAT HAPPENED =====
+// Both computers look at the match each frame and notice new things
+// (a new toy, a POW, a point) to make effects and sounds. That way the guest
+// gets the same show as the host without the host sending any extra messages.
+let seenToys = new Set();
+let seenDown = new Set();
+let seenPops = new Set();
+let lastPhase = "playing";
+let clankTimer = 0;
+
+function noticeWhatHappened(seconds) {
+  const quiet = mode === "menu"; // the demo behind the menu makes no sound
+
+  for (const toy of match.toys) {
+    if (!seenToys.has(toy.id)) {
+      seenToys.add(toy.id);
+      if (Math.abs(toy.x - edgeX[toy.side]) < 40) {
+        dustPuff(toy.x, laneMiddle(toy.lane) + 18);
+        if (!quiet) sounds.launch(toy.side === mySide);
+      }
+    }
+    if (toy.down > 0 && !seenDown.has(toy.id)) {
+      seenDown.add(toy.id);
+      if (!quiet) sounds.windDown();
+    }
+  }
+
+  for (const pop of match.pops) {
+    if (seenPops.has(pop.id)) continue;
+    seenPops.add(pop.id);
+    if (pop.text === "POW!") {
+      burst(pop.x, pop.y + 20, 8, [metal.mid, metal.light, gold], 220, { type: "bolt", size: 4 });
+      burst(pop.x, pop.y + 20, 3, [metal.dark], 180, { type: "spring", size: 4 });
+      if (!quiet) sounds.knockOut();
+    } else if (pop.text === "💥") {
+      shockwave(pop.x, pop.y);
+      burst(pop.x, pop.y, 26, ["#ffcf3d", "#ff8a2a", "#ff4d2a", "#fff6a0"], 320, { size: 6, life: 0.6 });
+      burst(pop.x, pop.y, 6, ["#5a5470"], 140, { type: "puff", size: 10, gravity: -40 });
+      shake = 10;
+      if (!quiet) sounds.boom();
+    } else if (pop.text === "+1") {
+      const scorer = pop.x > canvas.width / 2 ? 0 : 1;
+      burst(pop.x, pop.y, 30, [teamPaint[scorer].main, teamPaint[scorer].light, gold, "white"], 300,
+        { upward: true, size: 7, life: 1.1, gravity: 420 });
+      if (!quiet) sounds.score(scorer === mySide);
+    }
+  }
+
+  // Sparks and clanks where enemy toys are pushing against each other.
+  clankTimer -= seconds;
+  for (const toy of match.toys) {
+    if (toy.down > 0 || toy.side !== 0 || !isFighting(toy)) continue;
+    const hitX = toy.x + toySize / 2 - 4;
+    if (Math.random() < seconds * 10) {
+      burst(hitX, laneMiddle(toy.lane) - 4, 2, [gold, "white", "#ffb347"], 160, { size: 3, life: 0.3 });
+    }
+    if (clankTimer <= 0 && !quiet) { sounds.clank(); clankTimer = 0.18 + Math.random() * 0.15; }
+  }
+
+  if (match.phase !== lastPhase) {
+    if (match.phase === "over") {
+      for (let i = 0; i < 4; i++) {
+        burst(150 + i * 200, trayTop, 30, [gold, "white", teamPaint[match.winner].main, teamPaint[match.winner].light],
+          480, { upward: true, size: 8, life: 1.6, gravity: 380 });
+      }
+      if (!quiet) sounds.gameOver(match.winner === mySide);
+    }
+    lastPhase = match.phase;
+  }
+
+  // Forget old ids now and then so these lists don't grow forever.
+  if (seenToys.size > 400) {
+    const stillHere = new Set(match.toys.map((toy) => toy.id));
+    seenToys = new Set([...seenToys].filter((id) => stillHere.has(id)));
+    seenDown = new Set([...seenDown].filter((id) => stillHere.has(id)));
+  }
+  if (seenPops.size > 400) seenPops = new Set(match.pops.map((pop) => pop.id));
+}
+
+// ===== TOP BAR =====
+const soundButton = { x: 316, y: 30, radius: 15 };
+
+function drawTopBar() {
+  const shine = pen.createLinearGradient(0, 0, 0, topBarHeight);
+  shine.addColorStop(0, "#3b3166");
+  shine.addColorStop(1, "#241c45");
+  pen.fillStyle = shine;
+  pen.fillRect(0, 0, canvas.width, topBarHeight);
+  pen.fillStyle = inkColor;
+  pen.fillRect(0, topBarHeight - 3, canvas.width, 3);
+
+  for (let side = 0; side < 2; side++) {
+    const left = side === 0;
+    const edge = left ? 14 : canvas.width - 14;
+    const toward = left ? 1 : -1; // which way to keep drawing from the edge
+    const you = mode !== "menu" && side === mySide ? " (you)" : "";
+
+    // Name, then a row of dots: one lights up for each point.
+    outlinedText(sideNames[side].toUpperCase() + you, edge, 17, 17, teamPaint[side].light, left ? "left" : "right");
+    pen.font = "900 17px system-ui, sans-serif";
+    const nameWidth = pen.measureText(sideNames[side].toUpperCase() + you).width;
+    for (let i = 0; i < pointsToWin; i++) {
+      const dotX = edge + toward * (nameWidth + 16 + i * 13);
+      circle(dotX, 17, 5);
+      paint(i < match.score[side] ? gold : "rgba(255,255,255,0.12)", 1.5);
+    }
+
+    // Spring meter: a gear, then 10 boxes that fill up.
+    drawGear(edge + toward * 9, 43, 9, gold);
+    const springs = match.springs[side];
+    for (let i = 0; i < maxSprings; i++) {
+      const boxX = left ? edge + 24 + i * 15 : edge - 24 - (i + 1) * 15 + 3;
+      roundBox(boxX, 37, 12, 12, 3);
+      pen.fillStyle = "rgba(0,0,0,0.35)";
+      pen.fill();
+      const fill = Math.max(0, Math.min(1, springs - i));
+      if (fill > 0) {
+        // Fill from the bottom up, cut to the box's rounded shape.
+        pen.save();
+        roundBox(boxX, 37, 12, 12, 3);
+        pen.clip();
+        pen.fillStyle = fill >= 1 ? gold : "#b8902e";
+        pen.fillRect(boxX, 37 + 12 * (1 - fill), 12, 12 * fill);
+        pen.restore();
+      }
+    }
+    outlinedText(String(Math.floor(springs)), left ? edge + 24 + maxSprings * 15 + 8 : edge - 24 - maxSprings * 15 - 8,
+      43, 15, "white", left ? "left" : "right");
+  }
+
+  pen.fillStyle = "#cfc8ee";
+  pen.font = "bold 14px system-ui, sans-serif";
+  pen.textAlign = "center";
+  pen.textBaseline = "middle";
+  pen.fillText("FIRST TO " + pointsToWin, canvas.width / 2, 16);
+
+  // Sound on/off button.
+  circle(soundButton.x, soundButton.y, soundButton.radius);
+  paint("#4a3f80", 2);
+  pen.font = "15px sans-serif";
+  pen.fillText(sounds.on ? "🔊" : "🔇", soundButton.x, soundButton.y + 1);
+}
+
+// ===== TOY CARDS =====
+function drawTray() {
+  pen.fillStyle = "#241c45";
+  pen.fillRect(0, trayTop, canvas.width, canvas.height - trayTop);
+  const cardWidth = canvas.width / toyKinds.length;
+  const mySprings = match.springs[mySide];
+  const time = performance.now() / 1000;
+
+  toyKinds.forEach((kind, index) => {
+    const picked = index === chosenKind;
+    const canAfford = kind.cost <= mySprings;
+    const lift = picked ? 4 : 0;
+    const x = index * cardWidth + 5;
+    const y = trayTop + 8 - lift;
+    const width = cardWidth - 10;
+    const height = canvas.height - trayTop - 16;
+
+    // The card.
+    roundBox(x, y + 3, width, height, 12);
+    pen.fillStyle = inkColor;
+    pen.fill();
+    roundBox(x, y, width, height, 12);
+    const cardShine = pen.createLinearGradient(0, y, 0, y + height);
+    cardShine.addColorStop(0, picked ? "#fff1b0" : "#544a8a");
+    cardShine.addColorStop(1, picked ? "#ffc93d" : "#3b3166");
+    pen.fillStyle = cardShine;
+    pen.fill();
+    pen.lineWidth = picked ? 3 : 2;
+    pen.strokeStyle = picked ? "white" : inkColor;
+    pen.stroke();
+
+    // A little picture of the toy, walking in place if it's picked.
+    pen.save();
+    pen.translate(x + 38, y + 46);
+    pen.scale(0.85, 0.85);
+    // Painted in your team's color, but always facing right so it fits the card.
+    toyPainters[index](teamPaint[mySide], { step: picked ? time * 8 : 0, key: time * 4, fight: false, time });
+    pen.restore();
+
+    // Name and cost.
+    const textColor = picked ? inkColor : "white";
+    pen.fillStyle = textColor;
+    pen.font = "900 14px system-ui, sans-serif";
+    pen.textAlign = "left";
+    pen.textBaseline = "middle";
+    pen.fillText(kind.name, x + 72, y + 26);
+    drawGear(x + 81, y + 50, 8, gold);
+    pen.fillStyle = textColor;
+    pen.font = "900 17px system-ui, sans-serif";
+    pen.fillText(String(kind.cost), x + 94, y + 51);
+    pen.font = "bold 11px system-ui, sans-serif";
+    pen.globalAlpha = 0.6;
+    pen.textAlign = "right";
+    pen.fillText(String(index + 1), x + width - 10, y + 14);
+    pen.globalAlpha = 1;
+
+    // Can't afford it yet? Darken the card and show a bar filling up.
+    if (!canAfford) {
+      roundBox(x, y, width, height, 12);
+      pen.fillStyle = "rgba(20,14,40,0.55)";
+      pen.fill();
+      roundBox(x + 12, y + height - 14, width - 24, 6, 3);
+      pen.fillStyle = "rgba(0,0,0,0.5)";
+      pen.fill();
+      roundBox(x + 12, y + height - 14, (width - 24) * (mySprings / kind.cost), 6, 3);
+      pen.fillStyle = gold;
+      pen.fill();
+    }
+  });
+}
+
+// ===== WORDS THAT POP UP =====
+function drawPops() {
+  for (const pop of match.pops) {
+    if (pop.text === "💥") continue; // the shockwave shows this one
+    const grow = Math.min(1, pop.age * 8); // pops in big, fast
+    const size = (pop.text === "+1" ? 30 : 22) * (0.6 + 0.6 * grow - 0.2 * pop.age);
+    pen.globalAlpha = Math.max(0, 1 - pop.age);
+    const color = pop.text === "+1" ? gold : "white";
+    outlinedText(pop.text, pop.x, pop.y - pop.age * 34, size, color);
+  }
+  pen.globalAlpha = 1;
+}
+
+// A banner across the middle for "waiting" and "you win".
+function drawMiddleMessage() {
+  let big = "";
+  let small = "";
+  if (mode === "host" && !net.friendHere) {
+    big = "Waiting for a friend…";
+    small = "Room code: " + net.roomCode + (net.locked ? "  🔒" : "");
+  }
+  if (match.phase === "over" && mode !== "menu") {
+    big = match.winner === mySide ? "YOU WIN! 🏆" : sideNames[match.winner].toUpperCase() + " WINS!";
+    small = "Tap or press Space to play again";
+  }
+  if (!big) return;
+  const y = laneMiddle(2);
+  roundBox(150, y - 52, canvas.width - 300, 104, 20);
+  pen.fillStyle = "rgba(36,28,69,0.92)";
+  pen.fill();
+  pen.lineWidth = 4;
+  pen.strokeStyle = gold;
+  pen.stroke();
+  const bob = Math.sin(performance.now() / 300) * 3;
+  outlinedText(big, canvas.width / 2, y - 14 + bob, 36, match.phase === "over" ? gold : "white");
+  pen.fillStyle = "#cfc8ee";
+  pen.font = "bold 17px system-ui, sans-serif";
+  pen.textAlign = "center";
+  pen.fillText(small, canvas.width / 2, y + 28);
+}
+
+// ===== WINDING UP =====
+// While you hold down: your toy shakes at your edge, its key spins fast,
+// and a ring fills up. The ratchet clicks speed up too.
+let tickTimer = 0;
+
+function drawWinding(seconds) {
+  if (!winding) return;
+  const amount = windSoFar();
+  const x = edgeX[mySide] + (mySide === 0 ? 22 : -22);
+  const groundY = laneMiddle(winding.lane) + 14;
+  const time = performance.now() / 1000;
+
+  tickTimer -= seconds;
+  if (tickTimer <= 0 && amount < 1) { sounds.tick(amount); tickTimer = 0.11 - amount * 0.05; }
+
+  oval(x, groundY + 4, 22, 5);
+  pen.fillStyle = "rgba(60,30,10,0.25)";
+  pen.fill();
+  pen.save();
+  pen.translate(x + (Math.random() - 0.5) * 2 * amount, groundY - 14);
+  pen.globalAlpha = 0.9;
+  drawToyArt(chosenKind, mySide, { step: 0, key: time * 25, fight: false, time });
+  pen.restore();
+  pen.globalAlpha = 1;
+
+  // The ring.
+  const ringY = groundY - 14;
+  circle(x, ringY, 36);
+  pen.lineWidth = 7;
+  pen.strokeStyle = "rgba(42,29,61,0.45)";
+  pen.stroke();
+  pen.beginPath();
+  pen.arc(x, ringY, 36, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * amount);
+  pen.lineCap = "round";
+  pen.strokeStyle = amount >= 1 ? "#4cd964" : gold;
+  pen.stroke();
+  pen.lineCap = "butt";
+  const label = amount >= 1 ? "FULL!" : Math.round(amount * 100) + "%";
+  outlinedText(label, x + (mySide === 0 ? 14 : -14), ringY - 48, 16, amount >= 1 ? "#4cd964" : gold);
+}
+
+// ===== DRAW EVERYTHING =====
+let lastDrawTime = performance.now();
+
+function draw() {
+  const now = performance.now();
+  const seconds = Math.min(0.05, (now - lastDrawTime) / 1000);
+  lastDrawTime = now;
+  noticeWhatHappened(seconds);
+  updateEffects(seconds);
+
+  pen.save();
+  if (shake > 0) pen.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  drawBoard();
+  // Draw toys from top lane to bottom, so lower toys overlap the ones behind them.
+  const inOrder = [...match.toys].sort((a, b) => a.lane - b.lane);
+  for (const toy of inOrder) drawToy(toy);
+  drawWinding(seconds);
+  drawEffects();
+  drawPops();
+  pen.restore();
+
+  drawTopBar();
+  drawTray();
+  drawMiddleMessage();
+}

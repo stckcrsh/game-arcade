@@ -31,11 +31,20 @@
     canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     #menu {
       position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 8px; background: rgba(20, 14, 40, 0.92); padding: 10px; overflow-y: auto; box-sizing: border-box;
+      gap: 8px; padding: 10px 6%; overflow-y: auto; box-sizing: border-box;
+      /* See-through, so the toy demo shows behind the menu. */
+      background: radial-gradient(ellipse at center, rgba(36, 28, 69, 0.9) 35%, rgba(20, 14, 40, 0.25) 100%);
       touch-action: pan-y; /* the menu can scroll on tiny screens */
     }
     #menu.hidden { display: none; }
-    #menu h1 { margin: 0; font-size: 1.7rem; }
+    #menu h1 {
+      margin: 0; font-size: 2.2rem; font-weight: 900; color: #ffd24a; letter-spacing: 1px;
+      /* A dark outline and drop shadow, like the words in the game. */
+      text-shadow: -2px -2px 0 #2a1d3d, 2px -2px 0 #2a1d3d, -2px 2px 0 #2a1d3d, 2px 2px 0 #2a1d3d, 0 5px 0 #2a1d3d;
+    }
+    #menu button { font-weight: 800; color: #2a1d3d; border: 3px solid #2a1d3d !important; box-shadow: 0 4px 0 #2a1d3d; }
+    #menu button:active { transform: translateY(3px); box-shadow: 0 1px 0 #2a1d3d; }
+    #menu input { border: 3px solid #2a1d3d !important; font-weight: 700; }
     #menu p { margin: 0; max-width: 34em; }
     #menu input { font-size: 1.2rem; width: 7em; text-align: center; text-transform: uppercase; padding: 6px; border-radius: 8px; border: none; user-select: text; -webkit-user-select: text; }
     #menu #roomPassword { text-transform: none; }
@@ -93,6 +102,8 @@
   <div id="turn"><div style="font-size: 4rem;">🔄</div><p>Turn your phone sideways to play!</p></div>
 
   <script src="game.js"></script>
+  <script src="art.js"></script>
+  <script src="sounds.js"></script>
   <script src="coach.js"></script>
   <!--
     This loads Trystero (the multiplayer library) from the internet.

@@ -11,11 +11,11 @@ const smallestWind = 0.25;     // a quick tap still gives this much spring (0.25
 // Every kind of toy. cost = springs, speed = steps per second,
 // wind = seconds of spring before it falls over, power = damage per second.
 const toyKinds = [
-  { name: "Zippy Mouse", emoji: "🐭", cost: 1, speed: 130, health: 2,  power: 1, wind: 8 },
-  { name: "Shell Shover", emoji: "🐢", cost: 2, speed: 30,  health: 14, power: 1, wind: 30, shove: 35 },
-  { name: "Punch Bot",   emoji: "🤖", cost: 3, speed: 55,  health: 6,  power: 5, wind: 18 },
-  { name: "Pop Bomb",    emoji: "💣", cost: 4, speed: 70,  health: 1,  power: 0, wind: 12, blast: 10 },
-  { name: "Chomp Rex",   emoji: "🦖", cost: 5, speed: 45,  health: 14, power: 4, wind: 20 },
+  { name: "Zippy Mouse", cost: 1, speed: 130, health: 2,  power: 1, wind: 8 },
+  { name: "Shell Shover", cost: 2, speed: 30,  health: 14, power: 1, wind: 30, shove: 35 },
+  { name: "Punch Bot",   cost: 3, speed: 55,  health: 6,  power: 5, wind: 18 },
+  { name: "Pop Bomb",    cost: 4, speed: 70,  health: 1,  power: 0, wind: 12, blast: 10 },
+  { name: "Chomp Rex",   cost: 5, speed: 45,  health: 14, power: 4, wind: 20 },
 ];
 
 // ===== BOARD SIZES =====
@@ -240,6 +240,7 @@ window.addEventListener("keydown", (event) => {
   if (event.key === "ArrowUp" || event.key === "w") chosenLane = Math.max(0, chosenLane - 1);
   if (event.key === "ArrowDown" || event.key === "s") chosenLane = Math.min(laneCount - 1, chosenLane + 1);
   if (winding) winding.lane = chosenLane; // you can change lanes while winding
+  if (event.key === "m") sounds.toggle(); // M for mute
   // Holding a key makes the computer "press" it again and again. event.repeat skips those.
   if ((event.key === " " || event.key === "Enter") && !event.repeat) {
     if (match.phase === "over") playAgain();
@@ -266,6 +267,11 @@ function findSpot(event) {
 
 canvas.addEventListener("pointerdown", (event) => {
   const spot = findSpot(event);
+  // The sound button in the top bar (it's drawn in art.js).
+  if (Math.hypot(spot.x - soundButton.x, spot.y - soundButton.y) < soundButton.radius + 6) {
+    sounds.toggle();
+    return;
+  }
   if (match.phase === "over") { playAgain(); return; }
   if (spot.y >= trayTop) {
     const card = Math.floor(spot.x / (canvas.width / toyKinds.length));
@@ -302,185 +308,18 @@ function startMatch() {
   computerTimer = computerThinkTime;
 }
 
-// ===== DRAW =====
-function drawBoard() {
-  pen.fillStyle = "#2a2148";
-  pen.fillRect(0, 0, canvas.width, canvas.height);
+// ===== DEMO: toys march around behind the menu, just for show =====
+let demoTimer = 0;
 
-  for (let lane = 0; lane < laneCount; lane++) {
-    const y = topBarHeight + lane * laneHeight;
-    // Stripes like floor boards.
-    pen.fillStyle = lane % 2 === 0 ? "#d9b38c" : "#cfa57c";
-    pen.fillRect(0, y, canvas.width, laneHeight);
-    // Home zones on each end.
-    pen.fillStyle = "rgba(74,168,255,0.35)";
-    pen.fillRect(0, y, 20, laneHeight);
-    pen.fillStyle = "rgba(255,92,92,0.35)";
-    pen.fillRect(canvas.width - 20, y, 20, laneHeight);
-  }
-
-  // Arrow showing the keyboard lane on your side.
-  if (mode !== "menu") {
-    const arrowX = mySide === 0 ? 4 : canvas.width - 4;
-    pen.fillStyle = "white";
-    pen.font = "22px sans-serif";
-    pen.textAlign = mySide === 0 ? "left" : "right";
-    pen.textBaseline = "middle";
-    pen.fillText(mySide === 0 ? "▶" : "◀", arrowX, laneMiddle(chosenLane));
-  }
-}
-
-function drawToy(toy) {
-  const kind = toyKinds[toy.kind];
-  const y = laneMiddle(toy.lane);
-  pen.save();
-  pen.translate(toy.x, y);
-
-  // Team-colored base.
-  pen.fillStyle = sideColors[toy.side];
-  pen.beginPath();
-  pen.ellipse(0, 16, 22, 7, 0, 0, Math.PI * 2);
-  pen.fill();
-
-  // Fallen-over toys lie on their side. Standing ones wobble as they walk.
-  const wobble = toy.down > 0 ? Math.PI / 2 : Math.sin(performance.now() / 90 + toy.id) * 0.12;
-  pen.rotate(wobble);
-  if (toy.side === 0) pen.scale(-1, 1); // most emoji face left, so flip blue's to face right
-  pen.font = "36px sans-serif";
-  pen.textAlign = "center";
-  pen.textBaseline = "middle";
-  pen.fillText(kind.emoji, 0, 0);
-  pen.restore();
-
-  if (toy.down > 0) return;
-  // Health bar (green) and spring bar (yellow) above the toy.
-  const healthPart = Math.max(0, toy.health / kind.health);
-  const windPart = Math.max(0, toy.wind / kind.wind);
-  pen.fillStyle = "rgba(0,0,0,0.4)";
-  pen.fillRect(toy.x - 20, y - 32, 40, 8);
-  pen.fillStyle = "#4cd964";
-  pen.fillRect(toy.x - 20, y - 32, 40 * healthPart, 4);
-  pen.fillStyle = "#ffcc33";
-  pen.fillRect(toy.x - 20, y - 28, 40 * windPart, 4);
-}
-
-function drawTopBar() {
-  pen.textBaseline = "middle";
-  for (let side = 0; side < 2; side++) {
-    const left = side === 0;
-    pen.textAlign = left ? "left" : "right";
-    pen.fillStyle = sideColors[side];
-    pen.font = "bold 22px sans-serif";
-    const you = mode !== "menu" && side === mySide ? " (you)" : "";
-    const label = sideNames[side] + you + ": " + match.score[side];
-    pen.fillText(label, left ? 14 : canvas.width - 14, 20);
-    pen.font = "18px sans-serif";
-    pen.fillStyle = "#ffcc33";
-    const springs = "⚙️ " + Math.floor(match.springs[side]) + " / " + maxSprings;
-    pen.fillText(springs, left ? 14 : canvas.width - 14, 45);
-  }
-  pen.textAlign = "center";
-  pen.fillStyle = "#ccc";
-  pen.font = "16px sans-serif";
-  pen.fillText("First to " + pointsToWin, canvas.width / 2, 16);
-}
-
-function drawTray() {
-  const cardWidth = canvas.width / toyKinds.length;
-  const mySprings = match.springs[mySide];
-  toyKinds.forEach((kind, index) => {
-    const x = index * cardWidth;
-    const picked = index === chosenKind;
-    pen.fillStyle = picked ? "#ffcc33" : "#3b3166";
-    pen.fillRect(x + 4, trayTop + 6, cardWidth - 8, canvas.height - trayTop - 12);
-    pen.globalAlpha = kind.cost <= mySprings ? 1 : 0.45; // dim toys you can't afford yet
-    pen.fillStyle = picked ? "#1b1630" : "white";
-    pen.textAlign = "center";
-    pen.textBaseline = "middle";
-    pen.font = "30px sans-serif";
-    pen.fillText(kind.emoji, x + 34, trayTop + 40);
-    pen.textAlign = "left";
-    pen.font = "bold 15px sans-serif";
-    pen.fillText((index + 1) + ". " + kind.name, x + 58, trayTop + 30);
-    pen.font = "14px sans-serif";
-    pen.fillText("⚙️ " + kind.cost, x + 58, trayTop + 52);
-    pen.globalAlpha = 1;
-  });
-}
-
-function drawPops() {
-  pen.textAlign = "center";
-  pen.textBaseline = "middle";
-  pen.font = "bold 24px sans-serif";
-  for (const pop of match.pops) {
-    pen.globalAlpha = 1 - pop.age;
-    pen.fillStyle = "white";
-    pen.fillText(pop.text, pop.x, pop.y - pop.age * 30);
-  }
-  pen.globalAlpha = 1;
-}
-
-function drawMiddleMessage() {
-  let message = "";
-  if (mode === "host" && !net.friendHere) message = "Waiting for a friend to join room " + net.roomCode + "…";
-  if (match.phase === "over") {
-    message = (match.winner === mySide ? "You win! 🏆" : sideNames[match.winner] + " wins!") +
-      "  Tap or press Space to play again";
-  }
-  if (!message) return;
-  pen.fillStyle = "rgba(0,0,0,0.6)";
-  pen.fillRect(0, topBarHeight + laneHeight * 2, canvas.width, laneHeight);
-  pen.fillStyle = "white";
-  pen.font = "bold 24px sans-serif";
-  pen.textAlign = "center";
-  pen.textBaseline = "middle";
-  pen.fillText(message, canvas.width / 2, laneMiddle(2));
-}
-
-// While you hold down, show the toy at your edge with a key ring that fills up.
-function drawWinding() {
-  if (!winding) return;
-  const amount = windSoFar();
-  const x = edgeX[mySide] + (mySide === 0 ? 20 : -20);
-  const y = laneMiddle(winding.lane);
-  const wobble = Math.sin(performance.now() / 40) * 0.15 * amount; // shakes more as it winds
-
-  pen.save();
-  pen.translate(x, y);
-  pen.rotate(wobble);
-  if (mySide === 0) pen.scale(-1, 1);
-  pen.globalAlpha = 0.85;
-  pen.font = "36px sans-serif";
-  pen.textAlign = "center";
-  pen.textBaseline = "middle";
-  pen.fillText(toyKinds[chosenKind].emoji, 0, 0);
-  pen.restore();
-
-  // The ring: grey track, then yellow for how much spring so far.
-  pen.lineWidth = 6;
-  pen.strokeStyle = "rgba(0,0,0,0.35)";
-  pen.beginPath();
-  pen.arc(x, y, 32, 0, Math.PI * 2);
-  pen.stroke();
-  pen.strokeStyle = amount >= 1 ? "#4cd964" : "#ffcc33"; // green when fully wound
-  pen.beginPath();
-  pen.arc(x, y, 32, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * amount);
-  pen.stroke();
-
-  pen.font = "bold 16px sans-serif";
-  pen.fillStyle = "#1b1630";
-  pen.textAlign = "center";
-  pen.fillText("🔑 " + Math.round(amount * 100) + "%", x + (mySide === 0 ? 30 : -30), y - 40);
-}
-
-function draw() {
-  drawBoard();
-  for (const toy of match.toys) drawToy(toy);
-  drawWinding();
-  drawPops();
-  drawTopBar();
-  drawTray();
-  drawMiddleMessage();
+function demoMove(seconds) {
+  demoTimer -= seconds;
+  if (demoTimer > 0) return;
+  demoTimer = 0.5 + Math.random();
+  const side = Math.random() < 0.5 ? 0 : 1;
+  const kind = Math.floor(Math.random() * toyKinds.length);
+  const lane = Math.floor(Math.random() * laneCount);
+  launchToy(side, kind, lane, 0.5 + Math.random() * 0.5);
+  if (match.phase === "over") startMatch();
 }
 
 // ===== ONLINE PLAY with Trystero =====
@@ -686,6 +525,7 @@ function gameLoop(now) {
   // Using real time keeps the speed the same on fast and slow computers.
   const seconds = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+  if (mode === "menu") { demoMove(seconds); updateMatch(seconds); }
   if (mode === "computer") { computerMove(seconds); updateMatch(seconds); }
   if (mode === "host" && net.friendHere) updateMatch(seconds);
   if (mode === "guest") net.smoothToys(seconds);
