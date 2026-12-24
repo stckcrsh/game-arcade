@@ -87,8 +87,23 @@ function drawSnowmanCustomer() {
   turnX(Math.PI / 2);
   shape3D("cone", 0, 0, 0, 0.09, 0.4, 0.09, "#ff7f27"); // carrot nose
   restore3D();
-  shape3D("box", 0, 2.4, 0, 0.7, 0.08, 0.7, "#c0392b");  // hat brim
-  shape3D("box", 0, 2.65, 0, 0.45, 0.45, 0.45, "#c0392b"); // hat
+  shape3D("box", 0, 2.4, 0, 0.7, 0.08, 0.7, "#1c1c24");  // hat brim
+  shape3D("box", 0, 2.65, 0, 0.45, 0.45, 0.45, "#1c1c24"); // hat
+  shape3D("box", 0, 2.5, 0, 0.47, 0.1, 0.47, "#e01b24");   // red band on the hat
+  shape3D("ball", 0.18, 2.55, 0.24, 0.07, 0.07, 0.03, "#2aa847"); // a holly leaf
+  for (const y of [0.55, 0.85, 1.15]) shape3D("ball", 0, y, 0.72, 0.07, 0.07, 0.04, "#111111"); // coal buttons
+  shape3D("box", 0, 1.38, 0, 0.75, 0.14, 0.75, "#2aa847");  // green scarf
+  shape3D("box", 0.25, 1.15, 0.35, 0.15, 0.4, 0.05, "#2aa847"); // scarf end
+  for (let i = 0; i < 4; i++) shape3D("ball", -0.15 + i * 0.1, 1.68, 0.46, 0.03, 0.03, 0.02, "#111111"); // coal smile
+  // Stick arms.
+  for (const side of [-1, 1]) {
+    save3D();
+    move3D(side * 0.65, 1.1, 0);
+    turnZ(-side * 0.9);
+    shape3D("box", 0, 0.35, 0, 0.06, 0.7, 0.06, "#6b3e1f");
+    shape3D("box", side * 0.08, 0.6, 0, 0.05, 0.2, 0.05, "#6b3e1f"); // little twig
+    restore3D();
+  }
 }
 
 function drawPenguinCustomer(customer) {
@@ -106,6 +121,17 @@ function drawPenguinCustomer(customer) {
   shape3D("cone", 0, 0, 0, 0.1, 0.3, 0.08, "#ffa000");           // beak
   restore3D();
   shape3D("box", 0, 1.45, 0, 0.75, 0.15, 0.6, "#e01b24");        // red scarf
+  // Flippers that flap while walking.
+  for (const side of [-1, 1]) {
+    save3D();
+    move3D(side * 0.55, 1.3, 0);
+    turnZ(side * (0.3 + Math.abs(waddle) * 2));
+    shape3D("ball", 0, -0.35, 0, 0.1, 0.4, 0.22, "#1c1c24");
+    restore3D();
+  }
+  shape3D("cone", 0, 2.2, 0, 0.25, 0.4, 0.25, "#e01b24");        // a little Santa hat
+  shape3D("ball", 0, 2.62, 0, 0.08, 0.08, 0.08, "#ffffff");
+  shape3D("box", 0, 2.22, 0, 0.5, 0.08, 0.5, "#ffffff");
   restore3D();
   shape3D("box", -0.2, 0.05, 0.2, 0.25, 0.1, 0.35, "#ffa000");   // feet
   shape3D("box", 0.2, 0.05, 0.2, 0.25, 0.1, 0.35, "#ffa000");
@@ -121,6 +147,20 @@ function drawKidCustomer(customer) {
   shape3D("ball", 0.12, 1.9, 0.32, 0.05, 0.06, 0.05, "#111111");
   shape3D("ball", 0, 2.05, 0, 0.38, 0.25, 0.38, customer.coat);   // beanie
   shape3D("ball", 0, 2.35, 0, 0.12, 0.12, 0.12, "#ffffff");       // pom-pom
+  shape3D("box", 0, 1.98, 0, 0.78, 0.1, 0.78, "#ffffff");         // beanie trim
+  shape3D("ball", 0, 1.8, 0.35, 0.05, 0.05, 0.04, "#c98b62");     // nose
+  shape3D("ball", -0.2, 1.75, 0.27, 0.06, 0.05, 0.03, "#ff8a8a"); // cold rosy cheeks
+  shape3D("ball", 0.2, 1.75, 0.27, 0.06, 0.05, 0.03, "#ff8a8a");
+  shape3D("box", 0, 1.52, 0, 0.6, 0.15, 0.55, "#ffffff");         // white scarf
+  shape3D("box", -0.2, 1.3, 0.28, 0.13, 0.35, 0.04, "#ffffff");   // scarf end
+  for (const y of [0.85, 1.05, 1.25]) shape3D("box", 0, y, 0.26, 0.05, 0.08, 0.02, "#ffffff"); // coat toggles
+  // Arms swinging, with red mittens.
+  for (const [side, armSwing] of [[-0.45, -swing], [0.45, swing]]) {
+    shape3D("box", side, 1.15, armSwing * 0.8, 0.16, 0.6, 0.16, customer.coat);
+    shape3D("ball", side, 0.82, armSwing * 0.8, 0.11, 0.11, 0.11, "#e01b24");
+  }
+  shape3D("box", -0.18, 0.08, swing + 0.05, 0.27, 0.16, 0.38, "#5a3a22"); // snow boots
+  shape3D("box", 0.18, 0.08, -swing + 0.05, 0.27, 0.16, 0.38, "#5a3a22");
 }
 
 function drawSantaCustomer(customer) {

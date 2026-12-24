@@ -190,6 +190,7 @@ function update(seconds) {
   updateOvens(seconds);
   updateCustomers(seconds); // in customers.js
   updateSnow(seconds);      // in christmas.js
+  updateSmoke(seconds);     // in details.js
   updateHelpers(seconds);   // in helpers.js
   updateCounters();
 
@@ -240,16 +241,26 @@ function drawRoom() {
 
   // Snow outside the front door, where customers come from.
   shape3D("box", middle, -0.3, roomDepth + 10, width + 60, 0.5, 20, "#f4f8ff");
-  // Wooden floor with planks.
+  // Wooden floor: planks in two shades, with dark lines between them.
   shape3D("box", middle, -0.25, 0, width, 0.5, roomDepth * 2, "#8b5a2b");
-  for (let z = -roomDepth + 1; z < roomDepth; z += 2) {
-    shape3D("box", middle, 0.01, z, width, 0.02, 0.08, "#5e3b1a");
+  for (let z = -roomDepth + 1, i = 0; z < roomDepth; z += 2, i++) {
+    if (i % 2 === 0) shape3D("box", middle, 0.005, z, width, 0.01, 1.9, "#97632f");
+    shape3D("box", middle, 0.01, z + 1, width, 0.02, 0.08, "#5e3b1a");
   }
-  // Back wall and side walls, with a red stripe.
+  // Back wall with striped wallpaper, a red stripe at the bottom and white trim.
   shape3D("box", middle, 3.5, -roomDepth - 0.25, width, 7, 0.5, "#f3e6d0");
+  for (let x = left + 0.5; x < right; x += 1) {
+    shape3D("box", x, 4.1, -roomDepth + 0.01, 0.35, 5.8, 0.02, "#ecdcc0");
+  }
   shape3D("box", middle, 0.6, -roomDepth, width, 1.2, 0.1, "#c0392b");
-  shape3D("box", left - 0.25, 3.5, 0, 0.5, 7, roomDepth * 2, "#e8d6ba");
-  shape3D("box", right + 0.25, 3.5, 0, 0.5, 7, roomDepth * 2, "#e8d6ba");
+  shape3D("box", middle, 1.25, -roomDepth + 0.05, width, 0.12, 0.12, "#ffffff");
+  // Side walls, with the same red stripe and trim.
+  for (const x of [left - 0.25, right + 0.25]) {
+    const inside = x < middle ? 0.27 : -0.27; // the side of the wall that faces in
+    shape3D("box", x, 3.5, 0, 0.5, 7, roomDepth * 2, "#e8d6ba");
+    shape3D("box", x + inside, 0.6, 0, 0.05, 1.2, roomDepth * 2, "#c0392b");
+    shape3D("box", x + inside, 1.25, 0, 0.1, 0.12, roomDepth * 2, "#ffffff");
+  }
 
   // Twinkly Christmas lights along the top of the back wall.
   const bulbColors = ["#ff3b3b", "#3bff6a", "#ffd23b", "#3bb4ff"];
@@ -286,6 +297,7 @@ function drawOven(oven) {
   shape3D("box", 0, 2.1, 1.35, 1.6, 0.12, 0.12, "#c0c0c0");     // handle
   shape3D("box", 0.8, 3.6, -1, 0.5, 1.8, 0.5, "#3a3f47");       // chimney pipe
   drawOvenHat(); // in christmas.js
+  drawOvenDetails(oven); // in details.js
 
   if (ready) {
     // The cookie sits on top, bobbing so you notice it.
@@ -303,8 +315,7 @@ function drawCounter(counter) {
   const { x, z } = counter;
   shape3D("box", x, 1, z, 2.8, 2, 2.4, "#c0392b");          // red counter
   shape3D("box", x, 2.05, z, 3, 0.15, 2.6, "#ffffff");      // white top
-  shape3D("box", x - 0.6, 2.4, z, 0.8, 0.5, 0.6, "#f1c40f"); // cash box
-  drawCookie(counter.section, x + 0.6, 2.25, z, 0.35);       // a sample cookie
+  drawCounterDetails(counter); // cash register and cookie jar, in details.js
   drawCounterGarland(counter); // in christmas.js
 }
 
@@ -314,13 +325,41 @@ function drawTree() {
   shape3D("cone", x, 0.6, z, 1.6, 1.8, 1.6, "#1e7a34");
   shape3D("cone", x, 1.6, z, 1.25, 1.6, 1.25, "#24913d");
   shape3D("cone", x, 2.5, z, 0.9, 1.4, 0.9, "#2aa847");
-  shape3D("ball", x, 4, z, 0.25, 0.25, 0.25, "#ffd700", 1); // star
-  // Ornaments.
-  const ornaments = [[0.9, 1, 0.5, "#ff3b3b"], [-0.8, 1.2, 0.6, "#3bb4ff"], [0.5, 2.1, 0.6, "#ffd23b"], [-0.4, 2.8, 0.5, "#ff3b3b"]];
-  for (const [ox, oy, oz, color] of ornaments) shape3D("ball", x + ox, oy, z + oz, 0.15, 0.15, 0.15, color, 0.3);
+  // A star on top: five pointy cones in a circle.
+  save3D();
+  move3D(x, 4.05, z);
+  turnY(clock * 1.5); // the star spins slowly
+  for (let i = 0; i < 5; i++) {
+    save3D();
+    turnZ(i / 5 * Math.PI * 2);
+    shape3D("cone", 0, 0, 0, 0.12, 0.4, 0.12, "#ffd700", 1);
+    restore3D();
+  }
+  shape3D("ball", 0, 0, 0, 0.16, 0.16, 0.16, "#fff6b0", 1);
+  restore3D();
+
+  // Gold tinsel winding around the tree, from the bottom to the top.
+  for (let i = 0; i < 40; i++) {
+    const up = i / 40;
+    const angle = up * Math.PI * 6;
+    const radius = 1.5 * (1 - up) + 0.15;
+    shape3D("ball", x + Math.cos(angle) * radius, 0.75 + up * 3, z + Math.sin(angle) * radius, 0.07, 0.07, 0.07, "#ffd700", 0.6);
+  }
+  // Lots of ornaments, in rings around the tree. They twinkle one after another.
+  const ornamentColors = ["#ff3b3b", "#3bb4ff", "#ffd23b", "#b84bff", "#ffffff"];
+  for (let ring = 0; ring < 3; ring++) {
+    const y = 1.0 + ring * 0.95, radius = 1.3 - ring * 0.35;
+    for (let i = 0; i < 7 - ring * 2; i++) {
+      const angle = i / (7 - ring * 2) * Math.PI * 2 + ring;
+      const twinkle = (Math.floor(clock * 3) + i + ring) % 5 === 0 ? 1 : 0.25;
+      shape3D("ball", x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius, 0.14, 0.14, 0.14, ornamentColors[(i + ring) % 5], twinkle);
+    }
+  }
   // Presents under the tree.
-  shape3D("box", x - 1.3, 0.3, z + 0.9, 0.6, 0.6, 0.6, "#3bb4ff");
-  shape3D("box", x + 1.3, 0.25, z + 0.9, 0.7, 0.5, 0.5, "#ff3b3b");
+  drawPresent(x - 1.3, z + 0.9, 0.6, 0.6, "#3bb4ff", "#ffffff");
+  drawPresent(x + 1.3, z + 0.9, 0.7, 0.5, "#ff3b3b", "#ffd700");
+  drawPresent(x - 0.3, z + 1.5, 0.5, 0.4, "#2aa847", "#e01b24");
+  drawPresent(x + 0.7, z + 1.6, 0.4, 0.7, "#b84bff", "#ffffff");
 }
 
 // Draws any elf: you or a helper. hatColor lets helpers look different.
@@ -330,23 +369,58 @@ function drawElf(elf, coatColor, hatColor) {
   turnY(elf.facing);
   // Little legs swing back and forth while walking.
   const swing = Math.sin(elf.walkTime * 12) * 0.25;
-  shape3D("box", -0.2, 0.35, swing, 0.25, 0.7, 0.25, "#1b5e20");
-  shape3D("box", 0.2, 0.35, -swing, 0.25, 0.7, 0.25, "#1b5e20");
+  // Striped stockings and pointy elf shoes that curl up at the toe.
+  for (const [side, legSwing] of [[-0.2, swing], [0.2, -swing]]) {
+    shape3D("box", side, 0.45, legSwing, 0.22, 0.5, 0.22, "#e01b24");
+    shape3D("box", side, 0.45, legSwing, 0.23, 0.12, 0.23, "#ffffff"); // stripe
+    shape3D("box", side, 0.1, legSwing + 0.08, 0.26, 0.2, 0.4, "#1b5e20"); // shoe
+    save3D();
+    move3D(side, 0.1, legSwing + 0.28);
+    turnX(1.2); // point the toe forward and up
+    shape3D("cone", 0, 0, 0, 0.1, 0.3, 0.1, "#1b5e20");
+    restore3D();
+    shape3D("ball", side, 0.33, legSwing + 0.5, 0.05, 0.05, 0.05, "#ffd700", 0.5); // jingle bell on the toe
+  }
   shape3D("box", 0, 1.1, 0, 0.8, 0.9, 0.5, coatColor);           // coat
-  shape3D("box", 0, 0.75, 0, 0.82, 0.12, 0.52, "#3b2314");       // belt
-  shape3D("box", 0, 0.75, 0.27, 0.18, 0.14, 0.02, "#ffd700");    // buckle
+  shape3D("ball", 0, 1.52, 0, 0.5, 0.12, 0.34, "#ffffff");       // fluffy white collar
+  shape3D("box", 0, 0.68, 0, 0.84, 0.1, 0.54, "#ffffff");        // fluffy coat bottom
+  shape3D("box", 0, 0.85, 0, 0.82, 0.12, 0.52, "#3b2314");       // belt
+  shape3D("box", 0, 0.85, 0.27, 0.18, 0.14, 0.02, "#ffd700");    // buckle
+  for (const y of [1.1, 1.3]) shape3D("ball", 0, y, 0.26, 0.05, 0.05, 0.02, "#ffd700"); // buttons
   shape3D("ball", 0, 1.85, 0, 0.38, 0.38, 0.38, "#f5c9a0");      // head
-  shape3D("ball", -0.38, 1.9, 0, 0.08, 0.16, 0.08, "#f5c9a0");   // ears
-  shape3D("ball", 0.38, 1.9, 0, 0.08, 0.16, 0.08, "#f5c9a0");
+  // Pointy elf ears.
+  for (const side of [-1, 1]) {
+    save3D();
+    move3D(side * 0.34, 1.9, 0);
+    turnZ(-side * 1.2);
+    shape3D("cone", 0, 0, 0, 0.09, 0.35, 0.06, "#f5c9a0");
+    restore3D();
+  }
   shape3D("ball", -0.13, 1.92, 0.34, 0.05, 0.06, 0.05, "#111111"); // eyes
   shape3D("ball", 0.13, 1.92, 0.34, 0.05, 0.06, 0.05, "#111111");
-  shape3D("cone", 0, 2.1, 0, 0.4, 0.9, 0.4, hatColor);           // hat
-  shape3D("ball", 0, 3.0, 0, 0.12, 0.12, 0.12, "#ffffff");       // pom-pom
+  shape3D("ball", 0, 1.82, 0.38, 0.06, 0.06, 0.06, "#f0a888");   // nose
+  shape3D("ball", -0.22, 1.76, 0.29, 0.07, 0.05, 0.03, "#ff9a9a"); // rosy cheeks
+  shape3D("ball", 0.22, 1.76, 0.29, 0.07, 0.05, 0.03, "#ff9a9a");
+  shape3D("box", 0, 1.68, 0.36, 0.14, 0.03, 0.02, "#a0522d");    // smile
+  shape3D("box", 0, 2.12, 0, 0.82, 0.12, 0.82, "#ffffff");       // white hat brim
+  // The hat flops a little to the side.
+  save3D();
+  move3D(0, 2.15, 0);
+  turnZ(0.25 + Math.sin(elf.walkTime * 6) * 0.06);
+  shape3D("cone", 0, 0, 0, 0.4, 0.9, 0.4, hatColor);             // hat
+  shape3D("ball", 0, 0.92, 0, 0.12, 0.12, 0.12, "#ffffff");      // pom-pom
+  restore3D();
   if (elf.carrying.length > 0) {
     // Arms stick out holding a stack of cookies.
     shape3D("box", -0.35, 1.25, 0.4, 0.15, 0.15, 0.6, coatColor);
     shape3D("box", 0.35, 1.25, 0.4, 0.15, 0.15, 0.6, coatColor);
     elf.carrying.forEach((kind, i) => drawCookie(kind, 0, 1.4 + i * 0.25, 0.75, 0.5));
+  } else {
+    // Arms swing at the sides while walking, with white mittens.
+    for (const [side, armSwing] of [[-0.48, -swing], [0.48, swing]]) {
+      shape3D("box", side, 1.15, armSwing * 0.8, 0.15, 0.6, 0.15, coatColor);
+      shape3D("ball", side, 0.82, armSwing * 0.8, 0.1, 0.1, 0.1, "#ffffff");
+    }
   }
   restore3D();
 }
@@ -359,6 +433,7 @@ function draw() {
   ovens.forEach(drawOven);
   counters.forEach(drawCounter);
   drawChristmas(); // in christmas.js
+  drawDetails();   // in details.js
   drawCustomers(); // in customers.js
   drawHelpers();   // in helpers.js
   drawElf(player, elfColor, "#c0392b");
