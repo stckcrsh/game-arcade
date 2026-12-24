@@ -2,6 +2,8 @@
 const playerSpeed = 6; // how many steps the elf walks in one second
 const bakeSeconds = 3; // how long an oven takes to bake a cookie
 const carryLimit = 3;  // how many cookies the elf can carry at once
+const glassCaseSize = 12; // how many cookies fit in the glass case on each counter
+const paySeconds = 0.5;  // how long a customer takes to pick a cookie and pay
 const elfColor = "#2e9e44"; // your elf's green coat
 const skyColor = "#14213d"; // the dark night outside the bakery
 
@@ -58,6 +60,7 @@ function addSection(floor, cookie) {
     x: slot * sectionWidth, z: 1.5, section, floor, slot, cookie,
     cafe: Boolean(cookieKinds[cookie].drink), gift: Boolean(cookieKinds[cookie].gift),
     line: [], spawnTimer: 0,
+    glass: [], payTimer: 0, // the cookies in its glass case, waiting for customers
   });
   return section;
 }
@@ -205,12 +208,12 @@ function sellCookie(kind, counter) {
 }
 
 function updateCounters() {
-  // Stand at a counter to sell to the customers waiting there: one cookie each.
+  // Stand at a counter to put the cookies you carry into its glass case.
   for (const elf of bakers()) {
     for (const counter of counters) {
-      if (counter.floor !== elf.floor) continue;
-      while (elf.carrying.length > 0 && distance(elf, counter) < reach && serveCustomer(counter, elf.carrying[0])) {
-        elf.carrying.shift();
+      if (counter.floor !== elf.floor || distance(elf, counter) >= reach) continue;
+      while (elf.carrying.length > 0 && counter.glass.length < glassCaseSize) {
+        counter.glass.push(elf.carrying.shift());
       }
     }
   }

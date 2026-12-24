@@ -62,11 +62,11 @@ function counterSpotX(helper) {
 function updateHelpers(seconds) {
   for (const helper of helpers) {
     if (helper.carrying.length > 0) {
-      // Holding a cookie: take it behind its section's counter and wait for a customer.
+      // Holding a cookie: take it to its section's counter and put it in the glass case (when there is room).
       const counter = counters[helper.section];
       if (walkTo(helper, counterSpotX(helper), counter.z - 1.9, seconds)) {
         helper.facing = 0; // look at the customers
-        if (serveCustomer(counter, helper.carrying[0])) helper.carrying.pop();
+        if (counter.glass.length < glassCaseSize) counter.glass.push(helper.carrying.pop());
       }
     } else {
       // Empty hands: go get a cookie.

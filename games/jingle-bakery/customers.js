@@ -62,6 +62,15 @@ function updateCustomers(seconds) {
       customer.here = stepToward(customer, spot.x, spot.z, seconds);
       if (customer.here) customer.facing = Math.PI; // look at the counter
     });
+    // The first customer in line takes a cookie from the glass case, pays, and goes.
+    const first = counter.line[0];
+    if (first && first.here && counter.glass.length > 0) {
+      counter.payTimer += seconds;
+      if (counter.payTimer >= paySeconds) {
+        counter.payTimer = 0;
+        serveCustomer(counter, counter.glass.shift());
+      }
+    }
   }
   for (const customer of leavingCustomers) updateLeaving(customer, seconds);
   // Throw away the customers who have gone home.

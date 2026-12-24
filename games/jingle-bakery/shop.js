@@ -152,6 +152,7 @@ function saveGame() {
     floors: floors.map((floor) => [floor.kind, floor.building]), // each floor: its kind and its building
     decor: decorOwned, // the decorations you bought
     sections: counters.map((c) => [c.floor, c.cookie]), // which floor each shop is on, and what it sells
+    glass: counters.map((c) => c.glass), // the cookies waiting in each glass case
     ovenSections: ovens.map((oven) => oven.section), // which section each oven is in
     helperSections: helpers.map((helper) => helper.section), // which section each helper works in
   };
@@ -181,6 +182,12 @@ function loadGame() {
     if (floors[floor] && cookieKinds[cookie]) addSection(floor, cookie);
   }
 
+  // Fill the glass cases back up with what was in them.
+  if (Array.isArray(save.glass)) {
+    save.glass.forEach((glass, i) => {
+      if (counters[i] && Array.isArray(glass)) counters[i].glass = glass.filter((kind) => cookieKinds[kind]).slice(0, glassCaseSize);
+    });
+  }
   // Older saves only counted ovens, so give each section one and put the rest in the first section.
   let ovenSections = save.ovenSections;
   if (!Array.isArray(ovenSections)) {

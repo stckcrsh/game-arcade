@@ -126,6 +126,7 @@ const online = {
       ov: ovens.map((o) => [o.section, o.readyCookie === null ? -1 : o.readyCookie, round1(o.bakeTimer)]),
       he: helpers.map((h) => [h.section, round1(h.x), round1(h.z), round2(h.facing), h.carrying.length ? h.carrying[0] : -1]),
       li: counters.map((c) => c.line.map(packCustomer)),
+      gl: counters.map((c) => c.glass), // what is in each glass case
       le: leavingCustomers.map(packCustomer),
       me: [round1(player.x), round1(player.z), round2(player.facing), player.carrying, player.floor],
       fc: this.friendElf ? this.friendElf.carrying : [],
@@ -191,6 +192,7 @@ const online = {
       return Object.assign(c, { targetX: x, targetZ: z, facing, floor, kind: customerKindList[kind], coat: kidCoats[coat] || kidCoats[0], cookie: cookie === -1 ? null : cookie, here: true });
     };
     data.li.forEach((line, i) => { if (counters[i]) counters[i].line = line.map(unpack); });
+    (data.gl || []).forEach((glass, i) => { if (counters[i]) counters[i].glass = glass; });
     leavingCustomers.length = 0;
     leavingCustomers.push(...data.le.map(unpack));
 

@@ -51,14 +51,31 @@ function drawCounterDetails(counter) {
   // Candy cane stripes on the front of the counter.
   for (let i = 0; i < 5; i++) shape3D("box", x - 1.1 + i * 0.55, 1, z + 1.21, 0.15, 1.6, 0.02, "#ffffff");
   // Cash register.
-  shape3D("box", x - 0.6, 2.35, z, 0.9, 0.4, 0.7, "#f1c40f");
-  shape3D("box", x - 0.6, 2.7, z - 0.15, 0.7, 0.35, 0.1, "#2d3436");
-  shape3D("box", x - 0.6, 2.7, z - 0.09, 0.55, 0.22, 0.02, "#4cd964", 0.8); // glowing screen
-  for (let i = 0; i < 3; i++) shape3D("box", x - 0.85 + i * 0.25, 2.57, z + 0.15, 0.15, 0.05, 0.15, "#ffffff"); // buttons
-  // A glass jar full of cookies, with a red lid.
-  for (let i = 0; i < 3; i++) drawCookie(counter.cookie, x + 0.7, 2.2 + i * 0.15, z - 0.3, 0.25);
-  shape3D("ball", x + 0.7, 2.45, z - 0.3, 0.38, 0.4, 0.38, "#dff3ff", 0.2, 0.35);
-  shape3D("box", x + 0.7, 2.85, z - 0.3, 0.45, 0.1, 0.45, "#e01b24");
+  shape3D("box", x - 0.75, 2.35, z, 0.9, 0.4, 0.7, "#f1c40f");
+  shape3D("box", x - 0.75, 2.7, z - 0.15, 0.7, 0.35, 0.1, "#2d3436");
+  shape3D("box", x - 0.75, 2.7, z - 0.09, 0.55, 0.22, 0.02, "#4cd964", 0.8); // glowing screen
+  for (let i = 0; i < 3; i++) shape3D("box", x - 1.0 + i * 0.25, 2.57, z + 0.15, 0.15, 0.05, 0.15, "#ffffff"); // buttons
+  drawGlassCase(counter);
+}
+
+// The glass case on the counter. The cookies inside sit in 4 rows of 3.
+// Customers take them out by themselves, so you only need to keep it full.
+function drawGlassCase(counter) {
+  const left = counter.x - 0.15, right = counter.x + 1.35, top = 3.2, bottom = 2.13;
+  const middleX = (left + right) / 2, z = counter.z, depth = 2.2;
+  counter.glass.forEach((kind, i) => {
+    const column = i % 3, row = Math.floor(i / 3);
+    drawCookie(kind, left + 0.3 + column * 0.45, 2.35, z - 0.8 + row * 0.53, 0.2);
+  });
+  shape3D("box", middleX, bottom + 0.02, z, right - left, 0.04, depth, "#fff6e0"); // a cream mat inside
+  // Gold frame: four corner posts and thin edges around the top.
+  for (const cx of [left, right]) {
+    for (const cz of [z - depth / 2, z + depth / 2]) shape3D("box", cx, (top + bottom) / 2, cz, 0.06, top - bottom, 0.06, "#d4af37");
+  }
+  for (const cz of [z - depth / 2, z + depth / 2]) shape3D("box", middleX, top, cz, right - left + 0.06, 0.06, 0.06, "#d4af37");
+  for (const cx of [left, right]) shape3D("box", cx, top, z, 0.06, 0.06, depth, "#d4af37");
+  // The see-through glass goes last, so the cookies show through it.
+  shape3D("box", middleX, (top + bottom) / 2, z, right - left, top - bottom, depth, "#dff3ff", 0.2, 0.25);
 }
 
 // ----- A present with a ribbon and a bow -----
