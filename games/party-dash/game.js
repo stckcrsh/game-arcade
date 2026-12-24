@@ -246,7 +246,7 @@ let taps = [];
 const padWasDown = [];  // so holding A doesn't count as many presses
 
 window.addEventListener("keydown", (event) => {
-  if (event.repeat) return;
+  if (event.repeat || event.target.tagName === "INPUT") return; // typing a room code isn't playing
   keysPressed.add(event.key.length === 1 ? event.key.toLowerCase() : event.key);
   if (event.key === " " || event.key.startsWith("Arrow")) event.preventDefault(); // don't scroll
 });
@@ -301,11 +301,30 @@ function playerPressed(i, presses, useTaps) {
 
 // ===== UPDATE: move things =====
 function update(seconds) {
-  const presses = padPresses();
-  timer += seconds;
+  let presses = padPresses();
+  // Online, the host gathers every device's buttons (online.js).
+  // A guest doesn't run the rules: it just shows what the host sends.
+  if (net.room) presses = onlinePresses(presses, seconds);
+  if (!presses) guestSmooth(seconds);
+  else runRules(seconds, presses);
 
+  // The camera slides smoothly toward the player whose turn it is.
+  if (players.length) {
+    const spot = playerSpot(turn);
+    camera.x += (spot.x - camera.x) * Math.min(1, seconds * 4);
+    camera.y += (spot.y - camera.y) * Math.min(1, seconds * 4);
+  }
+
+  keysPressed.clear();
+  taps = [];
+}
+
+function runRules(seconds, presses) {
+  timer += seconds;
   if (state === "menu") updateMenu(presses);
-  else if (state === "rolling") {
+  else if (state === "lobby") {
+    if (presses[0] && presses[0].A && net.peers.length > 0) startOnlineGame();
+  } else if (state === "rolling") {
     // The dice spins fast until you press A.
     diceNumber = 1 + (Math.floor(timer * 15) % diceSides);
     if (pressedA(presses, turn)) {
@@ -332,18 +351,8 @@ function update(seconds) {
   } else if (state === "mini") {
     updateMiniGame(seconds, presses);
   } else if (state === "gameover") {
-    if (timer > 1 && pressedA(presses, 0, true)) state = "menu";
+    if (timer > 1 && pressedA(presses, 0, true)) state = net.room ? "lobby" : "menu";
   }
-
-  // The camera slides smoothly toward the player whose turn it is.
-  if (players.length) {
-    const spot = playerSpot(turn);
-    camera.x += (spot.x - camera.x) * Math.min(1, seconds * 4);
-    camera.y += (spot.y - camera.y) * Math.min(1, seconds * 4);
-  }
-
-  keysPressed.clear();
-  taps = [];
 }
 
 function updateMenu(presses) {
@@ -482,13 +491,16 @@ function arrowSpot(option) {
 function draw() {
   pen.clearRect(0, 0, canvas.width, canvas.height);
   if (state === "menu") return drawMenu();
+  if (state === "lobby") return drawLobby(); // that's in online.js
   if (state === "mini") return drawMiniGame(); // that's in minigames.js
 
   drawBoard3D(); // that's in board3d.js
   drawScores();
   drawMiniMap();
   if (state === "landed" || (state === "showRoll" && message)) drawBanner(message);
-  if (state === "rolling") drawBanner(playerEmojis[turn] + " Player " + (turn + 1) + ": press A to roll!");
+  // Online, only the player whose turn it is gets told to press A.
+  const myTurn = !net.room || net.mySlot === turn;
+  if (state === "rolling") drawBanner(playerEmojis[turn] + " Player " + (turn + 1) + (myTurn ? ": press A to roll!" : " is rolling..."));
   if (state === "choosing") {
     const option = spaces[players[turn].space].next[choice];
     drawBanner("◀ ▶ Pick a way:  " + spaces[option].route + "   (A to go)");
@@ -507,7 +519,7 @@ function drawScores() {
     pen.fillStyle = "white";
     pen.textAlign = "left";
     pen.font = "bold 20px sans-serif";
-    const pad = pads[i] ? " 🎮" : "";
+    const pad = net.room ? (i === net.mySlot ? " 👈 you" : "") : pads[i] ? " 🎮" : "";
     pen.fillText(playerEmojis[i] + " ⭐" + player.stars + "  🪙" + player.coins + pad, i * boxWidth + 14, 32);
   });
   pen.textAlign = "center";
@@ -605,4 +617,4 @@ function gameLoop(now) {
   draw();
   requestAnimationFrame(gameLoop);
 }
-requestAnimationFrame(gameLoop);
+// The loop starts at the end of online.js, the last file, so every file is loaded first.

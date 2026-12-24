@@ -22,3 +22,4 @@
 - ❓ lucky spaces with random events
 - Mini-games after every round: Button Mash, Quick Draw, Stop at 5
 - 3D board
+- Online play with a room code, one device per player

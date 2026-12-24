@@ -8,10 +8,16 @@
     body { margin: 0; background: #1b1035; color: white; font-family: system-ui, sans-serif; text-align: center; }
     h1 { margin: 10px; font-size: 1.5rem; }
     /* The 3D board and the see-through canvas for words sit in the same box. */
-    #stage { position: relative; margin: 0 auto; width: min(100vw, 131vh); aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden; }
+    #stage { position: relative; margin: 0 auto; width: min(100vw, 120vh); aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden; }
     /* touch-action stops phones from scrolling while you play. */
     #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
     p { margin: 8px; opacity: 0.8; }
+    /* The bar for playing online, under the game. */
+    #online { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 10px 8px 0; }
+    #online input { font-size: 1.1rem; width: 6em; text-align: center; padding: 5px; border-radius: 8px; border: 3px solid #2a1d3d; font-weight: 700; }
+    #roomCode { text-transform: uppercase; }
+    #online button { font-size: 1.05rem; font-weight: 800; padding: 7px 16px; border-radius: 10px; border: 3px solid #2a1d3d; background: #ffcc33; color: #2a1d3d; cursor: pointer; }
+    #netStatus { font-size: 0.9rem; opacity: 0.85; min-height: 1.2em; }
   </style>
 </head>
 <body>
@@ -20,10 +26,36 @@
     <canvas id="world"></canvas>
     <canvas id="game" width="960" height="600"></canvas>
   </div>
-  <p>Each player uses a controller: press A. No controller? Players use the keys Q, P, Z and M, or tap the screen.</p>
+  <div id="online">
+    🌐 Play on different devices:
+    <label for="roomCode">Room code</label>
+    <input id="roomCode" maxlength="8" autocomplete="off">
+    <label for="roomPassword">Password</label>
+    <input id="roomPassword" type="password" maxlength="30" autocomplete="off" placeholder="optional">
+    <button id="joinButton">Join</button>
+  </div>
+  <p id="netStatus">Online: loading…</p>
+  <p>Same device: each player uses a controller (A), or the keys Q, P, Z and M, or taps. Online: everyone types the same room code (and the same password, if you use one). Only play online with people you know.</p>
   <script src="engine3d.js"></script>
   <script src="game.js"></script>
   <script src="board3d.js"></script>
   <script src="minigames.js"></script>
+  <script src="online.js"></script>
+  <!--
+    This loads Trystero (the online library) from the internet.
+    It runs after the game files, then tells online.js "I'm ready" with an event.
+    The version number is pinned so a new Trystero can't surprise us.
+  -->
+  <script type="module">
+    try {
+      const trystero = await import("https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm");
+      window.joinRoom = trystero.joinRoom;
+      window.trysteroStatus = "ready";
+    } catch (error) {
+      console.error(error);
+      window.trysteroStatus = "failed";
+    }
+    window.dispatchEvent(new Event("trystero-loaded"));
+  </script>
 </body>
 </html>

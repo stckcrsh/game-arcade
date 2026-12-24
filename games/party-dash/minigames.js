@@ -151,8 +151,9 @@ function drawMiniGame() {
     } else {
       pen.font = "16px sans-serif";
       pen.fillStyle = "rgba(255,255,255,0.8)";
-      const pad = getPads()[i] ? "🎮 A" : "Key " + playerKeys[i].toUpperCase();
-      pen.fillText(pad + " or tap here", x, 555);
+      let hint = (getPads()[i] ? "🎮 A" : "Key " + playerKeys[i].toUpperCase()) + " or tap here";
+      if (net.room) hint = i === net.mySlot ? "👈 You! Press A or tap" : ""; // online: one player per device
+      pen.fillText(hint, x, 555);
     }
   });
   if (mini.phase === "results") {
