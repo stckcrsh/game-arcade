@@ -24,3 +24,4 @@
 - 3D board
 - Online play with a room code, one device per player
 - Way more detail: animal characters, effects, dice dots, village, forest, beach, lake, lava geysers, fancy menus and podium
+- Choose your character: 8 animals (bunny, bear, fox and pig are new)

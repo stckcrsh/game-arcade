@@ -104,7 +104,7 @@ function drawScores() {
     pen.font = "26px serif";
     pen.textAlign = "center";
     pen.textBaseline = "middle";
-    pen.fillText(playerEmojis[i], x + 30, 35);
+    pen.fillText(emojiOf(i), x + 30, 35);
     const place = order.indexOf(i);
     pen.font = "bold 13px sans-serif";
     roundBox(x + 8, 44, 26, 16, 6, ["#ffd700", "#c0c0c0", "#cd7f32", "#666"][place], null);
@@ -223,7 +223,7 @@ function drawMenu() {
     pen.fill();
     roundBox(x - 42, 318, 84, 14, 7, playerColors[i], null);
     pen.font = "64px serif";
-    pen.fillText(playerEmojis[i], x, 280 - hop);
+    pen.fillText(emojiOf(i), x, 280 - hop);
     pen.globalAlpha = 1;
   }
 
@@ -256,7 +256,7 @@ function drawGameOver() {
   const order = players.map((p, i) => i).sort((a, b) =>
     players[b].stars - players[a].stars || players[b].coins - players[a].coins);
   const winner = order[0];
-  bigText("🏆 " + playerEmojis[winner] + " Player " + (winner + 1) + " wins! 🏆", canvas.width / 2, 80 + Math.sin(now * 3) * 5, 50, "#ffd24a");
+  bigText("🏆 " + emojiOf(winner) + " Player " + (winner + 1) + " wins! 🏆", canvas.width / 2, 80 + Math.sin(now * 3) * 5, 50, "#ffd24a");
 
   // Podium blocks: 2nd on the left, 1st in the middle, 3rd and 4th on the right.
   const spots = [{ x: 480, h: 190 }, { x: 300, h: 140 }, { x: 660, h: 100 }, { x: 820, h: 60 }];
@@ -272,8 +272,80 @@ function drawGameOver() {
     // The character on top. The winner jumps for joy.
     const jump = place === 0 ? Math.abs(Math.sin(now * 5)) * 25 : Math.abs(Math.sin(now * 2 + place)) * 6;
     pen.font = (place === 0 ? 80 : 60) + "px serif";
-    pen.fillText(playerEmojis[i], spot.x, topY - 40 - jump);
+    pen.fillText(emojiOf(i), spot.x, topY - 40 - jump);
     if (place === 0) { pen.font = "40px serif"; pen.fillText("👑", spot.x, topY - 100 - jump); }
   });
   if (Math.floor(now * 2) % 2 === 0) bigText("Press A to play again", canvas.width / 2, 565, 24, "#7dff9a");
+}
+
+// ----- Picking your character -----
+// The cards are in a row. These numbers say where.
+const pickCard = { width: 100, height: 150, gap: 12, top: 140 };
+function pickCardX(c) {
+  const all = characters.length * pickCard.width + (characters.length - 1) * pickCard.gap;
+  return (canvas.width - all) / 2 + c * (pickCard.width + pickCard.gap);
+}
+// Which card is at this spot on the screen? -1 means none.
+function pickCardAt(x, y) {
+  if (y < pickCard.top || y > pickCard.top + pickCard.height) return -1;
+  return characters.findIndex((_, c) => x >= pickCardX(c) && x <= pickCardX(c) + pickCard.width);
+}
+
+function drawPicking() {
+  const now = performance.now() / 1000;
+  drawPartyBackground("#8c1c6a", "#2a0a3a", now);
+  bigText("Choose your character!", canvas.width / 2, 60 + Math.sin(now * 2) * 4, 50, "#ffd24a");
+  pen.fillStyle = "white";
+  pen.font = "bold 16px sans-serif";
+  pen.fillText("◀ ▶ to look, A to pick. No controller? Arrows and Space, or tap an animal.", canvas.width / 2, 108);
+
+  characters.forEach((ch, c) => {
+    const x = pickCardX(c), y = pickCard.top;
+    const owner = players.findIndex((p) => p.locked && p.character === c);
+    const lookers = players.map((p, i) => (!p.locked && p.character === c ? i : -1)).filter((i) => i >= 0);
+    roundBox(x, y, pickCard.width, pickCard.height, 14,
+      owner >= 0 ? playerColors[owner] : "rgba(255,255,255,0.12)",
+      lookers.length ? playerColors[lookers[0]] : "rgba(255,255,255,0.3)", lookers.length ? 5 : 2);
+    // Players who are looking at this card get a bouncing arrow with their number.
+    lookers.forEach((i, k) => {
+      const bob = Math.sin(now * 6 + i) * 4;
+      roundBox(x + 8 + k * 30, y - 26 + bob, 28, 20, 8, playerColors[i], "#2a1d3d", 2);
+      pen.fillStyle = "#2a1d3d";
+      pen.font = "bold 13px sans-serif";
+      pen.fillText("P" + (i + 1), x + 22 + k * 30, y - 15 + bob);
+    });
+    const wiggle = lookers.length ? Math.sin(now * 8) * 0.12 : 0;
+    pen.save();
+    pen.translate(x + pickCard.width / 2, y + 62);
+    pen.rotate(wiggle);
+    pen.fillStyle = "white";
+    pen.font = "58px serif";
+    pen.fillText(ch.emoji, 0, 0);
+    pen.restore();
+    pen.fillStyle = "white";
+    pen.font = "bold 16px sans-serif";
+    pen.fillText(ch.name, x + pickCard.width / 2, y + 118);
+    if (owner >= 0) bigText("P" + (owner + 1) + " ✅", x + pickCard.width / 2, y + 138, 15, "#ffffff");
+  });
+
+  // A panel for each player at the bottom.
+  const width = canvas.width / players.length;
+  players.forEach((p, i) => {
+    const x = i * width + width / 2;
+    roundBox(i * width + 14, 330, width - 28, 230, 18, "rgba(0,0,0,0.3)", playerColors[i], 4);
+    const hop = p.locked ? Math.abs(Math.sin(now * 5 + i)) * 18 : 0;
+    pen.fillStyle = "white";
+    pen.font = "80px serif";
+    pen.fillText(characters[p.character].emoji, x, 420 - hop);
+    bigText("Player " + (i + 1), x, 485, 22, playerColors[i]);
+    if (p.locked) bigText("Ready! ✅", x, 525, 22, "#7dff9a");
+    else {
+      pen.fillStyle = "rgba(255,255,255,0.85)";
+      pen.font = "15px sans-serif";
+      let how = getPads()[i] ? "🎮 ◀ ▶ then A" : "keyboard or tap";
+      if (net.room) how = i === net.mySlot ? "👈 You! ◀ ▶ then A" : "picking...";
+      pen.fillText(how, x, 525);
+    }
+  });
+  if (players.every((p) => p.locked)) bigText("Let's party! 🎉", canvas.width / 2, 300, 34, "#ffffff");
 }

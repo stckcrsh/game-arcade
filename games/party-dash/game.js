@@ -8,7 +8,12 @@ const starCost = 20;      // coins a star costs at the star block
 const starBlockCount = 8; // how many star blocks are on the map at once
 const hopTime = 0.28;     // seconds to hop one space (smaller = faster)
 const spaceGap = 110;     // how far apart the spaces are on the map
-const playerEmojis = ["🐸", "🐱", "🐵", "🐧"];
+// The characters you can pick from. Each one is built in characters3d.js.
+const characters = [
+  { emoji: "🐸", name: "Frog" }, { emoji: "🐱", name: "Cat" }, { emoji: "🐵", name: "Monkey" },
+  { emoji: "🐧", name: "Penguin" }, { emoji: "🐰", name: "Bunny" }, { emoji: "🐻", name: "Bear" },
+  { emoji: "🦊", name: "Fox" }, { emoji: "🐷", name: "Pig" },
+];
 const playerColors = ["#32cd32", "#ffa500", "#ff69b4", "#00bfff"]; // green, orange, pink, blue
 // No controller? Each player has their own key on the keyboard.
 const playerKeys = ["q", "p", "z", "m"];
@@ -214,7 +219,7 @@ for (let i = 0; i < 420; i++) {
 scenery.sort((a, b) => a.y - b.y); // things lower down get drawn on top
 
 // ===== GAME STATE =====
-let state = "menu";   // menu, rolling, showRoll, moving, choosing, landed, gameover
+let state = "menu";   // menu, lobby, pick, rolling, showRoll, moving, choosing, landed, mini, gameover
 let playerCount = 2;
 let players = [];
 let turn = 0;         // whose turn it is
@@ -230,16 +235,67 @@ const camera = { x: 0, y: 0 };
 function startGame() {
   players = [];
   for (let i = 0; i < playerCount; i++) {
-    players.push({ space: 0, coins: startCoins, stars: 0, hop: 1 });
+    // Everyone starts on a different animal, and hasn't locked it in yet.
+    players.push({ space: 0, coins: startCoins, stars: 0, hop: 1, character: i, locked: false });
   }
   turn = 0;
   round = 1;
   starSpaces = [];
   for (let i = 0; i < starBlockCount; i++) starSpaces.push(randomStarSpot());
-  state = "rolling";
+  state = "pick"; // first everyone picks a character
+  timer = 0;
   camera.x = spaces[0].x;
   camera.y = spaces[0].y;
 }
+
+// The animal emoji for a player. Before there are players, player 1 is the frog, and so on.
+function emojiOf(i) {
+  const p = players[i];
+  return characters[p && p.character !== undefined ? p.character : i].emoji;
+}
+
+// Is this character already locked in by someone else?
+function takenBy(character, me) {
+  return players.some((p, i) => i !== me && p.locked && p.character === character);
+}
+
+// Move a player's choice left or right, skipping animals other players locked in.
+function nudgeChoice(i, step) {
+  const p = players[i];
+  for (let tries = 0; tries < characters.length; tries++) {
+    p.character = (p.character + step + characters.length) % characters.length;
+    if (!takenBy(p.character, i)) return;
+  }
+}
+
+// Everyone picks at the same time with their own controller. The keyboard
+// arrows, Space and taps help whoever hasn't picked yet, one at a time.
+function updatePicking(presses) {
+  const helped = players.findIndex((p) => !p.locked);
+  players.forEach((p, i) => {
+    if (p.locked) return;
+    const pad = presses[i] || {};
+    const helping = i === helped;
+    if (pad.left || (helping && keysPressed.has("ArrowLeft"))) nudgeChoice(i, -1);
+    if (pad.right || (helping && keysPressed.has("ArrowRight"))) nudgeChoice(i, 1);
+    // A tap on a character card picks it.
+    if (helping) {
+      taps.forEach((tap) => {
+        const card = pickCardAt(tap.x, tap.y); // screens.js
+        if (card >= 0 && !takenBy(card, i)) { p.character = card; p.locked = true; }
+      });
+    }
+    const pressed = pad.A || keysPressed.has(playerKeys[i]) || (helping && (keysPressed.has(" ") || keysPressed.has("Enter")));
+    if (!p.locked && pressed && !takenBy(p.character, i)) p.locked = true;
+  });
+  // If someone just took the animal you're looking at, slide to a free one.
+  players.forEach((p, i) => { if (!p.locked && takenBy(p.character, i)) nudgeChoice(i, 1); });
+  if (players.every((p) => p.locked)) {
+    if (!pickDoneAt) pickDoneAt = timer;
+    if (timer - pickDoneAt > 1.2) { state = "rolling"; timer = 0; pickDoneAt = 0; }
+  }
+}
+let pickDoneAt = 0;
 
 // A random blue space with no star block and nobody standing on it.
 function randomStarSpot() {
@@ -338,6 +394,7 @@ function update(seconds) {
 function runRules(seconds, presses) {
   timer += seconds;
   if (state === "menu") updateMenu(presses);
+  else if (state === "pick") updatePicking(presses);
   else if (state === "lobby") {
     if (presses[0] && presses[0].A && net.peers.length > 0) startOnlineGame();
   } else if (state === "rolling") {
@@ -508,6 +565,7 @@ function draw() {
   pen.clearRect(0, 0, canvas.width, canvas.height);
   if (state === "menu") return drawMenu();
   if (state === "lobby") return drawLobby(); // that's in online.js
+  if (state === "pick") return drawPicking(); // that's in screens.js
   if (state === "mini") return drawMiniGame(); // that's in minigames.js
 
   drawBoard3D(); // that's in board3d.js
@@ -516,7 +574,7 @@ function draw() {
   if (state === "landed" || (state === "showRoll" && message)) drawBanner(message);
   // Online, only the player whose turn it is gets told to press A.
   const myTurn = !net.room || net.mySlot === turn;
-  if (state === "rolling") drawBanner(playerEmojis[turn] + " Player " + (turn + 1) + (myTurn ? ": press A to roll!" : " is rolling..."));
+  if (state === "rolling") drawBanner(emojiOf(turn) + " Player " + (turn + 1) + (myTurn ? ": press A to roll!" : " is rolling..."));
   if (state === "choosing") {
     const option = spaces[players[turn].space].next[choice];
     drawBanner("◀ ▶ Pick a way:  " + spaces[option].route + "   (A to go)");

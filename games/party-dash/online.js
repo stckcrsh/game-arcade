@@ -83,7 +83,7 @@ const net = {
     return {
       s: state, sl: this.slotPeers, t: turn, r: round, st: starSpaces, d: diceNumber,
       k: stepsLeft, c: choice, ti: round2(timer), m: message,
-      p: players.map((p) => [p.space, p.coins, p.stars, p.from === undefined ? -1 : p.from, round2(p.hop)]),
+      p: players.map((p) => [p.space, p.coins, p.stars, p.from === undefined ? -1 : p.from, round2(p.hop), p.character, p.locked ? 1 : 0]),
       mi: mini ? [miniGameList.indexOf(mini.game), mini.phase, round2(mini.time), mini.scores.map(round2),
         mini.done, mini.notes, mini.prizes, round2(mini.goAt)] : 0,
     };
@@ -97,8 +97,8 @@ const net = {
     this.mySlot = data.sl.indexOf(this.myId);
     turn = data.t; round = data.r; starSpaces = data.st; diceNumber = data.d;
     stepsLeft = data.k; choice = data.c; timer = data.ti; message = data.m;
-    players = data.p.map(([space, coins, stars, from, hop]) =>
-      ({ space, coins, stars, from: from < 0 ? undefined : from, hop }));
+    players = data.p.map(([space, coins, stars, from, hop, character, locked]) =>
+      ({ space, coins, stars, from: from < 0 ? undefined : from, hop, character, locked: Boolean(locked) }));
     playerCount = players.length || playerCount;
     if (data.mi) {
       const [g, phase, time, scores, done, notes, prizes, goAt] = data.mi;
@@ -181,7 +181,7 @@ function drawLobby() {
     if (here) {
       const hop = Math.abs(Math.sin(now * 3 + i)) * 16;
       pen.font = "70px serif";
-      pen.fillText(playerEmojis[i], x, 285 - hop);
+      pen.fillText(emojiOf(i), x, 285 - hop);
       pen.font = "bold 18px sans-serif";
       pen.fillStyle = "white";
       pen.fillText("Player " + (i + 1), x, 350);
@@ -244,7 +244,7 @@ function showNetStatus() {
   if (window.trysteroStatus === "failed") return onlineMessage("Online: couldn't load Trystero (no internet?)");
   if (!window.trysteroStatus) return onlineMessage("Online: loading…");
   if (!net.room) return onlineMessage("Online: ready. Pick a code and press Join.");
-  const who = net.mySlot >= 0 ? "you are " + playerEmojis[net.mySlot] : state === "lobby" ? "in the lobby" : "watching";
+  const who = net.mySlot >= 0 ? "you are " + emojiOf(net.mySlot) : state === "lobby" ? "in the lobby" : "watching";
   const pings = net.peers.map((p) => net.pings[p] === undefined ? "-" : net.pings[p] + " ms").join(", ");
   const role = net.isHost ? "host" : "guest · updates/sec: " + net.updatesPerSecond;
   onlineMessage("Room " + net.roomCode + (net.locked ? " 🔒" : "") + " · " + (net.peers.length + 1) +

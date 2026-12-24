@@ -166,7 +166,7 @@ function drawMiniGame() {
     pen.font = "62px serif";
     pen.textAlign = "center";
     pen.textBaseline = "middle";
-    pen.fillText(playerEmojis[i], x, 285 - jump);
+    pen.fillText(emojiOf(i), x, 285 - jump);
     if (won) { pen.font = "34px serif"; pen.fillText("👑", x, 238 - jump); }
 
     pen.fillStyle = "white";
