@@ -8,7 +8,6 @@
 
 ## Someday
 
-- Forks in the path where you pick which way to go
 - More maps
 - Christmas mode
 
@@ -17,3 +16,6 @@
 - Roll a dice and move that many spaces on a huge map
 - Each player on their own controller
 - Coins buy stars only when you land on the star block
+- Forks: Spooky Shortcut and Treasure Beach
+- More detail: mountains, lake, village, forest, beach, signs, shadows, mini-map
+- 8 star blocks at once so stars actually get bought
