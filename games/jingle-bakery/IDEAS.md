@@ -23,3 +23,4 @@
 - More detail everywhere: smoke, shelves, stockings, cash registers, cookie jars, fancy tree, fancier elves and customers
 - Helpers work in the shop where you hire them, and the Elves panel moves them between shops
 - Bake with a friend online with a room code (Trystero)
+- Floors you pick: Copy floor, Cookie floor (4 new cookies), Café floor with cocoa and tips; elevator between floors

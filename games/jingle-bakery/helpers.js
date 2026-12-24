@@ -17,6 +17,8 @@ function addHelper(section) {
 
 // Send a helper to work in another section.
 function assignHelper(helper, section) {
+  // A helper sent to another floor rides the elevator there.
+  if (sectionFloor(section) !== sectionFloor(helper.section)) { helper.x = elevator.x; helper.z = elevator.z; }
   helper.section = section;
   if (helper.oven) helper.oven.claimedBy = null; // stop going to the old oven
   helper.oven = null;
@@ -86,7 +88,9 @@ function helperHat(helper) {
 }
 
 function drawHelpers() {
-  for (const helper of helpers) drawElf(helper, "#2e7d9e", helperHat(helper));
+  for (const helper of helpers) {
+    if (sectionFloor(helper.section) === player.floor) drawElf(helper, "#2e7d9e", helperHat(helper));
+  }
 }
 
 // ===== THE ELVES PANEL: pick where each helper works =====
@@ -111,8 +115,9 @@ function fillElvesPanel() {
     row.appendChild(name);
     counters.forEach((counter) => {
       const pick = document.createElement("button");
-      pick.textContent = cookieKinds[counter.section].emoji;
-      pick.title = cookieKinds[counter.section].name;
+      // Each button shows the shop's cookie and its floor number.
+      pick.innerHTML = cookieKinds[counter.cookie].emoji + "<sub>" + (counter.floor + 1) + "</sub>";
+      pick.title = cookieKinds[counter.cookie].name + ", floor " + (counter.floor + 1);
       if (helper.section === counter.section) pick.className = "picked";
       pick.addEventListener("click", () => {
         // In a friend's bakery, ask their computer to move the helper.

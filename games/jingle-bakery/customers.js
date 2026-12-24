@@ -1,4 +1,4 @@
-// ===== CUSTOMERS: they walk in from the snow and buy one cookie each =====
+// ===== CUSTOMERS: they walk in (from the snow, or out of the elevator upstairs) and buy one cookie each =====
 const customerSeconds = 2; // a new customer comes to each counter this often
 const maxLine = 4;         // the most customers that wait in one line
 const customerSpeed = 3;
@@ -21,9 +21,13 @@ function lineSpot(counter, place) {
 }
 
 function addCustomer(counter) {
+  // Downstairs, customers come in from the snow. Upstairs, they come out of the elevator.
+  const fromSnow = counter.floor === 0;
   counter.line.push({
     id: nextCustomerId++,
-    x: counter.x + (Math.random() - 0.5) * 6, z: roomDepth + 9, // start out in the snow
+    x: fromSnow ? counter.x + (Math.random() - 0.5) * 6 : elevator.x,
+    z: fromSnow ? roomDepth + 9 : elevator.z,
+    floor: counter.floor,
     facing: Math.PI, walkTime: 0, here: false,
     kind: pickCustomerKind(),
     coat: kidCoats[Math.floor(Math.random() * kidCoats.length)],
@@ -59,11 +63,40 @@ function updateCustomers(seconds) {
       if (customer.here) customer.facing = Math.PI; // look at the counter
     });
   }
-  // Customers with a cookie walk back out into the snow, then they're gone.
-  for (const customer of leavingCustomers) {
-    stepToward(customer, customer.goX, roomDepth + 12, seconds);
+  for (const customer of leavingCustomers) updateLeaving(customer, seconds);
+  // Throw away the customers who have gone home.
+  for (let i = leavingCustomers.length - 1; i >= 0; i--) {
+    if (leavingCustomers[i].gone) leavingCustomers.splice(i, 1);
   }
-  while (leavingCustomers.length > 0 && leavingCustomers[0].z > roomDepth + 11.5) leavingCustomers.shift();
+}
+
+// After buying: café customers sit at a table first. Then everyone goes home,
+// out into the snow downstairs, or back into the elevator upstairs.
+function updateLeaving(customer, seconds) {
+  if (customer.seat) {
+    if (stepToward(customer, customer.seat.x, customer.seat.z, seconds)) {
+      customer.facing = customer.seat.tableX > customer.seat.x ? Math.PI / 2 : -Math.PI / 2; // look at the table
+      customer.sitTime = (customer.sitTime || 0) + seconds;
+      if (customer.sitTime > sitSeconds) {
+        // All done: leave a tip and give the seat to someone else.
+        const counter = counters[customer.counter];
+        coins += cafeTip;
+        popUpOn(customer.floor, "+" + cafeTip + " tip! 💰", customer.x, 3, customer.z);
+        online.noteSale(cafeTip, counter.section);
+        playSaleSound();
+        refreshShop();
+        customer.seat.taken = false;
+        customer.seat = null;
+      }
+    }
+    return;
+  }
+  if (customer.floor === 0) {
+    stepToward(customer, customer.goX, roomDepth + 12, seconds);
+    if (customer.z > roomDepth + 11.5) customer.gone = true;
+  } else if (stepToward(customer, elevator.x, elevator.z, seconds)) {
+    customer.gone = true;
+  }
 }
 
 // Give a cookie to the first customer in line. Says false if nobody is ready to buy.
@@ -72,7 +105,9 @@ function serveCustomer(counter, kind) {
   if (!customer || !customer.here) return false;
   counter.line.shift();
   customer.cookie = kind;
+  customer.counter = counter.section;
   customer.goX = counter.x + 3 + Math.random() * 2; // walk out to the side of the line
+  if (counter.cafe) customer.seat = freeSeat(counter.floor); // in floors.js
   leavingCustomers.push(customer);
   sellCookie(kind, counter);
   return true;
@@ -218,6 +253,7 @@ function drawCustomer(customer) {
 }
 
 function drawCustomers() {
-  for (const counter of counters) counter.line.forEach(drawCustomer);
-  leavingCustomers.forEach(drawCustomer);
+  // Only the customers on the floor you're looking at.
+  for (const counter of sectionsOn(player.floor)) counter.line.forEach(drawCustomer);
+  for (const customer of leavingCustomers) if (customer.floor === player.floor) drawCustomer(customer);
 }

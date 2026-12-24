@@ -8,7 +8,8 @@ const skyColor = "#14213d"; // the dark night outside the bakery
 // ===== SETUP =====
 setUp3D(); // from engine3d.js
 
-// The bakery is made of sections side by side, one for each cookie you know.
+// The bakery is made of sections side by side, one for each cookie shop.
+// It can have several floors (see floors.js); you only see the floor you're on.
 // Each section is sectionWidth steps wide. x is left/right, z is back/front.
 const sectionWidth = 14;
 const roomDepth = 6; // the floor goes from -roomDepth (back wall) to +roomDepth (front door)
@@ -16,11 +17,12 @@ const ovensPerSection = 3;
 const ovenSlots = [0, -4.5, 4.5]; // where ovens go in a section (left/right of its middle)
 
 // You are an elf baker. carrying is a list of cookie kinds (numbers from cookies.js).
-const player = { x: 0, z: -1, facing: Math.PI, carrying: [], walkTime: 0 };
+// floor is which floor you're on (0 = the ground floor).
+const player = { x: 0, z: -1, facing: Math.PI, carrying: [], walkTime: 0, floor: 0 };
 
 const counters = []; // one counter per section; customers line up in front of it
-const ovens = [];    // every oven you own, in every section
-const tree = { x: -4.8, z: 3.8 }; // the Christmas tree in the first section
+const ovens = [];    // every oven you own, in every section, on every floor
+const tree = { x: 4.8, z: 3.8 }; // the Christmas tree in the first section of the ground floor
 const reach = 2.2; // how close an elf must be to use something
 
 let coins = 0;
@@ -28,23 +30,35 @@ let cookiesSold = 0;
 let clock = 0;   // seconds since the game started, for wiggles and twinkles
 let cameraX = 0; // the camera slides sideways to follow you
 
-function sectionMiddle(section) { return section * sectionWidth; }
+function sectionMiddle(section) { return counters[section].x; }
+function sectionFloor(section) { return counters[section].floor; }
 function roomLeft() { return -sectionWidth / 2; }
-function roomRight() { return counters.length * sectionWidth - sectionWidth / 2; }
+// The right wall of the floor you're looking at.
+function roomRight(floor = player.floor) { return floorWidth(floor) * sectionWidth - sectionWidth / 2; }
 
-// Which section is this spot in?
-function sectionAt(x) {
-  return keepBetween(Math.round(x / sectionWidth), 0, counters.length - 1);
+// Which section is this spot in, on this floor? Gives null on an empty floor.
+function sectionAt(x, floor = player.floor) {
+  let best = null;
+  for (const counter of sectionsOn(floor)) {
+    if (best === null || Math.abs(counter.x - x) < Math.abs(counters[best].x - x)) best = counter.section;
+  }
+  return best;
 }
 
 function ovensIn(section) {
   return ovens.filter((oven) => oven.section === section).length;
 }
 
-// A new section of the bakery, with a counter (and its own customers).
-function addSection() {
+// A new section on a floor, with a counter (and its own customers). cookie is what it sells.
+// Gives back the new section's number.
+function addSection(floor, cookie) {
   const section = counters.length;
-  counters.push({ x: sectionMiddle(section), z: 1.5, section, line: [], spawnTimer: 0 });
+  const slot = sectionsOn(floor).length; // the next spot along that floor
+  counters.push({
+    x: slot * sectionWidth, z: 1.5, section, floor, slot, cookie,
+    cafe: Boolean(cookieKinds[cookie].drink), line: [], spawnTimer: 0,
+  });
+  return section;
 }
 
 // A new oven in a section. It bakes that section's cookie.
@@ -52,12 +66,17 @@ function addOven(section) {
   const slot = ovensIn(section);
   const x = sectionMiddle(section) + ovenSlots[slot], z = -4.2;
   ovens.push({
-    x, z, section,
+    x, z, section, floor: sectionFloor(section),
     standX: x, standZ: z + 2, // where a helper stands to grab cookies
     bakeTimer: Math.random() * bakeSeconds, // so ovens don't all pop at once
     readyCookie: null, // the kind of cookie sitting on top, or null if none
     claimedBy: null,   // the helper who is coming to get it
   });
+}
+
+// Only show pop-ups for things on the floor you're looking at.
+function popUpOn(floor, text, x, y, z) {
+  if (floor === player.floor) popUp(text, x, y, z);
 }
 
 // ===== CONTROLS =====
@@ -130,9 +149,10 @@ function moveElf(seconds) {
   // Stay inside the bakery walls.
   player.x = keepBetween(player.x, roomLeft() + 0.6, roomRight() - 0.6);
   player.z = keepBetween(player.z, -roomDepth + 0.6, roomDepth - 0.6);
-  for (const oven of ovens) bumpInto(oven);
-  for (const counter of counters) bumpInto(counter);
-  bumpInto(tree);
+  // Only bump into things on your own floor.
+  for (const oven of ovens) if (oven.floor === player.floor) bumpInto(oven);
+  for (const counter of sectionsOn(player.floor)) bumpInto(counter);
+  if (player.floor === 0) bumpInto(tree);
 }
 
 // Don't walk through things: push the elf back out.
@@ -157,13 +177,13 @@ function updateOvens(seconds) {
     if (oven.readyCookie === null) {
       oven.bakeTimer += seconds;
       if (oven.bakeTimer >= bakeSeconds) {
-        oven.readyCookie = oven.section;
+        oven.readyCookie = counters[oven.section].cookie;
         oven.bakeTimer = 0;
       }
     }
     // Walk up to an oven to grab its cookie, if your hands aren't full.
     for (const elf of bakers()) {
-      if (oven.readyCookie !== null && elf.carrying.length < carryLimit && distance(elf, oven) < reach) {
+      if (oven.readyCookie !== null && elf.floor === oven.floor && elf.carrying.length < carryLimit && distance(elf, oven) < reach) {
         elf.carrying.push(oven.readyCookie);
         oven.readyCookie = null;
       }
@@ -177,7 +197,7 @@ function sellCookie(kind, counter) {
   coins += price;
   cookiesSold += 1;
   playSaleSound(); // in christmas.js
-  popUp("+" + price, counter.x + (Math.random() - 0.5) * 2, 3, counter.z);
+  popUpOn(counter.floor, "+" + price, counter.x + (Math.random() - 0.5) * 2, 3, counter.z);
   online.noteSale(price, counter.section); // so a friend sees it too, in online.js
   saveGame();
   refreshShop();
@@ -187,6 +207,7 @@ function updateCounters() {
   // Stand at a counter to sell to the customers waiting there: one cookie each.
   for (const elf of bakers()) {
     for (const counter of counters) {
+      if (counter.floor !== elf.floor) continue;
       while (elf.carrying.length > 0 && distance(elf, counter) < reach && serveCustomer(counter, elf.carrying[0])) {
         elf.carrying.shift();
       }
@@ -200,6 +221,7 @@ function update(seconds) {
   moveElf(seconds);
   updateSnow(seconds);      // in christmas.js
   updateSmoke(seconds);     // in details.js
+  updateElevator();         // in floors.js
   if (online.mode === "guest") {
     // Baking in a friend's bakery: their computer runs the bakery, we just copy it (online.js).
     online.smoothFromHost(seconds);
@@ -252,22 +274,32 @@ function popUp(text, x, y, z) {
 }
 
 // ===== DRAW: show things =====
+// Only the floor you're on gets drawn.
 function drawRoom() {
+  const f = player.floor;
   const left = roomLeft(), right = roomRight();
   const width = right - left, middle = (left + right) / 2;
 
-  // Snow outside the front door, where customers come from.
-  shape3D("box", middle, -0.3, roomDepth + 10, width + 60, 0.5, 20, "#f4f8ff");
+  if (f === 0) {
+    // Snow outside the front door, where customers come from.
+    shape3D("box", middle, -0.3, roomDepth + 10, width + 60, 0.5, 20, "#f4f8ff");
+  } else {
+    drawBalcony(left, right); // in floors.js
+  }
   // Wooden floor: planks in two shades, with dark lines between them.
   shape3D("box", middle, -0.25, 0, width, 0.5, roomDepth * 2, "#8b5a2b");
   for (let z = -roomDepth + 1, i = 0; z < roomDepth; z += 2, i++) {
     if (i % 2 === 0) shape3D("box", middle, 0.005, z, width, 0.01, 1.9, "#97632f");
     shape3D("box", middle, 0.01, z + 1, width, 0.02, 0.08, "#5e3b1a");
   }
+  if (floors[f].kind === "cafe") drawCafe(f); // in floors.js
   // Back wall with striped wallpaper, a red stripe at the bottom and white trim.
-  shape3D("box", middle, 3.5, -roomDepth - 0.25, width, 7, 0.5, "#f3e6d0");
+  // Each floor kind has its own wallpaper color.
+  const wallColors = { cookies: ["#f3e6d0", "#ecdcc0"], copy: ["#e3f0e6", "#d6e8da"], cafe: ["#f6e0e4", "#efd2d8"] };
+  const [wall, stripe] = f === 0 ? wallColors.cookies : wallColors[floors[f].kind];
+  shape3D("box", middle, 3.5, -roomDepth - 0.25, width, 7, 0.5, wall);
   for (let x = left + 0.5; x < right; x += 1) {
-    shape3D("box", x, 4.1, -roomDepth + 0.01, 0.35, 5.8, 0.02, "#ecdcc0");
+    shape3D("box", x, 4.1, -roomDepth + 0.01, 0.35, 5.8, 0.02, stripe);
   }
   shape3D("box", middle, 0.6, -roomDepth, width, 1.2, 0.1, "#c0392b");
   shape3D("box", middle, 1.25, -roomDepth + 0.05, width, 0.12, 0.12, "#ffffff");
@@ -286,15 +318,15 @@ function drawRoom() {
     shape3D("ball", left + 0.5 + i, 6.6 - (i % 2) * 0.2, -roomDepth + 0.1, 0.18, 0.25, 0.18, bulbColors[i % 4], twinkle);
   }
 
-  for (const counter of counters) {
+  for (const counter of sectionsOn(f)) {
     // A big cookie sign on the wall shows which cookie this section makes.
     save3D();
     move3D(counter.x, 5.3, -roomDepth + 0.1);
-    turnX(Math.PI / 2); // stand the cookie up so it faces you
-    drawCookie(counter.section, 0, 0, 0, 0.9);
+    if (!counter.cafe) turnX(Math.PI / 2); // stand the cookie up so it faces you
+    drawCookie(counter.cookie, 0, 0, 0, 0.9);
     restore3D();
     // A candy cane pole between sections.
-    if (counter.section > 0) {
+    if (counter.slot > 0) {
       const x = counter.x - sectionWidth / 2;
       for (let y = 0; y < 7; y += 0.5) {
         shape3D("box", x, y + 0.25, -roomDepth + 0.3, 0.4, 0.5, 0.4, (y * 2) % 2 === 0 ? "#e01b24" : "#ffffff");
@@ -302,19 +334,34 @@ function drawRoom() {
       shape3D("box", x, 0.02, 0, 0.15, 0.03, roomDepth * 2, "#c0392b"); // a red line on the floor
     }
   }
+  // An empty cookie floor shows a sign of where new shops will go.
+  if (sectionsOn(f).length === 0) {
+    save3D();
+    move3D(0, 4, -roomDepth + 0.1);
+    turnX(Math.PI / 2);
+    shape3D("disc", 0, 0, 0, 1.2, 1, 1.2, "#ffffff", 0.3);
+    restore3D();
+    shape3D("box", 0, 4, -roomDepth + 0.15, 0.25, 1.2, 0.05, "#2aa847", 0.5); // a green plus sign
+    shape3D("box", 0, 4, -roomDepth + 0.15, 1.2, 0.25, 0.05, "#2aa847", 0.5);
+  }
+  drawElevator(); // in floors.js
 }
 
 function drawOven(oven) {
   save3D();
   move3D(oven.x, 0, oven.z);
   const ready = oven.readyCookie !== null;
-  shape3D("box", 0, 1.3, 0, 2.6, 2.6, 2.6, "#555b66");          // the oven
-  shape3D("box", 0, 2.7, 0, 2.8, 0.2, 2.8, "#3a3f47");          // the top
-  shape3D("box", 0, 1.1, 1.31, 1.8, 1.2, 0.05, ready ? "#ffcc66" : "#ff6a00", 0.8); // glowing window
-  shape3D("box", 0, 2.1, 1.35, 1.6, 0.12, 0.12, "#c0c0c0");     // handle
-  shape3D("box", 0.8, 3.6, -1, 0.5, 1.8, 0.5, "#3a3f47");       // chimney pipe
+  if (counters[oven.section].cafe) {
+    drawCocoaMachine(oven);
+  } else {
+    shape3D("box", 0, 1.3, 0, 2.6, 2.6, 2.6, "#555b66");          // the oven
+    shape3D("box", 0, 2.7, 0, 2.8, 0.2, 2.8, "#3a3f47");          // the top
+    shape3D("box", 0, 1.1, 1.31, 1.8, 1.2, 0.05, ready ? "#ffcc66" : "#ff6a00", 0.8); // glowing window
+    shape3D("box", 0, 2.1, 1.35, 1.6, 0.12, 0.12, "#c0c0c0");     // handle
+    shape3D("box", 0.8, 3.6, -1, 0.5, 1.8, 0.5, "#3a3f47");       // chimney pipe
+    drawOvenDetails(oven); // in details.js
+  }
   drawOvenHat(); // in christmas.js
-  drawOvenDetails(oven); // in details.js
 
   if (ready) {
     // The cookie sits on top, bobbing so you notice it.
@@ -326,6 +373,23 @@ function drawOven(oven) {
     shape3D("box", -1.1 + done * 1.1, 4.2, 1.46, done * 2.2, 0.45, 0.1, "#4cd964", 0.6);
   }
   restore3D();
+}
+
+// A cocoa machine for the café: a shiny red machine with a tap that fills a mug.
+function drawCocoaMachine(oven) {
+  shape3D("box", 0, 1.3, -0.2, 2.2, 2.6, 2.0, "#b0141c");        // red body
+  shape3D("box", 0, 2.7, -0.2, 2.4, 0.2, 2.2, "#d4af37");        // gold top
+  shape3D("ball", 0.5, 3.2, -0.7, 0.5, 0.55, 0.5, "#dff3ff", 0.2, 0.5); // glass tank...
+  shape3D("ball", 0.5, 3.05, -0.7, 0.4, 0.3, 0.4, "#6b3e1f");    // ...full of cocoa
+  shape3D("box", 0, 1.2, 0.85, 1.6, 0.9, 0.1, "#2d3436");        // dark nook for the mug
+  shape3D("box", 0, 1.75, 0.95, 0.25, 0.2, 0.25, "#c0c0c0");     // the tap
+  if (oven.readyCookie === null) {
+    // Cocoa pours into a mug while it's making one.
+    shape3D("box", 0, 1.4, 0.95, 0.08, 0.5, 0.08, "#6b3e1f", 0.2);
+    drawMug(0, 0.95, 0.95, 0.35);
+  }
+  shape3D("ball", -0.6, 2.25, 0.82, 0.12, 0.12, 0.05, "#3bff6a", 1); // buttons
+  shape3D("ball", 0.6, 2.25, 0.82, 0.12, 0.12, 0.05, "#ffd23b", 1);
 }
 
 function drawCounter(counter) {
@@ -446,16 +510,16 @@ function draw() {
   // The camera floats above and in front of the bakery.
   startFrame([cameraX, 17, 23], [cameraX, 0, 0.5], skyColor);
   drawRoom();
-  drawTree();
-  ovens.forEach(drawOven);
-  counters.forEach(drawCounter);
+  if (player.floor === 0) drawTree();
+  for (const oven of ovens) if (oven.floor === player.floor) drawOven(oven);
+  sectionsOn(player.floor).forEach(drawCounter);
   drawChristmas(); // in christmas.js
   drawDetails();   // in details.js
   drawCustomers(); // in customers.js
   drawHelpers();   // in helpers.js
   drawElf(player, elfColor, "#c0392b");
   // Your friend's elf, when baking together online: a red coat and a green hat.
-  if (online.otherElf) drawElf(online.otherElf, "#c0392b", "#2e9e44");
+  if (online.otherElf && online.otherElf.floor === player.floor) drawElf(online.otherElf, "#c0392b", "#2e9e44");
   finishFrame();
 }
 

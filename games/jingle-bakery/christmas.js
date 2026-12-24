@@ -49,13 +49,15 @@ function drawChristmas() {
   for (let x = left + 0.3; x < right; x += 0.7) {
     shape3D("ball", x, 6.2, -roomDepth + 0.05, 0.4, 0.28, 0.2, "#1e7a34");
   }
-  for (const counter of counters) {
+  for (const counter of sectionsOn(player.floor)) {
     // Two wreaths in every section, one on each side of the cookie sign.
     drawWreath(counter.x - 3.2, 5.2, -roomDepth + 0.05);
     drawWreath(counter.x + 3.2, 5.2, -roomDepth + 0.05);
     // Pine trees in the snow on each side of the line.
-    drawSnowyPine(counter.x - 5.5, roomDepth + 4);
-    drawSnowyPine(counter.x + 6.5, roomDepth + 3);
+    if (player.floor === 0) {
+      drawSnowyPine(counter.x - 5.5, roomDepth + 4);
+      drawSnowyPine(counter.x + 6.5, roomDepth + 3);
+    }
   }
   drawSnow();
 }

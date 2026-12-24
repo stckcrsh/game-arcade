@@ -6,10 +6,10 @@ const smokeSeconds = 0.5; // a new puff comes out this often
 function updateSmoke(seconds) {
   for (const oven of ovens) {
     oven.smokeTimer = (oven.smokeTimer || 0) + seconds;
-    // Only ovens that are baking make smoke.
-    if (oven.readyCookie === null && oven.smokeTimer > smokeSeconds) {
+    // Only ovens that are baking make smoke (cocoa machines don't have a chimney).
+    if (oven.readyCookie === null && oven.smokeTimer > smokeSeconds && !counters[oven.section].cafe) {
       oven.smokeTimer = 0;
-      smokePuffs.push({ x: oven.x + 0.8, y: 4.6, z: oven.z - 1, age: 0, wobble: Math.random() * 6 });
+      smokePuffs.push({ x: oven.x + 0.8, y: 4.6, z: oven.z - 1, floor: oven.floor, age: 0, wobble: Math.random() * 6 });
     }
   }
   for (const puff of smokePuffs) {
@@ -21,6 +21,7 @@ function updateSmoke(seconds) {
 
 function drawSmoke() {
   for (const puff of smokePuffs) {
+    if (puff.floor !== player.floor) continue;
     const size = 0.2 + puff.age * 0.25;        // puffs grow bigger...
     const fade = 0.5 * (1 - puff.age / 2.5);   // ...and fade away
     const x = puff.x + Math.sin(puff.age * 2 + puff.wobble) * 0.2;
@@ -55,7 +56,7 @@ function drawCounterDetails(counter) {
   shape3D("box", x - 0.6, 2.7, z - 0.09, 0.55, 0.22, 0.02, "#4cd964", 0.8); // glowing screen
   for (let i = 0; i < 3; i++) shape3D("box", x - 0.85 + i * 0.25, 2.57, z + 0.15, 0.15, 0.05, 0.15, "#ffffff"); // buttons
   // A glass jar full of cookies, with a red lid.
-  for (let i = 0; i < 3; i++) drawCookie(counter.section, x + 0.7, 2.2 + i * 0.15, z - 0.3, 0.25);
+  for (let i = 0; i < 3; i++) drawCookie(counter.cookie, x + 0.7, 2.2 + i * 0.15, z - 0.3, 0.25);
   shape3D("ball", x + 0.7, 2.45, z - 0.3, 0.38, 0.4, 0.38, "#dff3ff", 0.2, 0.35);
   shape3D("box", x + 0.7, 2.85, z - 0.3, 0.45, 0.1, 0.45, "#e01b24");
 }
@@ -101,7 +102,7 @@ function drawLampPost(x, z) {
 }
 
 function drawDetails() {
-  for (const counter of counters) {
+  for (const counter of sectionsOn(player.floor)) {
     const cx = counter.x;
     // A round green rug with a red ring, in front of the ovens.
     shape3D("disc", cx, 0.03, -1.4, 2.6, 1, 1.4, "#c0392b");
@@ -110,7 +111,7 @@ function drawDetails() {
     shape3D("box", cx, 0.03, roomDepth - 0.5, 2, 0.04, 0.8, "#6b3e1f");
     drawShelf(cx - 2.25);
     drawShelf(cx + 2.25);
-    drawLampPost(cx + 3.2, roomDepth + 1.5);
+    if (player.floor === 0) drawLampPost(cx + 3.2, roomDepth + 1.5); // lamp posts are outside in the snow
   }
   drawSmoke();
 }

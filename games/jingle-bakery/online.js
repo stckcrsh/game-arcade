@@ -75,7 +75,7 @@ const online = {
     // Both computers do the same comparison, so they always agree who is the host.
     if (this.myId < peerId) {
       this.mode = "host";
-      this.friendElf = { x: player.x + 1.5, z: player.z, targetX: player.x + 1.5, targetZ: player.z, facing: 0, walkTime: 0, carrying: [] };
+      this.friendElf = { x: player.x + 1.5, z: player.z, targetX: player.x + 1.5, targetZ: player.z, facing: 0, walkTime: 0, carrying: [], floor: player.floor };
       this.otherElf = this.friendElf;
       popUp("A friend joined! 🧝", player.x, 3.5, player.z);
     } else {
@@ -84,7 +84,10 @@ const online = {
       this.lastShape = "";
       this.lastSaleSeen = Infinity; // don't pop up old sales from before you came
       player.carrying = [];
-      this.otherElf = { x: 0, z: 0, targetX: 0, targetZ: 0, facing: 0, walkTime: 0, carrying: [] };
+      player.floor = 0; // start on your friend's ground floor
+      player.x = 0;
+      player.z = -1;
+      this.otherElf = { x: 0, z: 0, targetX: 0, targetZ: 0, facing: 0, walkTime: 0, carrying: [], floor: 0 };
     }
     showOnlineStatus();
   },
@@ -114,24 +117,28 @@ const online = {
   // ----- The host -----
   makeSnapshot() {
     const packCustomer = (c) => [c.id, customerKindList.indexOf(c.kind), kidCoats.indexOf(c.coat),
-      round1(c.x), round1(c.z), round2(c.facing), c.cookie === null ? -1 : c.cookie];
+      round1(c.x), round1(c.z), round2(c.facing), c.cookie === null ? -1 : c.cookie, c.floor];
     return {
       co: coins, so: cookiesSold, k: cookiesKnown,
+      fl: floors.map((f) => f.kind),
+      se: counters.map((c) => [c.floor, c.cookie]),
       ov: ovens.map((o) => [o.section, o.readyCookie === null ? -1 : o.readyCookie, round1(o.bakeTimer)]),
       he: helpers.map((h) => [h.section, round1(h.x), round1(h.z), round2(h.facing), h.carrying.length ? h.carrying[0] : -1]),
       li: counters.map((c) => c.line.map(packCustomer)),
       le: leavingCustomers.map(packCustomer),
-      me: [round1(player.x), round1(player.z), round2(player.facing), player.carrying],
+      me: [round1(player.x), round1(player.z), round2(player.facing), player.carrying, player.floor],
       fc: this.friendElf ? this.friendElf.carrying : [],
       sa: this.sales,
     };
   },
 
-  receiveMove([x, z, facing]) {
+  receiveMove([x, z, facing, floor]) {
     if (this.mode !== "host" || !this.friendElf) return;
     this.friendElf.targetX = x;
     this.friendElf.targetZ = z;
     this.friendElf.facing = facing;
+    if (this.friendElf.floor !== floor) { this.friendElf.x = x; this.friendElf.z = z; } // rode the elevator: jump there
+    this.friendElf.floor = floor;
   },
 
   // The friend's elf glides toward where their computer says it is.
@@ -146,14 +153,18 @@ const online = {
     coins = data.co;
     cookiesSold = data.so;
 
-    // If the number of sections, ovens or helpers changed, build them again to match.
-    const shape = data.k + "|" + data.ov.map((o) => o[0]).join(",") + "|" + data.he.map((h) => h[0]).join(",");
+    // If the floors, sections, ovens or helpers changed, build them again to match.
+    const shape = data.fl.join(",") + "|" + data.se.join(";") + "|" + data.ov.map((o) => o[0]).join(",") + "|" + data.he.map((h) => h[0]).join(",");
     if (shape !== this.lastShape) {
       if (this.lastShape) playBuySound(); // something was bought
       this.lastShape = shape;
       cookiesKnown = data.k;
+      floors.length = 0;
+      data.fl.forEach((kind) => addFloor(kind));
+      if (!floors[player.floor]) player.floor = 0;
       counters.length = 0;
-      for (let i = 0; i < data.k; i++) addSection();
+      for (const [floor, cookie] of data.se) addSection(floor, cookie);
+      if (elevatorWasShown) fillElevatorPanel();
       ovens.length = 0;
       for (const [section] of data.ov) addOven(section);
       helpers.length = 0;
@@ -172,22 +183,23 @@ const online = {
     const known = {};
     for (const counter of counters) for (const c of counter.line) known[c.id] = c;
     for (const c of leavingCustomers) known[c.id] = c;
-    const unpack = ([id, kind, coat, x, z, facing, cookie]) => {
+    const unpack = ([id, kind, coat, x, z, facing, cookie, floor]) => {
       const c = known[id] || { id, x, z, walkTime: 0 };
-      return Object.assign(c, { targetX: x, targetZ: z, facing, kind: customerKindList[kind], coat: kidCoats[coat] || kidCoats[0], cookie: cookie === -1 ? null : cookie, here: true });
+      return Object.assign(c, { targetX: x, targetZ: z, facing, floor, kind: customerKindList[kind], coat: kidCoats[coat] || kidCoats[0], cookie: cookie === -1 ? null : cookie, here: true });
     };
     data.li.forEach((line, i) => { if (counters[i]) counters[i].line = line.map(unpack); });
     leavingCustomers.length = 0;
     leavingCustomers.push(...data.le.map(unpack));
 
     // The host's elf, and the cookies our elf is carrying (the host decides those).
-    const [x, z, facing, carrying] = data.me;
-    Object.assign(this.otherElf, { targetX: x, targetZ: z, facing, carrying });
+    const [x, z, facing, carrying, floor] = data.me;
+    if (this.otherElf.floor !== floor) Object.assign(this.otherElf, { x, z }); // rode the elevator: jump there
+    Object.assign(this.otherElf, { targetX: x, targetZ: z, facing, carrying, floor });
     player.carrying = data.fc;
 
     // Pop up "+5" for new sales, with a jingle.
     for (const [number, price, section] of data.sa) {
-      if (number > this.lastSaleSeen && counters[section]) {
+      if (number > this.lastSaleSeen && counters[section] && counters[section].floor === player.floor) {
         popUp("+" + price, counters[section].x + (Math.random() - 0.5) * 2, 3, counters[section].z);
         playSaleSound();
       }
@@ -219,7 +231,9 @@ function glide(thing, seconds) {
 
 // After visiting a friend's bakery, load your own again from your save.
 function restoreOwnBakery() {
+  floors.length = 0;
   counters.length = 0;
+  player.floor = 0;
   ovens.length = 0;
   helpers.length = 0;
   leavingCustomers.length = 0;
@@ -234,7 +248,7 @@ function restoreOwnBakery() {
 setInterval(() => {
   if (!online.friendId) return;
   if (online.mode === "host") online.sendSnapshot(online.makeSnapshot());
-  if (online.mode === "guest") online.sendMove([round1(player.x), round1(player.z), round2(player.facing)]);
+  if (online.mode === "guest") online.sendMove([round1(player.x), round1(player.z), round2(player.facing), player.floor]);
 }, 1000 / sendsPerSecond);
 
 // Once a second: measure the ping (how long a message takes to get there and back).
