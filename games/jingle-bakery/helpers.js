@@ -115,7 +115,9 @@ function fillElvesPanel() {
       pick.title = cookieKinds[counter.section].name;
       if (helper.section === counter.section) pick.className = "picked";
       pick.addEventListener("click", () => {
-        assignHelper(helper, counter.section);
+        // In a friend's bakery, ask their computer to move the helper.
+        if (online.mode === "guest") online.sendCommand({ k: "assign", i, s: counter.section });
+        else assignHelper(helper, counter.section);
         fillElvesPanel(); // redraw, so the picked button lights up
       });
       row.appendChild(pick);
@@ -131,5 +133,6 @@ document.getElementById("elvesButton").addEventListener("click", (event) => {
 document.getElementById("closeElves").addEventListener("click", () => { elvesPanel.hidden = true; });
 // The E key opens and closes the panel too.
 window.addEventListener("keydown", (event) => {
+  if (event.target.tagName === "INPUT") return; // typing a room code
   if (event.key === "e" || event.key === "E") toggleElvesPanel();
 });

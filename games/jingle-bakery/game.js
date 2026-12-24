@@ -66,6 +66,7 @@ let touchStart = null; // where the finger first pressed
 let touchNow = null;   // where the finger is now
 
 window.addEventListener("keydown", (event) => {
+  if (event.target.tagName === "INPUT") return; // typing a room code, not walking
   keysDown[event.key] = true;
   if (event.key.startsWith("Arrow")) event.preventDefault(); // don't scroll the page
 });
@@ -145,6 +146,11 @@ function bumpInto(thing) {
   }
 }
 
+// Everyone who can carry cookies: you, plus your friend's elf when baking together online.
+function bakers() {
+  return online.friendElf ? [player, online.friendElf] : [player];
+}
+
 function updateOvens(seconds) {
   for (const oven of ovens) {
     // Each oven keeps baking its section's cookie until one is ready.
@@ -156,9 +162,11 @@ function updateOvens(seconds) {
       }
     }
     // Walk up to an oven to grab its cookie, if your hands aren't full.
-    if (oven.readyCookie !== null && player.carrying.length < carryLimit && distance(player, oven) < reach) {
-      player.carrying.push(oven.readyCookie);
-      oven.readyCookie = null;
+    for (const elf of bakers()) {
+      if (oven.readyCookie !== null && elf.carrying.length < carryLimit && distance(elf, oven) < reach) {
+        elf.carrying.push(oven.readyCookie);
+        oven.readyCookie = null;
+      }
     }
   }
 }
@@ -170,15 +178,18 @@ function sellCookie(kind, counter) {
   cookiesSold += 1;
   playSaleSound(); // in christmas.js
   popUp("+" + price, counter.x + (Math.random() - 0.5) * 2, 3, counter.z);
+  online.noteSale(price, counter.section); // so a friend sees it too, in online.js
   saveGame();
   refreshShop();
 }
 
 function updateCounters() {
   // Stand at a counter to sell to the customers waiting there: one cookie each.
-  for (const counter of counters) {
-    while (player.carrying.length > 0 && distance(player, counter) < reach && serveCustomer(counter, player.carrying[0])) {
-      player.carrying.shift();
+  for (const elf of bakers()) {
+    for (const counter of counters) {
+      while (elf.carrying.length > 0 && distance(elf, counter) < reach && serveCustomer(counter, elf.carrying[0])) {
+        elf.carrying.shift();
+      }
     }
   }
 }
@@ -187,12 +198,18 @@ let shopSection = -1; // which section the shop buttons are showing
 function update(seconds) {
   clock += seconds;
   moveElf(seconds);
-  updateOvens(seconds);
-  updateCustomers(seconds); // in customers.js
   updateSnow(seconds);      // in christmas.js
   updateSmoke(seconds);     // in details.js
-  updateHelpers(seconds);   // in helpers.js
-  updateCounters();
+  if (online.mode === "guest") {
+    // Baking in a friend's bakery: their computer runs the bakery, we just copy it (online.js).
+    online.smoothFromHost(seconds);
+  } else {
+    online.moveFriendElf(seconds); // in online.js
+    updateOvens(seconds);
+    updateCustomers(seconds); // in customers.js
+    updateHelpers(seconds);   // in helpers.js
+    updateCounters();
+  }
 
   // The camera slides smoothly toward you, but stops at the ends of the bakery.
   const wantX = keepBetween(player.x, roomLeft() + 7, Math.max(roomRight() - 7, roomLeft() + 7));
@@ -437,6 +454,8 @@ function draw() {
   drawCustomers(); // in customers.js
   drawHelpers();   // in helpers.js
   drawElf(player, elfColor, "#c0392b");
+  // Your friend's elf, when baking together online: a red coat and a green hat.
+  if (online.otherElf) drawElf(online.otherElf, "#c0392b", "#2e9e44");
   finishFrame();
 }
 

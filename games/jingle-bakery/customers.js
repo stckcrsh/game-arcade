@@ -3,6 +3,7 @@ const customerSeconds = 2; // a new customer comes to each counter this often
 const maxLine = 4;         // the most customers that wait in one line
 const customerSpeed = 3;
 const leavingCustomers = []; // happy customers walking away with their cookie
+let nextCustomerId = 1; // every customer gets their own number, so a friend's screen can follow them
 
 // Each kind of customer. Try adding colors or a new one!
 const customerKinds = ["snowman", "penguin", "kid", "reindeer"];
@@ -21,6 +22,7 @@ function lineSpot(counter, place) {
 
 function addCustomer(counter) {
   counter.line.push({
+    id: nextCustomerId++,
     x: counter.x + (Math.random() - 0.5) * 6, z: roomDepth + 9, // start out in the snow
     facing: Math.PI, walkTime: 0, here: false,
     kind: pickCustomerKind(),

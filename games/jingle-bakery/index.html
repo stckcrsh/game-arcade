@@ -38,6 +38,23 @@
     .hatDot { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid white; vertical-align: middle; }
     .elfRow button { font-size: 1.4rem; padding: 4px 8px; border: 3px solid transparent; border-radius: 10px; background: #2e7d4f; cursor: pointer; }
     .elfRow button.picked { border-color: gold; background: #c0392b; }
+    #onlineButton { position: fixed; top: 70px; right: 112px; font: 1rem system-ui, sans-serif; padding: 4px 10px; border: 3px solid white; border-radius: 12px; background: #1e5631; color: white; cursor: pointer; }
+    /* The panel for baking with a friend online. It looks like the elves panel. */
+    #onlinePanel {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); max-width: 92vw; width: 380px;
+      background: #1e5631; border: 4px solid white; border-radius: 16px; padding: 14px 18px; box-shadow: 0 8px 24px black;
+    }
+    #onlinePanel h2 { margin: 0 0 4px; font-size: 1.4rem; }
+    #onlinePanel p { margin: 6px 0; font-size: 0.95rem; }
+    #onlinePanel .small { font-size: 0.8rem; opacity: 0.85; }
+    #onlinePanel label { display: block; margin: 8px 0 2px; font-weight: bold; }
+    #onlinePanel input { font: bold 1.2rem system-ui, sans-serif; padding: 6px 10px; border-radius: 8px; border: 2px solid white; width: 200px; text-transform: uppercase; }
+    #onlinePanel #roomPassword { text-transform: none; }
+    #onlinePanel .panelButtons button { font: bold 1rem system-ui, sans-serif; padding: 8px 14px; margin: 8px 6px 0 0; border: 3px solid white; border-radius: 12px; background: #c0392b; color: white; cursor: pointer; }
+    #onlinePanel .panelButtons button:disabled { background: #6b6b6b; cursor: default; }
+    #closeOnline { position: absolute; top: 8px; right: 10px; font-size: 1.2rem; background: none; border: none; color: white; cursor: pointer; }
+    #onlineStatus { font-weight: bold; }
+    #netBadge { position: fixed; top: 112px; right: 12px; max-width: 60vw; text-align: right; font-size: 0.85rem; text-shadow: 0 2px 4px black; pointer-events: none; }
     #help { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 1rem; text-shadow: 0 2px 4px black; pointer-events: none; }
     /* The "+5" that floats up when you sell a cookie. */
     .popUp { position: fixed; color: gold; font-size: 2rem; font-weight: bold; text-shadow: 0 2px 4px black; pointer-events: none; transform: translate(-50%, -50%); }
@@ -58,6 +75,25 @@
   </div>
   <button id="startOverButton" title="Start a new bakery">↺</button>
   <button id="soundButton" title="Sound on or off">🔊</button>
+  <button id="onlineButton" title="Bake with a friend online">🌐</button>
+  <div id="netBadge"></div>
+  <div id="onlinePanel" hidden>
+    <button id="closeOnline" title="Close">✕</button>
+    <h2>🌐 Bake with a friend</h2>
+    <p>You and your friend type the same room code. Only play with people you know!</p>
+    <label for="roomCode">Room code:</label>
+    <input id="roomCode" maxlength="8" autocomplete="off">
+    <label for="roomPassword">Password:</label>
+    <input id="roomPassword" type="password" maxlength="30" autocomplete="off" placeholder="optional">
+    <p class="small">Both players must type the same password, or they won't find each other.</p>
+    <div class="panelButtons">
+      <button id="joinButton">Join room</button>
+      <button id="leaveButton">Leave</button>
+    </div>
+    <p id="onlineMessage"></p>
+    <p id="onlineStatus">Online: loading…</p>
+    <p class="small">You both bake in the host's bakery. If you're the guest, your own bakery is kept safe and comes back when you leave.</p>
+  </div>
   <div id="elvesPanel" hidden>
     <button id="closeElves" title="Close">✕</button>
     <h2>🧝 Your helper elves</h2>
@@ -72,6 +108,23 @@
   <script src="details.js"></script>
   <script src="customers.js"></script>
   <script src="helpers.js"></script>
+  <script src="online.js"></script>
   <script src="shop.js"></script>
+  <!--
+    This loads Trystero (the library for playing with a friend online) from the internet.
+    It runs after the game files, then tells online.js "I'm ready" with an event.
+    The version number is pinned so a new Trystero can't surprise us.
+  -->
+  <script type="module">
+    try {
+      const trystero = await import("https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm");
+      window.joinRoom = trystero.joinRoom;
+      window.trysteroStatus = "ready";
+    } catch (error) {
+      console.error(error);
+      window.trysteroStatus = "failed";
+    }
+    window.dispatchEvent(new Event("trystero-loaded"));
+  </script>
 </body>
 </html>

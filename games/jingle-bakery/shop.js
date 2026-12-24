@@ -12,26 +12,25 @@ function ovenPrice() {
 }
 function helperPrice() { return Math.round(firstHelperPrice * priceGrowth ** helpers.length); }
 
-// Buy an oven for the section you're standing in.
-function buyOven() {
-  const section = sectionAt(player.x);
+// Buy an oven for a section (the one the buyer is standing in).
+// who is the elf that bought it, so the "New oven!" pops up over them.
+function buyOven(section, who = player) {
   if (ovensIn(section) >= ovensPerSection || coins < ovenPrice()) return;
   coins -= ovenPrice();
   addOven(section);
-  afterBuying("New oven! 🔥");
+  afterBuying("New oven! 🔥", who);
 }
 
-// Hire a helper. It works in the section you're standing in.
-function buyHelper() {
+// Hire a helper. It works in the section the buyer is standing in.
+function buyHelper(section, who = player) {
   if (helpers.length >= maxHelpers || coins < helperPrice()) return;
   coins -= helperPrice();
-  const section = sectionAt(player.x);
   addHelper(section);
-  afterBuying("New helper for " + cookieKinds[section].emoji + "! 🧝");
+  afterBuying("New helper for " + cookieKinds[section].emoji + "! 🧝", who);
 }
 
 // Learn a new cookie: the bakery gets a new section for it, with its own oven and counter.
-function buyCookie() {
+function buyCookie(who = player) {
   if (cookiesKnown >= cookieKinds.length) return;
   const next = cookieKinds[cookiesKnown];
   if (coins < next.unlockCost) return;
@@ -39,15 +38,34 @@ function buyCookie() {
   cookiesKnown += 1;
   addSection();
   addOven(counters.length - 1);
-  afterBuying(next.emoji + " New " + next.name + " shop! Walk right →");
+  afterBuying(next.emoji + " New " + next.name + " shop! Walk right →", who);
 }
 
-function afterBuying(message) {
-  popUp(message, player.x, 3.5, player.z);
+function afterBuying(message, who = player) {
+  popUp(message, who.x, 3.5, who.z);
   playBuySound(); // in christmas.js
   saveGame();
   refreshShop();
   if (!elvesPanel.hidden) fillElvesPanel(); // show the new helper or shop in the panel
+}
+
+// Do a shop command: from your own buttons, or from your friend's computer (online.js).
+// k says what to do, s is the section.
+function doCommand(command, who = player) {
+  if (command.k === "oven") buyOven(command.s, who);
+  if (command.k === "helper") buyHelper(command.s, who);
+  if (command.k === "cookie") buyCookie(who);
+  if (command.k === "assign" && helpers[command.i]) {
+    assignHelper(helpers[command.i], command.s);
+    if (!elvesPanel.hidden) fillElvesPanel();
+  }
+}
+
+// A shop button was pressed. In a friend's bakery, ask their computer to buy it.
+function pressShopButton(kind) {
+  const command = { k: kind, s: sectionAt(player.x) };
+  if (online.mode === "guest") online.sendCommand(command);
+  else doCommand(command);
 }
 
 // Update the coin count and the words and prices on the shop buttons.
@@ -72,6 +90,7 @@ function setButton(id, words, price) {
 
 // ===== SAVING: the browser remembers your bakery (only on this device) =====
 function saveGame() {
+  if (online.mode === "guest") return; // in a friend's bakery: keep your own save safe
   const save = {
     coins, cookiesSold, cookiesKnown,
     ovenSections: ovens.map((oven) => oven.section), // which section each oven is in
@@ -113,6 +132,7 @@ function loadGame() {
 
 // Start over from nothing (asks first, so you don't do it by accident).
 function startOver() {
+  if (online.room) { alert("Leave the room first (🌐 button), then you can start over."); return; }
   if (!confirm("Start a brand new bakery? You will lose your coins and everything you bought.")) return;
   localStorage.removeItem(saveName);
   location.reload();
@@ -123,9 +143,9 @@ function hookUp(id, action) {
   const button = document.getElementById(id);
   button.addEventListener("click", () => { action(); button.blur(); });
 }
-hookUp("ovenButton", buyOven);
-hookUp("helperButton", buyHelper);
-hookUp("cookieButton", buyCookie);
+hookUp("ovenButton", () => pressShopButton("oven"));
+hookUp("helperButton", () => pressShopButton("helper"));
+hookUp("cookieButton", () => pressShopButton("cookie"));
 hookUp("startOverButton", startOver);
 
 loadGame();
