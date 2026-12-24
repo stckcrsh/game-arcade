@@ -1,38 +1,47 @@
 // ===== MINI-GAMES: everyone plays at once after each round =====
 // Each player uses their own button: controller A, their key (Q P Z M),
 // or a tap on their part of the screen.
+// This file runs every mini-game: the roulette, the countdown, the cards and
+// the results. The games themselves are in minigame-games.js.
 
 // ===== MINI-GAME SETTINGS =====
-const introSeconds = 3;   // the "get ready" countdown
-const mashSeconds = 5;    // how long Button Mash lasts
-const stopTarget = 5;     // Stop at 5: try to press at exactly this many seconds
-const stopHideAt = 2;     // ...and the timer hides after this many seconds
+const spinSeconds = 2.4;   // how long the mini-game roulette spins
+const introSeconds = 3;    // the "get ready" countdown
+const mashSeconds = 5;     // Button Mash: how long it lasts
+const stopTarget = 5;      // Stop at 5: try to press at exactly this many seconds
+const stopHideAt = 2;      // ...and the timer hides after this many seconds
+const balloonSeconds = 12; // Balloon Pop: how long you have to pop it
+const jumpTime = 0.6;      // Jump Rope: how long a jump stays in the air
+const ropeSeconds = 1.5;   // Jump Rope: seconds for one swing at the start (it speeds up)
+const biteWindow = 1.0;    // Gone Fishing: seconds you have to reel in after a bite
 
-const miniGameList = [
-  { kind: "mash", name: "⚡ Button Mash", help: "Press your button as fast as you can!", color: "#c0392b" },
-  { kind: "quick", name: "🤠 Quick Draw", help: "Wait for GO! then press first. Too early and you're out!", color: "#8e5a2b" },
-  { kind: "stop", name: "⏱️ Stop at " + stopTarget, help: "The timer hides! Press when you think it's " + stopTarget + " seconds.", color: "#1f6f8b" },
-];
-
-let mini = null; // the mini-game being played right now
+let mini = null;           // the mini-game being played right now
+let lastMiniGame = -1;     // so the same one doesn't come twice in a row
 
 function startMiniGame() {
-  const game = miniGameList[Math.floor(Math.random() * miniGameList.length)];
+  let pick;
+  do { pick = Math.floor(Math.random() * miniGameList.length); } while (pick === lastMiniGame && miniGameList.length > 1);
+  lastMiniGame = pick;
   mini = {
-    game,
-    phase: "intro",           // intro, play, results
+    game: miniGameList[pick],
+    phase: "spin",                 // spin, intro, play, results
     time: 0,
-    scores: players.map(() => 0), // bigger score = better
+    scores: players.map(() => 0),  // bigger score = better. -999 or less = didn't make it
     done: players.map(() => false),
-    notes: players.map(() => ""), // what to show under each player
+    notes: players.map(() => ""),  // what to show under each player
     prizes: players.map(() => 0),
-    goAt: 1.5 + Math.random() * 3, // Quick Draw: when GO! shows up
+    data: {},                      // each game keeps its own things here
   };
+  mini.game.start(mini);
   state = "mini";
 }
 
 function updateMiniGame(seconds, presses) {
   mini.time += seconds;
+  if (mini.phase === "spin") {
+    if (mini.time > spinSeconds + 0.6) { mini.phase = "intro"; mini.time = 0; }
+    return;
+  }
   if (mini.phase === "intro") {
     if (mini.time > introSeconds) { mini.phase = "play"; mini.time = 0; }
     return;
@@ -43,51 +52,18 @@ function updateMiniGame(seconds, presses) {
     return;
   }
   players.forEach((_, i) => {
-    if (!mini.done[i] && playerPressed(i, presses, true)) miniPress(i);
+    if (!mini.done[i] && playerPressed(i, presses, true)) mini.game.press(mini, i);
   });
-  if (miniOver()) finishMiniGame();
-}
-
-function miniPress(i) {
-  const kind = mini.game.kind;
-  if (kind === "mash") {
-    mini.scores[i]++;
-    mini.notes[i] = mini.scores[i] + " presses";
-  } else if (kind === "quick") {
-    mini.done[i] = true;
-    if (mini.time < mini.goAt) {
-      mini.scores[i] = -999;
-      mini.notes[i] = "Too early! 😬";
-    } else {
-      const wait = mini.time - mini.goAt;
-      mini.scores[i] = -wait; // faster = higher score
-      mini.notes[i] = wait.toFixed(2) + " sec";
-    }
-  } else if (kind === "stop") {
-    mini.done[i] = true;
-    mini.scores[i] = -Math.abs(mini.time - stopTarget); // closer = higher score
-    mini.notes[i] = mini.time.toFixed(2) + " sec";
-  }
-}
-
-function miniOver() {
-  const allDone = mini.done.every((d) => d);
-  if (mini.game.kind === "mash") return mini.time >= mashSeconds;
-  if (mini.game.kind === "quick") return allDone || mini.time > mini.goAt + 3;
-  return allDone || mini.time > stopTarget * 2;
+  if (mini.game.tick) mini.game.tick(mini, seconds);
+  if (mini.game.over(mini)) finishMiniGame();
 }
 
 function finishMiniGame() {
-  players.forEach((_, i) => {
-    if (mini.game.kind !== "mash" && !mini.done[i]) {
-      mini.scores[i] = -1000;
-      mini.notes[i] = "Too slow! 🐌";
-    }
-  });
+  if (mini.game.finish) mini.game.finish(mini);
   // Your place = 1 + how many players beat you. Ties get the same place.
   players.forEach((player, i) => {
     const place = 1 + mini.scores.filter((s) => s > mini.scores[i]).length;
-    const failed = mini.scores[i] <= -999 || (mini.game.kind === "mash" && mini.scores[i] === 0);
+    const failed = mini.scores[i] <= -999;
     mini.prizes[i] = failed ? 0 : miniPrizes[place - 1];
     if (!failed) mini.notes[i] = ["🥇", "🥈", "🥉", "4️⃣"][place - 1] + " " + mini.notes[i];
     player.coins += mini.prizes[i];
@@ -97,157 +73,115 @@ function finishMiniGame() {
 }
 
 // ===== DRAWING THE MINI-GAME =====
-// When a player's score or note changes, their character jumps.
+// When a player's note changes, their character does a little jump.
 const miniJump = { notes: [], when: [] };
+function jumpOf(i, now) {
+  if (miniJump.notes[i] !== mini.notes[i]) { miniJump.notes[i] = mini.notes[i]; miniJump.when[i] = now; }
+  return Math.max(0, 1 - (now - (miniJump.when[i] || 0)) * 6) * 24;
+}
+
+// A character emoji with a shadow under it.
+function drawBuddy(i, x, y, size, lift = 0) {
+  pen.fillStyle = "rgba(0,0,0,0.3)";
+  pen.beginPath();
+  const shadow = Math.max(size * 0.15, size * 0.45 - lift / 3); // smaller when you're up high
+  pen.ellipse(x, y + size * 0.55, shadow, size * 0.11, 0, 0, Math.PI * 2);
+  pen.fill();
+  pen.fillStyle = "white"; // emoji take the see-through-ness of the last color, so reset it
+  pen.font = size + "px serif";
+  pen.textAlign = "center";
+  pen.textBaseline = "middle";
+  pen.fillText(emojiOf(i), x, y - lift);
+}
 
 function drawMiniGame() {
   const now = performance.now() / 1000;
-  const kind = mini.game.kind;
+  const game = mini.game;
   const playing = mini.phase === "play";
-  const goTime = kind === "quick" && playing && mini.time >= mini.goAt;
-  // Each mini-game has its own colors. Quick Draw flashes green at GO!
-  const colors = { mash: ["#e0482f", "#5a1010"], quick: ["#f2a65a", "#7a3b12"], stop: ["#2f8fb8", "#0c2c45"] }[kind];
-  if (kind === "quick" && playing) colors[0] = goTime ? "#3ee07a" : "#c0392b";
+  const colors = game.colorsNow ? game.colorsNow(mini) : game.colors;
   drawPartyBackground(colors[0], colors[1], now);
-  drawMiniScene(kind, now, goTime);
+  if (game.scene) game.scene(mini, now);
 
-  bigText(mini.game.name, canvas.width / 2, 42, 44, "#ffffff");
+  const spinning = mini.phase === "spin";
+  bigText(spinning ? "🎰 Mini-game time!" : game.name, canvas.width / 2, 42, 44, "#ffffff");
   pen.fillStyle = "white";
   pen.font = "bold 19px sans-serif";
-  pen.fillText(mini.game.help, canvas.width / 2, 84);
+  pen.fillText(spinning ? "Which one will it be?" : game.help, canvas.width / 2, 84);
 
   // The big thing in the middle.
-  if (mini.phase === "intro") {
+  if (spinning) drawRoulette(now);
+  else if (mini.phase === "intro") {
     const left = introSeconds - mini.time, beat = 1 - (left % 1); // grows each second
     pen.fillStyle = "rgba(255,255,255,0.2)";
     pen.beginPath();
     pen.arc(canvas.width / 2, 160, 40 + beat * 20, 0, Math.PI * 2);
     pen.fill();
     bigText(String(Math.ceil(left)), canvas.width / 2, 160, 60 + beat * 20, "#ffd24a");
-  } else if (playing && kind === "mash") {
-    bigText((mashSeconds - mini.time).toFixed(1), canvas.width / 2, 160, 70, "#ffffff");
-  } else if (playing && kind === "quick") {
-    const shake = goTime ? Math.sin(now * 60) * 4 : 0;
-    bigText(goTime ? "GO!!!" : "Wait...", canvas.width / 2 + shake, 160, goTime ? 96 : 64, goTime ? "#ffffff" : "#ffd0d0");
-  } else if (playing && kind === "stop") {
-    drawStopClock(canvas.width / 2, 160, mini.time);
-  } else if (mini.phase === "results") {
+  } else if (playing) game.drawMiddle(mini, now);
+  else if (mini.phase === "results") {
     bigText("Results!", canvas.width / 2, 150 + Math.sin(now * 4) * 4, 64, "#ffd24a");
     if (Math.floor(now * 2) % 2 === 0) { pen.font = "bold 16px sans-serif"; pen.fillStyle = "white"; pen.fillText("Press A to keep going", canvas.width / 2, 200); }
   }
 
-  // One card for each player.
+  // One card for each player. The game draws what goes inside.
   const width = canvas.width / players.length;
-  players.forEach((player, i) => {
-    const x = i * width + width / 2;
-    if (miniJump.notes[i] !== mini.notes[i]) { miniJump.notes[i] = mini.notes[i]; miniJump.when[i] = now; }
-    const jump = Math.max(0, 1 - (now - (miniJump.when[i] || 0)) * 6) * 24;
+  players.forEach((_, i) => {
+    const card = { x: i * width + width / 2, left: i * width + 10, width: width - 20, top: 225, bottom: 575 };
     const won = mini.phase === "results" && mini.prizes[i] === miniPrizes[0];
     if (won) { pen.shadowColor = "#ffd700"; pen.shadowBlur = 20 + Math.sin(now * 6) * 8; }
-    roundBox(i * width + 10, 225, width - 20, 350, 18, "rgba(0,0,0,0.35)", won ? "#ffd700" : playerColors[i], 4);
+    roundBox(card.left, card.top, card.width, card.bottom - card.top, 18, "rgba(0,0,0,0.35)", won ? "#ffd700" : playerColors[i], 4);
     pen.shadowBlur = 0;
-    roundBox(i * width + 10, 225, width - 20, 14, 7, playerColors[i], null);
+    pen.save();
+    pen.beginPath(); // keep each game's drawing inside its card
+    pen.roundRect(card.left, card.top, card.width, card.bottom - card.top, 18);
+    pen.clip();
+    game.drawCard(mini, i, card, now);
+    pen.restore();
+    roundBox(card.left, card.top, card.width, 14, 7, playerColors[i], null);
+    if (won) { pen.fillStyle = "white"; pen.font = "34px serif"; pen.fillText("👑", card.x, card.top + 28); }
 
-    // Button Mash: a bar that fills up, with sparks at the top.
-    if (kind === "mash") {
-      const height = Math.min(200, mini.scores[i] * 4);
-      const bar = pen.createLinearGradient(0, 480, 0, 280);
-      bar.addColorStop(0, playerColors[i]);
-      bar.addColorStop(1, "#ffffff");
-      roundBox(x - 32, 480 - height, 64, Math.max(8, height), 10, bar, "rgba(255,255,255,0.6)", 2);
-      if (height > 10 && playing) { pen.font = "22px serif"; pen.fillText("⚡", x + Math.sin(now * 20 + i) * 20, 470 - height); }
-    }
-    // The character, with a little shadow. It jumps when you press.
-    pen.fillStyle = "rgba(0,0,0,0.3)";
-    pen.beginPath();
-    pen.ellipse(x, 322, 30 - jump / 2, 7, 0, 0, Math.PI * 2);
-    pen.fill();
-    pen.fillStyle = "white"; // emoji take the see-through-ness of the last color, so reset it
-    pen.font = "62px serif";
     pen.textAlign = "center";
     pen.textBaseline = "middle";
-    pen.fillText(emojiOf(i), x, 285 - jump);
-    if (won) { pen.font = "34px serif"; pen.fillText("👑", x, 238 - jump); }
-
-    pen.fillStyle = "white";
-    pen.font = "bold 22px sans-serif";
-    pen.fillText(mini.notes[i], x, 515);
+    bigText(mini.notes[i], card.x, 515, 20, "#ffffff");
     if (mini.phase === "results") {
-      bigText("+" + mini.prizes[i] + " 🪙", x, 550, 24, "#ffd24a");
+      bigText("+" + mini.prizes[i] + " 🪙", card.x, 550, 24, "#ffd24a");
     } else {
       pen.font = "15px sans-serif";
-      pen.fillStyle = "rgba(255,255,255,0.8)";
+      pen.fillStyle = "rgba(255,255,255,0.85)";
       let hint = (getPads()[i] ? "🎮 A" : "Key " + playerKeys[i].toUpperCase()) + " or tap here";
       if (net.room) hint = i === net.mySlot ? "👈 You! Press A or tap" : ""; // online: one player per device
-      pen.fillText(hint, x, 552);
+      pen.fillText(hint, card.x, 552);
     }
   });
+  if (playing && game.drawTop) game.drawTop(mini, now);
   if (mini.phase === "results") drawConfetti2D(now, 50);
 }
 
-// A stopwatch. The hand is easy to see at first, then it hides behind a "?".
-function drawStopClock(x, y, time) {
-  pen.fillStyle = "#ffffff";
+// The roulette: game names roll by like a slot machine and stop on the chosen one.
+function drawRoulette(now) {
+  const count = miniGameList.length;
+  const chosen = miniGameList.indexOf(mini.game);
+  const t = Math.min(1, mini.time / spinSeconds);
+  const ease = 1 - Math.pow(1 - t, 3); // fast at first, then slows down
+  const position = ease * (count * 3 + chosen);
+  const x = canvas.width / 2, y = 160, w = 440, h = 120;
+  roundBox(x - w / 2 - 6, y - h / 2 - 6, w + 12, h + 12, 20, "#2a1d3d", "#ffd700", 4);
+  pen.save();
   pen.beginPath();
-  pen.arc(x, y, 52, 0, Math.PI * 2);
-  pen.fill();
-  pen.strokeStyle = "#2a1d3d";
-  pen.lineWidth = 5;
-  pen.stroke();
-  pen.fillStyle = "#2a1d3d";
-  pen.fillRect(x - 8, y - 66, 16, 12); // the button on top
-  for (let k = 0; k < 10; k++) { // tick marks, one per second
-    const a = (k / 10) * Math.PI * 2 - Math.PI / 2;
-    pen.fillRect(x + Math.cos(a) * 42 - 2, y + Math.sin(a) * 42 - 2, 4, 4);
+  pen.rect(x - w / 2, y - h / 2, w, h);
+  pen.clip();
+  for (let k = -2; k <= 2; k++) {
+    const index = Math.floor(position) + k;
+    const offset = (k - (position - Math.floor(position))) * 48;
+    const name = miniGameList[((index % count) + count) % count].name;
+    const middle = Math.abs(offset) < 24;
+    pen.globalAlpha = Math.max(0.2, 1 - Math.abs(offset) / 70);
+    bigText(name, x, y + offset, middle ? 32 : 24, middle && t >= 1 ? "#ffd24a" : "#ffffff");
   }
-  if (time < stopHideAt) {
-    const a = (time / 10) * Math.PI * 2 - Math.PI / 2;
-    pen.strokeStyle = "#e02020";
-    pen.lineWidth = 4;
-    pen.beginPath();
-    pen.moveTo(x, y);
-    pen.lineTo(x + Math.cos(a) * 40, y + Math.sin(a) * 40);
-    pen.stroke();
-    bigText(time.toFixed(1), x, y + 75, 22, "#ffffff");
-  } else {
-    bigText("?", x, y + 4, 60, "#b05cff");
-  }
-}
-
-// A picture behind each mini-game.
-function drawMiniScene(kind, now, goTime) {
-  pen.textAlign = "center";
-  pen.textBaseline = "middle";
-  if (kind === "quick") {
-    // A desert: sun, cactuses and a tumbleweed rolling by.
-    pen.globalAlpha = 0.9;
-    pen.font = "70px serif";
-    pen.fillText("☀️", 860, 70);
-    pen.font = "90px serif";
-    pen.fillText("🌵", 60, 160);
-    pen.fillText("🌵", 900, 190);
-    pen.save();
-    pen.translate(((now * 120) % (canvas.width + 200)) - 100, 200);
-    pen.rotate(now * 4);
-    pen.font = "40px serif";
-    pen.fillText("🌾", 0, 0);
-    pen.restore();
-    pen.globalAlpha = 1;
-  } else if (kind === "mash") {
-    // Lightning flashes.
-    pen.font = "60px serif";
-    for (let k = 0; k < 4; k++) {
-      pen.globalAlpha = Math.max(0, Math.sin(now * 7 + k * 2)) * 0.6;
-      pen.fillText("⚡", [70, 890, 140, 820][k], [120, 150, 190, 80][k]);
-    }
-    pen.globalAlpha = 1;
-  } else {
-    // Clocks floating around.
-    pen.font = "44px serif";
-    for (let k = 0; k < 4; k++) {
-      pen.globalAlpha = 0.35;
-      pen.fillText(["⏰", "⏱️", "⌛", "🕐"][k], [70, 890, 150, 810][k] + Math.sin(now + k) * 10, [110, 130, 190, 200][k]);
-    }
-    pen.globalAlpha = 1;
-  }
+  pen.globalAlpha = 1;
+  pen.restore();
+  // Little arrows pointing at the middle.
+  bigText("▶", x - w / 2 - 26, y, 28, "#ffd700");
+  bigText("◀", x + w / 2 + 26, y, 28, "#ffd700");
+  if (t >= 1 && Math.floor(now * 6) % 2 === 0) bigText("✨", x + w / 2 - 24, y - 40, 26, "#ffffff");
 }

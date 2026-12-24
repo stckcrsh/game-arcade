@@ -85,7 +85,7 @@ const net = {
       k: stepsLeft, c: choice, ti: round2(timer), m: message,
       p: players.map((p) => [p.space, p.coins, p.stars, p.from === undefined ? -1 : p.from, round2(p.hop), p.character, p.locked ? 1 : 0]),
       mi: mini ? [miniGameList.indexOf(mini.game), mini.phase, round2(mini.time), mini.scores.map(round2),
-        mini.done, mini.notes, mini.prizes, round2(mini.goAt)] : 0,
+        mini.done, mini.notes, mini.prizes, mini.data] : 0, // data = each mini-game's own things
     };
   },
 
@@ -101,8 +101,8 @@ const net = {
       ({ space, coins, stars, from: from < 0 ? undefined : from, hop, character, locked: Boolean(locked) }));
     playerCount = players.length || playerCount;
     if (data.mi) {
-      const [g, phase, time, scores, done, notes, prizes, goAt] = data.mi;
-      mini = { game: miniGameList[g], phase, time, scores, done, notes, prizes, goAt };
+      const [g, phase, time, scores, done, notes, prizes, miniData] = data.mi;
+      mini = { game: miniGameList[g], phase, time, scores, done, notes, prizes, data: miniData };
     } else {
       mini = null;
     }

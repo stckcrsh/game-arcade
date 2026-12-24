@@ -3,7 +3,7 @@
 ## Next
 
 - Ask "buy a star? A = yes, B = no" at the star block
-- More mini-games
+- Even more mini-games (team games? 2 vs 2?)
 - An item shop space
 
 ## Someday
@@ -25,3 +25,4 @@
 - Online play with a room code, one device per player
 - Way more detail: animal characters, effects, dice dots, village, forest, beach, lake, lava geysers, fancy menus and podium
 - Choose your character: 8 animals (bunny, bear, fox and pig are new)
+- 4 new mini-games: 🎈 Balloon Pop, 🪢 Jump Rope, 💣 Hot Potato, 🎣 Gone Fishing, plus a 🎰 roulette that picks one and more detail in the old ones
