@@ -3,7 +3,8 @@
 // unlockCost = coins to learn the recipe (the first one is free).
 // shine = how much it glows (0 = not at all, 1 = a lot).
 // The ground floor fits 5 cookie shops. The rest need a Cookie floor upstairs.
-// Try adding your own cookie to the list! (Put it before Hot Cocoa.)
+// A drink also has unlockCost: you buy it in the Café building.
+// Try adding your own cookie to the list! (Put it at the very end.)
 const cookieKinds = [
   { name: "Chocolate Chip", emoji: "🍪", price: 5, unlockCost: 0, color: "#c68642", dotColor: "#3b2314" },
   { name: "Gingerbread", emoji: "🤎", price: 15, unlockCost: 60, color: "#8b4513", dotColor: "#ffffff" },
@@ -21,20 +22,33 @@ const cookieKinds = [
   { name: "Giant Candy Cane", emoji: "🍭", price: 80, gift: "candyCane" },
   { name: "Stocking", emoji: "🧦", price: 200, gift: "stocking" },
   { name: "Nutcracker", emoji: "💂", price: 500, gift: "nutcracker" },
+  // More cookies! (Saves remember cookies by their number in this list, so new ones go at the end.)
+  { name: "Sugar Plum", emoji: "🍇", price: 30000, unlockCost: 600000, color: "#8e44ad", dotColor: "#ffffff" },
+  { name: "Holly Berry", emoji: "🌿", price: 70000, unlockCost: 1500000, color: "#2aa847", dotColor: "#e01b24" },
+  { name: "Snowball", emoji: "⚪", price: 150000, unlockCost: 3500000, color: "#ffffff", dotColor: "#bfe8ff", shine: 0.2 },
+  { name: "Reindeer Rocky Road", emoji: "🦌", price: 350000, unlockCost: 8000000, color: "#6b3e1f", dotColor: "#ff6a6a" },
+  // More drinks, bought in the Café building.
+  { name: "Eggnog", emoji: "🥛", price: 150, unlockCost: 4000, drink: true, mugColor: "#fff3d6", drinkColor: "#f5e2a0" },
+  { name: "Peppermint Mocha", emoji: "🍫", price: 400, unlockCost: 12000, drink: true, mugColor: "#ffffff", drinkColor: "#4a2a12" },
+  { name: "Gingerbread Latte", emoji: "🍯", price: 1000, unlockCost: 35000, drink: true, mugColor: "#8b4513", drinkColor: "#d9a066" },
+  { name: "Sparkling Snow Soda", emoji: "🥤", price: 2500, unlockCost: 90000, drink: true, big: true, mugColor: "#3bb4ff", drinkColor: "#dff3ff" },
 ];
 // Find things in the list by name, so adding a cookie never breaks these.
 function kindNamed(name) { return cookieKinds.findIndex((k) => k.name === name); }
 const cocoaKind = kindNamed("Hot Cocoa");
 const ciderKind = kindNamed("Apple Cider");
 const giftKinds = [kindNamed("Giant Candy Cane"), kindNamed("Stocking"), kindNamed("Nutcracker")];
-const cookieCount = cocoaKind; // every kind before Hot Cocoa is a cookie
+// The cookies and the drinks, in the order you learn them.
+const cookieOrder = cookieKinds.map((k, i) => i).filter((i) => !cookieKinds[i].drink && !cookieKinds[i].gift);
+const drinkOrder = cookieKinds.map((k, i) => i).filter((i) => cookieKinds[i].drink);
+const cookieCount = cookieOrder.length;
 
 // How many cookie recipes you know. They're learned in order.
 let cookiesKnown = 1;
 
 // The next cookie you can learn, or null if you know them all.
 function nextCookie() {
-  const next = cookieKinds[cookiesKnown];
+  const next = cookieKinds[cookieOrder[cookiesKnown]];
   return cookiesKnown < cookieCount ? next : null;
 }
 

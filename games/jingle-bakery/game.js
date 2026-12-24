@@ -62,6 +62,7 @@ function addSection(floor, cookie) {
     line: [], spawnTimer: 0,
     glass: [], payTimer: 0, // the cookies in its glass case, waiting for customers
   });
+  if (floors[floor].kind === "cafe") placeTables(floor); // in floors.js
   return section;
 }
 

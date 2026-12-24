@@ -233,3 +233,16 @@ function drawNameSign(nameSign) {
   nameSign.style.top = spot.y + "px";
   nameSign.hidden = false;
 }
+
+// ----- New drinks for the Café building -----
+function inCafeBuilding() {
+  return floors[player.floor].building === "cafe";
+}
+
+// The next drink the Café doesn't sell yet (a number in cookieKinds), or null.
+function nextDrink() {
+  if (!hasBuilding("cafe")) return null;
+  const selling = sectionsOn(groundOf("cafe")).map((counter) => counter.cookie);
+  const next = drinkOrder.find((kind) => !selling.includes(kind));
+  return next === undefined ? null : next;
+}

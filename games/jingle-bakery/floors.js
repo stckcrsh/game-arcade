@@ -27,24 +27,31 @@ function addFloor(kind, building = "bakery") {
   const ground = !floors.some((f) => f.building === building);
   const floor = { kind, building, ground, seats: [] };
   if (kind === "cafe") {
-    // Tables after the drink counters (the café building has 2 drinks, a café floor has 1).
-    const tablesX = (building === "cafe" ? 2 : 1) * sectionWidth;
-    for (const tz of [-2.5, 2.5]) {
-      for (const tx of [tablesX - 4, tablesX, tablesX + 4]) {
-        floor.seats.push({ x: tx - 1.2, z: tz, tableX: tx, taken: false });
-        floor.seats.push({ x: tx + 1.2, z: tz, tableX: tx, taken: false });
-      }
-    }
+    // 6 tables with 2 seats each. placeTables puts them after the drink counters.
+    for (let i = 0; i < 12; i++) floor.seats.push({ x: 0, z: 0, tableX: 0, taken: false });
   }
   floors.push(floor);
   return floors.length - 1;
+}
+
+// Put a café's tables just past its last drink counter. When a new drink
+// counter is added, the tables slide over to make room.
+function placeTables(f) {
+  const tablesX = Math.max(1, sectionsOn(f).length) * sectionWidth;
+  floors[f].seats.forEach((seat, i) => {
+    const table = Math.floor(i / 2); // 2 seats at each table
+    const side = i % 2 === 0 ? -1 : 1;
+    seat.tableX = tablesX + [-4, 0, 4][table % 3];
+    seat.z = table < 3 ? -2.5 : 2.5;
+    seat.x = seat.tableX + side * 1.2;
+  });
 }
 
 // Build a bakery floor and fill it in, the way its kind says.
 function buildFloor(kind) {
   const f = addFloor(kind);
   if (kind === "copy") {
-    for (let cookie = 0; cookie < cookiesKnown; cookie++) addOven(addSection(f, cookie));
+    for (let i = 0; i < cookiesKnown; i++) addOven(addSection(f, cookieOrder[i]));
   }
   if (kind === "cafe") addOven(addSection(f, cocoaKind)); // one cocoa machine to start
 }

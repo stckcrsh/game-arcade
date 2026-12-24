@@ -37,9 +37,18 @@ function buyCookie(who = player) {
   const floor = floorWithRoom(); // in floors.js
   if (!next || floor === null || coins < next.unlockCost) return;
   coins -= next.unlockCost;
-  addOven(addSection(floor, cookiesKnown));
+  addOven(addSection(floor, cookieOrder[cookiesKnown]));
   cookiesKnown += 1;
   afterBuying(next.emoji + " New " + next.name + " shop on " + floorName(floor) + "!", who);
+}
+
+// Learn a new drink: the Café building gets a new drink counter with its own machine.
+function buyDrink(who = player) {
+  const next = nextDrink(); // in buildings.js
+  if (next === null || coins < cookieKinds[next].unlockCost) return;
+  coins -= cookieKinds[next].unlockCost;
+  addOven(addSection(groundOf("cafe"), next));
+  afterBuying(cookieKinds[next].emoji + " New " + cookieKinds[next].name + " in the Café!", who);
 }
 
 // Build a new bakery floor of this kind ("copy", "cookies" or "cafe").
@@ -84,6 +93,7 @@ function doCommand(command, who = player) {
   if (command.k === "oven") buyOven(command.s, who);
   if (command.k === "helper") buyHelper(command.s, who);
   if (command.k === "cookie") buyCookie(who);
+  if (command.k === "drink") buyDrink(who);
   if (command.k === "floor") buyFloor(command.f, who);
   if (command.k === "building") buyBuilding(command.b, who);
   if (command.k === "decor") buyDecor(command.d, who);
@@ -124,7 +134,11 @@ function refreshShop() {
     setButton("helperButton", "🧝 Helper for " + here, helpers.length >= maxHelpers ? null : helperPrice());
   }
   const next = nextCookie();
-  if (!next) setButton("cookieButton", "All cookies", null);
+  const drink = nextDrink();
+  if (inCafeBuilding()) {
+    if (drink === null) setButton("cookieButton", "All drinks", null);
+    else setButton("cookieButton", cookieKinds[drink].emoji + " " + cookieKinds[drink].name, cookieKinds[drink].unlockCost);
+  } else if (!next) setButton("cookieButton", "All cookies", null);
   else if (floorWithRoom() === null) setButton("cookieButton", next.emoji + " needs a 🆕 Cookie floor", null, true);
   else setButton("cookieButton", next.emoji + " " + next.name + " shop", next.unlockCost);
   // The Build button shows the cheapest thing you could build.
@@ -176,7 +190,7 @@ function loadGame() {
   let sections = save.sections;
   if (!Array.isArray(sections)) {
     sections = [];
-    for (let i = 0; i < cookiesKnown; i++) sections.push([0, i]);
+    for (let i = 0; i < cookiesKnown; i++) sections.push([0, cookieOrder[i]]);
   }
   for (const [floor, cookie] of sections) {
     if (floors[floor] && cookieKinds[cookie]) addSection(floor, cookie);
@@ -226,7 +240,8 @@ function hookUp(id, action) {
 }
 hookUp("ovenButton", () => pressShopButton("oven"));
 hookUp("helperButton", () => pressShopButton("helper"));
-hookUp("cookieButton", () => pressShopButton("cookie"));
+// In the Café building, the cookie button buys new drinks instead.
+hookUp("cookieButton", () => pressShopButton(inCafeBuilding() ? "drink" : "cookie"));
 hookUp("startOverButton", startOver);
 
 loadGame();
