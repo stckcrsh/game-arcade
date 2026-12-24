@@ -21,11 +21,13 @@ function buyOven() {
   afterBuying("New oven! 🔥");
 }
 
+// Hire a helper. It works in the section you're standing in.
 function buyHelper() {
   if (helpers.length >= maxHelpers || coins < helperPrice()) return;
   coins -= helperPrice();
-  addHelper();
-  afterBuying("New helper! 🧝");
+  const section = sectionAt(player.x);
+  addHelper(section);
+  afterBuying("New helper for " + cookieKinds[section].emoji + "! 🧝");
 }
 
 // Learn a new cookie: the bakery gets a new section for it, with its own oven and counter.
@@ -45,6 +47,7 @@ function afterBuying(message) {
   playBuySound(); // in christmas.js
   saveGame();
   refreshShop();
+  if (!elvesPanel.hidden) fillElvesPanel(); // show the new helper or shop in the panel
 }
 
 // Update the coin count and the words and prices on the shop buttons.
@@ -55,7 +58,7 @@ function refreshShop() {
   const section = sectionAt(player.x);
   const here = cookieKinds[section].emoji;
   setButton("ovenButton", "🔥 Oven for " + here, ovensIn(section) >= ovensPerSection ? null : ovenPrice());
-  setButton("helperButton", "🧝 Helper", helpers.length >= maxHelpers ? null : helperPrice());
+  setButton("helperButton", "🧝 Helper for " + here, helpers.length >= maxHelpers ? null : helperPrice());
   const next = cookieKinds[cookiesKnown];
   setButton("cookieButton", next ? next.emoji + " " + next.name + " shop" : "All cookies", next ? next.unlockCost : null);
 }
@@ -72,7 +75,7 @@ function saveGame() {
   const save = {
     coins, cookiesSold, cookiesKnown,
     ovenSections: ovens.map((oven) => oven.section), // which section each oven is in
-    helpers: helpers.length,
+    helperSections: helpers.map((helper) => helper.section), // which section each helper works in
   };
   localStorage.setItem(saveName, JSON.stringify(save));
 }
@@ -97,8 +100,15 @@ function loadGame() {
   // Every section needs at least one oven.
   for (const counter of counters) if (ovensIn(counter.section) === 0) addOven(counter.section);
 
-  const helperCount = keepBetween(save.helpers || 0, 0, maxHelpers);
-  while (helpers.length < helperCount) addHelper();
+  // Older saves only counted helpers, so spread them out over the sections.
+  let helperSections = save.helperSections;
+  if (!Array.isArray(helperSections)) {
+    helperSections = [];
+    for (let i = 0; i < (save.helpers || 0); i++) helperSections.push(i % counters.length);
+  }
+  for (const section of helperSections.slice(0, maxHelpers)) {
+    addHelper(keepBetween(section, 0, counters.length - 1));
+  }
 }
 
 // Start over from nothing (asks first, so you don't do it by accident).

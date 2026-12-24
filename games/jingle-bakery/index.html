@@ -24,6 +24,20 @@
     #shop button:disabled { background: #6b6b6b; box-shadow: 0 4px 0 #3d3d3d; opacity: 0.8; cursor: default; }
     #soundButton { position: fixed; top: 70px; right: 62px; font: 1rem system-ui, sans-serif; padding: 4px 10px; border: 3px solid white; border-radius: 12px; background: #1e5631; color: white; cursor: pointer; }
     #startOverButton { position: fixed; top: 70px; right: 12px; padding: 4px 10px; font-size: 1rem; background: #1e5631; box-shadow: none; }
+    #shop #elvesButton { background: #1e5631; box-shadow: 0 4px 0 #0d2e18; }
+    /* The panel where you pick where each helper works. */
+    #elvesPanel {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); max-height: 70vh; overflow-y: auto;
+      background: #1e5631; border: 4px solid white; border-radius: 16px; padding: 14px 18px; box-shadow: 0 8px 24px black; min-width: 260px;
+    }
+    #elvesPanel h2 { margin: 0 0 4px; font-size: 1.4rem; }
+    #elvesPanel p { margin: 0 0 10px; font-size: 0.95rem; }
+    #closeElves { position: absolute; top: 8px; right: 10px; font-size: 1.2rem; background: none; border: none; color: white; cursor: pointer; }
+    .elfRow { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+    .elfName { width: 110px; font-weight: bold; }
+    .hatDot { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid white; vertical-align: middle; }
+    .elfRow button { font-size: 1.4rem; padding: 4px 8px; border: 3px solid transparent; border-radius: 10px; background: #2e7d4f; cursor: pointer; }
+    .elfRow button.picked { border-color: gold; background: #c0392b; }
     #help { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 1rem; text-shadow: 0 2px 4px black; pointer-events: none; }
     /* The "+5" that floats up when you sell a cookie. */
     .popUp { position: fixed; color: gold; font-size: 2rem; font-weight: bold; text-shadow: 0 2px 4px black; pointer-events: none; transform: translate(-50%, -50%); }
@@ -40,10 +54,17 @@
     <button id="ovenButton">🔥 Oven</button>
     <button id="helperButton">🧝 Helper</button>
     <button id="cookieButton">🍪 Cookie</button>
+    <button id="elvesButton">🧝 Elves</button>
   </div>
   <button id="startOverButton" title="Start a new bakery">↺</button>
   <button id="soundButton" title="Sound on or off">🔊</button>
-  <div id="help">Arrow keys, or touch and drag, to walk. Grab cookies from the ovens and sell them to customers at the counter!</div>
+  <div id="elvesPanel" hidden>
+    <button id="closeElves" title="Close">✕</button>
+    <h2>🧝 Your helper elves</h2>
+    <p>Tap a cookie to send that helper to work in its shop.</p>
+    <div id="elvesList"></div>
+  </div>
+  <div id="help">Arrow keys, or touch and drag, to walk. Grab cookies from the ovens and sell them to customers at the counter! E or 🧝 Elves: pick where helpers work.</div>
   <script src="engine3d.js"></script>
   <script src="cookies.js"></script>
   <script src="game.js"></script>

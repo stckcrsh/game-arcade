@@ -21,3 +21,4 @@
 - Each new cookie adds a new section of the bakery, and every cookie stays
 - Christmasified: snow, garland, wreaths, oven Santa hats, Santa and reindeer customers, bell sounds
 - More detail everywhere: smoke, shelves, stockings, cash registers, cookie jars, fancy tree, fancier elves and customers
+- Helpers work in the shop where you hire them, and the Elves panel moves them between shops
