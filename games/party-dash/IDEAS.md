@@ -23,3 +23,4 @@
 - Mini-games after every round: Button Mash, Quick Draw, Stop at 5
 - 3D board
 - Online play with a room code, one device per player
+- Way more detail: animal characters, effects, dice dots, village, forest, beach, lake, lava geysers, fancy menus and podium

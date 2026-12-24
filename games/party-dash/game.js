@@ -157,43 +157,59 @@ function nearPath(x, y, distance) {
 // Bubbling lava pools in the cave. Any that would cover the path are left out.
 const lavaPools = [
   [2860, 1000, 55], [2900, 1340, 45], [3220, 1080, 60], [3170, 720, 45], [2830, 780, 40], [3030, 1060, 35],
+  [2790, 1080, 45], [2850, 1240, 40], [3240, 900, 40], [3250, 1260, 45], [2780, 900, 35],
 ].map(([x, y, size]) => ({ x, y, width: size * 1.6, height: size }))
   .filter((pool) => !nearPath(pool.x, pool.y, pool.width + 40));
 
 const scenery = [];
+// Put one scenery thing on the map, unless it would be on the path, in the
+// water, in lava, or squished into something else big.
 function addScenery(emoji, x, y, size) {
   if (nearPath(x, y, size + 30) || insideOval(lake, x, y, 30) || x < oceanEdge + 30) return;
   if (lavaPools.some((pool) => insideOval(pool, x, y, 20))) return;
+  if (size >= 30 && scenery.some((s) => s.size >= 30 && Math.hypot(s.x - x, s.y - y) < (s.size + size) * 0.55)) return;
   scenery.push({ emoji, x, y, size });
 }
 // Mountains along the top.
 for (let x = -250; x < 3300; x += 210) addScenery(x % 420 ? "⛰️" : "🏔️", x, -60 + fixedRandom(x) * 30, 90);
-// Lava cave: a volcano, fire and rocks.
+// Lava cave: a volcano, fire, rocks, gems and spikes.
 addScenery("🌋", 3260, 1420, 120);
-for (let i = 0; i < 26; i++) {
+for (let i = 0; i < 40; i++) {
   const x = lavaCave.x + (fixedRandom(i + 300) - 0.5) * 2 * lavaCave.width;
   const y = lavaCave.y + (fixedRandom(i + 800) - 0.5) * 2 * lavaCave.height;
-  if (insideOval(lavaCave, x, y, 0)) addScenery(["🪨", "🔥", "🪨", "💎"][i % 4], x, y, 36);
+  if (insideOval(lavaCave, x, y, 0)) addScenery(["🪨", "🔥", "spike", "💎", "spike"][i % 5], x, y, 36);
 }
-// Spooky forest: lots of dark trees.
-for (let i = 0; i < 70; i++) {
-  const x = forest.x + (fixedRandom(i) - 0.5) * 2 * forest.width;
-  const y = forest.y + (fixedRandom(i + 500) - 0.5) * 2 * forest.height;
-  if (insideOval(forest, x, y, 0)) addScenery(i % 9 ? "🌲" : "🍄", x, y, 44);
-}
-// A little village.
+// A little village, with a windmill, a well, lamps and a fence.
 [[820, 1450], [980, 1390], [1080, 1520], [870, 1290], [700, 1580]].forEach(([x, y], i) =>
   addScenery(["🏠", "🏡", "🏘️", "⛪", "🏠"][i], x, y, 54));
+addScenery("windmill", 600, 1350, 60);
+addScenery("well", 1170, 1390, 40);
+[[760, 1360], [1000, 1300], [930, 1530], [1160, 1600]].forEach(([x, y]) => addScenery("lamp", x, y, 20));
+for (let x = 700; x < 1160; x += 60) addScenery("fence", x, 1665, 20);
+// Spooky forest: tombstones, friendly pumpkins, stumps, then lots of dark trees.
+[[1400, 640], [1660, 840], [1420, 1180], [1680, 1290], [1610, 560], [1440, 1420]].forEach(([x, y], i) =>
+  addScenery(i % 3 === 2 ? "pumpkin" : "grave", x, y, 32));
+for (let i = 0; i < 90; i++) {
+  const x = forest.x + (fixedRandom(i) - 0.5) * 2 * forest.width;
+  const y = forest.y + (fixedRandom(i + 500) - 0.5) * 2 * forest.height;
+  if (insideOval(forest, x, y, 0)) addScenery(i % 9 ? "🌲" : i % 2 ? "🍄" : "stump", x, y, 44);
+}
 // Beach stuff.
 [[-260, 700], [-250, 1050], [40, 1300], [-20, 420], [60, 650]].forEach(([x, y], i) =>
   addScenery(["🌴", "🦀", "🌴", "🐚", "⛱️"][i], x, y, 40));
-// Trees and flowers everywhere else.
-for (let i = 0; i < 260; i++) {
+addScenery("castle", -30, 1420, 45);
+addScenery("lighthouse", -270, 300, 50);
+[[-200, 1300], [-250, 850], [-40, 980], [-260, 560]].forEach(([x, y]) => addScenery("starfish", x, y, 15));
+[[-230, 1180], [30, 520]].forEach(([x, y]) => addScenery("🌴", x, y, 40));
+// Trees, bushes, flowers and grass everywhere else.
+for (let i = 0; i < 420; i++) {
   const x = -300 + fixedRandom(i + 1000) * 3200;
   const y = 120 + fixedRandom(i + 2000) * 1950;
   if (insideOval(forest, x, y, 60) || insideOval(beach, x, y, 0) || insideOval(lavaCave, x, y, 40)) continue;
-  if (i % 3 === 0) addScenery(["🌳", "🌲", "🌳", "🪨"][i % 4], x, y, 42);
-  else addScenery(["🌼", "🌷", "🌸", "🌻"][i % 4], x, y, 20);
+  if (i % 4 === 0) addScenery(["🌳", "🌲", "🌳", "🪨"][(i / 4) % 4], x, y, 42);
+  else if (i % 4 === 1) addScenery("bush", x, y, 30);
+  else if (i % 4 === 2) addScenery(["🌼", "🌷", "🌸", "🌻"][i % 4], x, y, 20);
+  else addScenery("tuft", x, y, 10);
 }
 scenery.sort((a, b) => a.y - b.y); // things lower down get drawn on top
 
@@ -508,103 +524,7 @@ function draw() {
   if (state === "gameover") drawGameOver();
 }
 
-function drawScores() {
-  const pads = getPads();
-  const boxWidth = canvas.width / players.length;
-  players.forEach((player, i) => {
-    pen.fillStyle = i === turn ? "rgba(0,0,0,0.75)" : "rgba(0,0,0,0.45)";
-    pen.fillRect(i * boxWidth + 4, 4, boxWidth - 8, 56);
-    pen.fillStyle = playerColors[i];
-    pen.fillRect(i * boxWidth + 4, 56, boxWidth - 8, 4);
-    pen.fillStyle = "white";
-    pen.textAlign = "left";
-    pen.font = "bold 20px sans-serif";
-    const pad = net.room ? (i === net.mySlot ? " 👈 you" : "") : pads[i] ? " 🎮" : "";
-    pen.fillText(playerEmojis[i] + " ⭐" + player.stars + "  🪙" + player.coins + pad, i * boxWidth + 14, 32);
-  });
-  pen.textAlign = "center";
-  pen.font = "bold 18px sans-serif";
-  pen.fillStyle = "white";
-  pen.fillText("Round " + round + " / " + rounds, canvas.width / 2, canvas.height - 18);
-}
-
-// A small map of the whole board in the corner, so you can find the star.
-function drawMiniMap() {
-  const left = canvas.width - 200, top = 70, scale = 0.052;
-  const mapX = (x) => left + (x + 450) * scale;
-  const mapY = (y) => top + 10 + y * scale;
-  pen.fillStyle = "rgba(0,0,0,0.55)";
-  pen.fillRect(left - 6, top, 200, 126);
-  pen.strokeStyle = "#ecd59b";
-  pen.lineWidth = 3;
-  spaces.forEach((space) => space.next.forEach((n) => {
-    pen.beginPath();
-    pen.moveTo(mapX(space.x), mapY(space.y));
-    pen.lineTo(mapX(spaces[n].x), mapY(spaces[n].y));
-    pen.stroke();
-  }));
-  pen.font = "16px serif";
-  starSpaces.forEach((s) => pen.fillText("⭐", mapX(spaces[s].x), mapY(spaces[s].y)));
-  players.forEach((player, i) => {
-    pen.fillStyle = playerColors[i];
-    pen.beginPath();
-    pen.arc(mapX(spaces[player.space].x), mapY(spaces[player.space].y), i === turn ? 6 : 4, 0, Math.PI * 2);
-    pen.fill();
-  });
-}
-
-function drawBanner(text) {
-  pen.fillStyle = "rgba(0,0,0,0.7)";
-  pen.fillRect(0, canvas.height - 110, canvas.width, 60);
-  pen.fillStyle = "white";
-  pen.textAlign = "center";
-  pen.font = "bold 28px sans-serif";
-  pen.fillText(text, canvas.width / 2, canvas.height - 80);
-}
-
-function drawMenu() {
-  pen.fillStyle = "#2a1660";
-  pen.fillRect(0, 0, canvas.width, canvas.height);
-  pen.textAlign = "center";
-  pen.textBaseline = "middle";
-  pen.fillStyle = "gold";
-  pen.font = "bold 72px sans-serif";
-  pen.fillText("🎲 Party Dash ⭐", canvas.width / 2, 130);
-
-  pen.fillStyle = "white";
-  pen.font = "bold 40px sans-serif";
-  pen.fillText("◀    " + playerCount + " players    ▶", canvas.width / 2, 280);
-  pen.font = "50px serif";
-  pen.fillText(playerEmojis.slice(0, playerCount).join(" "), canvas.width / 2, 350);
-
-  pen.font = "22px sans-serif";
-  const pads = getPads().length;
-  pen.fillText("🎮 Controllers found: " + pads + (pads ? "" : "  (press a button on one to wake it up)"), canvas.width / 2, 440);
-  pen.fillText("Left / right to pick players. Press A, Space or tap the middle to start!", canvas.width / 2, 480);
-  pen.fillText("Land on a star block with " + starCost + " coins to get a ⭐. Most stars wins!", canvas.width / 2, 520);
-  pen.fillText("No controller? Players use the keys " + playerKeys.slice(0, playerCount).join(" ").toUpperCase() + ".", canvas.width / 2, 560);
-}
-
-function drawGameOver() {
-  // Most stars wins. If stars tie, most coins wins.
-  const order = players.map((p, i) => i).sort((a, b) =>
-    players[b].stars - players[a].stars || players[b].coins - players[a].coins);
-  const winner = order[0];
-  pen.fillStyle = "rgba(20,10,50,0.9)";
-  pen.fillRect(0, 0, canvas.width, canvas.height);
-  pen.textAlign = "center";
-  pen.fillStyle = "gold";
-  pen.font = "bold 56px sans-serif";
-  pen.fillText(playerEmojis[winner] + " Player " + (winner + 1) + " wins! 🏆", canvas.width / 2, 150);
-  pen.fillStyle = "white";
-  pen.font = "bold 30px sans-serif";
-  order.forEach((i, place) => {
-    const p = players[i];
-    pen.fillText((place + 1) + ". " + playerEmojis[i] + "  ⭐ " + p.stars + "   🪙 " + p.coins, canvas.width / 2, 260 + place * 55);
-  });
-  pen.font = "22px sans-serif";
-  pen.fillText("Press A to play again", canvas.width / 2, 530);
-}
+// The score cards, mini-map, menu and winner screen are in screens.js.
 
 // ===== GAME LOOP: update and draw, over and over =====
 let lastTime = performance.now();

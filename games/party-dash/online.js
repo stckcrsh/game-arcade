@@ -164,34 +164,41 @@ function guestSmooth(seconds) {
 
 // The lobby: wait for friends, then the host presses A to start.
 function drawLobby() {
-  pen.fillStyle = "#2a1660";
-  pen.fillRect(0, 0, canvas.width, canvas.height);
-  pen.textAlign = "center";
-  pen.textBaseline = "middle";
-  pen.fillStyle = "gold";
-  pen.font = "bold 56px sans-serif";
-  pen.fillText("🌐 Room " + net.roomCode + (net.locked ? " 🔒" : ""), canvas.width / 2, 110);
+  const now = performance.now() / 1000;
+  drawPartyBackground("#1c4a8c", "#0a1a3a", now);
+  bigText("🌐 Room " + net.roomCode + (net.locked ? " 🔒" : ""), canvas.width / 2, 95 + Math.sin(now * 2) * 5, 60, "#ffd24a");
   pen.fillStyle = "white";
-  pen.font = "24px sans-serif";
-  pen.fillText("Friends type the same room code on their own device to join.", canvas.width / 2, 180);
+  pen.font = "20px sans-serif";
+  pen.fillText("Friends type the same room code on their own device to join.", canvas.width / 2, 160);
 
+  // A spot for each of the 4 players. Empty spots wait with "...".
   const people = net.everyone().slice(0, 4);
-  pen.font = "70px serif";
-  people.forEach((peerId, i) => {
-    const x = canvas.width / 2 + (i - (people.length - 1) / 2) * 150;
-    pen.fillText(playerEmojis[i], x, 300);
-    if (peerId === net.myId) {
-      pen.font = "bold 22px sans-serif";
-      pen.fillText("You!", x, 360);
+  for (let i = 0; i < 4; i++) {
+    const x = canvas.width / 2 + (i - 1.5) * 190, here = i < people.length;
+    roundBox(x - 80, 200, 160, 200, 18, here ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.25)", here ? playerColors[i] : "rgba(255,255,255,0.2)", 4);
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    if (here) {
+      const hop = Math.abs(Math.sin(now * 3 + i)) * 16;
       pen.font = "70px serif";
+      pen.fillText(playerEmojis[i], x, 285 - hop);
+      pen.font = "bold 18px sans-serif";
+      pen.fillStyle = "white";
+      pen.fillText("Player " + (i + 1), x, 350);
+      if (people[i] === net.myId) bigText("You!", x, 380, 20, "#7dff9a");
+      if (i === 0) { pen.font = "15px sans-serif"; pen.fillText("🎮 host", x, 222); }
+    } else {
+      pen.font = "bold 40px sans-serif";
+      pen.fillStyle = "rgba(255,255,255,0.4)";
+      pen.fillText(".".repeat(1 + Math.floor(now * 2 + i) % 3), x, 290);
     }
-  });
-  pen.font = "bold 28px sans-serif";
+  }
   let text = "Waiting for friends to join...";
   if (people.length >= 2) text = net.isHost ? "Press A (or tap) to start!" : "Waiting for the host to start...";
-  pen.fillText(text, canvas.width / 2, 450);
-  pen.font = "18px sans-serif";
-  pen.fillText("Only play online with people you know.", canvas.width / 2, 540);
+  if (Math.floor(now * 2) % 2 === 0 || people.length < 2) bigText(text, canvas.width / 2, 460, 30, "#ffffff");
+  pen.fillStyle = "rgba(255,255,255,0.8)";
+  pen.font = "17px sans-serif";
+  pen.fillText("Only play online with people you know.", canvas.width / 2, 545);
 }
 
 // ===== THE ONLINE BAR under the game =====
