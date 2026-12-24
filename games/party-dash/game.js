@@ -9,7 +9,10 @@ const starBlockCount = 8; // how many star blocks are on the map at once
 const hopTime = 0.28;     // seconds to hop one space (smaller = faster)
 const spaceGap = 110;     // how far apart the spaces are on the map
 const playerEmojis = ["🐸", "🐱", "🐵", "🐧"];
-const playerColors = ["limegreen", "orange", "hotpink", "deepskyblue"];
+const playerColors = ["#32cd32", "#ffa500", "#ff69b4", "#00bfff"]; // green, orange, pink, blue
+// No controller? Each player has their own key on the keyboard.
+const playerKeys = ["q", "p", "z", "m"];
+const miniPrizes = [10, 5, 2, 0]; // coins for 1st, 2nd, 3rd, 4th in a mini-game
 
 // ===== THE MAP =====
 // The main road is a big loop. Each [x, y] is a corner of it.
@@ -21,24 +24,53 @@ const mapCorners = [
 ];
 
 // Side paths. Each one leaves the main road near "from", goes through the
-// "via" spots, and joins the road again near "to". redEvery: 2 means every
-// 2nd space is red, 0 means no red spaces at all.
+// "via" spots, and joins the road again near "to".
+// pattern is the order of spaces, and it repeats: B = blue, R = red, ? = lucky.
 const sidePaths = [
   {
     name: "👻 Spooky Shortcut",
     from: [1500, 350], via: [[1560, 1000]], to: [1500, 1650],
-    redEvery: 2, sign: [1720, 620],
+    pattern: "BR", sign: [1720, 620],
   },
   {
     name: "🏖️ Treasure Beach",
     from: [250, 1250], via: [[-150, 1150], [-150, 500]], to: [600, 250],
-    redEvery: 0, sign: [40, 880],
+    pattern: "B", sign: [40, 880],
   },
+  {
+    name: "🌋 Lava Cave",
+    from: [2600, 600], via: [[3000, 800], [3100, 1300]], to: [2700, 1500],
+    pattern: "?R?B", sign: [2840, 1130],
+  },
+];
+
+// What can happen on a ❓ lucky space. Add your own!
+const luckyEvents = [
+  { text: "🎁 A present! +10 coins", act: (p) => { p.coins += 10; } },
+  { text: "💸 A coin thief! -5 coins", act: (p) => { p.coins = Math.max(0, p.coins - 5); } },
+  { text: "🤝 Everyone gives you 2 coins!", act: (p) => {
+    players.forEach((other) => {
+      const gift = Math.min(2, other.coins);
+      if (other !== p) { other.coins -= gift; p.coins += gift; }
+    });
+  } },
+  { text: "🌪️ A tornado blows you far away!", act: (p) => {
+    p.space = 1 + Math.floor(Math.random() * (spaces.length - 1));
+    p.from = undefined; // no hop, you just appear there
+  } },
+  { text: "🔄 You swap places with someone!", act: (p) => {
+    const others = players.filter((other) => other !== p);
+    const other = others[Math.floor(Math.random() * others.length)];
+    [p.space, other.space] = [other.space, p.space];
+    p.from = other.from = undefined;
+  } },
+  { text: "🚀 Rocket boots! Zoom 5 more spaces!", zoom: 5 },
 ];
 
 // ===== SETUP =====
 const canvas = document.getElementById("game");
-const pen = canvas.getContext("2d"); // we draw with this
+const pen = canvas.getContext("2d"); // we draw words and scores with this
+setUp3D(); // from engine3d.js, for the 3D board behind
 
 // Walks along a line of points and drops a spot every spaceGap pixels.
 function spotsAlong(points, closed) {
@@ -72,7 +104,7 @@ function makeSpaces() {
   const spaces = spotsAlong(mapCorners, true);
   const loopSize = spaces.length;
   spaces.forEach((space, i) => {
-    space.type = i % 4 === 2 ? "red" : "blue";
+    space.type = i % 9 === 5 ? "lucky" : i % 4 === 2 ? "red" : "blue";
     space.next = [(i + 1) % loopSize];
   });
   spaces[0].type = "start";
@@ -90,7 +122,8 @@ function makeSpaces() {
     spaces[fromIndex].next.push(spaces.length);
     spaces[spaces[fromIndex].next[0]].route = "🛣️ Main Road";
     spots.forEach((spot, i) => {
-      spot.type = side.redEvery && i % side.redEvery === 1 ? "red" : "blue";
+      const letter = side.pattern[i % side.pattern.length];
+      spot.type = { B: "blue", R: "red", "?": "lucky" }[letter];
       spot.next = [i === spots.length - 1 ? toIndex : spaces.length + 1];
       if (i === 0) spot.route = side.name;
       spaces.push(spot);
@@ -111,6 +144,7 @@ const lake = { x: 1980, y: 1180, width: 230, height: 150 };
 const forest = { x: 1540, y: 1000, width: 300, height: 620 };
 const beach = { x: -120, y: 850, width: 320, height: 620 };
 const oceanEdge = -330; // everything left of this is water
+const lavaCave = { x: 2980, y: 1050, width: 280, height: 480 };
 
 function insideOval(oval, x, y, extra) {
   const dx = (x - oval.x) / (oval.width + extra), dy = (y - oval.y) / (oval.height + extra);
@@ -120,13 +154,27 @@ function nearPath(x, y, distance) {
   return spaces.some((s) => Math.hypot(s.x - x, s.y - y) < distance);
 }
 
+// Bubbling lava pools in the cave. Any that would cover the path are left out.
+const lavaPools = [
+  [2860, 1000, 55], [2900, 1340, 45], [3220, 1080, 60], [3170, 720, 45], [2830, 780, 40], [3030, 1060, 35],
+].map(([x, y, size]) => ({ x, y, width: size * 1.6, height: size }))
+  .filter((pool) => !nearPath(pool.x, pool.y, pool.width + 40));
+
 const scenery = [];
 function addScenery(emoji, x, y, size) {
   if (nearPath(x, y, size + 30) || insideOval(lake, x, y, 30) || x < oceanEdge + 30) return;
+  if (lavaPools.some((pool) => insideOval(pool, x, y, 20))) return;
   scenery.push({ emoji, x, y, size });
 }
 // Mountains along the top.
-for (let x = -250; x < 3000; x += 210) addScenery(x % 420 ? "⛰️" : "🏔️", x, 40 + fixedRandom(x) * 30, 90);
+for (let x = -250; x < 3300; x += 210) addScenery(x % 420 ? "⛰️" : "🏔️", x, -60 + fixedRandom(x) * 30, 90);
+// Lava cave: a volcano, fire and rocks.
+addScenery("🌋", 3260, 1420, 120);
+for (let i = 0; i < 26; i++) {
+  const x = lavaCave.x + (fixedRandom(i + 300) - 0.5) * 2 * lavaCave.width;
+  const y = lavaCave.y + (fixedRandom(i + 800) - 0.5) * 2 * lavaCave.height;
+  if (insideOval(lavaCave, x, y, 0)) addScenery(["🪨", "🔥", "🪨", "💎"][i % 4], x, y, 36);
+}
 // Spooky forest: lots of dark trees.
 for (let i = 0; i < 70; i++) {
   const x = forest.x + (fixedRandom(i) - 0.5) * 2 * forest.width;
@@ -143,7 +191,7 @@ for (let i = 0; i < 70; i++) {
 for (let i = 0; i < 260; i++) {
   const x = -300 + fixedRandom(i + 1000) * 3200;
   const y = 120 + fixedRandom(i + 2000) * 1950;
-  if (insideOval(forest, x, y, 60) || insideOval(beach, x, y, 0)) continue;
+  if (insideOval(forest, x, y, 60) || insideOval(beach, x, y, 0) || insideOval(lavaCave, x, y, 40)) continue;
   if (i % 3 === 0) addScenery(["🌳", "🌲", "🌳", "🪨"][i % 4], x, y, 42);
   else addScenery(["🌼", "🌷", "🌸", "🌻"][i % 4], x, y, 20);
 }
@@ -192,24 +240,24 @@ function moveStarBlock(fromSpace) {
 }
 
 // ===== CONTROLS =====
-// "A" means: the A button on your controller, Space or Enter, or a tap.
-let keyPressed = null;  // the last key pressed this frame
-let tapSpot = null;     // where a tap happened this frame
+// Everything pressed this frame. Lists, so two players can press at the same time.
+const keysPressed = new Set();
+let taps = [];
 const padWasDown = [];  // so holding A doesn't count as many presses
 
 window.addEventListener("keydown", (event) => {
   if (event.repeat) return;
-  keyPressed = event.key;
+  keysPressed.add(event.key.length === 1 ? event.key.toLowerCase() : event.key);
   if (event.key === " " || event.key.startsWith("Arrow")) event.preventDefault(); // don't scroll
 });
 
 // The canvas can be shrunk to fit a phone, so turn screen spots into game spots.
 canvas.addEventListener("pointerdown", (event) => {
   const box = canvas.getBoundingClientRect();
-  tapSpot = {
+  taps.push({
     x: (event.clientX - box.left) * (canvas.width / box.width),
     y: (event.clientY - box.top) * (canvas.height / box.height),
-  };
+  });
 });
 
 // Connected controllers, in order. Player 1 gets the first one, and so on.
@@ -234,12 +282,21 @@ function padPresses() {
   return presses;
 }
 
-// Did this player press A? Keyboard and touch work for whoever's turn it is.
-// anyPad = true lets ANY controller press it (used on menus).
+// Did this player press A? On the board, Space, Enter and taps work for
+// whoever's turn it is. anyPad = true lets ANY controller press it (for menus).
 function pressedA(presses, playerIndex, anyPad) {
-  if (keyPressed === " " || keyPressed === "Enter" || tapSpot) return true;
+  if (keysPressed.has(" ") || keysPressed.has("Enter") || taps.length) return true;
   if (anyPad) return presses.some((p) => p.A);
-  return presses[playerIndex] && presses[playerIndex].A;
+  return playerPressed(playerIndex, presses, false);
+}
+
+// Did THIS player press their own button? Their controller's A, their own key,
+// or (in mini-games) a tap on their part of the screen.
+function playerPressed(i, presses, useTaps) {
+  if (presses[i] && presses[i].A) return true;
+  if (keysPressed.has(playerKeys[i])) return true;
+  const width = canvas.width / players.length;
+  return useTaps && taps.some((tap) => tap.x >= i * width && tap.x < (i + 1) * width);
 }
 
 // ===== UPDATE: move things =====
@@ -254,11 +311,12 @@ function update(seconds) {
     if (pressedA(presses, turn)) {
       diceNumber = 1 + Math.floor(Math.random() * diceSides);
       stepsLeft = diceNumber;
+      message = "";
       state = "showRoll";
       timer = 0;
     }
   } else if (state === "showRoll") {
-    if (timer > 0.7) hopOrChoose();
+    if (timer > (message ? 1.5 : 0.7)) hopOrChoose();
   } else if (state === "moving") {
     const player = players[turn];
     player.hop = Math.min(1, timer / hopTime);
@@ -270,7 +328,9 @@ function update(seconds) {
   } else if (state === "choosing") {
     updateChoosing(presses);
   } else if (state === "landed") {
-    if (timer > 1.8 || (timer > 0.4 && pressedA(presses, turn))) nextTurn();
+    if (timer > 2.2 || (timer > 0.4 && pressedA(presses, turn))) nextTurn();
+  } else if (state === "mini") {
+    updateMiniGame(seconds, presses);
   } else if (state === "gameover") {
     if (timer > 1 && pressedA(presses, 0, true)) state = "menu";
   }
@@ -282,17 +342,18 @@ function update(seconds) {
     camera.y += (spot.y - camera.y) * Math.min(1, seconds * 4);
   }
 
-  keyPressed = null;
-  tapSpot = null;
+  keysPressed.clear();
+  taps = [];
 }
 
 function updateMenu(presses) {
-  const left = keyPressed === "ArrowLeft" || presses.some((p) => p.left) || (tapSpot && tapSpot.x < 320);
-  const right = keyPressed === "ArrowRight" || presses.some((p) => p.right) || (tapSpot && tapSpot.x > 640);
+  const left = keysPressed.has("ArrowLeft") || presses.some((p) => p.left) || taps.some((t) => t.x < 320);
+  const right = keysPressed.has("ArrowRight") || presses.some((p) => p.right) || taps.some((t) => t.x > 640);
   if (left) playerCount = Math.max(2, playerCount - 1);
   else if (right) playerCount = Math.min(4, playerCount + 1);
-  else if (keyPressed >= "2" && keyPressed <= "4") playerCount = Number(keyPressed);
-  else if (pressedA(presses, 0, true)) startGame();
+  else if (keysPressed.has("2") || keysPressed.has("3") || keysPressed.has("4")) {
+    playerCount = keysPressed.has("2") ? 2 : keysPressed.has("3") ? 3 : 4;
+  } else if (pressedA(presses, 0, true)) startGame();
 }
 
 // At a fork, stop and let the player pick. Otherwise just hop.
@@ -309,15 +370,17 @@ function hopOrChoose() {
 function updateChoosing(presses) {
   const options = spaces[players[turn].space].next;
   const pad = presses[turn] || {};
-  if (keyPressed === "ArrowLeft" || keyPressed === "ArrowUp" || pad.left) choice = (choice + options.length - 1) % options.length;
-  if (keyPressed === "ArrowRight" || keyPressed === "ArrowDown" || pad.right) choice = (choice + 1) % options.length;
+  if (keysPressed.has("ArrowLeft") || keysPressed.has("ArrowUp") || pad.left) choice = (choice + options.length - 1) % options.length;
+  if (keysPressed.has("ArrowRight") || keysPressed.has("ArrowDown") || pad.right) choice = (choice + 1) % options.length;
   // Tapping right on an arrow picks that way.
-  if (tapSpot) {
-    const world = { x: tapSpot.x - canvas.width / 2 + camera.x, y: tapSpot.y - canvas.height / 2 + camera.y };
+  // In 3D we find where each arrow shows up on the flat screen.
+  taps.forEach((tap) => {
     options.forEach((option, i) => {
-      if (Math.hypot(arrowSpot(option).x - world.x, arrowSpot(option).y - world.y) < 60) choice = i;
+      const spot = arrowSpot(option);
+      const onScreen = toScreen(spot.x / unit3D, 0.5, spot.y / unit3D);
+      if (onScreen && Math.hypot(onScreen.x - tap.x, onScreen.y - tap.y) < 70) choice = i;
     });
-  }
+  });
   if (pressedA(presses, turn)) startHop(options[choice]);
 }
 
@@ -349,6 +412,18 @@ function land() {
   } else if (space.type === "red") {
     player.coins = Math.max(0, player.coins - redCoins);
     message = "Oh no! -" + redCoins + " coins";
+  } else if (space.type === "lucky") {
+    // Pick a random thing from the luckyEvents list at the top.
+    const event = luckyEvents[Math.floor(Math.random() * luckyEvents.length)];
+    message = "❓ " + event.text;
+    if (event.zoom) {
+      // Rocket boots: move again, like a free extra roll.
+      stepsLeft = diceNumber = event.zoom;
+      state = "showRoll";
+      timer = 0;
+      return;
+    }
+    event.act(player);
   } else if (space.type === "fork") {
     message = "🪧 A fork in the road! Pick a way next turn.";
   } else {
@@ -358,19 +433,23 @@ function land() {
   timer = 0;
 }
 
+// When everyone has had a turn, it's mini-game time!
 function nextTurn() {
   turn++;
   if (turn >= players.length) {
     turn = 0;
-    round++;
-    if (round > rounds) {
-      state = "gameover";
-      timer = 0;
-      return;
-    }
+    startMiniGame();
+    return;
   }
   state = "rolling";
   timer = 0;
+}
+
+// After the mini-game, start the next round (or end the game).
+function nextRound() {
+  round++;
+  timer = 0;
+  state = round > rounds ? "gameover" : "rolling";
 }
 
 // Where to draw a player. While hopping, they move in an arc between spaces.
@@ -398,233 +477,23 @@ function arrowSpot(option) {
 }
 
 // ===== DRAW: show things =====
+// The 3D board is drawn on the back canvas (board3d.js). This canvas sits on
+// top, see-through, for the scores, mini-map and messages.
 function draw() {
+  pen.clearRect(0, 0, canvas.width, canvas.height);
   if (state === "menu") return drawMenu();
+  if (state === "mini") return drawMiniGame(); // that's in minigames.js
 
-  // Move the whole world so the camera spot is in the middle of the screen.
-  pen.save();
-  pen.translate(Math.round(canvas.width / 2 - camera.x), Math.round(canvas.height / 2 - camera.y));
-  drawGround();
-  drawPaths();
-  drawSpaces();
-  drawSceneryAndSigns();
-  if (state === "choosing") drawArrows();
-  players.forEach((_, i) => { if (i !== turn) drawPlayer(i); });
-  drawPlayer(turn); // the player whose turn it is goes on top
-  if (state === "rolling" || state === "showRoll" || state === "moving" || state === "choosing") drawDice();
-  pen.restore();
-
+  drawBoard3D(); // that's in board3d.js
   drawScores();
   drawMiniMap();
-  if (state === "landed") drawBanner(message);
+  if (state === "landed" || (state === "showRoll" && message)) drawBanner(message);
   if (state === "rolling") drawBanner(playerEmojis[turn] + " Player " + (turn + 1) + ": press A to roll!");
   if (state === "choosing") {
     const option = spaces[players[turn].space].next[choice];
     drawBanner("◀ ▶ Pick a way:  " + spaces[option].route + "   (A to go)");
   }
   if (state === "gameover") drawGameOver();
-}
-
-function drawOval(oval, extra) {
-  pen.beginPath();
-  pen.ellipse(oval.x, oval.y, oval.width + extra, oval.height + extra, 0, 0, Math.PI * 2);
-  pen.fill();
-}
-
-function drawGround() {
-  const now = performance.now() / 1000;
-  // Grass that covers everything the camera can see.
-  pen.fillStyle = "#58b84f";
-  pen.fillRect(camera.x - 600, camera.y - 400, 1200, 800);
-  // Light and dark grass patches.
-  for (let i = 0; i < 60; i++) {
-    pen.fillStyle = i % 2 ? "#63c45a" : "#4fa847";
-    pen.beginPath();
-    pen.ellipse(-300 + fixedRandom(i + 7) * 3200, fixedRandom(i + 77) * 2100, 90, 50, 0, 0, Math.PI * 2);
-    pen.fill();
-  }
-  // Spooky forest floor.
-  pen.fillStyle = "#2f6b34";
-  drawOval(forest, 40);
-  pen.fillStyle = "#24572a";
-  drawOval(forest, 0);
-  // Beach sand, then the ocean with moving waves.
-  pen.fillStyle = "#f3dd9a";
-  drawOval(beach, 0);
-  pen.fillRect(oceanEdge - 60, -400, 200, 3000);
-  pen.fillStyle = "#2a8fd6";
-  pen.fillRect(oceanEdge - 3000, -400, 3000, 3000);
-  pen.strokeStyle = "rgba(255,255,255,0.6)";
-  pen.lineWidth = 4;
-  for (let y = -300; y < 2400; y += 70) {
-    const wiggle = Math.sin(now * 2 + y) * 12;
-    pen.beginPath();
-    pen.moveTo(oceanEdge + wiggle, y);
-    pen.quadraticCurveTo(oceanEdge - 30 + wiggle, y + 35, oceanEdge + wiggle, y + 70);
-    pen.stroke();
-  }
-  // The lake, with ducks swimming around in circles.
-  pen.fillStyle = "#3a7d3a";
-  drawOval(lake, 16);
-  pen.fillStyle = "#3fa3e8";
-  drawOval(lake, 0);
-  pen.fillStyle = "#7cc8f5";
-  drawOval({ x: lake.x - 50, y: lake.y - 40, width: 90, height: 40 }, 0);
-  pen.textAlign = "center";
-  pen.textBaseline = "middle";
-  pen.font = "34px serif";
-  for (let i = 0; i < 3; i++) {
-    const angle = now * 0.4 + i * 2.1;
-    pen.fillText(i === 2 ? "🐟" : "🦆", lake.x + Math.cos(angle) * 130, lake.y + Math.sin(angle) * 80);
-  }
-}
-
-// The sandy road between spaces, with a darker edge.
-function drawPaths() {
-  pen.lineCap = "round";
-  [["#b9925a", 44], ["#ecd59b", 32]].forEach(([color, width]) => {
-    pen.strokeStyle = color;
-    pen.lineWidth = width;
-    spaces.forEach((space) => {
-      space.next.forEach((n) => {
-        pen.beginPath();
-        pen.moveTo(space.x, space.y);
-        pen.lineTo(spaces[n].x, spaces[n].y);
-        pen.stroke();
-      });
-    });
-  });
-}
-
-function drawSpaces() {
-  const colors = { blue: "#2f7bff", red: "#ff3b3b", start: "white", fork: "#9b59ff" };
-  const symbols = { blue: "+", red: "−", start: "GO", fork: "🪧" };
-  spaces.forEach((space) => {
-    // Shadow, then the space, then a shiny spot on top.
-    pen.fillStyle = "rgba(0,0,0,0.25)";
-    pen.beginPath();
-    pen.ellipse(space.x + 3, space.y + 6, 27, 22, 0, 0, Math.PI * 2);
-    pen.fill();
-    pen.fillStyle = colors[space.type];
-    pen.beginPath();
-    pen.arc(space.x, space.y, 26, 0, Math.PI * 2);
-    pen.fill();
-    pen.lineWidth = 4;
-    pen.strokeStyle = "white";
-    pen.stroke();
-    pen.fillStyle = "rgba(255,255,255,0.35)";
-    pen.beginPath();
-    pen.ellipse(space.x - 7, space.y - 9, 10, 6, -0.5, 0, Math.PI * 2);
-    pen.fill();
-    pen.fillStyle = space.type === "start" ? "black" : "white";
-    pen.font = space.type === "fork" ? "24px serif" : "bold 24px sans-serif";
-    pen.fillText(symbols[space.type], space.x, space.y + 1);
-  });
-}
-
-function drawSceneryAndSigns() {
-  const now = performance.now() / 1000;
-  scenery.forEach((thing) => {
-    pen.font = thing.size + "px serif";
-    pen.fillText(thing.emoji, thing.x, thing.y);
-  });
-  // Ghosts float in the spooky forest. (Cartoon ghosts, they just say boo.)
-  pen.font = "40px serif";
-  [[1340, 700], [1740, 960], [1350, 1290]].forEach(([x, y], i) => {
-    pen.globalAlpha = 0.6 + Math.sin(now * 2 + i) * 0.3;
-    pen.fillText(i === 1 ? "🦇" : "👻", x, y + Math.sin(now * 1.5 + i) * 20);
-  });
-  pen.globalAlpha = 1;
-  // Wooden signs that name the side paths.
-  sidePaths.forEach((side) => {
-    const [x, y] = side.sign;
-    pen.font = "bold 20px sans-serif";
-    const width = pen.measureText(side.name).width + 24;
-    pen.fillStyle = "#6b4423";
-    pen.fillRect(x - 4, y, 8, 40);
-    pen.fillStyle = "#a0703f";
-    pen.fillRect(x - width / 2, y - 22, width, 40);
-    pen.strokeStyle = "#5a3a1c";
-    pen.lineWidth = 3;
-    pen.strokeRect(x - width / 2, y - 22, width, 40);
-    pen.fillStyle = "white";
-    pen.fillText(side.name, x, y - 1);
-  });
-  // The star block goes after scenery so trees never hide it.
-  starSpaces.forEach((s) => drawStarBlock(spaces[s]));
-}
-
-// A golden block that bobs up and down above its space.
-function drawStarBlock(space) {
-  const bob = Math.sin(performance.now() / 300) * 5;
-  pen.fillStyle = "gold";
-  pen.strokeStyle = "darkorange";
-  pen.lineWidth = 4;
-  pen.fillRect(space.x - 28, space.y - 90 + bob, 56, 56);
-  pen.strokeRect(space.x - 28, space.y - 90 + bob, 56, 56);
-  pen.font = "34px serif";
-  pen.fillText("⭐", space.x, space.y - 62 + bob);
-}
-
-// Big arrows at a fork. The picked one is gold and bounces.
-function drawArrows() {
-  const here = spaces[players[turn].space];
-  here.next.forEach((option, i) => {
-    const spot = arrowSpot(option);
-    const angle = Math.atan2(spaces[option].y - here.y, spaces[option].x - here.x);
-    const bounce = i === choice ? Math.sin(performance.now() / 120) * 6 : 0;
-    pen.save();
-    pen.translate(spot.x, spot.y);
-    pen.rotate(angle);
-    pen.translate(bounce, 0);
-    pen.fillStyle = i === choice ? "gold" : "white";
-    pen.strokeStyle = "black";
-    pen.lineWidth = 4;
-    pen.beginPath();
-    pen.moveTo(30, 0);
-    pen.lineTo(-10, -26);
-    pen.lineTo(-10, -11);
-    pen.lineTo(-30, -11);
-    pen.lineTo(-30, 11);
-    pen.lineTo(-10, 11);
-    pen.lineTo(-10, 26);
-    pen.closePath();
-    pen.fill();
-    pen.stroke();
-    pen.restore();
-  });
-}
-
-function drawPlayer(i) {
-  const spot = playerSpot(i);
-  // The shadow stays on the ground and shrinks when you jump.
-  pen.fillStyle = "rgba(0,0,0,0.3)";
-  pen.beginPath();
-  pen.ellipse(spot.x, spot.y + spot.height + 20, 20 - spot.height / 5, 7, 0, 0, Math.PI * 2);
-  pen.fill();
-  pen.fillStyle = playerColors[i];
-  pen.beginPath();
-  pen.arc(spot.x, spot.y, 22, 0, Math.PI * 2);
-  pen.fill();
-  pen.lineWidth = 3;
-  pen.strokeStyle = "black";
-  pen.stroke();
-  pen.font = "28px serif";
-  pen.fillText(playerEmojis[i], spot.x, spot.y + 2);
-}
-
-// The dice floats above the player's head.
-function drawDice() {
-  const spot = playerSpot(turn);
-  const number = state === "moving" || state === "choosing" ? stepsLeft : diceNumber;
-  pen.fillStyle = "white";
-  pen.strokeStyle = "black";
-  pen.lineWidth = 4;
-  pen.fillRect(spot.x - 30, spot.y - 110, 60, 60);
-  pen.strokeRect(spot.x - 30, spot.y - 110, 60, 60);
-  pen.fillStyle = "black";
-  pen.font = "bold 38px sans-serif";
-  pen.fillText(number, spot.x, spot.y - 78);
 }
 
 function drawScores() {
@@ -700,7 +569,8 @@ function drawMenu() {
   const pads = getPads().length;
   pen.fillText("🎮 Controllers found: " + pads + (pads ? "" : "  (press a button on one to wake it up)"), canvas.width / 2, 440);
   pen.fillText("Left / right to pick players. Press A, Space or tap the middle to start!", canvas.width / 2, 480);
-  pen.fillText("Land on the star block with " + starCost + " coins to get a ⭐. Most stars wins!", canvas.width / 2, 520);
+  pen.fillText("Land on a star block with " + starCost + " coins to get a ⭐. Most stars wins!", canvas.width / 2, 520);
+  pen.fillText("No controller? Players use the keys " + playerKeys.slice(0, playerCount).join(" ").toUpperCase() + ".", canvas.width / 2, 560);
 }
 
 function drawGameOver() {

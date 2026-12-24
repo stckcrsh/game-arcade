@@ -3,8 +3,8 @@
 ## Next
 
 - Ask "buy a star? A = yes, B = no" at the star block
-- More kinds of spaces (?, item shop, bonus coins)
-- Mini-games after each round
+- More mini-games
+- An item shop space
 
 ## Someday
 
@@ -16,6 +16,9 @@
 - Roll a dice and move that many spaces on a huge map
 - Each player on their own controller
 - Coins buy stars only when you land on the star block
-- Forks: Spooky Shortcut and Treasure Beach
+- Forks: Spooky Shortcut, Treasure Beach and Lava Cave
 - More detail: mountains, lake, village, forest, beach, signs, shadows, mini-map
 - 8 star blocks at once so stars actually get bought
+- ❓ lucky spaces with random events
+- Mini-games after every round: Button Mash, Quick Draw, Stop at 5
+- 3D board
