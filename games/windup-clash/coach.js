@@ -78,6 +78,6 @@ startCoach([
       toy.side === mySide && toy.wind / toyKinds[toy.kind].wind > 0.85) },
   { words: "Toys unwind and fall over when their spring runs out. Get one all the way across for a point!",
     when: inAMatch, done: () => match.score[mySide] > 0 },
-  { words: "First to 10 points wins! Careful: a Pop Bomb blows up toys near it, even your own. 💣",
+  { words: "First to 10 points wins! Watch out for toys with special tricks, like one that destroys whatever it touches. 💥",
     when: inAMatch, done: () => match.phase === "over" },
 ], "windupClashPractice", "top: 10px;");

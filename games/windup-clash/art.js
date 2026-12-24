@@ -348,7 +348,192 @@ function drawRex(team, look) {
   pen.fill();
 }
 
-const toyPainters = [drawMouse, drawTurtle, drawBot, drawBomb, drawRex];
+// ===== SPRINGWOOD SWARM: the insect toys =====
+
+function drawScoutAnt(team, look) {
+  // Three thin scissoring legs on this side.
+  pen.strokeStyle = team.dark;
+  pen.lineWidth = 2;
+  for (let i = 0; i < 3; i++) {
+    const lift = Math.max(0, Math.sin(look.step + i * 2.2)) * 3;
+    pen.beginPath();
+    pen.moveTo(-12 + i * 8, -2); pen.lineTo(-16 + i * 8, 11 - lift);
+    pen.moveTo(-12 + i * 8, -2); pen.lineTo(-8 + i * 8, 11 - lift);
+    pen.stroke();
+  }
+  drawWindKey(-20, -8, look.key);
+  // Three round body segments: abdomen, thorax, head.
+  circle(-15, -4, 8);
+  paint(team.main);
+  circle(-1, -6, 6.5);
+  paint(team.main);
+  circle(12, -8, 6);
+  paint(team.main);
+  oval(-17, -7, 3, 2, -0.4);
+  pen.fillStyle = team.light;
+  pen.fill();
+  // Antennae and eye.
+  pen.strokeStyle = inkColor;
+  pen.lineWidth = 1.5;
+  pen.beginPath();
+  pen.moveTo(15, -12); pen.quadraticCurveTo(20, -20, 25, -17);
+  pen.moveTo(15, -9); pen.quadraticCurveTo(21, -15, 26, -11);
+  pen.stroke();
+  circle(15, -9, 2);
+  pen.fillStyle = inkColor;
+  pen.fill();
+}
+
+function drawIronBeetle(team, look) {
+  // Four stubby feet.
+  for (let i = 0; i < 4; i++) {
+    const lift = Math.max(0, Math.sin(look.step + i * Math.PI)) * 2.5;
+    oval(-15 + i * 10, 13 - lift, 4.5, 3.5);
+    paint("#5a5470", 1.5);
+  }
+  drawWindKey(-22, -6, look.key);
+  // Domed shell.
+  pen.beginPath();
+  pen.moveTo(-22, 8);
+  pen.quadraticCurveTo(-22, -22, 2, -22);
+  pen.quadraticCurveTo(24, -22, 22, 8);
+  pen.closePath();
+  paint(team.main);
+  pen.strokeStyle = team.dark;
+  pen.lineWidth = 2;
+  pen.beginPath();
+  pen.moveTo(0, -21); pen.lineTo(0, 7);
+  pen.stroke();
+  oval(-6, -14, 7, 3, -0.3);
+  pen.fillStyle = team.light;
+  pen.fill();
+  // Head and horn push forward while it fights.
+  const push = look.fight ? 3 + Math.sin(look.time * 10) * 2 : 0;
+  oval(24 + push, 0, 7, 6);
+  paint(team.dark);
+  pen.strokeStyle = metal.mid;
+  pen.lineWidth = 3;
+  pen.beginPath();
+  pen.moveTo(28 + push, -4); pen.lineTo(36 + push, -12);
+  pen.stroke();
+  circle(27 + push, 1, 1.8);
+  pen.fillStyle = inkColor;
+  pen.fill();
+}
+
+function drawFirebug(team, look) {
+  // Little waddling feet.
+  for (const side of [0, 1]) {
+    const lift = Math.max(0, Math.sin(look.step + side * Math.PI)) * 3;
+    oval(-5 + side * 11, 13 - lift, 4, 3);
+    paint("#3a3550", 1.5);
+  }
+  drawWindKey(-14, -2, look.key);
+  // Round body.
+  circle(0, -2, 13);
+  paint(team.main);
+  oval(-4, -7, 4, 2.5, -0.5);
+  pen.fillStyle = team.light;
+  pen.fill();
+  // A flickering flame on its back, like a lit fuse.
+  const flicker = 2.5 + Math.sin(look.time * 30) * 1;
+  circle(-8, -13, flicker + 1.5);
+  pen.fillStyle = "rgba(255,140,40,0.75)";
+  pen.fill();
+  circle(-8, -13, flicker);
+  pen.fillStyle = "#fff6a0";
+  pen.fill();
+  // Eye.
+  circle(8, -3, 3);
+  paint("white", 1.2);
+  circle(9, -3, 1.4);
+  pen.fillStyle = inkColor;
+  pen.fill();
+}
+
+function drawSpringWasp(team, look) {
+  // Wings flutter fast — faster while it's flying over something.
+  const flutter = Math.sin(look.time * (look.fight ? 40 : 22));
+  for (const side of [-1, 1]) {
+    pen.save();
+    pen.translate(-2, -14);
+    pen.rotate(side * (0.3 + flutter * 0.25));
+    oval(10 * side, -4, 10, 4);
+    pen.fillStyle = "rgba(255,255,255,0.55)";
+    pen.fill();
+    pen.strokeStyle = inkColor;
+    pen.lineWidth = 1;
+    pen.stroke();
+    pen.restore();
+  }
+  drawWindKey(-18, -4, look.key);
+  // Thin dangling legs.
+  pen.strokeStyle = team.dark;
+  pen.lineWidth = 1.8;
+  for (let i = 0; i < 3; i++) {
+    pen.beginPath();
+    pen.moveTo(-8 + i * 7, 2);
+    pen.lineTo(-10 + i * 7, 11 + Math.sin(look.step + i) * 1.5);
+    pen.stroke();
+  }
+  // Striped, tapered abdomen with a stinger, then the thorax.
+  pen.beginPath();
+  pen.moveTo(-10, -10);
+  pen.quadraticCurveTo(-28, -2, -32, 2);
+  pen.quadraticCurveTo(-20, 6, -4, 2);
+  pen.closePath();
+  paint(team.main);
+  pen.strokeStyle = team.dark;
+  pen.lineWidth = 2;
+  pen.beginPath();
+  pen.moveTo(-14, -6); pen.lineTo(-17, 2);
+  pen.moveTo(-20, -4); pen.lineTo(-23, 3);
+  pen.stroke();
+  circle(-6, -4, 7);
+  paint(team.main);
+  // Head and face.
+  circle(4, -6, 6);
+  paint(team.main);
+  circle(6, -7, 2);
+  pen.fillStyle = inkColor;
+  pen.fill();
+}
+
+function drawCentipede(team, look) {
+  // A row of little legs along the body, rippling like a wave.
+  pen.strokeStyle = team.dark;
+  pen.lineWidth = 1.8;
+  for (let i = 0; i < 6; i++) {
+    const lift = Math.max(0, Math.sin(look.step + i * 1.1)) * 2.5;
+    pen.beginPath();
+    pen.moveTo(-24 + i * 8, 4); pen.lineTo(-26 + i * 8, 12 - lift);
+    pen.stroke();
+  }
+  drawWindKey(-26, -10, look.key);
+  // A row of round segments, each a little smaller toward the tail.
+  for (let i = 5; i >= 0; i--) {
+    circle(-24 + i * 8, -2 - i * 0.4, 7 - i * 0.4);
+    paint(i % 2 === 0 ? team.main : team.light);
+  }
+  // Head with pincers.
+  circle(22, -4, 6.5);
+  paint(team.dark);
+  pen.strokeStyle = metal.mid;
+  pen.lineWidth = 2;
+  pen.beginPath();
+  pen.moveTo(27, -8); pen.lineTo(33, -12);
+  pen.moveTo(27, -2); pen.lineTo(33, 2);
+  pen.stroke();
+  circle(24, -5, 1.8);
+  pen.fillStyle = "white";
+  pen.fill();
+}
+
+// Same order as toyKinds: Clockwork Collection's 5, then Springwood Swarm's 5.
+const toyPainters = [
+  drawMouse, drawTurtle, drawBomb, drawBot, drawRex,
+  drawScoutAnt, drawIronBeetle, drawFirebug, drawSpringWasp, drawCentipede,
+];
 
 // Draw one toy at (0, 0). side picks the paint, and red toys face left.
 function drawToyArt(kindIndex, side, look) {
@@ -364,7 +549,10 @@ function drawToyArt(kindIndex, side, look) {
 
 // ===== CHRISTMAS =====
 // Where the Santa hat sits on each toy: x, y and how big. Same order as toyPainters.
-const hatSpots = [[13, -9, 6], [25, -4, 6], [0, -30, 9], [-6, -15, 6], [20, -29, 8]];
+const hatSpots = [
+  [13, -9, 6], [25, -4, 6], [-6, -15, 6], [0, -30, 9], [20, -29, 8],
+  [12, -14, 5], [2, -22, 8], [-8, -10, 5], [4, -12, 5], [22, -10, 5],
+];
 
 // A Santa hat that flops backward (toys face right, so back is to the left).
 function drawSantaHat(x, y, size) {
@@ -808,15 +996,17 @@ function drawTopBar() {
 function drawTray() {
   pen.fillStyle = "#241c45";
   pen.fillRect(0, trayTop, canvas.width, canvas.height - trayTop);
-  const cardWidth = canvas.width / toyKinds.length;
+  const cardWidth = canvas.width / toysPerFaction;
   const mySprings = match.springs[mySide];
   const time = performance.now() / 1000;
+  const start = myFaction * toysPerFaction;
 
-  toyKinds.forEach((kind, index) => {
+  toyKinds.slice(start, start + toysPerFaction).forEach((kind, i) => {
+    const index = start + i; // the real index into toyKinds, for art/cost/picked checks
     const picked = index === chosenKind;
     const canAfford = kind.cost <= mySprings;
     const lift = picked ? 4 : 0;
-    const x = index * cardWidth + 5;
+    const x = i * cardWidth + 5;
     const y = trayTop + 8 - lift;
     const width = cardWidth - 10;
     const height = canvas.height - trayTop - 16;
@@ -857,7 +1047,7 @@ function drawTray() {
     pen.font = "bold 11px system-ui, sans-serif";
     pen.globalAlpha = 0.6;
     pen.textAlign = "right";
-    pen.fillText(String(index + 1), x + width - 10, y + 14);
+    pen.fillText(String(i + 1), x + width - 10, y + 14);
     pen.globalAlpha = 1;
 
     // Can't afford it yet? Darken the card and show a bar filling up.
@@ -937,7 +1127,7 @@ function drawWinding(seconds) {
   pen.save();
   pen.translate(x + (Math.random() - 0.5) * 2 * amount, groundY - 14);
   pen.globalAlpha = 0.9;
-  drawToyArt(chosenKind, mySide, { step: 0, key: time * 25, fight: false, time });
+  drawToyArt(winding.kind, mySide, { step: 0, key: time * 25, fight: false, time });
   pen.restore();
   pen.globalAlpha = 1;
 
