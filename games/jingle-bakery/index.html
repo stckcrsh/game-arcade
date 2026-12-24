@@ -40,6 +40,9 @@
     .elfRow button { font-size: 1.4rem; padding: 4px 8px; border: 3px solid transparent; border-radius: 10px; background: #2e7d4f; cursor: pointer; }
     .elfRow button.picked { border-color: gold; background: #c0392b; }
     #onlineButton { position: fixed; top: 70px; right: 112px; font: 1rem system-ui, sans-serif; padding: 4px 10px; border: 3px solid white; border-radius: 12px; background: #1e5631; color: white; cursor: pointer; }
+    #nameButton { position: fixed; top: 70px; right: 162px; font: 1rem system-ui, sans-serif; padding: 4px 10px; border: 3px solid white; border-radius: 12px; background: #1e5631; color: white; cursor: pointer; }
+    /* Your bakery name, laid over the sign in the snow. */
+    #nameSign { position: fixed; transform: translate(-50%, -50%); color: #c0392b; font: bold 1rem Georgia, serif; white-space: nowrap; pointer-events: none; }
     /* The panel for baking with a friend online. It looks like the elves panel. */
     #onlinePanel {
       position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); max-width: 92vw; width: 380px;
@@ -57,22 +60,24 @@
     #onlineStatus { font-weight: bold; }
     #netBadge { position: fixed; top: 112px; right: 12px; max-width: 60vw; text-align: right; font-size: 0.85rem; text-shadow: 0 2px 4px black; pointer-events: none; }
     #floorLabel { font-size: 1.1rem; color: #ffe9a8; }
-    #shop #floorButton { background: #8e44ad; box-shadow: 0 4px 0 #4a235a; }
-    #shop #floorButton:disabled { background: #6b6b6b; box-shadow: 0 4px 0 #3d3d3d; }
-    /* The New floor panel and the elevator buttons. */
-    #floorPanel {
-      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); max-width: 92vw; width: 420px;
+    #shop #buildButton { background: #8e44ad; box-shadow: 0 4px 0 #4a235a; }
+    #shop #buildButton:disabled { background: #6b6b6b; box-shadow: 0 4px 0 #3d3d3d; }
+    /* The Build panel, the elevator buttons and the side door buttons. */
+    #buildPanel {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); max-width: 92vw; width: 420px; max-height: 80vh; overflow-y: auto;
       background: #4a235a; border: 4px solid white; border-radius: 16px; padding: 14px 18px; box-shadow: 0 8px 24px black;
     }
-    #floorPanel h2 { margin: 0 0 8px; font-size: 1.4rem; }
-    #closeFloor { position: absolute; top: 8px; right: 10px; font-size: 1.2rem; background: none; border: none; color: white; cursor: pointer; }
+    #buildPanel h2 { margin: 0 0 8px; font-size: 1.4rem; }
+    #buildPanel h3 { margin: 10px 0 0; font-size: 1.05rem; color: #ffe9a8; }
+    #closeBuild { position: absolute; top: 8px; right: 10px; font-size: 1.2rem; background: none; border: none; color: white; cursor: pointer; }
     .floorChoice { display: block; width: 100%; text-align: left; margin: 8px 0; padding: 10px 12px; font: 1.05rem system-ui, sans-serif; color: white; background: #8e44ad; border: 3px solid white; border-radius: 12px; cursor: pointer; }
     .floorChoice span { font-size: 0.9rem; opacity: 0.9; }
     .floorChoice:disabled { background: #6b6b6b; cursor: default; opacity: 0.8; }
-    #elevatorPanel { position: fixed; left: 12px; top: 50%; transform: translateY(-50%); background: #2d3436; border: 4px solid #d4af37; border-radius: 14px; padding: 10px; }
-    #elevatorPanel h3 { margin: 0 0 6px; font-size: 1rem; text-align: center; }
-    #elevatorButtons button { display: block; width: 100%; margin: 5px 0; padding: 8px 12px; font: bold 1rem system-ui, sans-serif; color: white; background: #555b66; border: 3px solid transparent; border-radius: 10px; cursor: pointer; }
-    #elevatorButtons button.picked { border-color: gold; background: #b8860b; }
+    #elevatorPanel, #doorPanel { position: fixed; left: 12px; top: 50%; transform: translateY(-50%); background: #2d3436; border: 4px solid #d4af37; border-radius: 14px; padding: 10px; }
+    #doorPanel { border-color: #2aa847; }
+    #elevatorPanel h3, #doorPanel h3 { margin: 0 0 6px; font-size: 1rem; text-align: center; }
+    #elevatorButtons button, #doorButtons button { display: block; width: 100%; margin: 5px 0; padding: 8px 12px; font: bold 1rem system-ui, sans-serif; color: white; background: #555b66; border: 3px solid transparent; border-radius: 10px; cursor: pointer; }
+    #elevatorButtons button.picked, #doorButtons button.picked { border-color: gold; background: #b8860b; }
     #help { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 1rem; text-shadow: 0 2px 4px black; pointer-events: none; }
     /* The "+5" that floats up when you sell a cookie. */
     .popUp { position: fixed; color: gold; font-size: 2rem; font-weight: bold; text-shadow: 0 2px 4px black; pointer-events: none; transform: translate(-50%, -50%); }
@@ -82,19 +87,21 @@
   <canvas id="world"></canvas>
   <div id="topBar">
     <span id="coins">🪙 0</span>
-    <span id="title">🎄 Jingle Bakery 🍪 <span id="floorLabel"></span></span>
+    <span id="title">🎄 <span id="bakeryName">Jingle Bakery</span> 🍪 <span id="floorLabel"></span></span>
     <span id="sold">Cookies sold: 0</span>
   </div>
   <div id="shop">
     <button id="ovenButton">🔥 Oven</button>
     <button id="helperButton">🧝 Helper</button>
     <button id="cookieButton">🍪 Cookie</button>
-    <button id="floorButton">🏢 New floor</button>
+    <button id="buildButton">🏗️ Build</button>
     <button id="elvesButton">🧝 Elves</button>
   </div>
   <button id="startOverButton" title="Start a new bakery">↺</button>
   <button id="soundButton" title="Sound on or off">🔊</button>
   <button id="onlineButton" title="Bake with a friend online">🌐</button>
+  <button id="nameButton" title="Name your bakery">✏️</button>
+  <div id="nameSign" hidden></div>
   <div id="netBadge"></div>
   <div id="onlinePanel" hidden>
     <button id="closeOnline" title="Close">✕</button>
@@ -113,15 +120,19 @@
     <p id="onlineStatus">Online: loading…</p>
     <p class="small">You both bake in the host's bakery. If you're the guest, your own bakery is kept safe and comes back when you leave.</p>
   </div>
-  <div id="floorPanel" hidden>
-    <button id="closeFloor" title="Close">✕</button>
-    <h2>🏢 Build a new floor</h2>
-    <p>Pick what your new floor will be:</p>
-    <div id="floorChoices"></div>
+  <div id="buildPanel" hidden>
+    <button id="closeBuild" title="Close">✕</button>
+    <h2>🏗️ Build</h2>
+    <p>Grow your bakery: new floors, new buildings, and decorations.</p>
+    <div id="buildChoices"></div>
   </div>
   <div id="elevatorPanel" hidden>
     <h3>🛗 Elevator</h3>
     <div id="elevatorButtons"></div>
+  </div>
+  <div id="doorPanel" hidden>
+    <h3>🚪 Go to</h3>
+    <div id="doorButtons"></div>
   </div>
   <div id="elvesPanel" hidden>
     <button id="closeElves" title="Close">✕</button>
@@ -129,11 +140,12 @@
     <p>Tap a cookie to send that helper to work in its shop.</p>
     <div id="elvesList"></div>
   </div>
-  <div id="help">Arrows or drag: walk · Grab cookies, sell at the counter · E: elves · Stand on the 🛗 to change floors</div>
+  <div id="help">Arrows or drag: walk · Grab cookies, sell at the counter · E: elves · 🛗 and 🚪 take you to other floors and buildings</div>
   <script src="engine3d.js"></script>
   <script src="cookies.js"></script>
   <script src="game.js"></script>
   <script src="floors.js"></script>
+  <script src="buildings.js"></script>
   <script src="christmas.js"></script>
   <script src="details.js"></script>
   <script src="customers.js"></script>

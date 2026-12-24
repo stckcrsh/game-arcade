@@ -3,9 +3,11 @@
 //   "cookies" = room for new cookie shops (the ground floor is one of these)
 //   "copy"    = a shop for every cookie you knew when you built it
 //   "cafe"    = a café: cocoa machines, a counter, and tables where customers sit and tip
+// Each floor also says which building it's in ("bakery", "cafe" or "gift", see buildings.js).
+// The first floor of a building is its "ground" floor, with snow and a front door.
 const firstFloorPrice = 400; // the 2nd floor costs this; each floor after costs more
 const floorPriceGrowth = 3;
-const maxFloors = 6;
+const maxFloors = 6; // how tall the bakery can get
 const groundFloorShops = 5; // the ground floor is big
 const shopsPerFloor = 3;    // how many cookie shops fit on a cookie floor upstairs
 const cafeTip = 15;         // coins a customer leaves after sitting in the café
@@ -15,17 +17,20 @@ const floorKinds = {
   copy: { emoji: "🏬", name: "Copy floor", about: "A shop for every cookie you know, each with an oven.", priceTimes: 1.5 },
   cookies: { emoji: "🆕", name: "Cookie floor", about: "Room for 3 new cookie shops.", priceTimes: 1 },
   cafe: { emoji: "☕", name: "Café floor", about: "Sell hot cocoa. Customers sit at tables and leave tips!", priceTimes: 1 },
+  gift: { emoji: "🎁", name: "Gift Shop", about: "", priceTimes: 1 }, // only in the Gift Shop building
 };
 
-const floors = []; // every floor, from the ground up
+const floors = []; // every floor of every building
 const elevator = { x: -5.6, z: 4.4 }; // the same spot on every floor
 
-function addFloor(kind) {
-  const floor = { kind, seats: [] };
+function addFloor(kind, building = "bakery") {
+  const ground = !floors.some((f) => f.building === building);
+  const floor = { kind, building, ground, seats: [] };
   if (kind === "cafe") {
-    // Tables in the right half of the café, two seats at each.
+    // Tables after the drink counters (the café building has 2 drinks, a café floor has 1).
+    const tablesX = (building === "cafe" ? 2 : 1) * sectionWidth;
     for (const tz of [-2.5, 2.5]) {
-      for (const tx of [10, 14, 18]) {
+      for (const tx of [tablesX - 4, tablesX, tablesX + 4]) {
         floor.seats.push({ x: tx - 1.2, z: tz, tableX: tx, taken: false });
         floor.seats.push({ x: tx + 1.2, z: tz, tableX: tx, taken: false });
       }
@@ -35,7 +40,7 @@ function addFloor(kind) {
   return floors.length - 1;
 }
 
-// Build a floor and fill it in, the way its kind says.
+// Build a bakery floor and fill it in, the way its kind says.
 function buildFloor(kind) {
   const f = addFloor(kind);
   if (kind === "copy") {
@@ -44,17 +49,22 @@ function buildFloor(kind) {
   if (kind === "cafe") addOven(addSection(f, cocoaKind)); // one cocoa machine to start
 }
 
+// The bakery's floors, from the ground up.
+function bakeryFloors() {
+  return floors.map((f, i) => i).filter((i) => floors[i].building === "bakery");
+}
+
 function floorPrice(kind) {
-  return Math.round(firstFloorPrice * floorPriceGrowth ** (floors.length - 1) * floorKinds[kind].priceTimes);
+  return Math.round(firstFloorPrice * floorPriceGrowth ** (bakeryFloors().length - 1) * floorKinds[kind].priceTimes);
 }
 
 function sectionsOn(floor) {
   return counters.filter((counter) => counter.floor === floor);
 }
 
-// How many sections wide a floor is (the café is 2: the counter and the tables).
+// How many sections wide a floor is (a café has one more, for the tables).
 function floorWidth(floor) {
-  if (floors[floor] && floors[floor].kind === "cafe") return 2;
+  if (floors[floor] && floors[floor].kind === "cafe") return Math.max(2, sectionsOn(floor).length + 1);
   return Math.max(1, sectionsOn(floor).length);
 }
 
@@ -64,30 +74,38 @@ function floorCapacity(floor) {
 
 // The first cookie floor with room for one more shop, or null if they're all full.
 function floorWithRoom() {
-  for (let f = 0; f < floors.length; f++) {
+  for (const f of bakeryFloors()) {
     if (floors[f].kind === "cookies" && sectionsOn(f).length < floorCapacity(f)) return f;
   }
   return null;
 }
 
 function floorName(f) {
-  return "Floor " + (f + 1) + " " + (f === 0 ? "🏠" : floorKinds[floors[f].kind].emoji);
+  const floor = floors[f];
+  if (floor.building !== "bakery") return buildingKinds[floor.building].emoji + " " + buildingKinds[floor.building].name;
+  const number = bakeryFloors().indexOf(f) + 1;
+  return "Floor " + number + " " + (f === 0 ? "🏠" : floorKinds[floor.kind].emoji);
 }
 
-// ----- The elevator -----
+// ----- The elevator (only the bakery has one) -----
 function onElevator() {
-  return floors.length > 1 && distance(player, elevator) < 1.3;
+  return floors[player.floor].building === "bakery" && bakeryFloors().length > 1 && distance(player, elevator) < 1.3;
 }
 
+// Go to a floor. In the same building you ride the elevator;
+// to another building you walk out the side door and come in through theirs.
 function goToFloor(f) {
   if (f === player.floor || !floors[f]) return;
+  const sameBuilding = floors[f].building === floors[player.floor].building;
+  const arrive = sameBuilding ? elevator : sideDoor; // sideDoor is in buildings.js
   player.floor = f;
-  player.x = elevator.x;
-  player.z = elevator.z; // (you keep any cookies you're carrying)
-  cameraX = 0; // the camera jumps to the new floor
+  player.x = arrive.x;
+  player.z = arrive.z; // (you keep any cookies you're carrying)
+  cameraX = 0; // the camera jumps to the new place
   playBuySound();
   refreshShop();
-  fillElevatorPanel();
+  if (elevatorWasShown) fillElevatorPanel();
+  if (doorWasShown) fillDoorPanel();
 }
 
 const elevatorPanel = document.getElementById("elevatorPanel");
@@ -106,7 +124,7 @@ function fillElevatorPanel() {
   const list = document.getElementById("elevatorButtons");
   list.innerHTML = "";
   // Top floor at the top, like a real elevator.
-  for (let f = floors.length - 1; f >= 0; f--) {
+  for (const f of bakeryFloors().reverse()) {
     const button = document.createElement("button");
     button.textContent = floorName(f);
     if (f === player.floor) button.className = "picked";
@@ -118,8 +136,8 @@ function fillElevatorPanel() {
 // Standing in the elevator, the number keys pick a floor too.
 window.addEventListener("keydown", (event) => {
   if (event.target.tagName === "INPUT") return;
-  const f = Number(event.key) - 1;
-  if (onElevator() && f >= 0 && f < floors.length) goToFloor(f);
+  const f = bakeryFloors()[Number(event.key) - 1];
+  if (onElevator() && f !== undefined) goToFloor(f);
 });
 
 // ----- The café: customers sit down with their cocoa, then leave a tip -----
@@ -129,38 +147,9 @@ function freeSeat(floor) {
   return seat || null;
 }
 
-// ----- Picking a floor kind to buy -----
-const floorPanel = document.getElementById("floorPanel");
-
-function fillFloorPanel() {
-  const list = document.getElementById("floorChoices");
-  list.innerHTML = "";
-  if (floors.length >= maxFloors) list.textContent = "Your bakery is as tall as it can get! 🏢";
-  else for (const kind of ["copy", "cookies", "cafe"]) {
-    const info = floorKinds[kind];
-    const price = floorPrice(kind);
-    const button = document.createElement("button");
-    button.className = "floorChoice";
-    button.innerHTML = `<b>${info.emoji} ${info.name}</b> 🪙${price}<br><span>${info.about}</span>`;
-    button.disabled = coins < price;
-    button.addEventListener("click", () => {
-      pressFloorChoice(kind); // in shop.js
-      floorPanel.hidden = true;
-    });
-    list.appendChild(button);
-  }
-}
-
-document.getElementById("floorButton").addEventListener("click", (event) => {
-  floorPanel.hidden = !floorPanel.hidden;
-  if (!floorPanel.hidden) fillFloorPanel();
-  event.target.blur();
-});
-document.getElementById("closeFloor").addEventListener("click", () => { floorPanel.hidden = true; });
-
 // ----- Drawing -----
 function drawElevator() {
-  if (floors.length < 2) return;
+  if (floors[player.floor].building !== "bakery" || bakeryFloors().length < 2) return;
   const { x, z } = elevator;
   shape3D("box", x, 0.05, z, 2.2, 0.1, 2.2, "#9aa3ad");          // metal floor
   shape3D("box", x, 0.11, z, 1.9, 0.02, 1.9, "#ffd23b", 0.5);    // glowing yellow square
@@ -203,9 +192,10 @@ function drawCafe(f) {
       if ((i + j) % 2 === 0) shape3D("box", left + i * 2 + 1, 0.006, -roomDepth + j * 2 + 1, 2, 0.01, 2, "#f3e6d0");
     }
   }
-  // A candy cane pole between the counter half and the tables half.
+  // A candy cane pole between the drink counters and the tables.
+  const poleX = sectionsOn(f).length * sectionWidth - sectionWidth / 2;
   for (let y = 0; y < 7; y += 0.5) {
-    shape3D("box", sectionWidth / 2, y + 0.25, -roomDepth + 0.3, 0.4, 0.5, 0.4, (y * 2) % 2 === 0 ? "#e01b24" : "#ffffff");
+    shape3D("box", poleX, y + 0.25, -roomDepth + 0.3, 0.4, 0.5, 0.4, (y * 2) % 2 === 0 ? "#e01b24" : "#ffffff");
   }
   const tables = new Set(floors[f].seats.map((s) => s.tableX + "," + s.z));
   for (const spot of tables) {

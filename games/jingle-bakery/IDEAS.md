@@ -7,7 +7,8 @@
 
 ## Someday
 
-- Decorations to buy for the bakery
+- More decorations, and a second floor for the Café or Gift Shop
+
 
 ## Done
 
@@ -24,3 +25,4 @@
 - Helpers work in the shop where you hire them, and the Elves panel moves them between shops
 - Bake with a friend online with a room code (Trystero)
 - Floors you pick: Copy floor, Cookie floor (4 new cookies), Café floor with cocoa and tips; elevator between floors
+- Name your bakery (✏️), a ☕ Café building with Apple Cider, a 🎁 Gift Shop building (candy canes, stockings, nutcrackers), decorations that bring customers faster, front walls with doors, and a 🚪 side door between buildings

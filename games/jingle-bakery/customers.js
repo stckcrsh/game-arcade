@@ -21,11 +21,11 @@ function lineSpot(counter, place) {
 }
 
 function addCustomer(counter) {
-  // Downstairs, customers come in from the snow. Upstairs, they come out of the elevator.
-  const fromSnow = counter.floor === 0;
+  // On a ground floor, customers come in from the snow. Upstairs, they come out of the elevator.
+  const fromSnow = floors[counter.floor].ground;
   counter.line.push({
     id: nextCustomerId++,
-    x: fromSnow ? counter.x + (Math.random() - 0.5) * 6 : elevator.x,
+    x: fromSnow ? counter.x + (Math.random() - 0.5) * 3 : elevator.x, // lined up with the door
     z: fromSnow ? roomDepth + 9 : elevator.z,
     floor: counter.floor,
     facing: Math.PI, walkTime: 0, here: false,
@@ -52,7 +52,7 @@ function updateCustomers(seconds) {
   for (const counter of counters) {
     // New customers keep coming, as long as the line isn't full.
     counter.spawnTimer += seconds;
-    if (counter.spawnTimer >= customerSeconds && counter.line.length < maxLine) {
+    if (counter.spawnTimer >= customerWait() && counter.line.length < maxLine) { // customerWait is in buildings.js
       counter.spawnTimer = 0;
       addCustomer(counter);
     }
@@ -71,7 +71,7 @@ function updateCustomers(seconds) {
 }
 
 // After buying: café customers sit at a table first. Then everyone goes home,
-// out into the snow downstairs, or back into the elevator upstairs.
+// out the front door into the snow, or back into the elevator upstairs.
 function updateLeaving(customer, seconds) {
   if (customer.seat) {
     if (stepToward(customer, customer.seat.x, customer.seat.z, seconds)) {
@@ -91,8 +91,11 @@ function updateLeaving(customer, seconds) {
     }
     return;
   }
-  if (customer.floor === 0) {
-    stepToward(customer, customer.goX, roomDepth + 12, seconds);
+  if (floors[customer.floor].ground) {
+    // First walk out through the doorway, next to the line, then off into the snow.
+    const door = counters[customer.counter];
+    if (!customer.outside) customer.outside = stepToward(customer, door.x + 1, roomDepth + 0.8, seconds);
+    else stepToward(customer, customer.goX, roomDepth + 12, seconds);
     if (customer.z > roomDepth + 11.5) customer.gone = true;
   } else if (stepToward(customer, elevator.x, elevator.z, seconds)) {
     customer.gone = true;

@@ -18,7 +18,8 @@ function buyOven(section, who = player) {
   if (section === null || ovensIn(section) >= ovensPerSection || coins < ovenPrice()) return;
   coins -= ovenPrice();
   addOven(section);
-  afterBuying(counters[section].cafe ? "New cocoa machine! ☕" : "New oven! 🔥", who);
+  const what = counters[section].cafe ? "New drink machine! ☕" : counters[section].gift ? "New workbench! 🔨" : "New oven! 🔥";
+  afterBuying(what, who);
 }
 
 // Hire a helper. It works in the section the buyer is standing in.
@@ -41,13 +42,32 @@ function buyCookie(who = player) {
   afterBuying(next.emoji + " New " + next.name + " shop on " + floorName(floor) + "!", who);
 }
 
-// Build a new floor of this kind ("copy", "cookies" or "cafe").
+// Build a new bakery floor of this kind ("copy", "cookies" or "cafe").
 function buyFloor(kind, who = player) {
-  if (!floorKinds[kind] || floors.length >= maxFloors || coins < floorPrice(kind)) return;
+  if (!floorKinds[kind] || kind === "gift" || bakeryFloors().length >= maxFloors || coins < floorPrice(kind)) return;
   coins -= floorPrice(kind);
   buildFloor(kind);
   afterBuying(floorKinds[kind].emoji + " New " + floorKinds[kind].name + "! Take the elevator ↖", who);
   if (elevatorWasShown) fillElevatorPanel();
+}
+
+// Build a whole new building next door ("cafe" or "gift"), in buildings.js.
+function buyBuilding(building, who = player) {
+  const info = buildingKinds[building];
+  if (!info || !info.price || hasBuilding(building) || coins < info.price) return;
+  coins -= info.price;
+  buildBuilding(building);
+  afterBuying(info.emoji + " " + info.name + " built! Walk to the 🚪 side door ←", who);
+  if (doorWasShown) fillDoorPanel();
+}
+
+// Buy a decoration for the front of the bakery. Customers come faster.
+function buyDecor(decor, who = player) {
+  const info = decorKinds[decor];
+  if (!info || decorOwned.includes(decor) || coins < info.price) return;
+  coins -= info.price;
+  decorOwned.push(decor);
+  afterBuying(info.emoji + " " + info.name + "! Customers come faster", who);
 }
 
 function afterBuying(message, who = player) {
@@ -59,12 +79,14 @@ function afterBuying(message, who = player) {
 }
 
 // Do a shop command: from your own buttons, or from your friend's computer (online.js).
-// k says what to do, s is the section, f is a floor kind.
+// k says what to do, s is the section, f is a floor kind, b a building, d a decoration.
 function doCommand(command, who = player) {
   if (command.k === "oven") buyOven(command.s, who);
   if (command.k === "helper") buyHelper(command.s, who);
   if (command.k === "cookie") buyCookie(who);
   if (command.k === "floor") buyFloor(command.f, who);
+  if (command.k === "building") buyBuilding(command.b, who);
+  if (command.k === "decor") buyDecor(command.d, who);
   if (command.k === "assign" && helpers[command.i] && counters[command.s]) {
     assignHelper(helpers[command.i], command.s);
     if (!elvesPanel.hidden) fillElvesPanel();
@@ -78,9 +100,8 @@ function pressShopButton(kind) {
   else doCommand(command);
 }
 
-// A floor kind was picked in the New floor panel (floors.js).
-function pressFloorChoice(kind) {
-  const command = { k: "floor", f: kind };
+// Something was picked in the Build panel (buildings.js).
+function pressCommand(command) {
   if (online.mode === "guest") online.sendCommand(command);
   else doCommand(command);
 }
@@ -98,7 +119,7 @@ function refreshShop() {
     setButton("helperButton", "🧝 Helper: no shop here", null);
   } else {
     const here = cookieKinds[counters[section].cookie].emoji;
-    const ovenWord = counters[section].cafe ? "☕ Machine" : "🔥 Oven for " + here;
+    const ovenWord = counters[section].cafe ? "☕ Machine" : counters[section].gift ? "🔨 Workbench" : "🔥 Oven for " + here;
     setButton("ovenButton", ovenWord, ovensIn(section) >= ovensPerSection ? null : ovenPrice());
     setButton("helperButton", "🧝 Helper for " + here, helpers.length >= maxHelpers ? null : helperPrice());
   }
@@ -106,8 +127,12 @@ function refreshShop() {
   if (!next) setButton("cookieButton", "All cookies", null);
   else if (floorWithRoom() === null) setButton("cookieButton", next.emoji + " needs a 🆕 Cookie floor", null, true);
   else setButton("cookieButton", next.emoji + " " + next.name + " shop", next.unlockCost);
-  const cheapest = Math.min(...Object.keys(floorKinds).map(floorPrice));
-  setButton("floorButton", "🏢 New floor", floors.length >= maxFloors ? null : cheapest, false, true);
+  // The Build button shows the cheapest thing you could build.
+  const options = buildOptions(); // in buildings.js
+  const cheapest = options.length ? Math.min(...options.map((o) => o.price)) : null;
+  setButton("buildButton", "🏗️ Build", cheapest, false, true);
+  for (const choice of document.querySelectorAll("#buildChoices button")) choice.disabled = coins < Number(choice.dataset.price);
+  document.getElementById("bakeryName").textContent = shownName();
 }
 
 // price null means you already have them all (or can't buy it right now: plainWords).
@@ -124,7 +149,8 @@ function saveGame() {
   if (online.mode === "guest") return; // in a friend's bakery: keep your own save safe
   const save = {
     coins, cookiesSold, cookiesKnown,
-    floors: floors.map((floor) => floor.kind), // the kind of each floor, from the ground up
+    floors: floors.map((floor) => [floor.kind, floor.building]), // each floor: its kind and its building
+    decor: decorOwned, // the decorations you bought
     sections: counters.map((c) => [c.floor, c.cookie]), // which floor each shop is on, and what it sells
     ovenSections: ovens.map((oven) => oven.section), // which section each oven is in
     helperSections: helpers.map((helper) => helper.section), // which section each helper works in
@@ -137,11 +163,15 @@ function loadGame() {
   try { save = JSON.parse(localStorage.getItem(saveName)) || {}; } catch (oops) { save = {}; }
   coins = save.coins || 0;
   cookiesSold = save.cookiesSold || 0;
-  cookiesKnown = keepBetween(save.cookiesKnown || 1, 1, cocoaKind);
+  cookiesKnown = keepBetween(save.cookiesKnown || 1, 1, cookieCount);
+  decorOwned = Array.isArray(save.decor) ? save.decor.filter((d) => decorKinds[d]) : [];
 
-  // Older saves had just one floor, with one shop per cookie.
+  // Older saves had just one floor, with one shop per cookie. Then floors were just a kind (all in the bakery).
   const floorList = Array.isArray(save.floors) ? save.floors : ["cookies"];
-  floorList.forEach((kind) => addFloor(floorKinds[kind] ? kind : "cookies"));
+  for (const item of floorList) {
+    const [kind, building] = Array.isArray(item) ? item : [item, "bakery"];
+    addFloor(floorKinds[kind] ? kind : "cookies", buildingKinds[building] ? building : "bakery");
+  }
   let sections = save.sections;
   if (!Array.isArray(sections)) {
     sections = [];

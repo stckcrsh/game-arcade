@@ -54,7 +54,7 @@ function drawChristmas() {
     drawWreath(counter.x - 3.2, 5.2, -roomDepth + 0.05);
     drawWreath(counter.x + 3.2, 5.2, -roomDepth + 0.05);
     // Pine trees in the snow on each side of the line.
-    if (player.floor === 0) {
+    if (floors[player.floor].ground) {
       drawSnowyPine(counter.x - 5.5, roomDepth + 4);
       drawSnowyPine(counter.x + 6.5, roomDepth + 3);
     }

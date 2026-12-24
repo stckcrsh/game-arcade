@@ -120,7 +120,8 @@ const online = {
       round1(c.x), round1(c.z), round2(c.facing), c.cookie === null ? -1 : c.cookie, c.floor];
     return {
       co: coins, so: cookiesSold, k: cookiesKnown,
-      fl: floors.map((f) => f.kind),
+      fl: floors.map((f) => [f.kind, f.building]),
+      de: decorOwned,
       se: counters.map((c) => [c.floor, c.cookie]),
       ov: ovens.map((o) => [o.section, o.readyCookie === null ? -1 : o.readyCookie, round1(o.bakeTimer)]),
       he: helpers.map((h) => [h.section, round1(h.x), round1(h.z), round2(h.facing), h.carrying.length ? h.carrying[0] : -1]),
@@ -152,6 +153,7 @@ const online = {
     this.snapsThisSecond += 1;
     coins = data.co;
     cookiesSold = data.so;
+    decorOwned = data.de || [];
 
     // If the floors, sections, ovens or helpers changed, build them again to match.
     const shape = data.fl.join(",") + "|" + data.se.join(";") + "|" + data.ov.map((o) => o[0]).join(",") + "|" + data.he.map((h) => h[0]).join(",");
@@ -160,11 +162,12 @@ const online = {
       this.lastShape = shape;
       cookiesKnown = data.k;
       floors.length = 0;
-      data.fl.forEach((kind) => addFloor(kind));
+      data.fl.forEach(([kind, building]) => addFloor(kind, building));
       if (!floors[player.floor]) player.floor = 0;
       counters.length = 0;
       for (const [floor, cookie] of data.se) addSection(floor, cookie);
       if (elevatorWasShown) fillElevatorPanel();
+      if (doorWasShown) fillDoorPanel();
       ovens.length = 0;
       for (const [section] of data.ov) addOven(section);
       helpers.length = 0;

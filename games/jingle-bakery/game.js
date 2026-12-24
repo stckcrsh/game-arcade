@@ -56,7 +56,8 @@ function addSection(floor, cookie) {
   const slot = sectionsOn(floor).length; // the next spot along that floor
   counters.push({
     x: slot * sectionWidth, z: 1.5, section, floor, slot, cookie,
-    cafe: Boolean(cookieKinds[cookie].drink), line: [], spawnTimer: 0,
+    cafe: Boolean(cookieKinds[cookie].drink), gift: Boolean(cookieKinds[cookie].gift),
+    line: [], spawnTimer: 0,
   });
   return section;
 }
@@ -222,6 +223,7 @@ function update(seconds) {
   updateSnow(seconds);      // in christmas.js
   updateSmoke(seconds);     // in details.js
   updateElevator();         // in floors.js
+  updateDoor();             // in buildings.js
   if (online.mode === "guest") {
     // Baking in a friend's bakery: their computer runs the bakery, we just copy it (online.js).
     online.smoothFromHost(seconds);
@@ -280,7 +282,7 @@ function drawRoom() {
   const left = roomLeft(), right = roomRight();
   const width = right - left, middle = (left + right) / 2;
 
-  if (f === 0) {
+  if (floors[f].ground) {
     // Snow outside the front door, where customers come from.
     shape3D("box", middle, -0.3, roomDepth + 10, width + 60, 0.5, 20, "#f4f8ff");
   } else {
@@ -295,7 +297,7 @@ function drawRoom() {
   if (floors[f].kind === "cafe") drawCafe(f); // in floors.js
   // Back wall with striped wallpaper, a red stripe at the bottom and white trim.
   // Each floor kind has its own wallpaper color.
-  const wallColors = { cookies: ["#f3e6d0", "#ecdcc0"], copy: ["#e3f0e6", "#d6e8da"], cafe: ["#f6e0e4", "#efd2d8"] };
+  const wallColors = { cookies: ["#f3e6d0", "#ecdcc0"], copy: ["#e3f0e6", "#d6e8da"], cafe: ["#f6e0e4", "#efd2d8"], gift: ["#e3eafa", "#d3ddf4"] };
   const [wall, stripe] = f === 0 ? wallColors.cookies : wallColors[floors[f].kind];
   shape3D("box", middle, 3.5, -roomDepth - 0.25, width, 7, 0.5, wall);
   for (let x = left + 0.5; x < right; x += 1) {
@@ -322,7 +324,7 @@ function drawRoom() {
     // A big cookie sign on the wall shows which cookie this section makes.
     save3D();
     move3D(counter.x, 5.3, -roomDepth + 0.1);
-    if (!counter.cafe) turnX(Math.PI / 2); // stand the cookie up so it faces you
+    if (!counter.cafe && !counter.gift) turnX(Math.PI / 2); // stand the cookie up so it faces you
     drawCookie(counter.cookie, 0, 0, 0, 0.9);
     restore3D();
     // A candy cane pole between sections.
@@ -353,6 +355,8 @@ function drawOven(oven) {
   const ready = oven.readyCookie !== null;
   if (counters[oven.section].cafe) {
     drawCocoaMachine(oven);
+  } else if (counters[oven.section].gift) {
+    drawWorkbench(oven);
   } else {
     shape3D("box", 0, 1.3, 0, 2.6, 2.6, 2.6, "#555b66");          // the oven
     shape3D("box", 0, 2.7, 0, 2.8, 0.2, 2.8, "#3a3f47");          // the top
@@ -361,7 +365,7 @@ function drawOven(oven) {
     shape3D("box", 0.8, 3.6, -1, 0.5, 1.8, 0.5, "#3a3f47");       // chimney pipe
     drawOvenDetails(oven); // in details.js
   }
-  drawOvenHat(); // in christmas.js
+  if (!counters[oven.section].gift) drawOvenHat(); // in christmas.js
 
   if (ready) {
     // The cookie sits on top, bobbing so you notice it.
@@ -392,6 +396,30 @@ function drawCocoaMachine(oven) {
   shape3D("ball", 0.6, 2.25, 0.82, 0.12, 0.12, 0.05, "#ffd23b", 1);
 }
 
+
+// A workbench for the Gift Shop: a wooden table with tools, and a hammer that taps away.
+function drawWorkbench(oven) {
+  shape3D("box", 0, 1.3, 0, 2.6, 0.2, 1.8, "#a0642d");            // table top
+  for (const [x, z] of [[-1.1, -0.75], [1.1, -0.75], [-1.1, 0.75], [1.1, 0.75]]) {
+    shape3D("box", x, 0.6, z, 0.2, 1.2, 0.2, "#6b3e1f");          // legs
+  }
+  shape3D("box", 0, 2.2, -0.85, 2.6, 1.8, 0.12, "#c8a06a");       // a board at the back for tools
+  shape3D("box", -0.7, 2.3, -0.77, 0.12, 0.8, 0.05, "#808890");   // a saw blade...
+  shape3D("box", -0.7, 2.8, -0.77, 0.3, 0.25, 0.06, "#e01b24");   // ...with a red handle
+  shape3D("box", 0.2, 2.4, -0.77, 0.6, 0.08, 0.05, "#3a3f47");    // a wrench
+  shape3D("disc", 0.9, 2.5, -0.78, 0.35, 0.1, 0.35, "#1e7a34");   // a little wreath
+  shape3D("box", 0.9, 1.5, 0.4, 0.6, 0.2, 0.4, "#e8c890");        // a pile of wood
+  if (oven.readyCookie === null) {
+    // The gift being made, small for now, and a hammer going tap tap tap.
+    drawCookie(counters[oven.section].cookie, -0.3, 1.75, 0.2, 0.35);
+    save3D();
+    move3D(0.4, 1.5, 0.3);
+    turnZ(0.6 + Math.sin(clock * 12) * 0.5);
+    shape3D("box", 0, 0.35, 0, 0.08, 0.7, 0.08, "#8b5a2b");       // hammer handle
+    shape3D("box", 0, 0.7, 0, 0.3, 0.15, 0.15, "#3a3f47");        // hammer head
+    restore3D();
+  }
+}
 function drawCounter(counter) {
   const { x, z } = counter;
   shape3D("box", x, 1, z, 2.8, 2, 2.4, "#c0392b");          // red counter
@@ -515,6 +543,7 @@ function draw() {
   sectionsOn(player.floor).forEach(drawCounter);
   drawChristmas(); // in christmas.js
   drawDetails();   // in details.js
+  drawBuildings(); // in buildings.js
   drawCustomers(); // in customers.js
   drawHelpers();   // in helpers.js
   drawElf(player, elfColor, "#c0392b");

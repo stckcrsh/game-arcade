@@ -17,8 +17,10 @@ function addHelper(section) {
 
 // Send a helper to work in another section.
 function assignHelper(helper, section) {
-  // A helper sent to another floor rides the elevator there.
-  if (sectionFloor(section) !== sectionFloor(helper.section)) { helper.x = elevator.x; helper.z = elevator.z; }
+  // A helper sent to another building walks in the side door. To another floor, it rides the elevator.
+  const from = floors[sectionFloor(helper.section)], to = floors[sectionFloor(section)];
+  if (from.building !== to.building) { helper.x = sideDoor.x; helper.z = sideDoor.z; }
+  else if (from !== to) { helper.x = elevator.x; helper.z = elevator.z; }
   helper.section = section;
   if (helper.oven) helper.oven.claimedBy = null; // stop going to the old oven
   helper.oven = null;
@@ -115,9 +117,9 @@ function fillElvesPanel() {
     row.appendChild(name);
     counters.forEach((counter) => {
       const pick = document.createElement("button");
-      // Each button shows the shop's cookie and its floor number.
-      pick.innerHTML = cookieKinds[counter.cookie].emoji + "<sub>" + (counter.floor + 1) + "</sub>";
-      pick.title = cookieKinds[counter.cookie].name + ", floor " + (counter.floor + 1);
+      // Each button shows what the shop sells, and its floor number (or its building).
+      pick.innerHTML = cookieKinds[counter.cookie].emoji + "<sub>" + placeLabel(counter.floor) + "</sub>";
+      pick.title = cookieKinds[counter.cookie].name + ", " + floorName(counter.floor);
       if (helper.section === counter.section) pick.className = "picked";
       pick.addEventListener("click", () => {
         // In a friend's bakery, ask their computer to move the helper.
@@ -141,3 +143,9 @@ window.addEventListener("keydown", (event) => {
   if (event.target.tagName === "INPUT") return; // typing a room code
   if (event.key === "e" || event.key === "E") toggleElvesPanel();
 });
+
+// A tiny label for where a shop is: a floor number in the bakery, or the building's emoji.
+function placeLabel(f) {
+  if (floors[f].building !== "bakery") return buildingKinds[floors[f].building].emoji;
+  return bakeryFloors().indexOf(f) + 1;
+}
