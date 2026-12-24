@@ -1,22 +1,36 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
 const christmas = true;        // 🎄 Santa hats on the toys, lights and snow! Set to false after Christmas
 const pointsToWin = 10;        // first side to this many points wins
-const maxSprings = 10;         // most springs (toy money) you can save up
-const springsPerSecond = 0.8;  // how fast springs fill up
-const startSprings = 5;        // springs at the start of a match
+const maxSprings = 10;         // your army can have this many springs' worth of toys out at once
 const computerThinkTime = 2.2; // seconds between computer moves (smaller = harder)
 const sendsPerSecond = 15;     // how often the host tells the guest what's happening
-const fullWindHoldTime = 1.5;  // seconds you hold down to wind a toy all the way
 const smallestWind = 0.25;     // a quick tap still gives this much spring (0.25 = a quarter)
 
-// Every kind of toy. cost = springs, speed = steps per second,
-// wind = seconds of spring before it falls over, power = damage per second.
+// Every kind of toy, in two factions of five. faction 0 = Clockwork Collection
+// (steady, reliable, defensive), faction 1 = Springwood Swarm (fast, swarming bugs).
+// cost = springs it uses, speed = steps per second, health = hit points,
+// power = damage per second while fighting, wind = seconds of spring before it
+// falls over, fullWind = seconds you hold to wind this toy all the way up.
+const toysPerFaction = 5;
+const factionNames = ["Clockwork Collection", "Springwood Swarm"];
 const toyKinds = [
-  { name: "Zippy Mouse", cost: 1, speed: 130, health: 2,  power: 1, wind: 8 },
-  { name: "Shell Shover", cost: 2, speed: 30,  health: 14, power: 1, wind: 30, shove: 35 },
-  { name: "Punch Bot",   cost: 3, speed: 55,  health: 6,  power: 5, wind: 18 },
-  { name: "Pop Bomb",    cost: 4, speed: 70,  health: 1,  power: 0, wind: 12, blast: 10 },
-  { name: "Chomp Rex",   cost: 5, speed: 45,  health: 14, power: 4, wind: 20 },
+  // Clockwork Collection
+  { name: "Speedster",   faction: 0, cost: 1, speed: 168, health: 2,  power: 1, wind: 7,  fullWind: 1.5 },
+  { name: "Iron Turtle", faction: 0, cost: 3, speed: 67,  health: 12, power: 1, wind: 14, fullWind: 3.5 },
+  { name: "Boom Bot",    faction: 0, cost: 2, speed: 101, health: 1,  power: 0, wind: 9,  fullWind: 2,
+    instakill: true },
+  { name: "Scrapper",    faction: 0, cost: 2, speed: 101, health: 5,  power: 3, wind: 11, fullWind: 2.5 },
+  { name: "Rewinder",    faction: 0, cost: 3, speed: 84,  health: 3,  power: 1, wind: 12, fullWind: 3,
+    rewinds: true, rewindAmount: 3 },
+  // Springwood Swarm
+  { name: "Scout Ant",   faction: 1, cost: 1, speed: 185, health: 2,  power: 1, wind: 6,  fullWind: 1.2 },
+  { name: "Iron Beetle", faction: 1, cost: 3, speed: 59,  health: 9,  power: 2, wind: 16, fullWind: 3.5 },
+  { name: "Firebug",     faction: 1, cost: 2, speed: 109, health: 2,  power: 0, wind: 9,  fullWind: 2,
+    blast: 4, blastLanes: 0 },
+  { name: "Spring Wasp", faction: 1, cost: 2, speed: 143, health: 2,  power: 1, wind: 8,  fullWind: 2.4,
+    flies: true },
+  { name: "Centipede",   faction: 1, cost: 2, speed: 84,  health: 4,  power: 2, wind: 12, fullWind: 2.4,
+    packBonus: true },
 ];
 
 // ===== BOARD SIZES =====
@@ -47,7 +61,7 @@ function newMatch() {
     phase: "playing", // "playing" or "over"
     winner: -1,
     score: [0, 0],
-    springs: [startSprings, startSprings],
+    springs: [maxSprings, maxSprings], // nothing deployed yet, so all springs are free
     toys: [],
     pops: [], // little words that float up, like "POW!"
   };
@@ -56,9 +70,21 @@ function newMatch() {
 // mode is "menu", "computer", "host" or "guest"
 let mode = "menu";
 let mySide = 0;                     // 0 = Blue on the left, 1 = Red on the right
-let chosenKind = 0;                 // which toy card is picked
+let myFaction = 0;                  // which faction's 5 cards you see (0 or 1)
+let computerFaction = 1;            // which faction the computer plays, in "computer" mode
+let chosenKind = 0;                 // which toy card is picked (an index into toyKinds)
 let chosenLane = 2;                 // lane for the keyboard arrow
 let computerTimer = computerThinkTime;
+
+// How many springs' worth of toys a side currently has out on the battlefield.
+// A fallen toy (down > 0) doesn't count — its springs are already free again.
+function springsUsed(side) {
+  let total = 0;
+  for (const toy of match.toys) {
+    if (toy.side === side && toy.down === 0) total += toyKinds[toy.kind].cost;
+  }
+  return total;
+}
 
 // ===== RULES: only the host (or a computer game) runs these =====
 // windAmount is how much you wound it up: from smallestWind up to 1 (all the way).
@@ -66,16 +92,17 @@ function launchToy(side, kindIndex, lane, windAmount = 1) {
   const kind = toyKinds[kindIndex];
   if (!kind || match.phase !== "playing") return;
   windAmount = Math.max(smallestWind, Math.min(1, Number(windAmount) || 1));
-  if (match.springs[side] < kind.cost) return;
+  if (maxSprings - springsUsed(side) < kind.cost) return; // not enough free springs right now
   // Don't stack a new toy right on top of a friendly one at the start.
   const crowded = match.toys.some((toy) =>
     toy.side === side && toy.lane === lane && Math.abs(toy.x - edgeX[side]) < toySize);
   if (crowded) return;
 
-  match.springs[side] -= kind.cost;
   match.toys.push({
     id: nextToyId++, kind: kindIndex, side, lane,
     x: edgeX[side], health: kind.health, wind: kind.wind * windAmount, down: 0,
+    flewOverId: null, // Spring Wasp: the id of the one enemy it's allowed to fly straight through
+    rewound: false,   // Rewinder: has it already restored a friend's spring?
   });
 }
 
@@ -96,15 +123,37 @@ function addPop(text, x, y) {
   match.pops.push({ id: nextToyId++, text, x, y, age: 0 });
 }
 
+// Boom Bot and Firebug blow up: blastLanes 0 = just this lane, 1 = this lane plus next door.
+// The blast only hurts enemies (friendly toys are safe), unlike instakill which is one-on-one.
 function explode(bomb) {
   const kind = toyKinds[bomb.kind];
   addPop("💥", bomb.x, laneMiddle(bomb.lane));
+  const laneRange = kind.blastLanes === undefined ? 1 : kind.blastLanes;
   for (const toy of match.toys) {
-    // The blast hits toys close by, in this lane and the lanes next to it.
-    const close = Math.abs(toy.x - bomb.x) < 90 && Math.abs(toy.lane - bomb.lane) <= 1;
-    if (close && toy !== bomb) toy.health -= kind.blast;
+    const close = toy.side !== bomb.side && Math.abs(toy.x - bomb.x) < 90 && Math.abs(toy.lane - bomb.lane) <= laneRange;
+    if (close) toy.health -= kind.blast;
   }
   bomb.health = 0;
+}
+
+// The closest standing friendly toy ahead of this one, within maxGap. Used by Rewinder.
+function closeFriendAhead(toy, maxGap) {
+  const direction = toy.side === 0 ? 1 : -1;
+  let best = null;
+  let bestGap = maxGap;
+  for (const other of match.toys) {
+    if (other === toy || other.side !== toy.side || other.lane !== toy.lane || other.down > 0) continue;
+    const gap = (other.x - toy.x) * direction;
+    if (gap > 0 && gap < bestGap) { best = other; bestGap = gap; }
+  }
+  return best;
+}
+
+// Is there a standing friendly toy close behind this one? Used by Centipede's pack bonus.
+function friendlyBehind(toy, maxGap) {
+  const direction = toy.side === 0 ? 1 : -1;
+  return match.toys.some((other) => other !== toy && other.side === toy.side && other.lane === toy.lane &&
+    other.down === 0 && (toy.x - other.x) * direction > 0 && (toy.x - other.x) * direction < maxGap);
 }
 
 function updateToy(toy, seconds) {
@@ -116,18 +165,47 @@ function updateToy(toy, seconds) {
 
   // The spring unwinds all the time, even while fighting.
   toy.wind -= seconds;
-  if (toy.wind <= 0) { toy.down = 0.01; return; }
+  if (toy.wind <= 0) {
+    if (kind.blast) { explode(toy); return; } // a Firebug pops when its spring runs out, not just on contact
+    toy.down = 0.01;
+    return;
+  }
+
+  // Rewinder: once per deployment, give a nearby friend ahead of it some spring back.
+  if (kind.rewinds && !toy.rewound) {
+    const friend = closeFriendAhead(toy, 60);
+    if (friend) {
+      friend.wind = Math.min(toyKinds[friend.kind].wind, friend.wind + kind.rewindAmount);
+      toy.rewound = true;
+      addPop("+" + kind.rewindAmount + "s", friend.x, laneMiddle(friend.lane) - 20);
+    }
+  }
 
   const { other, gap } = toyInFront(toy);
   const touching = other && gap < toySize - 4;
+  const meetingEnemy = touching && other.side !== toy.side;
 
-  if (touching && other.side !== toy.side) {
+  // Spring Wasp flies straight through the first enemy it meets, the whole time it's
+  // passing by — not just for one frame. Lock in which enemy that is the first time they
+  // touch, and both sides skip the fight for that one (the enemy doesn't know it's being
+  // flown over, so this check has to work from either toy's side of the encounter).
+  let flyingPast = false;
+  if (meetingEnemy) {
+    if (kind.flies) {
+      if (toy.flewOverId === null) toy.flewOverId = other.id;
+      flyingPast = other.id === toy.flewOverId;
+    }
+    if (!flyingPast && toyKinds[other.kind].flies && other.flewOverId === toy.id) flyingPast = true;
+  }
+
+  if (meetingEnemy && !flyingPast) {
+    if (kind.instakill) { other.health = 0; toy.health = 0; return; } // Boom Bot: both are gone, no armor saves them
     if (kind.blast) { explode(toy); return; }
-    other.health -= kind.power * seconds;
-    if (kind.shove) other.x += direction * kind.shove * seconds; // push them back
-    other.x = Math.max(edgeX[0], Math.min(edgeX[1], other.x)); // but not off the board
+    let power = kind.power;
+    if (kind.packBonus && friendlyBehind(toy, 40)) power += 1; // Centipede hits harder with a friend close behind
+    other.health -= power * seconds;
   } else if (!(other && gap < toySize + 4 && other.side === toy.side)) {
-    toy.x += direction * kind.speed * seconds; // nobody in the way, so walk
+    toy.x += direction * kind.speed * seconds; // nobody (or just a flown-over enemy) in the way, so walk
   }
 
   // Made it to the far side? Score!
@@ -144,10 +222,6 @@ function updateMatch(seconds) {
   match.pops = match.pops.filter((pop) => pop.age < 1);
   if (match.phase !== "playing") return;
 
-  for (let side = 0; side < 2; side++) {
-    match.springs[side] = Math.min(maxSprings, match.springs[side] + springsPerSecond * seconds);
-  }
-
   for (const toy of match.toys) updateToy(toy, seconds);
 
   for (const toy of match.toys) {
@@ -158,6 +232,11 @@ function updateMatch(seconds) {
   }
   // Keep only toys that are still in play.
   match.toys = match.toys.filter((toy) => !toy.gone && !toy.scored && toy.down < 1.2);
+
+  // Springs free up the moment a toy leaves the battlefield (no regenerating over time).
+  for (let side = 0; side < 2; side++) {
+    match.springs[side] = maxSprings - springsUsed(side);
+  }
 
   for (let side = 0; side < 2; side++) {
     if (match.score[side] >= pointsToWin) {
@@ -174,9 +253,11 @@ function computerMove(seconds) {
   computerTimer = computerThinkTime * (0.6 + Math.random() * 0.8);
 
   const side = 1;
-  const affordable = toyKinds
-    .map((kind, index) => index)
-    .filter((index) => toyKinds[index].cost <= match.springs[side]);
+  const start = computerFaction * toysPerFaction;
+  const affordable = [];
+  for (let index = start; index < start + toysPerFaction; index++) {
+    if (toyKinds[index].cost <= match.springs[side]) affordable.push(index);
+  }
   if (affordable.length === 0) return;
 
   // Defend the lane where a blue toy has walked the farthest. Otherwise pick any lane.
@@ -197,37 +278,41 @@ function canLaunchNow() {
 }
 
 // When you let go, this decides who should handle it.
-function tryLaunch(lane, windAmount) {
+function tryLaunch(lane, kind, windAmount) {
   if (!canLaunchNow()) return;
   if (mode === "guest") {
-    net.sendCommand({ kind: chosenKind, lane, wind: windAmount }); // ask the host to do it
+    net.sendCommand({ kind, lane, wind: windAmount }); // ask the host to do it
   } else {
-    launchToy(mySide, chosenKind, lane, windAmount);
+    launchToy(mySide, kind, lane, windAmount);
   }
 }
 
 // ===== WINDING UP: hold down longer for more spring =====
-let winding = null; // while you're holding: { lane, startTime }
+let winding = null; // while you're holding: { lane, kind, startTime }
 
 function startWinding(lane) {
   if (!canLaunchNow() || winding) return;
-  if (match.springs[mySide] < toyKinds[chosenKind].cost) return; // can't afford it yet
-  winding = { lane, startTime: performance.now() };
+  // You can start winding even with no springs free right now — you just won't be
+  // able to launch until one of your toys leaves the battlefield and frees some up.
+  // Whichever card is picked right now is the toy you're winding, even if you change
+  // cards afterward — each toy has its own full-wind time (that's Scout Ant's whole trick).
+  winding = { lane, kind: chosenKind, startTime: performance.now() };
 }
 
 // How wound up the toy is right now, from smallestWind to 1.
 function windSoFar() {
   if (!winding) return 0;
   const heldSeconds = (performance.now() - winding.startTime) / 1000;
-  return Math.min(1, smallestWind + (1 - smallestWind) * (heldSeconds / fullWindHoldTime));
+  const fullWind = toyKinds[winding.kind].fullWind;
+  return Math.min(1, smallestWind + (1 - smallestWind) * (heldSeconds / fullWind));
 }
 
 function finishWinding() {
   if (!winding) return;
   const amount = windSoFar();
-  const lane = winding.lane;
+  const { lane, kind } = winding;
   winding = null;
-  tryLaunch(lane, amount);
+  tryLaunch(lane, kind, amount);
 }
 
 function laneAt(spot) {
@@ -237,7 +322,7 @@ function laneAt(spot) {
 window.addEventListener("keydown", (event) => {
   if (event.target.tagName === "INPUT") return; // typing a room code
   const number = Number(event.key);
-  if (number >= 1 && number <= toyKinds.length) chosenKind = number - 1;
+  if (number >= 1 && number <= toysPerFaction) chosenKind = myFaction * toysPerFaction + number - 1;
   if (event.key === "ArrowUp" || event.key === "w") chosenLane = Math.max(0, chosenLane - 1);
   if (event.key === "ArrowDown" || event.key === "s") chosenLane = Math.min(laneCount - 1, chosenLane + 1);
   if (winding) winding.lane = chosenLane; // you can change lanes while winding
@@ -275,8 +360,8 @@ canvas.addEventListener("pointerdown", (event) => {
   }
   if (match.phase === "over") { playAgain(); return; }
   if (spot.y >= trayTop) {
-    const card = Math.floor(spot.x / (canvas.width / toyKinds.length));
-    chosenKind = Math.min(toyKinds.length - 1, card);
+    const card = Math.floor(spot.x / (canvas.width / toysPerFaction));
+    chosenKind = myFaction * toysPerFaction + Math.min(toysPerFaction - 1, card);
   } else if (spot.y >= topBarHeight) {
     chosenLane = laneAt(spot);
     startWinding(chosenLane); // hold your finger down to wind it up
@@ -496,10 +581,27 @@ function goFullScreen() {
     .catch(() => {}); // if the phone says no, just keep playing
 }
 
+// Faction picker: pick which 5 toys show up in your tray.
+const factionBlurbs = [
+  "Balanced, reliable, defensive: steady toys that hold a lane and outlast.",
+  "Aggressive, mobile, swarming: fast bugs that pressure every lane.",
+];
+
+function pickFaction(faction) {
+  myFaction = faction;
+  chosenKind = myFaction * toysPerFaction;
+  document.getElementById("factionClockwork").classList.toggle("picked", faction === 0);
+  document.getElementById("factionSpringwood").classList.toggle("picked", faction === 1);
+  document.getElementById("factionBlurb").textContent = factionBlurbs[faction];
+}
+document.getElementById("factionClockwork").addEventListener("click", () => pickFaction(0));
+document.getElementById("factionSpringwood").addEventListener("click", () => pickFaction(1));
+
 document.getElementById("computerButton").addEventListener("click", () => {
   goFullScreen();
   mode = "computer";
   mySide = 0;
+  computerFaction = 1 - myFaction; // the computer always plays the other faction, for variety
   startMatch();
   menu.classList.add("hidden");
 });
@@ -530,7 +632,8 @@ function gameLoop(now) {
   if (mode === "computer") { computerMove(seconds); updateMatch(seconds); }
   if (mode === "host" && net.friendHere) updateMatch(seconds);
   if (mode === "guest") net.smoothToys(seconds);
-  draw();
+  // Line up the next frame before drawing, so one bad frame can't freeze the game forever.
   requestAnimationFrame(gameLoop);
+  draw();
 }
 requestAnimationFrame(gameLoop);

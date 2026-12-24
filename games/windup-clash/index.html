@@ -50,6 +50,8 @@
     #menu #roomPassword { text-transform: none; }
     #menu button { font-size: 1.1rem; padding: 10px 18px; border-radius: 10px; border: none; cursor: pointer; background: #ffcc33; }
     #menu button.blue { background: #6ec6ff; }
+    #menu button.faction { opacity: 0.55; }
+    #menu button.faction.picked { opacity: 1; outline: 3px solid white; }
     #menu .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
     #menu .small { font-size: 0.85rem; color: #ccc; }
     #menuMessage { min-height: 1.2em; color: #ffd27a; }
@@ -84,6 +86,11 @@
     <div id="menu">
       <h1>🎄 Wind-Up Clash 🎅</h1>
       <p>Hold your finger on a lane to wind up a toy. Hold longer for more spring! Let go to send it marching. Get toys to the far side to score!</p>
+      <div class="row">
+        <button id="factionClockwork" class="faction picked">⚙️ Clockwork Collection</button>
+        <button id="factionSpringwood" class="faction">🐛 Springwood Swarm</button>
+      </div>
+      <p class="small" id="factionBlurb">Balanced, reliable, defensive: steady toys that hold a lane and outlast.</p>
       <div class="row">
         <label for="roomCode">Room code:</label>
         <input id="roomCode" maxlength="8" autocomplete="off">
