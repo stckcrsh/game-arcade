@@ -22,7 +22,7 @@ const rows = 6;
 const size = 80;      // how wide one square is
 const boardTop = 100; // the space above the board is for hearts
 
-const hero = { x: 0, y: 0, hearts: heroHearts, star: false };
+const hero = { x: 0, y: 0, hearts: 0, star: false };
 const enemy = { x: 0, y: 0, hearts: 1, star: false };
 let level = 0;
 let round = 1;
@@ -99,7 +99,7 @@ function startFight(newLevel) {
   enemy.gone = false;
   enemy.frozen = false;
   sparkles = [];
-  Object.assign(hero, { x: 0, y: 3, hearts: heroHearts, star: false });
+  Object.assign(hero, { x: 0, y: 3, hearts: maxHearts(), star: false });
   Object.assign(enemy, { x: 7, y: 2, hearts: enemies[level].hearts });
   placeWalls();
   cursor = { x: hero.x, y: hero.y };
@@ -235,7 +235,7 @@ function addPrize() {
 function grabPrize() {
   if (!prize || !same(prize, hero)) return;
   if (prize.kind === "star") hero.star = true;
-  else hero.hearts = Math.min(heroHearts, hero.hearts + 1);
+  else hero.hearts = Math.min(maxHearts(), hero.hearts + 1);
   message = prize.kind === "star" ? "Your next bonk is super strong!" : "You got a heart back!";
   prize = null;
   playSound(780, 0.15);
@@ -296,11 +296,11 @@ function choose(spot) {
     return;
   }
   // A brand new player goes straight to the fight. Everyone else visits the shop.
-  if (phase === "title" && saved.coins === 0 && saved.owned.length === 1 && saved.jumps === 0 && saved.income === 0) return startFight(0);
+  if (phase === "title" && saved.coins === 0 && saved.owned.length === 1 && saved.jumps === 0 && saved.income === 0 && saved.rebirths === 0) return startFight(0);
   const next = nextLevel();
   phase = "shop";
   shopLevel = next;
-  openShop(() => startFight(next));
+  openShop(() => startFight(shopLevel));
 }
 
 let shopLevel = 0; // who you fight when you leave the shop

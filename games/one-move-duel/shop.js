@@ -3,6 +3,8 @@ const coinsPerBonk = 2;    // coins for every hit you land
 const coinsPerWin = 10;    // coins for beating enemy 1. Enemy 2 pays double, and so on
 const jumpPrices = [25, 50, 100]; // each one lets you jump 1 square farther
 const incomePrices = [40, 120, 250]; // first one pays 2 times the coins, then 3 times, then 4
+const rebirthPrice = 500;  // the 1st rebirth. The 2nd costs double, the 3rd costs triple...
+const mostExtraHearts = 3; // each rebirth gives 1 extra heart, up to this many
 
 // reach = how many squares away it can hit. power = hearts it takes away.
 // Some weapons have a special trick: overRocks, freezes or coinTimes.
@@ -22,7 +24,7 @@ const weapons = [
 
 // ===== SAVING: coins stay in this browser, even after you lose =====
 const saveName = "one-move-duel-save";
-const saved = { coins: 0, jumps: 0, income: 0, owned: ["hammer"], weapon: "hammer" };
+const saved = { coins: 0, jumps: 0, income: 0, rebirths: 0, owned: ["hammer"], weapon: "hammer" };
 
 function loadSave() {
   try {
@@ -30,6 +32,7 @@ function loadSave() {
     // Check everything, in case the save is broken or from an older version.
     if (old.coins > 0) saved.coins = Math.floor(old.coins);
     if (old.jumps > 0) saved.jumps = Math.min(jumpPrices.length, Math.floor(old.jumps));
+    if (old.rebirths > 0) saved.rebirths = Math.floor(old.rebirths);
     if (old.income > 0) saved.income = Math.min(incomePrices.length, Math.floor(old.income));
     if (Array.isArray(old.owned)) {
       saved.owned = weapons.map((w) => w.id).filter((id) => id === "hammer" || old.owned.includes(id));
@@ -43,7 +46,8 @@ function writeSave() {
 
 function myWeapon() { return weapons.find((weapon) => weapon.id === saved.weapon); }
 function jumpDistance() { return heroSteps + saved.jumps; }
-function coinTimes() { return 1 + saved.income; }
+function coinTimes() { return (1 + saved.income) * (1 + saved.rebirths); }
+function maxHearts() { return heroHearts + Math.min(saved.rebirths, mostExtraHearts); }
 
 // Gives you the coins, and tells the game how many you really got.
 function earnCoins(amount) {
@@ -80,6 +84,26 @@ function buyIncome() {
   writeSave();
 }
 
+// ===== REBIRTH: start over, but stronger forever =====
+let rebirthSure = false; // true after the first press, so nobody does it by accident
+
+function nextRebirthPrice() { return rebirthPrice * (saved.rebirths + 1); }
+function pressRebirth() {
+  if (saved.coins < nextRebirthPrice()) return;
+  if (!rebirthSure) {
+    rebirthSure = true;
+    shopOpenedAt = performance.now(); // a fast double tap does not count as "sure"
+    return;
+  }
+  rebirthSure = false;
+  Object.assign(saved, { coins: 0, jumps: 0, income: 0, owned: ["hammer"], weapon: "hammer", rebirths: saved.rebirths + 1 });
+  writeSave();
+  shopLevel = 0; // back to the first enemy
+  playSound(520, 0.2);
+  setTimeout(() => playSound(780, 0.2), 150);
+  setTimeout(() => playSound(1040, 0.4), 300);
+}
+
 // ===== SHOWING THE SHOP =====
 const shopScreen = document.getElementById("shop");
 const shopList = document.getElementById("shopList");
@@ -88,6 +112,7 @@ let afterShop = null; // what to do when you press Fight
 
 function openShop(whenDone) {
   afterShop = whenDone;
+  rebirthSure = false;
   shopOpenedAt = performance.now();
   shopScreen.hidden = false;
   drawShop();
@@ -108,6 +133,7 @@ function addShopRow(icon, name, about, buttonText, canPress, action) {
   const spot = shopList.children.length;
   button.onclick = () => {
     if (tooSoon()) return;
+    if (action !== pressRebirth) rebirthSure = false; // changed your mind
     action();
     drawShop();
     // The buttons were made again, so put the keyboard back where it was.
@@ -119,7 +145,7 @@ function addShopRow(icon, name, about, buttonText, canPress, action) {
 }
 
 function drawShop() {
-  document.getElementById("coins").textContent = "🪙 " + saved.coins + " coins";
+  document.getElementById("coins").textContent = "🪙 " + saved.coins + " coins" + (saved.rebirths ? "  ·  🔄 " + saved.rebirths : "");
   document.getElementById("fight").textContent = "Fight " + enemies[nextLevel()].name + "!";
   shopList.replaceChildren();
   const price = jumpPrices[saved.jumps];
@@ -127,9 +153,13 @@ function drawShop() {
   if (price === undefined) addShopRow("🦘", "Longer Jump", about, "Max!", false);
   else addShopRow("🦘", "Longer Jump", about, "🪙 " + price, saved.coins >= price, buyJump);
   const incomePrice = incomePrices[saved.income];
-  const incomeAbout = saved.income === 0 ? "Earn 2 times the coins" : "You earn " + coinTimes() + " times the coins now";
+  const incomeAbout = coinTimes() === 1 ? "Earn 2 times the coins" : "You earn " + coinTimes() + " times the coins now";
   if (incomePrice === undefined) addShopRow("💰", "More Income", incomeAbout, "Max!", false);
   else addShopRow("💰", "More Income", incomeAbout, "🪙 " + incomePrice, saved.coins >= incomePrice, buyIncome);
+  const rebirthAbout = rebirthSure
+    ? "You lose your coins and everything you bought!"
+    : "Start over. Forever: coins times " + (saved.rebirths + 2) + (saved.rebirths < mostExtraHearts ? ", +1 heart" : "");
+  addShopRow("🔄", "Rebirth", rebirthAbout, rebirthSure ? "Do it!" : "🪙 " + nextRebirthPrice(), saved.coins >= nextRebirthPrice(), pressRebirth);
   for (const weapon of weapons) {
     const about = "Reach " + weapon.reach + " · Power " + weapon.power + (weapon.trick ? " · " + weapon.trick : "");
     if (weapon.id === saved.weapon) addShopRow(weapon.icon, weapon.name, about, "Using", false);

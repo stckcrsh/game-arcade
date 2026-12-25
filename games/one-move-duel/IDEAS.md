@@ -10,6 +10,7 @@
 
 ## Done
 
+- Rebirth button
 - Income upgrade in the shop
 - Hit diagonally with every weapon
 - 7 more weapons, some with special tricks
