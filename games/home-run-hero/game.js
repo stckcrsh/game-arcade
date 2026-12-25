@@ -217,7 +217,7 @@ function updateHit(seconds) {
     return;
   }
   moveRunners(seconds);
-  if (runProgress === 4) finishPlay("HOME RUN HERO!", "Everybody scored!");
+  if (runProgress === 4) finishPlay("HOME RUN!", "Everybody scored!");
   else if (!flight.homeRun && modeTime >= flight.backSeconds) ballIsBack();
 }
 

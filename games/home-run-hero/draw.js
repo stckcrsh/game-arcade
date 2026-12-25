@@ -446,7 +446,7 @@ function drawRunHelp() {
 
 function drawTitle() {
   box("rgba(11, 29, 56, 0.85)", 90, 100, 620, 310);
-  words("⚾ HOME RUN HERO ⚾", 400, 158, 44, "#ffe066");
+  words("⚾ BIG DADD ⚾", 400, 158, 44, "#ffe066");
   words("Swing when the ball fills the yellow circle: Space or tap", 400, 203, 21);
   words("Then HOLD A (or hold the screen) to run!", 400, 238, 23, "#80ffdb");
   words("Let go at a base before the ball gets back.", 400, 270, 21);
