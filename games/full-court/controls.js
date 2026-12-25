@@ -57,6 +57,7 @@ window.addEventListener("keydown", (event) => {
   if (key.startsWith("Arrow") || key === " ") event.preventDefault(); // don't scroll the page
   if (event.repeat) return;
   keysDown[key] = true;
+  if (mode === "join") { if (key === "Backspace") event.preventDefault(); typeCode(key); return; }
   if (key === " " && !isPlaying()) pressStart();
   if (key === "s") holdShot();
   if (key === "d" && mode === "play") myInput.passes++;
@@ -92,7 +93,11 @@ function steer(spot) {
 screen2D.addEventListener("pointerdown", (event) => {
   if (document.activeElement) document.activeElement.blur(); // stop typing in the code box
   const spot = findSpot(event);
-  if (!isPlaying()) { pressStart(); return; }
+  if (!isPlaying()) {
+    // On the first screens you have to tap a button. On the others you can tap anywhere.
+    if (!tapMenu(spot) && mode !== "title" && mode !== "join") pressStart();
+    return;
+  }
   if (isOn(shootButton, spot)) { shootButton.finger = event.pointerId; holdShot(); }
   else if (isOn(passButton, spot)) { passButton.finger = event.pointerId; if (mode === "play") myInput.passes++; }
   else if (spot.x < 480 && spot.y > 130 && joystick.finger === null) {

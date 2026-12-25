@@ -63,6 +63,7 @@ const online = {
   async leave(reason = "") {
     const oldRoom = this.room;
     if (!oldRoom) return;
+    if (document.activeElement) document.activeElement.blur();
     Object.assign(this, { room: null, slots: [], hostLeft: false });
     mode = "title";
     showOnlineStatus();
@@ -217,7 +218,8 @@ const online = {
 // ===== THE PART UNDER THE GAME =====
 const codeBox = document.getElementById("roomCode");
 const passwordBox = document.getElementById("roomPassword");
-function showOnlineNote(text) { document.getElementById("onlineNote").textContent = text; }
+let onlineNote = ""; // also shown on the first screen
+function showOnlineNote(text) { onlineNote = text; document.getElementById("onlineNote").textContent = text; }
 
 function makeRoomCode() {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // no I or O, they look like 1 and 0

@@ -25,7 +25,7 @@ const ballSize = 0.26;
 const ballGravity = 13;
 
 // ===== EVERYTHING THAT IS HAPPENING RIGHT NOW =====
-let mode = "title"; // title, lobby, play, basket (a short rest after a score) or over
+let mode = "title"; // title, join (typing a code), lobby, play, basket (a short rest after a score) or over
 let timeLeft = gameSeconds;
 let overtime = false;
 let score = [0, 0];

@@ -17,3 +17,4 @@ These are suggestions. He decides.
 
 - First version: 5 against 5 in 3D, shot meter, passing, stealing, computer players and online rooms
 - Way more detail (arena, crowd, benches, players, moving nets, confetti) and free movement in every direction
+- Room code buttons on the first screen, with letters to tap

@@ -23,7 +23,9 @@ function drawScreen(seconds) {
   pen.clearRect(0, 0, 960, 600);
   banner.time -= seconds;
   if (mode === "title") drawTitle();
+  if (mode === "join") drawJoin();
   if (mode === "lobby") drawLobby();
+  drawMenuButtons();
   if (isPlaying()) {
     drawNameTags();
     drawScoreboard();
@@ -113,18 +115,6 @@ function drawMeter() {
   if (meterResult) words(meterResult.text, x + wide / 2, y - 16, 28, meterResult.good ? "#2bdc5a" : "#ff6b6b");
 }
 
-function drawTitle() {
-  panel("rgba(11,16,36,0.85)", 130, 70, 700, 460);
-  words("🏀 FULL COURT", 480, 150, 60, "#ffb703");
-  words(playersPerTeam + " against " + playersPerTeam + ". Most points wins!", 480, 200, 24);
-  words("Arrows = move anywhere      A = run", 480, 260, 24);
-  words("Hold S = shoot. Let go in the GREEN!", 480, 300, 24, "#2bdc5a");
-  words("D = pass, steal, or call for the ball", 480, 340, 24);
-  words("On a phone: joystick and buttons", 480, 380, 20, "#b8c4ee");
-  words("Tap or press Space to play the computer", 480, 446, 28, "#ffe066");
-  words("Playing with friends? Look under the game!", 480, 490, 20);
-}
-
 function drawGameOver() {
   const winner = score[0] > score[1] ? 0 : 1;
   const iWon = players[myPlayer] && players[myPlayer].team === winner;
@@ -139,7 +129,7 @@ function drawGameOver() {
 
 function drawLobby() {
   panel("rgba(11,16,36,0.92)", 90, 40, 780, 520);
-  words("ROOM CODE", 480, 80, 20);
+  words(online.isHost ? "TELL YOUR FRIENDS THIS CODE" : "ROOM CODE", 480, 80, 20);
   words(online.code + (online.locked ? " 🔒" : ""), 480, 132, 52, "#ffe066");
   if (!online.slots.length) {
     words("Looking for the host" + ".".repeat(1 + Math.floor(performance.now() / 500) % 3), 480, 280, 30);
