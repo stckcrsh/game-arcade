@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Monster Fights</title>
   <style>
-    body { margin: 0; background: #1b1830; color: white; font-family: system-ui, sans-serif; text-align: center; }
-    h1 { margin: 8px; font-size: 1.4rem; }
-    p { margin: 8px 12px; }
+    body { margin: 0; overflow: hidden; background: #1b1830; color: white; font-family: system-ui, sans-serif; text-align: center; }
+    /* Two layers: the 3D world, and a clear one on top for the words. */
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
     /* touch-action stops phones from scrolling while you play. */
-    canvas { display: block; margin: 0 auto; max-width: 100%; max-height: 82vh; touch-action: none; }
-    #shop { position: fixed; inset: 0; overflow: auto; background: #1b1830; padding: 12px; outline: none; }
+    #game { touch-action: none; }
+    #shop { position: fixed; inset: 0; overflow: auto; background: rgba(27, 24, 48, 0.94); padding: 12px; outline: none; }
     #shop[hidden] { display: none; }
     #shop h2 { margin: 4px; color: #ffe066; }
     #shop h3 { max-width: 440px; margin: 14px auto 4px; text-align: left; color: #8ee6ff; }
@@ -25,16 +25,21 @@
   </style>
 </head>
 <body>
-  <h1>Monster Fights</h1>
-  <canvas id="game" width="640" height="580"></canvas>
-  <p>Tap a glowing square to move. Or use the arrow keys, then Space.</p>
+  <canvas id="world"></canvas>
+  <canvas id="game"></canvas>
   <div id="shop" tabindex="-1" hidden>
     <h2>Shop</h2>
     <div id="coins"></div>
     <div id="shopList"></div>
     <button id="fight">Fight!</button>
   </div>
+  <script src="engine3d.js"></script>
   <script src="shop.js"></script>
   <script src="game.js"></script>
+  <script src="arena3d.js"></script>
+  <script src="weapons3d.js"></script>
+  <script src="fighters3d.js"></script>
+  <script src="effects3d.js"></script>
+  <script src="screen.js"></script>
 </body>
 </html>

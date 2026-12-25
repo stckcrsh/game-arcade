@@ -10,6 +10,7 @@
 
 ## Done
 
+- 3D with way more detail
 - 14 silly blasters
 - More monsters in every fight
 - Rebirth button
