@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One Move Duel</title>
+  <style>
+    body { margin: 0; background: #1b1830; color: white; font-family: system-ui, sans-serif; text-align: center; }
+    h1 { margin: 8px; font-size: 1.4rem; }
+    p { margin: 8px 12px; }
+    /* touch-action stops phones from scrolling while you play. */
+    canvas { display: block; margin: 0 auto; max-width: 100%; max-height: 82vh; touch-action: none; }
+  </style>
+</head>
+<body>
+  <h1>One Move Duel</h1>
+  <canvas id="game" width="640" height="580"></canvas>
+  <p>Tap a glowing square to move. Or use the arrow keys, then Space.</p>
+  <script src="game.js"></script>
+</body>
+</html>
