@@ -7,16 +7,23 @@ const doubleTiming = 0.085;
 const singleTiming = 0.125;
 const foulTiming = 0.17;
 
-// How many seconds each pitch takes to reach you. Smaller = faster!
+// The pitcher's throws. time = seconds to reach you (smaller = faster).
+// bendX and bendY = how far the ball bends sideways and up before it comes back.
+// late = when it bends. A big number means a sneaky bend at the last moment.
 const pitches = [
-  { name: "Slow ball", time: 1.5 },
-  { name: "Normal pitch", time: 1.15 },
-  { name: "Fastball", time: 0.85 },
+  { name: "Fastball", time: 0.85, bendX: 0, bendY: -6, late: 1, color: "#ff6b6b" },
+  { name: "Curveball", time: 1.4, bendX: -35, bendY: -85, late: 1, color: "#4cc9f0" },
+  { name: "Slider", time: 1.05, bendX: 75, bendY: -8, late: 2, color: "#ffd166" },
+  { name: "Splitter", time: 1.0, bendX: 0, bendY: -48, late: 5, color: "#c77dff" },
 ];
 const speedUpPerRun = 0.01; // pitches get this much faster for every run
 const strikesForOut = 3;
 const outsForGameOver = 3;
-const runnerSpeed = 1.7; // bases a runner passes in one second
+
+const runnerSpeed = 1.1; // bases you run in one second
+const homeRunJog = 1.6; // on a home run you go this many times faster
+const extraRunTime = 0.7; // spare seconds before the ball gets back. Bigger = easier!
+const luckyRunTime = 0.5; // sometimes the fielder is slower, by up to this many seconds
 
 // ===== THE GAME'S MEMORY =====
 // mode is one of: title, windup, pitch, hit, result, over
@@ -24,8 +31,10 @@ let mode = "title";
 let modeTime = 0; // seconds since this mode started
 let score = 0, strikes = 0, outs = 0;
 let hitCounts = {};
-let runners = []; // each has a spot: 0 = home, 1 = first, 2 = second, 3 = third, 4 = home again
-let pitch = pitches[1];
+let runners = []; // each has a start base: 0 = home, 1 = first, 2 = second, 3 = third
+let runProgress = 0; // how many bases everyone has run since the hit
+let runKeyDown = false, screenHeld = false;
+let pitch = pitches[0];
 let pitchSeconds = 1;
 let windupSeconds = 1;
 let swingTime = null; // seconds since you swung, or null if you haven't
@@ -65,6 +74,7 @@ function nextPitch() {
   windupSeconds = 0.9 + Math.random() * 0.8; // random, so you can't just count
   swingTime = null;
   batterIsRunning = false;
+  runProgress = 0;
   ball = null;
   flight = null;
   message = ""; smallMessage = "";
@@ -117,17 +127,24 @@ function hitFair(result, secondsOff) {
   const landX = 400 + side * 170 + (Math.random() - 0.5) * 150;
   const landY = { SINGLE: 218, DOUBLE: 196, TRIPLE: 180, "HOME RUN": 95 }[result];
   const height = { SINGLE: 40, DOUBLE: 90, TRIPLE: 120, "HOME RUN": 150 }[result];
-  flight = { fromX: ball.x, fromY: ball.y, landX, landY, height, seconds: 0.7 + bases * 0.25, landed: false };
-
-  runners.push({ spot: 0, goal: 0 });
-  for (const runner of runners) runner.goal = Math.min(4, runner.goal + bases);
+  // A bigger hit takes longer to throw back, so you have time for more bases.
+  const backSeconds = bases / runnerSpeed + extraRunTime + Math.random() * luckyRunTime;
+  flight = {
+    fromX: ball.x, fromY: ball.y, landX, landY, height, seconds: 0.7 + bases * 0.25,
+    backSeconds, landed: false, foul: false, homeRun: bases === 4,
+  };
+  runners.push({ start: 0 });
+  runProgress = 0;
   batterIsRunning = true;
   setMode("hit");
 }
 
 function hitFoul(secondsOff) {
   const side = secondsOff < 0 ? -1 : 1;
-  flight = { fromX: ball.x, fromY: ball.y, landX: 400 + side * 520, landY: 200, height: 130, seconds: 0.9, landed: false };
+  flight = {
+    fromX: ball.x, fromY: ball.y, landX: 400 + side * 520, landY: 200, height: 130, seconds: 0.9,
+    landed: false, foul: true, homeRun: false,
+  };
   message = "FOUL BALL";
   if (strikes < strikesForOut - 1) strikes++; // a foul can't be your last strike
   setMode("hit");
@@ -170,18 +187,41 @@ function updatePitch() {
 // progress is 0 at the pitcher's hand and 1 at the plate.
 function findPitchedBall(progress) {
   if (progress > 1) {
-    const past = progress - 1;
-    return { x: 400, y: 335 + past * 130, size: 21 + past * 25 };
+    const past = progress - 1; // keep bending the same way as it flies past
+    return { x: 400 - past * pitch.bendX, y: 335 + past * (130 - pitch.bendY), size: 21 + past * 25 };
   }
   // Far things look small and seem slow. This makes the ball rush at you at the end.
   const farAway = 1 / 7;
   const looks = 1 / (1 + 6 * (1 - progress));
   const close = (looks - farAway) / (1 - farAway);
-  const arc = Math.sin(progress * Math.PI) * 18;
-  return { x: 418 - 18 * close, y: 205 + 130 * close - arc, size: 4 + 17 * close };
+  const bend = findBend(progress);
+  return {
+    x: 418 - 18 * close + pitch.bendX * bend,
+    y: 205 + 130 * close + pitch.bendY * bend,
+    size: 4 + 17 * close,
+  };
+}
+
+// The bend grows from 0 up to 1, then goes back to 0 right at the plate.
+// So every pitch ends in the yellow circle, but takes a different path.
+function findBend(progress) {
+  const top = pitch.late / (pitch.late + 1); // the moment of the biggest bend
+  const biggest = top ** pitch.late * (1 - top);
+  return (progress ** pitch.late * (1 - progress)) / biggest;
 }
 
 function updateHit(seconds) {
+  moveHitBall();
+  if (flight.foul) {
+    if (modeTime > flight.seconds + 0.5) nextPitch();
+    return;
+  }
+  moveRunners(seconds);
+  if (runProgress === 4) finishPlay("HOME RUN HERO!", "Everybody scored!");
+  else if (!flight.homeRun && modeTime >= flight.backSeconds) ballIsBack();
+}
+
+function moveHitBall() {
   const progress = Math.min(1, modeTime / flight.seconds);
   const away = 1 - (1 - progress) * (1 - progress); // fast at first, then slower
   ball = {
@@ -191,25 +231,85 @@ function updateHit(seconds) {
   };
   if (progress === 1 && !flight.landed) {
     flight.landed = true;
-    if (message === "HOME RUN!") { makeFireworks(); playCheer(); }
+    if (flight.homeRun) { makeFireworks(); playCheer(); }
   }
-  moveRunners(seconds);
-  const everyoneSafe = runners.every((runner) => runner.spot === runner.goal);
-  if (everyoneSafe && modeTime > flight.seconds + 0.9) nextPitch();
+  // The fielder throws the ball back to the pitcher.
+  const throwPart = findThrowPart();
+  if (throwPart > 0) {
+    ball.x = flight.landX + (400 - flight.landX) * throwPart;
+    ball.y = flight.landY + (225 - flight.landY) * throwPart - Math.sin(throwPart * Math.PI) * 25;
+  }
+}
+// 0 = not thrown yet, 1 = back at the pitcher.
+function findThrowPart() {
+  if (flight.foul || flight.homeRun) return 0;
+  const throwSeconds = 0.55;
+  return keepBetween((modeTime - (flight.backSeconds - throwSeconds)) / throwSeconds, 0, 1);
 }
 
+// ===== RUNNING =====
+function isRunHeld() { return runKeyDown || screenHeld; }
+
 function moveRunners(seconds) {
-  for (const runner of runners) {
-    runner.spot = Math.min(runner.goal, runner.spot + runnerSpeed * seconds);
-    if (runner.spot === 4) { score++; playRun(); }
+  const step = runnerSpeed * (flight.homeRun ? homeRunJog : 1) * seconds;
+  if (isRunHeld()) {
+    runProgress = Math.min(4, runProgress + step);
+    if (Math.random() < 0.3) kickUpDust();
+  } else if (runProgress > 1) {
+    // Let go and everyone heads for the nearest base.
+    const nearest = Math.round(runProgress);
+    runProgress += keepBetween(nearest - runProgress, -step, step);
   }
-  runners = runners.filter((runner) => runner.spot < 4); // home runners leave the field
+  scoreRunners();
+}
+
+function scoreRunners() {
+  const isHome = (runner) => runner.start + runProgress >= 4;
+  const homeCount = runners.filter(isHome).length;
+  if (homeCount > 0) playRun();
+  score += homeCount;
+  runners = runners.filter((runner) => !isHome(runner)); // they leave the field
+}
+
+// The pitcher has the ball again. Anyone between bases is in trouble!
+function ballIsBack() {
+  const nearlyThere = 0.1; // sliding in counts as safe
+  const reached = Math.floor(runProgress + nearlyThere);
+  const isOut = reached === 0 || runProgress - reached > nearlyThere;
+  if (isOut) {
+    if (reached === 0) runners.pop(); // the batter never got to first base
+    else runners.shift(); // the runner in front gets tagged
+    outs++;
+    playOut();
+  }
+  runProgress = reached;
+  scoreRunners();
+  const baseName = ["", "first", "second", "third"][reached];
+  if (!isOut) finishPlay("SAFE!", "You made it to " + baseName + " base");
+  else if (reached === 0) finishPlay("OUT!", "Hold A or the screen to run to first");
+  else finishPlay("TAGGED OUT!", "Let go at a base before the ball gets back");
+}
+
+function finishPlay(bigWords, smallWords) {
+  for (const runner of runners) runner.start += runProgress;
+  runProgress = 0;
+  message = bigWords;
+  smallMessage = smallWords;
+  setMode("result");
 }
 
 function finishResult() {
   if (outs < outsForGameOver) { nextPitch(); return; }
   saveBest();
   setMode("over");
+}
+
+function kickUpDust() {
+  for (const runner of runners) {
+    const spot = findRunnerSpot(runner);
+    sparks.push({ x: spot.x, y: spot.y, color: "#e6c9a8", life: 0.3,
+      speedX: (Math.random() - 0.5) * 60, speedY: -30 * Math.random() });
+  }
 }
 
 // ===== FIREWORKS =====
@@ -261,13 +361,28 @@ function playSwoosh() { beep(350, 90, 0.2, "sine"); }
 function playRun() { beep(660, 990, 0.18, "triangle"); }
 function playCheer() { [523, 659, 784, 1047].forEach((note, i) => beep(note, note, 0.25, "triangle", i * 0.12)); }
 
+function playOut() { beep(300, 120, 0.35, "sawtooth"); }
+
 // ===== CONTROLS =====
 window.addEventListener("keydown", (event) => {
+  if (event.key.toLowerCase() === "a") runKeyDown = true;
   if (event.key !== " " && event.key !== "Enter") return;
   event.preventDefault(); // don't scroll the page
   if (!event.repeat) pressButton(); // holding the key down doesn't count
 });
-canvas.addEventListener("pointerdown", pressButton);
+window.addEventListener("keyup", (event) => {
+  if (event.key.toLowerCase() === "a") runKeyDown = false;
+});
+canvas.addEventListener("pointerdown", () => { screenHeld = true; pressButton(); });
+window.addEventListener("pointerup", () => { screenHeld = false; });
+window.addEventListener("pointercancel", () => { screenHeld = false; });
+// iPhones only turn sound on when a finger lifts up.
+canvas.addEventListener("touchend", wakeUpSound);
+// Stop the phone's long-press menu from popping up while you hold to run.
+canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+canvas.addEventListener("touchstart", (event) => event.preventDefault(), { passive: false });
+// If you click away from the game, let go of everything.
+window.addEventListener("blur", () => { runKeyDown = false; screenHeld = false; });
 
 // ===== GAME LOOP: update and draw, over and over =====
 let lastTime = performance.now();
