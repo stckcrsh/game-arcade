@@ -33,7 +33,7 @@ const extraRunTime = 0.7; // spare seconds before the ball gets back. Bigger = e
 const luckyRunTime = 0.5; // sometimes the fielder is slower, by up to this many seconds
 
 // ===== THE GAME'S MEMORY =====
-// mode is one of: title, windup, pitch, hit, result, toField
+// mode is one of: title, windup, pitch, hit, result, toField, lobby
 // (outfield.js has more modes for the outfield game)
 let mode = "title";
 let modeTime = 0; // seconds since this mode started
@@ -123,6 +123,7 @@ function pressButton() {
   if (modeTime < 0.7) return; // the wait stops accidental presses
   if (mode === "toField") startOutfield();
   else if (mode === "toBat") { inning++; startBatting(); }
+  else if (online.room && (mode === "lobby" || mode === "fieldOver")) online.press();
   else if (mode === "fieldOver") goToMenu();
 }
 
@@ -464,7 +465,10 @@ function playCheer() { [523, 659, 784, 1047].forEach((note, i) => beep(note, not
 function playOut() { beep(300, 120, 0.35, "sawtooth"); }
 
 // ===== CONTROLS =====
+// When you type a room code, those letters should not play the game.
+function isTyping(event) { return event.target instanceof Element && event.target.matches("input, button"); }
 window.addEventListener("keydown", (event) => {
+  if (isTyping(event)) return;
   const key = event.key.toLowerCase();
   if (key === "a") runKeyDown = true;
   if (key === "s" && !event.repeat) pressCatchKey();
@@ -493,6 +497,7 @@ function findSpot(event) {
 }
 canvas.addEventListener("pointermove", (event) => { aimSpot = findSpot(event); });
 canvas.addEventListener("pointerdown", (event) => {
+  if (document.activeElement) document.activeElement.blur(); // stop typing in the code box
   aimSpot = findSpot(event);
   screenHeld = true;
   if (mode === "fly") tryCatch();

@@ -255,6 +255,7 @@ function drawLittleBases(x, y, takenBases) {
 function drawMessages() {
   if (isBatting()) drawBattingHelp();
   if (mode === "title") drawTitle();
+  else if (mode === "lobby") drawLobby();
   else if (mode === "toField") {
     drawSwitchSign(outsToSwitch + " OUTS!", "Grab your glove! Time to play the outfield.", "Make " + throwsToSwitch + " perfect throws to bat again");
   }
@@ -311,6 +312,7 @@ function drawSwitchSign(title, firstLine, secondLine) {
 }
 
 function drawGameOver() {
+  if (online.room) { drawStandings(); return; }
   panel("rgba(11, 29, 56, 0.9)", 150, 75, 500, 350);
   let title = "TIE GAME!";
   if (score > theirTotal) title = "YOU WIN!";

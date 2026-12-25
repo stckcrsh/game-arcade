@@ -5,7 +5,7 @@
 ## Someday
 Suggestions from Claude, for him to pick from:
 - Fielders who can catch the ball
-- Two players taking turns
+- Play on teams with friends online, or take turns on one device
 - Make the batter short and super strong, like a little tank
 - A practice coach like the other games
 
@@ -21,3 +21,4 @@ Suggestions from Claude, for him to pick from:
 - Hold and let go to swing, tap fast to bunt (90% chance of an out)
 - 9 innings, with a winner at the end
 - 5 seconds at most to run the bases, and the screen does not say what kind of hit it was
+- Play with friends: a host makes a code, and 1 to 10 players can play at the same time with live scores
