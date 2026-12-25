@@ -404,9 +404,9 @@ function drawScoreboard() {
   box("#0b1d38", 0, 0, 800, 42);
   box("#ffd166", 0, 40, 800, 2);
   words("Runs: " + score, 20, 29, 22, "#ffe066", "left");
-  words("Best: " + best, 780, 29, 22, "white", "right");
+  words("Inning " + inning, 780, 29, 22, "white", "right");
   drawLights("Strikes", 180, strikes, strikesForOut, "#ffd166");
-  drawLights("Outs", 370, outs, outsForGameOver, "#ff5d5d");
+  drawLights("Outs", 370, outs, outsToSwitch, "#ff5d5d");
   drawLittleBases(590, 21, runners.map((runner) => Math.round(runner.start + runProgress)));
 }
 function drawLights(name, x, lit, total, color) {
@@ -425,7 +425,9 @@ function drawLittleBases(x, y, takenBases) {
 
 function drawMessages() {
   if (mode === "title") drawTitle();
-  else if (mode === "over") drawGameOver();
+  else if (mode === "toField") {
+    drawSwitchSign(outsToSwitch + " OUTS!", "Grab your glove! Time to play the outfield.", "Make " + throwsToSwitch + " perfect throws to bat again");
+  }
   else if (message) {
     words(message, 400, 120, message === "HOME RUN!" ? 68 : 54, "#ffe066");
     if (smallMessage) box("rgba(11, 29, 56, 0.85)", 170, 136, 460, 32); // covers the fence signs
@@ -449,9 +451,10 @@ function drawRunHelp() {
 function drawTitle() {
   box("rgba(11, 29, 56, 0.85)", 60, 75, 680, 360);
   words("⚾ LIL TANK HITTER ⚾", 400, 130, 44, "#ffe066");
-  words("What do you want to play?", 400, 168, 23);
-  drawMenuCard(80, "#e63946", "BAT", ["Swing when the ball fills", "the yellow circle: Space or tap", "HOLD A or the screen to run", "Let go to stop at a base"], "Press Space or tap here");
-  drawMenuCard(410, "#2a9d5b", "OUTFIELD", ["Catch when the ball fills", "the yellow circle: S or tap", "Aim with the mouse, D to throw", "On a phone, tap the target"], "Press S or tap here");
+  words("Best: " + best + (best === 1 ? " run" : " runs"), 400, 168, 23);
+  drawMenuCard(80, "#e63946", "1. BAT", ["Swing when the ball fills", "the yellow circle: Space or tap", "HOLD A or the screen to run", "Let go to stop at a base"], "3 outs = go to outfield");
+  drawMenuCard(410, "#2a9d5b", "2. OUTFIELD", ["Catch when the ball fills", "the yellow circle: S or tap", "Aim with the mouse, D to throw", "On a phone, tap the target"], "3 perfect throws = bat!");
+  words("Press Space or tap to play!", 400, 466, 30, "#80ffdb");
 }
 function drawMenuCard(x, color, name, lines, howToStart) {
   box(color, x, 185, 310, 235);
@@ -460,13 +463,23 @@ function drawMenuCard(x, color, name, lines, howToStart) {
   words(howToStart, x + 155, 402, 23, "#ffe066");
 }
 
+// The sign between batting and playing the outfield.
+function drawSwitchSign(title, firstLine, secondLine) {
+  box("rgba(11, 29, 56, 0.9)", 110, 130, 580, 240);
+  words(title, 400, 190, 46, "#ffe066");
+  words(firstLine, 400, 240, 25);
+  words(secondLine, 400, 278, 23, "#ffd166");
+  words("Press Space or tap to go!", 400, 340, 27, "#80ffdb");
+}
+
 function drawGameOver() {
-  box("rgba(11, 29, 56, 0.85)", 150, 90, 500, 330);
-  words("GAME OVER", 400, 145, 44, "#ffe066");
-  words("You scored " + score + (score === 1 ? " run!" : " runs!"), 400, 190, 28);
-  words("Home runs: " + hitCounts["HOME RUN"], 400, 235, 23);
-  words("Triples: " + hitCounts.TRIPLE, 400, 265, 23);
-  words("Doubles: " + hitCounts.DOUBLE, 400, 295, 23);
-  words("Singles: " + hitCounts.SINGLE, 400, 325, 23);
-  words("Press Space or tap for the menu", 400, 385, 25, "#80ffdb");
+  box("rgba(11, 29, 56, 0.9)", 150, 75, 500, 350);
+  words("GAME OVER", 400, 128, 44, "#ffe066");
+  words("They scored " + theirRunsForGameOver + " runs in one inning", 400, 162, 20);
+  words("You scored " + score + (score === 1 ? " run!" : " runs!"), 400, 205, 30, "#80ffdb");
+  words("Best ever: " + best, 400, 238, 21);
+  words("Innings played: " + inning + "   Outs you made: " + outsMade, 400, 276, 21);
+  words("Home runs: " + hitCounts["HOME RUN"] + "   Triples: " + hitCounts.TRIPLE, 400, 310, 21);
+  words("Doubles: " + hitCounts.DOUBLE + "   Singles: " + hitCounts.SINGLE, 400, 342, 21);
+  words("Press Space or tap for the menu", 400, 400, 25, "#80ffdb");
 }

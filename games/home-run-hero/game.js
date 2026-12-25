@@ -18,7 +18,7 @@ const pitches = [
 ];
 const speedUpPerRun = 0.01; // pitches get this much faster for every run
 const strikesForOut = 3;
-const outsForGameOver = 3;
+const outsToSwitch = 3; // after this many outs you go play the outfield
 
 const runnerSpeed = 1.1; // bases you run in one second
 const homeRunJog = 1.6; // on a home run you go this many times faster
@@ -26,11 +26,12 @@ const extraRunTime = 0.7; // spare seconds before the ball gets back. Bigger = e
 const luckyRunTime = 0.5; // sometimes the fielder is slower, by up to this many seconds
 
 // ===== THE GAME'S MEMORY =====
-// mode is one of: title, windup, pitch, hit, result, over
+// mode is one of: title, windup, pitch, hit, result, toField
 // (outfield.js has more modes for the outfield game)
 let mode = "title";
 let modeTime = 0; // seconds since this mode started
 let score = 0, strikes = 0, outs = 0;
+let inning = 1; // one inning = you bat, then you play the outfield
 let hitCounts = {};
 let runners = []; // each has a start base: 0 = home, 1 = first, 2 = second, 3 = third
 let runProgress = 0; // how many bases everyone has run since the hit
@@ -62,8 +63,15 @@ function setMode(newMode) {
 }
 
 function startGame() {
-  score = 0; strikes = 0; outs = 0;
+  score = 0;
+  outsMade = 0;
+  inning = 1;
   hitCounts = { "HOME RUN": 0, TRIPLE: 0, DOUBLE: 0, SINGLE: 0 };
+  startBatting();
+}
+
+function startBatting() {
+  strikes = 0; outs = 0;
   runners = [];
   nextPitch();
 }
@@ -82,10 +90,8 @@ function nextPitch() {
   setMode("windup");
 }
 
-function isGameOver() {
-  return (mode === "over" || mode === "fieldOver") && modeTime > 0.7; // the wait stops accidental presses
-}
 function goToMenu() {
+  strikes = 0; outs = 0;
   message = ""; smallMessage = "";
   runners = [];
   batterIsRunning = false;
@@ -97,8 +103,11 @@ function goToMenu() {
 function pressButton() {
   wakeUpSound();
   if (mode === "title") startGame();
-  else if (isGameOver()) goToMenu();
   else if (mode === "pitch" && swingTime === null) swing();
+  if (modeTime < 0.7) return; // the wait stops accidental presses
+  if (mode === "toField") startOutfield();
+  else if (mode === "toBat") { inning++; startBatting(); }
+  else if (mode === "fieldOver") goToMenu();
 }
 
 // Turn "how far off was the swing?" into what happens.
@@ -312,9 +321,8 @@ function finishPlay(bigWords, smallWords) {
 }
 
 function finishResult() {
-  if (outs < outsForGameOver) { nextPitch(); return; }
-  saveBest();
-  setMode("over");
+  if (outs < outsToSwitch) { nextPitch(); return; }
+  setMode("toField"); // three outs: time to play the outfield!
 }
 
 function kickUpDust() {
@@ -391,8 +399,8 @@ window.addEventListener("keyup", (event) => {
 });
 function pressCatchKey() {
   wakeUpSound();
-  if (mode === "title") startOutfield();
-  else tryCatch();
+  if (mode === "fly") tryCatch();
+  else if (mode !== "pitch") pressButton(); // S also works on the menus
 }
 
 // The canvas can be shrunk to fit a phone, so turn screen spots into game spots.
@@ -407,8 +415,7 @@ canvas.addEventListener("pointermove", (event) => { aimSpot = findSpot(event); }
 canvas.addEventListener("pointerdown", (event) => {
   aimSpot = findSpot(event);
   screenHeld = true;
-  if (mode === "title" && aimSpot.x > 400) pressCatchKey(); // the right side is the outfield
-  else if (mode === "fly") tryCatch();
+  if (mode === "fly") tryCatch();
   else if (mode === "aim") throwBall(event.pointerType === "touch" ? fingerHelp : 0);
   else pressButton();
 });

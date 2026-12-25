@@ -8,13 +8,14 @@ const fingerHelp = 18; // fingers are bigger than a mouse, so taps get a bit ext
 const targetSway = 38; // how far the target slides side to side
 const throwSeconds = 0.5; // how long your throw takes to get there
 const runnerSeconds = 2.7; // how long the runner takes to reach the next base
-const theirRunsForGameOver = 3;
+const throwsToSwitch = 3; // after this many perfect throws you bat again
+const theirRunsForGameOver = 3; // in one inning
 
 // ===== THE OUTFIELD'S MEMORY =====
-// The outfield modes are: fly, aim, throw, fieldDone, fieldOver
-const outfieldModes = ["fly", "aim", "throw", "fieldDone", "fieldOver"];
-let outsMade = 0, theirRuns = 0;
-let bestOuts = loadBestOuts();
+// The outfield modes are: fly, aim, throw, fieldDone, toBat, fieldOver
+const outfieldModes = ["fly", "aim", "throw", "fieldDone", "toBat", "fieldOver"];
+let outsMade = 0; // in the whole game
+let perfectThrows = 0, theirRuns = 0; // in this inning
 let theirRunners = []; // each has a base (1, 2 or 3) and running (true or false)
 let runTime = 0, runNeeds = 1; // seconds run so far, and seconds needed
 let flySeconds = 2;
@@ -30,18 +31,10 @@ const farBases = [
   { x: 400, y: 212 }, { x: 215, y: 246 }, { x: 400, y: 288 }, { x: 585, y: 246 }, { x: 400, y: 212 },
 ];
 
-function loadBestOuts() {
-  try { return Number(localStorage.getItem("home-run-hero-best-outs")) || 0; } catch { return 0; }
-}
-function saveBestOuts() {
-  if (outsMade <= bestOuts) return;
-  bestOuts = outsMade;
-  try { localStorage.setItem("home-run-hero-best-outs", bestOuts); } catch { /* can't save: that's ok */ }
-}
 function isOutfieldMode() { return outfieldModes.includes(mode); }
 
 function startOutfield() {
-  outsMade = 0;
+  perfectThrows = 0;
   theirRuns = 0;
   theirRunners = [];
   nextFlyBall();
@@ -120,6 +113,7 @@ function finishFieldPlay(runnerIsOut, bigWords, smallWords) {
     const lead = findLeadRunner();
     theirRunners = theirRunners.filter((runner) => runner !== lead);
     outsMade++;
+    perfectThrows++;
     playCheer();
   }
   for (const runner of theirRunners) {
@@ -148,9 +142,19 @@ function updateOutfield(seconds) {
   } else if (mode === "throw") {
     updateThrow(seconds);
   } else if (mode === "fieldDone" && modeTime > 1.5) {
-    if (theirRuns < theirRunsForGameOver) { nextFlyBall(); return; }
-    saveBestOuts();
+    finishFieldTurn();
+  }
+}
+
+// Decide what comes next: game over, back to batting, or another fly ball.
+function finishFieldTurn() {
+  if (theirRuns >= theirRunsForGameOver) {
+    saveBest();
     setMode("fieldOver");
+  } else if (perfectThrows >= throwsToSwitch) {
+    setMode("toBat");
+  } else {
+    nextFlyBall();
   }
 }
 
@@ -176,7 +180,7 @@ function updateThrow(seconds) {
     size: 11 - 6 * part,
   };
   if (runTime >= runNeeds) finishFieldPlay(false, "SAFE!", "So close! Throw a bit sooner");
-  else if (part === 1 && throwIsGood) finishFieldPlay(true, "OUT!", "What a throw!");
+  else if (part === 1 && throwIsGood) finishFieldPlay(true, "PERFECT THROW!", "The runner is out!");
   else if (part === 1) finishFieldPlay(false, "WILD THROW!", "Aim right at the target");
 }
 
@@ -293,19 +297,20 @@ function drawYouInTheField() {
 function drawOutfieldScoreboard() {
   box("#0b1d38", 0, 0, 800, 42);
   box("#ffd166", 0, 40, 800, 2);
-  words("Outs: " + outsMade, 20, 29, 22, "#ffe066", "left");
-  words("Best: " + bestOuts, 780, 29, 22, "white", "right");
-  words("Their runs", 270, 28, 18, "white", "left");
-  for (let i = 0; i < theirRunsForGameOver; i++) circle(i < theirRuns ? "#ff5d5d" : "#3d4f6e", 385 + i * 24, 21, 8);
+  words("Runs: " + score, 20, 29, 22, "#ffe066", "left");
+  words("Inning " + inning, 780, 29, 22, "white", "right");
+  drawCountLights("Perfect throws", 160, 300, perfectThrows, throwsToSwitch, "#06d6a0");
+  drawCountLights("Their runs", 420, 525, theirRuns, theirRunsForGameOver, "#ff5d5d");
+}
+function drawCountLights(name, x, lightsX, lit, total, color) {
+  words(name, x, 28, 18, "white", "left");
+  for (let i = 0; i < total; i++) circle(i < lit ? color : "#3d4f6e", lightsX + i * 24, 21, 8);
 }
 
 function drawOutfieldMessages() {
-  if (mode === "fieldOver") {
-    box("rgba(11, 29, 56, 0.85)", 150, 110, 500, 270);
-    words("GAME OVER", 400, 170, 44, "#ffe066");
-    words("You got " + outsMade + (outsMade === 1 ? " out!" : " outs!"), 400, 225, 30);
-    words("Best ever: " + bestOuts, 400, 268, 24);
-    words("Press Space or tap for the menu", 400, 340, 25, "#80ffdb");
+  if (mode === "fieldOver") { drawGameOver(); return; }
+  if (mode === "toBat") {
+    drawSwitchSign(throwsToSwitch + " PERFECT THROWS!", "Great job! Now it's your turn to bat.", "Inning " + (inning + 1));
     return;
   }
   if (message) words(message, 400, 112, 50, "#ffe066");

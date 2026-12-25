@@ -4,7 +4,6 @@
 
 ## Someday
 Suggestions from Claude, for him to pick from:
-- Full innings: bat, then play the outfield, then bat again
 - Make the batter look like a little tank
 - Fielders who can catch the ball
 - Two players taking turns
@@ -17,3 +16,4 @@ Suggestions from Claude, for him to pick from:
 - Fastball, curveball, slider and splitter
 - More detail: crowd, fence signs, lights, catcher, uniforms, dust
 - Outfield game: S to catch, aim and D to throw, or tap on a phone
+- One big game: 3 outs sends you to the outfield, 3 perfect throws sends you back to bat
