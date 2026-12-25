@@ -18,3 +18,5 @@ Suggestions from Claude, for him to pick from:
 - Outfield game: S to catch, aim and D to throw, or tap on a phone
 - One big game: 3 outs sends you to the outfield, 3 perfect throws sends you back to bat
 - Way more detail: sharper picture, crowd wave, blimp, flags, mowed grass, uniforms, glove laces, confetti, a tank on the helmet
+- Hold and let go to swing, tap fast to bunt (90% chance of an out)
+- 9 innings, with a winner at the end

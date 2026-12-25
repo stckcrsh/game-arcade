@@ -9,13 +9,14 @@ const targetSway = 38; // how far the target slides side to side
 const throwSeconds = 0.5; // how long your throw takes to get there
 const runnerSeconds = 2.7; // how long the runner takes to reach the next base
 const throwsToSwitch = 3; // after this many perfect throws you bat again
-const theirRunsForGameOver = 3; // in one inning
+const theirRunsToSwitch = 3; // if they score this many in one inning, you also bat again
 
 // ===== THE OUTFIELD'S MEMORY =====
 // The outfield modes are: fly, aim, throw, fieldDone, toBat, fieldOver
 const outfieldModes = ["fly", "aim", "throw", "fieldDone", "toBat", "fieldOver"];
 let outsMade = 0; // in the whole game
 let perfectThrows = 0, theirRuns = 0; // in this inning
+let theirTotal = 0; // their runs in the whole game
 let theirRunners = []; // each has a base (1, 2 or 3) and running (true or false)
 let runTime = 0, runNeeds = 1; // seconds run so far, and seconds needed
 let flySeconds = 2;
@@ -124,6 +125,7 @@ function finishFieldPlay(runnerIsOut, bigWords, smallWords) {
   const scored = theirRunners.filter((runner) => runner.base === 4).length;
   theirRunners = theirRunners.filter((runner) => runner.base < 4);
   theirRuns += scored;
+  theirTotal += scored;
   if (!runnerIsOut) playOut();
   fieldPlayWasGood = runnerIsOut;
   message = bigWords;
@@ -147,16 +149,14 @@ function updateOutfield(seconds) {
   }
 }
 
-// Decide what comes next: game over, back to batting, or another fly ball.
+// Decide what comes next: another fly ball, back to batting, or the end of the game.
 function finishFieldTurn() {
-  if (theirRuns >= theirRunsForGameOver) {
-    saveBest();
-    setMode("fieldOver");
-  } else if (perfectThrows >= throwsToSwitch) {
-    setMode("toBat");
-  } else {
-    nextFlyBall();
-  }
+  const turnIsOver = perfectThrows >= throwsToSwitch || theirRuns >= theirRunsToSwitch;
+  if (!turnIsOver) { nextFlyBall(); return; }
+  saveBest();
+  if (inning < inningsInGame) { setMode("toBat"); return; }
+  setMode("fieldOver"); // that was the last inning
+  if (score > theirTotal) { makeFireworks(); dropConfetti(); playCheer(); }
 }
 
 // progress is 0 at the bat and 1 at your glove.
@@ -250,10 +250,9 @@ function drawGloveCircle() {
 
 function drawOutfieldScoreboard() {
   paintOnce("scoreboard", paintScoreboard);
-  words("Runs: " + score, 20, 29, 22, "#ffe066", "left");
-  words("Inning " + inning, 780, 29, 22, "white", "right");
-  drawCountLights("Perfect throws", 160, 300, perfectThrows, throwsToSwitch, "#06d6a0");
-  drawCountLights("Their runs", 420, 525, theirRuns, theirRunsForGameOver, "#ff5d5d");
+  drawScoreAndInning();
+  drawCountLights("Perfect throws", 190, 330, perfectThrows, throwsToSwitch, "#06d6a0");
+  drawCountLights("Their runs", 420, 525, theirRuns, theirRunsToSwitch, "#ff5d5d");
 }
 function drawCountLights(name, x, lightsX, lit, total, color) {
   words(name, x, 28, 18, "white", "left");
@@ -263,7 +262,8 @@ function drawCountLights(name, x, lightsX, lit, total, color) {
 function drawOutfieldMessages() {
   if (mode === "fieldOver") { drawGameOver(); return; }
   if (mode === "toBat") {
-    drawSwitchSign(throwsToSwitch + " PERFECT THROWS!", "Great job! Now it's your turn to bat.", "Inning " + (inning + 1));
+    const title = perfectThrows >= throwsToSwitch ? throwsToSwitch + " PERFECT THROWS!" : "THEY SCORED " + theirRuns + "!";
+    drawSwitchSign(title, "Now it is your turn to bat.", "Inning " + (inning + 1) + " of " + inningsInGame);
     return;
   }
   if (message) words(message, 400, 112, 50, "#ffe066");

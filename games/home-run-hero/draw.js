@@ -204,11 +204,14 @@ function drawBonk() {
 // ===== WORDS =====
 function drawScoreboard() {
   paintOnce("scoreboard", paintScoreboard);
-  words("Runs: " + score, 20, 29, 22, "#ffe066", "left");
-  words("Inning " + inning, 780, 29, 22, "white", "right");
+  drawScoreAndInning();
   drawLights("Strikes", 180, strikes, strikesForOut, "#ffd166");
   drawLights("Outs", 370, outs, outsToSwitch, "#ff5d5d");
   drawLittleBases(590, 21, runners.map((runner) => Math.round(runner.start + runProgress)));
+}
+function drawScoreAndInning() {
+  words("You " + score + "  Them " + theirTotal, 14, 28, 19, "#ffe066", "left");
+  words("Inning " + inning + " of " + inningsInGame, 788, 28, 19, "white", "right");
 }
 function paintScoreboard() {
   box(fade(0, 42, "#1c3761", "#0a1730"), 0, 0, 800, 42);
@@ -250,6 +253,7 @@ function drawLittleBases(x, y, takenBases) {
 }
 
 function drawMessages() {
+  if (isBatting()) drawBattingHelp();
   if (mode === "title") drawTitle();
   else if (mode === "toField") {
     drawSwitchSign(outsToSwitch + " OUTS!", "Grab your glove! Time to play the outfield.", "Make " + throwsToSwitch + " perfect throws to bat again");
@@ -261,6 +265,14 @@ function drawMessages() {
     if (swingTime !== null || mode === "result") words(pitch.name, 785, 485, 22, pitch.color, "right");
     if (mode === "hit" && !flight.foul) drawRunHelp();
   }
+}
+
+function drawBattingHelp() {
+  if (swingTime !== null) return; // already swung
+  let text = "HOLD Space or the screen (tap fast to bunt)";
+  if (isBunting) text = "Ready to bunt!";
+  else if (holdTime !== null && holdTime >= quickTap) text = "LET GO when the ball fills the circle!";
+  words(text, 400, 72, 24, "#80ffdb");
 }
 
 // The bar shrinks as the ball comes back. Be on a base before it's empty!
@@ -277,8 +289,8 @@ function drawRunHelp() {
 function drawTitle() {
   panel("rgba(11, 29, 56, 0.85)", 60, 75, 680, 360);
   words("⚾ LIL TANK HITTER ⚾", 400, 130, 44, "#ffe066");
-  words("Best: " + best + (best === 1 ? " run" : " runs"), 400, 168, 23);
-  drawMenuCard(80, "#e63946", "1. BAT", ["Swing when the ball fills", "the yellow circle: Space or tap", "HOLD A or the screen to run", "Let go to stop at a base"], "3 outs = go to outfield");
+  words(inningsInGame + " innings. Most runs wins!   Best: " + best, 400, 168, 23);
+  drawMenuCard(80, "#e63946", "1. BAT", ["Hold Space or the screen, then let", "go when the ball fills the circle", "Tap really fast to bunt", "Hold A or the screen to run"], "3 outs = go to outfield");
   drawMenuCard(410, "#2a9d5b", "2. OUTFIELD", ["Catch when the ball fills", "the yellow circle: S or tap", "Aim with the mouse, D to throw", "On a phone, tap the target"], "3 perfect throws = bat!");
   words("Press Space or tap to play!", 400, 466, 30, "#80ffdb");
 }
@@ -300,11 +312,13 @@ function drawSwitchSign(title, firstLine, secondLine) {
 
 function drawGameOver() {
   panel("rgba(11, 29, 56, 0.9)", 150, 75, 500, 350);
-  words("GAME OVER", 400, 128, 44, "#ffe066");
-  words("They scored " + theirRunsForGameOver + " runs in one inning", 400, 162, 20);
-  words("You scored " + score + (score === 1 ? " run!" : " runs!"), 400, 205, 30, "#80ffdb");
-  words("Best ever: " + best, 400, 238, 21);
-  words("Innings played: " + inning + "   Outs you made: " + outsMade, 400, 276, 21);
+  let title = "TIE GAME!";
+  if (score > theirTotal) title = "YOU WIN!";
+  if (score < theirTotal) title = "THEY WIN!";
+  words(title, 400, 132, 50, "#ffe066");
+  words("You " + score + "   Them " + theirTotal, 400, 185, 34, "#80ffdb");
+  words("Your best ever: " + best + (best === 1 ? " run" : " runs"), 400, 226, 21);
+  words("Outs you made: " + outsMade, 400, 272, 21);
   words("Home runs: " + hitCounts["HOME RUN"] + "   Triples: " + hitCounts.TRIPLE, 400, 310, 21);
   words("Doubles: " + hitCounts.DOUBLE + "   Singles: " + hitCounts.SINGLE, 400, 342, 21);
   words("Press Space or tap for the menu", 400, 400, 25, "#80ffdb");

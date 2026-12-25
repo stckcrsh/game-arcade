@@ -18,7 +18,13 @@ const pitches = [
 ];
 const speedUpPerRun = 0.01; // pitches get this much faster for every run
 const strikesForOut = 3;
+const inningsInGame = 9; // most runs after the last inning wins
 const outsToSwitch = 3; // after this many outs you go play the outfield
+
+const buntOutChance = 0.9; // 0.9 means 9 out of 10 bunts are outs
+const quickTap = 0.2; // a press shorter than this many seconds is a tap, longer is a hold
+const tapsToBunt = 2; // how many quick taps in a row make a bunt
+const tapGap = 0.4; // the most seconds allowed between those taps
 
 const runnerSpeed = 1.1; // bases you run in one second
 const homeRunJog = 1.6; // on a home run you go this many times faster
@@ -40,6 +46,9 @@ let pitch = pitches[0];
 let pitchSeconds = 1;
 let windupSeconds = 1;
 let swingTime = null; // seconds since you swung, or null if you haven't
+let holdTime = null; // seconds you have held the button, or null if you are not holding
+let quickTaps = 0, sinceTap = 0;
+let isBunting = false;
 let batterIsRunning = false;
 let ball = null;
 let flight = null; // where a hit ball is going
@@ -64,6 +73,7 @@ function setMode(newMode) {
 
 function startGame() {
   score = 0;
+  theirTotal = 0;
   outsMade = 0;
   inning = 1;
   hitCounts = { "HOME RUN": 0, TRIPLE: 0, DOUBLE: 0, SINGLE: 0 };
@@ -82,6 +92,9 @@ function nextPitch() {
   pitchSeconds = pitch.time * faster;
   windupSeconds = 0.9 + Math.random() * 0.8; // random, so you can't just count
   swingTime = null;
+  holdTime = null;
+  quickTaps = 0;
+  isBunting = false;
   batterIsRunning = false;
   runProgress = 0;
   ball = null;
@@ -91,11 +104,14 @@ function nextPitch() {
 }
 
 function goToMenu() {
+  score = 0; theirTotal = 0; inning = 1;
   strikes = 0; outs = 0;
   message = ""; smallMessage = "";
   runners = [];
   batterIsRunning = false;
   swingTime = null;
+  holdTime = null;
+  isBunting = false;
   setMode("title");
 }
 
@@ -103,11 +119,31 @@ function goToMenu() {
 function pressButton() {
   wakeUpSound();
   if (mode === "title") startGame();
-  else if (mode === "pitch" && swingTime === null) swing();
   if (modeTime < 0.7) return; // the wait stops accidental presses
   if (mode === "toField") startOutfield();
   else if (mode === "toBat") { inning++; startBatting(); }
   else if (mode === "fieldOver") goToMenu();
+}
+
+function isBatting() { return mode === "windup" || mode === "pitch"; }
+
+// Pressing loads up the bat. Letting go swings it!
+function pressDown() {
+  if (!isBatting()) { pressButton(); return; }
+  wakeUpSound();
+  if (swingTime === null && !isBunting) holdTime = 0;
+}
+function letGo() {
+  if (holdTime === null || !isBatting()) return;
+  const wasQuick = holdTime < quickTap;
+  holdTime = null;
+  if (wasQuick) countQuickTap();
+  else if (mode === "pitch") swing();
+}
+function countQuickTap() {
+  quickTaps = sinceTap <= tapGap ? quickTaps + 1 : 1;
+  sinceTap = 0;
+  if (quickTaps >= tapsToBunt) isBunting = true; // hold the bat out and wait for the ball
 }
 
 // Turn "how far off was the swing?" into what happens.
@@ -160,6 +196,25 @@ function hitFair(result, secondsOff) {
   setMode("hit");
 }
 
+// A bunt only rolls a little way, so the throw to first is usually faster than you.
+function hitBunt() {
+  const isOut = Math.random() < buntOutChance;
+  const timeToFirst = 1 / runnerSpeed;
+  strikes = 0;
+  message = "BUNT!";
+  smallMessage = "Run to first!";
+  playSoftHit();
+  flight = {
+    fromX: ball.x, fromY: ball.y, landX: 370 + Math.random() * 60, landY: 340, height: 8, seconds: 0.4,
+    backSeconds: isOut ? timeToFirst * 0.8 : timeToFirst + 1.2,
+    landed: false, foul: false, homeRun: false, bunt: true,
+  };
+  runners.push({ start: 0 });
+  runProgress = 0;
+  batterIsRunning = true;
+  setMode("hit");
+}
+
 function hitFoul(secondsOff) {
   const side = secondsOff < 0 ? -1 : 1;
   flight = {
@@ -174,7 +229,7 @@ function hitFoul(secondsOff) {
 function addStrike() {
   strikes++;
   message = "STRIKE " + strikes + "!";
-  if (swingTime === null) smallMessage = "You have to swing!";
+  if (swingTime === null) smallMessage = holdTime !== null ? "Let go to swing!" : "Hold, then let go to swing!";
   if (strikes >= strikesForOut) {
     outs++;
     strikes = 0;
@@ -191,6 +246,8 @@ function keepBetween(number, smallest, biggest) {
 function update(seconds) {
   modeTime += seconds;
   if (swingTime !== null) swingTime += seconds;
+  if (holdTime !== null) holdTime += seconds;
+  sinceTap += seconds;
   moveSparks(seconds);
   if (isOutfieldMode()) updateOutfield(seconds);
 
@@ -202,6 +259,7 @@ function update(seconds) {
 
 function updatePitch() {
   ball = findPitchedBall(modeTime / pitchSeconds);
+  if (isBunting && modeTime >= pitchSeconds) { hitBunt(); return; }
   // Wait until even the latest foul swing is impossible.
   if (modeTime > pitchSeconds + foulTiming + 0.03) addStrike();
 }
@@ -249,7 +307,7 @@ function moveHitBall() {
   ball = {
     x: flight.fromX + (flight.landX - flight.fromX) * away,
     y: flight.fromY + (flight.landY - flight.fromY) * away - Math.sin(progress * Math.PI) * flight.height,
-    size: 21 - 16 * away,
+    size: 21 - (flight.bunt ? 10 : 16) * away,
   };
   if (progress === 1 && !flight.landed) {
     flight.landed = true;
@@ -258,14 +316,16 @@ function moveHitBall() {
   // The fielder throws the ball back to the pitcher.
   const throwPart = findThrowPart();
   if (throwPart > 0) {
-    ball.x = flight.landX + (400 - flight.landX) * throwPart;
-    ball.y = flight.landY + (225 - flight.landY) * throwPart - Math.sin(throwPart * Math.PI) * 25;
+    // A bunt gets thrown to first base. Other hits go back to the pitcher.
+    const goal = flight.bunt ? { x: 640, y: 262 } : { x: 400, y: 225 };
+    ball.x = flight.landX + (goal.x - flight.landX) * throwPart;
+    ball.y = flight.landY + (goal.y - flight.landY) * throwPart - Math.sin(throwPart * Math.PI) * 25;
   }
 }
 // 0 = not thrown yet, 1 = back at the pitcher.
 function findThrowPart() {
   if (flight.foul || flight.homeRun) return 0;
-  const throwSeconds = 0.55;
+  const throwSeconds = flight.bunt ? 0.3 : 0.55;
   return keepBetween((modeTime - (flight.backSeconds - throwSeconds)) / throwSeconds, 0, 1);
 }
 
@@ -308,6 +368,7 @@ function ballIsBack() {
   scoreRunners();
   const baseName = ["", "first", "second", "third"][reached];
   if (!isOut) finishPlay("SAFE!", "You made it to " + baseName + " base");
+  else if (reached === 0 && flight.bunt) finishPlay("OUT!", "They threw your bunt to first base");
   else if (reached === 0) finishPlay("OUT!", "Hold A or the screen to run to first");
   else finishPlay("TAGGED OUT!", "Let go at a base before the ball gets back");
 }
@@ -393,6 +454,7 @@ function beep(startNote, endNote, length, shape, wait = 0) {
   tone.stop(start + length);
 }
 function playCrack() { beep(1100, 150, 0.09, "square"); }
+function playSoftHit() { beep(500, 200, 0.06, "square"); }
 function playSwoosh() { beep(350, 90, 0.2, "sine"); }
 function playRun() { beep(660, 990, 0.18, "triangle"); }
 function playCheer() { [523, 659, 784, 1047].forEach((note, i) => beep(note, note, 0.25, "triangle", i * 0.12)); }
@@ -407,10 +469,11 @@ window.addEventListener("keydown", (event) => {
   if (key === "d" && !event.repeat) throwBall(0);
   if (event.key !== " " && event.key !== "Enter") return;
   event.preventDefault(); // don't scroll the page
-  if (!event.repeat) pressButton(); // holding the key down doesn't count
+  if (!event.repeat) pressDown(); // a held key sends lots of repeats, so skip those
 });
 window.addEventListener("keyup", (event) => {
   if (event.key.toLowerCase() === "a") runKeyDown = false;
+  if (event.key === " " || event.key === "Enter") letGo();
 });
 function pressCatchKey() {
   wakeUpSound();
@@ -432,17 +495,17 @@ canvas.addEventListener("pointerdown", (event) => {
   screenHeld = true;
   if (mode === "fly") tryCatch();
   else if (mode === "aim") throwBall(event.pointerType === "touch" ? fingerHelp : 0);
-  else pressButton();
+  else pressDown();
 });
-window.addEventListener("pointerup", () => { screenHeld = false; });
-window.addEventListener("pointercancel", () => { screenHeld = false; });
+window.addEventListener("pointerup", () => { screenHeld = false; letGo(); });
+window.addEventListener("pointercancel", () => { screenHeld = false; holdTime = null; });
 // iPhones only turn sound on when a finger lifts up.
 canvas.addEventListener("touchend", wakeUpSound);
 // Stop the phone's long-press menu from popping up while you hold to run.
 canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 canvas.addEventListener("touchstart", (event) => event.preventDefault(), { passive: false });
 // If you click away from the game, let go of everything.
-window.addEventListener("blur", () => { runKeyDown = false; screenHeld = false; });
+window.addEventListener("blur", () => { runKeyDown = false; screenHeld = false; holdTime = null; });
 
 // ===== GAME LOOP: update and draw, over and over =====
 let lastTime = performance.now();

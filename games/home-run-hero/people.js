@@ -139,7 +139,7 @@ function drawFielders() {
     drawPerson(x + ready, y, 0.72, { ...fielderLook, number });
   }
   const homes = [{ x: 190, y: 205, number: 17 }, { x: 400, y: 198, number: 8 }, { x: 610, y: 205, number: 9 }];
-  const chasing = mode === "hit" && !flight.foul;
+  const chasing = mode === "hit" && !flight.foul && !flight.bunt;
   // The outfielder closest to where the ball lands runs after it.
   let closest = null;
   if (chasing) {
@@ -229,7 +229,9 @@ function drawBatter() {
     else if (swingTime < 0.35) turn = 1;
     else turn = Math.max(0, 1 - (swingTime - 0.35) / 0.3);
   }
-  const lean = turn * 7; // step into the swing
+  if (isBunting) turn = 1; // a bunt holds the bat out over the plate
+  const isLoaded = holdTime !== null && holdTime >= quickTap;
+  const lean = isLoaded ? -5 : turn * 7; // step into the swing
   oval("rgba(0,0,0,0.3)", x + 6, 449, 62, 10);
   for (const side of [-1, 1]) drawBatterLeg(x, side, lean);
   const handX = x + 34 + 12 * turn + lean, handY = 308 + 24 * turn + breathe;
@@ -237,7 +239,7 @@ function drawBatter() {
   limb(teamColor, 17, [[x - 22 + lean, 307 + breathe], [handX - 14, handY + 5]]);
   drawBatterBody(x + lean, breathe);
   drawHelmet(x + lean, 264 + breathe, 25);
-  drawArmAndBat(x + lean, breathe, handX, handY, turn);
+  drawArmAndBat(x + lean, breathe, handX, handY, turn, isLoaded);
 }
 
 function drawBatterLeg(x, side, lean) {
@@ -291,8 +293,8 @@ function drawHelmet(x, y, size) {
   circle("#000", x + 18 * s, y + 13 * s, 3.5 * s);
 }
 
-function drawArmAndBat(x, breathe, handX, handY, turn) {
-  const ready = -1.9, across = 0.05; // bat angles: pointing up, and pointing over the plate
+function drawArmAndBat(x, breathe, handX, handY, turn, isLoaded) {
+  const ready = isLoaded ? -2.35 : -1.9, across = 0.05; // bat angles: pointing up, and pointing over the plate
   const wiggle = turn === 0 ? Math.sin(clock() * 5.5) * 0.05 : 0;
   const angle = ready + (across - ready) * turn + wiggle;
   if (swingTime !== null && swingTime < 0.18) { // whoosh marks behind the bat
