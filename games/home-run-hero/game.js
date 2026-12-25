@@ -253,7 +253,7 @@ function moveHitBall() {
   };
   if (progress === 1 && !flight.landed) {
     flight.landed = true;
-    if (flight.homeRun) { makeFireworks(); playCheer(); }
+    if (flight.homeRun) { makeFireworks(); dropConfetti(); playCheer(); }
   }
   // The fielder throws the ball back to the pitcher.
   const throwPart = findThrowPart();
@@ -345,6 +345,21 @@ function makeFireworks() {
     });
   }
 }
+function dropConfetti() {
+  const colors = [teamColor, "#ffd166", "#4cc9f0", "#80ffdb", "#ff8fab"];
+  for (let i = 0; i < 90; i++) {
+    sparks.push({
+      x: Math.random() * 800, y: 40 - Math.random() * 60, color: colors[i % 5], paper: true,
+      life: 2 + Math.random() * 1.5, speedX: (Math.random() - 0.5) * 60, speedY: 20 + Math.random() * 60,
+    });
+  }
+}
+function puffOfDust(x, y, color) {
+  for (let i = 0; i < 16; i++) {
+    const angle = i * Math.PI / 8;
+    sparks.push({ x, y, color, life: 0.4, speedX: Math.cos(angle) * 110, speedY: Math.sin(angle) * 110 });
+  }
+}
 function moveSparks(seconds) {
   for (const spark of sparks) {
     spark.x += spark.speedX * seconds;
@@ -407,8 +422,8 @@ function pressCatchKey() {
 function findSpot(event) {
   const area = canvas.getBoundingClientRect();
   return {
-    x: (event.clientX - area.left) * (canvas.width / area.width),
-    y: (event.clientY - area.top) * (canvas.height / area.height),
+    x: (event.clientX - area.left) * (gameWidth / area.width),
+    y: (event.clientY - area.top) * (gameHeight / area.height),
   };
 }
 canvas.addEventListener("pointermove", (event) => { aimSpot = findSpot(event); });

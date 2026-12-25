@@ -67,6 +67,7 @@ function tryCatch() {
   const perfect = Math.abs(secondsOff) <= perfectCatchTiming;
   if (perfect) runNeeds += 0.4; // a perfect catch gives you more time to throw
   outsMade++; // the batter is out!
+  puffOfDust(gloveX, gloveY, perfect ? "#ffe066" : "white");
   playCatch();
   findLeadRunner().running = true; // the front runner sees a chance and goes
   startAiming(perfect ? "PERFECT CATCH!" : "CAUGHT IT!");
@@ -189,7 +190,8 @@ function playCatch() { beep(200, 80, 0.12, "square"); }
 // ===== DRAW =====
 function drawOutfield() {
   drawStadium();
-  drawFarField();
+  paintOnce("far field", paintFarField);
+  drawTeammates();
   const lead = theirRunners.length ? findLeadRunner() : null;
   for (const runner of theirRunners) drawTheirRunner(runner);
   if ((mode === "aim" || mode === "throw") && lead) drawTarget();
@@ -197,41 +199,18 @@ function drawOutfield() {
   if (mode === "fly") drawGloveCircle();
   if (mode === "fly" || mode === "aim" || mode === "throw") drawBall();
   if (mode === "aim") drawAim();
-  for (const spark of sparks) circle(spark.color, spark.x, spark.y, 3);
+  drawWindyGrass();
+  drawSparks();
   drawOutfieldScoreboard();
   drawOutfieldMessages();
 }
 
-function drawFarField() {
-  // The wall and net behind home plate cover up the fence.
-  box("#1d3557", 0, 134, 800, 50);
-  box("#ffd166", 0, 132, 800, 4);
-  for (const x of [150, 650]) { // the dugouts, where the teams sit
-    box("#0b1d38", x - 80, 148, 160, 36);
-    for (let i = 0; i < 6; i++) circle(i % 2 ? teamHatColor : skinColor, x - 60 + i * 24, 172, 5);
-  }
-  for (let x = 330; x <= 470; x += 10) line("rgba(255,255,255,0.3)", 1, [[x, 136], [x, 184]]);
-  for (let y = 142; y <= 184; y += 10) line("rgba(255,255,255,0.3)", 1, [[330, y], [470, y]]);
-
-  box("#40a35a", 0, 184, 800, 316);
-  for (let i = 0; i < 5; i++) box("#4ab366", 0, 192 + i * i * 14 + i * 14, 800, 9 + i * 9);
-  for (let i = 0; i < 90; i++) {
-    const x = steadyRandom(i) * 800, y = 315 + steadyRandom(i + 500) * 185;
-    line("#2f8a48", 2, [[x - 3, y - 7], [x, y], [x + 4, y - 7]]);
-  }
-  shape(dirtColor, [[400, 200], [150, 246], [400, 308], [650, 246]]);
-  shape("#4ab366", [[400, 219], [275, 247], [400, 275], [525, 247]]);
-  oval(dirtColor, 400, 212, 48, 10);
-  oval(dirtColor, 400, 246, 26, 6); // the pitcher's mound
-  line("white", 2, [[400, 212], [0, 285]]);
-  line("white", 2, [[400, 212], [800, 285]]);
-  for (const base of farBases.slice(0, 4)) {
-    shape("white", [[base.x - 9, base.y], [base.x, base.y - 4], [base.x + 9, base.y], [base.x, base.y + 4]]);
-  }
+function drawTeammates() {
   // Your teammates. In this game YOU are on the red team in the field.
   const teammate = { shirt: teamColor, hat: teamHatColor, glove: true };
-  for (const [x, y, size] of [[400, 247, 0.55], [240, 242, 0.6], [350, 280, 0.65], [560, 242, 0.6], [400, 206, 0.5]]) {
-    drawPerson(x, y, size, teammate);
+  const spots = [[400, 206, 0.5, 2], [240, 242, 0.6, 3], [560, 242, 0.6, 5], [400, 247, 0.55, 11], [350, 280, 0.65, 4]];
+  for (const [x, y, size, number] of spots) {
+    drawPerson(x, y, size, { ...teammate, number });
   }
 }
 
@@ -240,11 +219,12 @@ function drawTheirRunner(runner) {
   const part = runner.running ? Math.min(1, runTime / runNeeds) : 0;
   const x = from.x + (to.x - from.x) * part;
   const y = from.y + (to.y - from.y) * part;
-  drawPerson(x, y, 0.6 + (y - 212) / 250, { shirt: otherTeamColor, hat: otherHatColor }, part ? runTime * 16 : 0);
+  drawPerson(x, y, 0.6 + (y - 212) / 250, { shirt: otherTeamColor, hat: otherHatColor, number: 10 + runner.base }, part ? runTime * 16 : 0);
 }
 
 function drawTarget() {
   const target = findTarget();
+  circle("rgba(255,59,59,0.25)", target.x, target.y, targetSize + 5 + Math.sin(clock() * 9) * 4);
   const colors = ["#ff3b3b", "white", "#ff3b3b"];
   pen.globalAlpha = 0.75;
   colors.forEach((color, i) => circle(color, target.x, target.y, targetSize * (1 - i / 3)));
@@ -268,35 +248,8 @@ function drawGloveCircle() {
   pen.stroke();
 }
 
-// You, seen from behind, running to where the ball comes down.
-function drawYouInTheField() {
-  const running = mode === "fly" ? Math.min(1, modeTime / (flySeconds * 0.6)) : 1;
-  const x = 400 + (gloveX - 400) * running - 20;
-  const stride = mode === "fly" && running < 1 ? Math.sin(modeTime * 16) * 9 : 0;
-  oval("rgba(0,0,0,0.25)", x, 494, 42, 7);
-  for (const side of [-1, 1]) {
-    line("#f1f3f5", 15, [[x + side * 14, 480 + side * stride], [x + side * 8, 448]]);
-    line("#222", 9, [[x + side * 14 - 3, 491 + side * stride], [x + side * 14 + 4, 491 + side * stride]]);
-  }
-  shape(teamColor, [[x - 24, 398], [x + 24, 398], [x + 17, 452], [x - 17, 452]]);
-  box("#222", x - 17, 448, 34, 5);
-  words("7", x, 437, 27);
-  line(teamColor, 11, [[x - 20, 404], [x - 30, 428]]);
-  circle(skinColor, x - 31, 434, 6);
-  // The glove is up for catching, and down when you are throwing.
-  const glove = mode === "fly" ? { x: x + 20, y: gloveY + 10 } : { x: x + 46, y: 398 };
-  line(teamColor, 11, [[x + 20, 404], [glove.x, glove.y + 18]]);
-  circle("#7f4f24", glove.x, glove.y, 24);
-  for (let i = -1.5; i <= 1.5; i++) line("#7f4f24", 10, [[glove.x + i * 11, glove.y], [glove.x + i * 14, glove.y - 26]]);
-  circle("#a47148", glove.x, glove.y, 14);
-  circle(skinColor, x, 380, 16);
-  circle(teamHatColor, x, 375, 18);
-  line("#ffd166", 2, [[x - 7, 388], [x + 7, 388]]);
-}
-
 function drawOutfieldScoreboard() {
-  box("#0b1d38", 0, 0, 800, 42);
-  box("#ffd166", 0, 40, 800, 2);
+  paintOnce("scoreboard", paintScoreboard);
   words("Runs: " + score, 20, 29, 22, "#ffe066", "left");
   words("Inning " + inning, 780, 29, 22, "white", "right");
   drawCountLights("Perfect throws", 160, 300, perfectThrows, throwsToSwitch, "#06d6a0");
@@ -304,7 +257,7 @@ function drawOutfieldScoreboard() {
 }
 function drawCountLights(name, x, lightsX, lit, total, color) {
   words(name, x, 28, 18, "white", "left");
-  for (let i = 0; i < total; i++) circle(i < lit ? color : "#3d4f6e", lightsX + i * 24, 21, 8);
+  for (let i = 0; i < total; i++) drawBulb(color, i < lit, lightsX + i * 24, 21);
 }
 
 function drawOutfieldMessages() {

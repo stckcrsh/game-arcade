@@ -4,9 +4,9 @@
 
 ## Someday
 Suggestions from Claude, for him to pick from:
-- Make the batter look like a little tank
 - Fielders who can catch the ball
 - Two players taking turns
+- Make the batter short and super strong, like a little tank
 - A practice coach like the other games
 
 ## Done
@@ -17,3 +17,4 @@ Suggestions from Claude, for him to pick from:
 - More detail: crowd, fence signs, lights, catcher, uniforms, dust
 - Outfield game: S to catch, aim and D to throw, or tap on a phone
 - One big game: 3 outs sends you to the outfield, 3 perfect throws sends you back to bat
+- Way more detail: sharper picture, crowd wave, blimp, flags, mowed grass, uniforms, glove laces, confetti, a tank on the helmet
