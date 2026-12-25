@@ -1,5 +1,6 @@
 // ===== THE GAME LOOP: controls, rules, then draw, over and over =====
 setUp3D();
+buildArena();
 setUpCourt(); // so there are players to see behind the title
 let lastTime = performance.now();
 let lastMode = mode;

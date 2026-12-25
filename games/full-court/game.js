@@ -1,8 +1,10 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
 const gameSeconds = 180;          // how long one game lasts
 const playersPerTeam = 5;         // 5 against 5 (1 to 5 works)
-const runSpeed = 6.5;             // how fast you go when you hold A
-const walkSpeed = 3.5;
+const runSpeed = 7.8;             // how fast you go when you hold A
+const jogSpeed = 5.6;             // how fast you go with just the arrows
+const shootingMoveSpeed = 2.2;    // you can still move a little while you hold S
+const quickness = 11;             // how fast you start, stop and turn (small = slippery)
 const meterSeconds = 1.1;         // how long the shot meter takes to fill up
 const greenSize = 0.32;           // how big the green part is, up close (1 = the whole meter)
 const stealChance = 0.4;          // how often your steal works (1 = always)
@@ -15,6 +17,7 @@ const teamColors = ["#e63946", "#2a6ff0"];
 // ===== THE COURT (1 is about 1 meter) =====
 // x goes from one hoop to the other. z goes toward you. y is up.
 const court = { endX: 14, sideZ: 7.5 };
+const extraRoom = 0.9; // you can run this far past the lines
 const hoopX = 12.6;
 const hoopHeight = 3.05;
 const threePointDistance = 6.75;
@@ -65,7 +68,7 @@ function setUpCourt() {
     for (let spot = 0; spot < playersPerTeam; spot++) {
       const side = -attackSide(team);
       players.push({
-        i: players.length, team, spot,
+        i: players.length, team, spot, speedX: 0, speedZ: 0,
         x: side * [1.5, 4, 4, 7, 7][spot], z: [0, -4, 4, -2, 2][spot],
         face: attackSide(team) * Math.PI / 2,
         charging: false, windup: 0, hop: 0, think: 0, range: 5, heldTime: 0, stealRest: 0,
@@ -270,8 +273,16 @@ function movePlayer(p, x, z, speed, seconds) {
 function moveHuman(p, human, seconds) {
   const input = human.input;
   p.charging = input.hold && ball.holder === p.i;
+  let speed = input.run ? runSpeed : jogSpeed;
+  if (p.charging) speed = shootingMoveSpeed;
+  // Speed up and slow down smoothly, in any direction you steer.
+  const change = Math.min(1, quickness * seconds);
+  p.speedX += (input.x * speed - p.speedX) * change;
+  p.speedZ += (input.z * speed - p.speedZ) * change;
+  p.x += p.speedX * seconds;
+  p.z += p.speedZ * seconds;
   if (p.charging) p.face = Math.atan2(hoopFor(p.team).x - p.x, -p.z);
-  else movePlayer(p, input.x, input.z, input.run ? runSpeed : walkSpeed, seconds);
+  else if (Math.hypot(input.x, input.z) > 0.1) p.face = Math.atan2(input.x, input.z);
 
   // The buttons are counted, so a press never gets lost or used twice.
   if (input.passes !== human.seenPasses) {
@@ -290,14 +301,17 @@ function pushApart() {
     for (const b of players) {
       const far = distance(a, b);
       if (a.i >= b.i || far > 0.85 || far === 0) continue;
-      const push = (0.85 - far) / 2 / far;
+      const push = (0.85 - far) / far;
       const x = (a.x - b.x) * push, z = (a.z - b.z) * push;
-      a.x += x; a.z += z; b.x -= x; b.z -= z;
+      // Computer players step out of the way of real people, so you never get stuck.
+      const share = Boolean(humans[a.i]) === Boolean(humans[b.i]) ? 0.5 : humans[a.i] ? 0 : 1;
+      a.x += x * share; a.z += z * share;
+      b.x -= x * (1 - share); b.z -= z * (1 - share);
     }
   }
   for (const p of players) {
-    p.x = keepBetween(p.x, -court.endX + 0.3, court.endX - 0.3);
-    p.z = keepBetween(p.z, -court.sideZ + 0.3, court.sideZ - 0.3);
+    p.x = keepBetween(p.x, -court.endX - extraRoom + 0.4, court.endX + extraRoom - 0.4);
+    p.z = keepBetween(p.z, -court.sideZ - extraRoom, court.sideZ + extraRoom);
   }
 }
 

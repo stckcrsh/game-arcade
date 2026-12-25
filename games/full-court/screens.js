@@ -51,8 +51,9 @@ function drawScoreboard() {
 function drawHints() {
   const me = players[myPlayer];
   const right = me.team === 0;
-  words(right ? "You shoot this way ➡" : "⬅ You shoot this way", 480, 92, 18, teamColors[me.team]);
-  if (overtime) words("Next basket wins!", 480, 116, 18, "#ffe066");
+  panel(teamColors[me.team], 370, 72, 220, 28);
+  words(right ? "You shoot this way ➡" : "⬅ You shoot this way", 480, 92, 17);
+  if (overtime) words("Next basket wins!", 480, 122, 18, "#ffe066");
 }
 
 function drawNameTags() {
@@ -116,7 +117,7 @@ function drawTitle() {
   panel("rgba(11,16,36,0.85)", 130, 70, 700, 460);
   words("🏀 FULL COURT", 480, 150, 60, "#ffb703");
   words(playersPerTeam + " against " + playersPerTeam + ". Most points wins!", 480, 200, 24);
-  words("Arrows = steer      A = run", 480, 260, 24);
+  words("Arrows = move anywhere      A = run", 480, 260, 24);
   words("Hold S = shoot. Let go in the GREEN!", 480, 300, 24, "#2bdc5a");
   words("D = pass, steal, or call for the ball", 480, 340, 24);
   words("On a phone: joystick and buttons", 480, 380, 20, "#b8c4ee");
@@ -168,6 +169,7 @@ function watchNews() {
   if (news.count === seenNews) return;
   seenNews = news.count;
   if (newsSounds[news.kind]) newsSounds[news.kind]();
+  startEffects(news.kind, news.team);
   const color = teamColors[news.team];
   if (news.kind === "start") banner = { text: "GET THE BALL!", color: "#ffe066", time: 1.5 };
   if (news.kind === "steal") banner = { text: "STEAL!", color, time: 0.9 };

@@ -13,12 +13,28 @@ const gl = view3D.getContext("webgl2", { antialias: true });
 
 const VERTEX_CODE = `#version 300 es
   in vec3 corner;
+  in vec3 bakedBend;
+  in vec4 bakedColor;
   uniform mat4 camera, shape;
+  uniform vec4 color;
+  uniform float glow, rounded, baked;
+  out vec4 paint;
+  out float shine, smoothSkin;
   out vec3 place;
   out vec3 bend;
   void main() {
     // Which way a ball's skin points here, so balls can look smooth instead of blocky.
-    bend = transpose(inverse(mat3(shape))) * corner;
+    if (baked > 0.5) { // scenery that was glued together ahead of time
+      bend = bakedBend;
+      paint = vec4(bakedColor.rgb, 1.0);
+      shine = bakedColor.a;
+      smoothSkin = dot(bakedBend, bakedBend) > 0.0 ? 1.0 : 0.0;
+    } else {
+      bend = transpose(inverse(mat3(shape))) * corner;
+      paint = color;
+      shine = glow;
+      smoothSkin = rounded;
+    }
     vec4 spot = shape * vec4(corner, 1.0);
     place = spot.xyz;
     gl_Position = camera * spot;
@@ -28,22 +44,21 @@ const PIXEL_CODE = `#version 300 es
   precision highp float;
   in vec3 place;
   in vec3 bend;
-  uniform float rounded;
-  uniform vec4 color;
+  in vec4 paint;
+  in float shine, smoothSkin;
   uniform vec3 eye, sky;
-  uniform float glow;
   out vec4 result;
   void main() {
     // Work out which way this flat side is facing, so we can light it.
     vec3 facing = normalize(cross(dFdx(place), dFdy(place)));
-    if (rounded > 0.5) facing = normalize(bend);
+    if (smoothSkin > 0.5) facing = normalize(bend);
     if (dot(facing, eye - place) < 0.0) facing = -facing;
     float sun = max(dot(facing, normalize(vec3(0.35, 0.9, 0.55))), 0.0);
     float edge = 1.0 - max(dot(facing, normalize(eye - place)), 0.0);
-    vec3 lit = color.rgb * mix(0.5 + 0.6 * sun + 0.08 * facing.y, 1.0, glow);
-    lit += sky * pow(edge, 3.0) * 0.22 * (1.0 - glow); // a soft glow around the edges
+    vec3 lit = paint.rgb * mix(0.5 + 0.6 * sun + 0.08 * facing.y, 1.0, shine);
+    lit += sky * pow(edge, 3.0) * 0.22 * (1.0 - shine); // a soft glow around the edges
     float haze = smoothstep(55.0, 120.0, distance(eye, place));
-    result = vec4(mix(lit, sky, haze), color.a);
+    result = vec4(mix(lit, sky, haze), paint.a);
   }`;
 
 let cameraMatrix = null; // remembers the camera, so we can find spots on the flat screen
@@ -91,9 +106,8 @@ function boxCorners() {
   }
   return list;
 }
-function ballCorners() {
+function ballCorners(rings = 8, slices = 14) {
   const list = [];
-  const rings = 8, slices = 14;
   const spot = (r, s) => {
     const up = Math.PI * r / rings, around = 2 * Math.PI * s / slices;
     return [Math.sin(up) * Math.cos(around), Math.cos(up), Math.sin(up) * Math.sin(around)];
@@ -130,7 +144,7 @@ function addShape(name, corners) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-  shapes3D[name] = { box, count: corners.length / 3 };
+  shapes3D[name] = { box, count: corners.length / 3, corners };
 }
 
 function setUp3D() {
@@ -142,14 +156,17 @@ function setUp3D() {
     gl.attachShader(program, shader);
   }
   gl.bindAttribLocation(program, 0, "corner");
+  gl.bindAttribLocation(program, 1, "bakedBend");
+  gl.bindAttribLocation(program, 2, "bakedColor");
   gl.linkProgram(program);
   gl.useProgram(program);
   drawInfo = {};
-  for (const name of ["camera", "shape", "color", "eye", "sky", "glow", "rounded"]) {
+  for (const name of ["camera", "shape", "color", "eye", "sky", "glow", "rounded", "baked"]) {
     drawInfo[name] = gl.getUniformLocation(program, name);
   }
   addShape("box", boxCorners());
   addShape("ball", ballCorners());
+  addShape("smallball", ballCorners(5, 8)); // fewer triangles, for far away things
   addShape("cone", roundCorners(7, 1));
   addShape("disc", roundCorners(20, 0));
   addShape("wing", wingCorners());
@@ -209,7 +226,7 @@ function sendShape(item) {
   gl.uniformMatrix4fv(drawInfo.shape, false, item.matrix);
   gl.uniform4f(drawInfo.color, item.color[0], item.color[1], item.color[2], item.alpha);
   gl.uniform1f(drawInfo.glow, item.glow);
-  gl.uniform1f(drawInfo.rounded, item.name === "ball" ? 1 : 0);
+  gl.uniform1f(drawInfo.rounded, item.name.endsWith("ball") ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, shape.count);
 }
 
@@ -220,7 +237,8 @@ function shape3D(name, x, y, z, sx, sy, sz, color, glow = 0, alpha = 1) {
   stretch3D(sx, sy, sz);
   const item = { name, matrix: hand, color: readColor(color), glow, alpha };
   restore3D();
-  if (alpha < 1) seeThrough.push(item);
+  if (bakeList) bakeList.push(item);
+  else if (alpha < 1) seeThrough.push(item);
   else sendShape(item);
 }
 
@@ -230,4 +248,62 @@ function finishFrame() {
   seeThrough.forEach(sendShape);
   gl.depthMask(true);
   gl.disable(gl.BLEND);
+}
+
+// ----- Baking: glue lots of shapes that never change into ONE big shape. -----
+// Sending one big shape is much faster than sending a thousand little ones,
+// so the arena can have a huge crowd and still run smoothly.
+let bakeList = null;
+const bakedShapes = {};
+
+function bake3D(name, drawThings) {
+  bakeList = [];
+  hand = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+  drawThings();
+  const items = bakeList;
+  bakeList = null;
+
+  let total = 0;
+  for (const item of items) total += shapes3D[item.name].count;
+  const numbers = new Float32Array(total * 10); // place (3), bend (3), color (3), glow (1)
+  let at = 0;
+  for (const item of items) {
+    const m = item.matrix, corners = shapes3D[item.name].corners;
+    const isBall = item.name.endsWith("ball");
+    // How the matrix turns the skin direction (cross products of its columns).
+    const n = [m[5]*m[10]-m[6]*m[9], m[6]*m[8]-m[4]*m[10], m[4]*m[9]-m[5]*m[8],
+               m[9]*m[2]-m[10]*m[1], m[10]*m[0]-m[8]*m[2], m[8]*m[1]-m[9]*m[0],
+               m[1]*m[6]-m[2]*m[5], m[2]*m[4]-m[0]*m[6], m[0]*m[5]-m[1]*m[4]];
+    for (let i = 0; i < corners.length; i += 3) {
+      const x = corners[i], y = corners[i + 1], z = corners[i + 2];
+      for (let k = 0; k < 3; k++) numbers[at++] = m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k];
+      let bx = 0, by = 0, bz = 0;
+      if (isBall) {
+        bx = n[0] * x + n[3] * y + n[6] * z; by = n[1] * x + n[4] * y + n[7] * z; bz = n[2] * x + n[5] * y + n[8] * z;
+        const long = Math.hypot(bx, by, bz) || 1;
+        bx /= long; by /= long; bz /= long;
+      }
+      numbers[at++] = bx; numbers[at++] = by; numbers[at++] = bz;
+      numbers[at++] = item.color[0]; numbers[at++] = item.color[1]; numbers[at++] = item.color[2];
+      numbers[at++] = item.glow;
+    }
+  }
+  const box = gl.createVertexArray();
+  gl.bindVertexArray(box);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, numbers, gl.STATIC_DRAW);
+  [[0, 3, 0], [1, 3, 12], [2, 4, 24]].forEach(([slot, size, offset]) => {
+    gl.enableVertexAttribArray(slot);
+    gl.vertexAttribPointer(slot, size, gl.FLOAT, false, 40, offset);
+  });
+  bakedShapes[name] = { box, count: total };
+}
+
+function drawBaked(name, x = 0, y = 0, z = 0) {
+  const shape = bakedShapes[name];
+  gl.bindVertexArray(shape.box);
+  gl.uniformMatrix4fv(drawInfo.shape, false, [1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]);
+  gl.uniform1f(drawInfo.baked, 1);
+  gl.drawArrays(gl.TRIANGLES, 0, shape.count);
+  gl.uniform1f(drawInfo.baked, 0);
 }

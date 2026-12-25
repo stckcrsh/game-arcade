@@ -1,7 +1,8 @@
 // ===== YOUR BUTTONS =====
 // Arrow keys or the joystick steer. A runs. Hold S to shoot. D passes or steals.
 const screen2D = document.getElementById("game");
-const joystick = { x: 130, y: 465, size: 75, finger: null, moveX: 0, moveY: 0 };
+const joystickHome = { x: 130, y: 465 };
+const joystick = { ...joystickHome, size: 75, finger: null, moveX: 0, moveY: 0 };
 const shootButton = { x: 850, y: 440, size: 64, finger: null };
 const passButton = { x: 728, y: 520, size: 48, finger: null };
 
@@ -68,8 +69,8 @@ window.addEventListener("keyup", (event) => {
 // If you click away from the game, let go of everything.
 window.addEventListener("blur", () => {
   for (const key in keysDown) keysDown[key] = false;
-  joystick.finger = shootButton.finger = passButton.finger = null;
-  joystick.moveX = joystick.moveY = 0;
+  shootButton.finger = passButton.finger = null;
+  letGoJoystick();
   meter = null;
 });
 
@@ -94,13 +95,22 @@ screen2D.addEventListener("pointerdown", (event) => {
   if (!isPlaying()) { pressStart(); return; }
   if (isOn(shootButton, spot)) { shootButton.finger = event.pointerId; holdShot(); }
   else if (isOn(passButton, spot)) { passButton.finger = event.pointerId; if (mode === "play") myInput.passes++; }
-  else if (spot.x < 420 && joystick.finger === null) { joystick.finger = event.pointerId; steer(spot); }
+  else if (spot.x < 480 && spot.y > 130 && joystick.finger === null) {
+    // The joystick jumps to your thumb, so you can start anywhere on the left side.
+    joystick.finger = event.pointerId;
+    joystick.x = keepBetween(spot.x, 90, 400);
+    joystick.y = keepBetween(spot.y, 200, 490);
+    steer(spot);
+  }
 });
 window.addEventListener("pointermove", (event) => {
   if (event.pointerId === joystick.finger) steer(findSpot(event));
 });
+function letGoJoystick() {
+  Object.assign(joystick, joystickHome, { finger: null, moveX: 0, moveY: 0 });
+}
 function liftFinger(event) {
-  if (event.pointerId === joystick.finger) { joystick.finger = null; joystick.moveX = joystick.moveY = 0; }
+  if (event.pointerId === joystick.finger) letGoJoystick();
   if (event.pointerId === passButton.finger) passButton.finger = null;
   if (event.pointerId === shootButton.finger) { shootButton.finger = null; letGoShot(); }
 }
@@ -109,15 +119,6 @@ window.addEventListener("pointercancel", liftFinger);
 screen2D.addEventListener("contextmenu", (event) => event.preventDefault());
 
 // ----- Turn the buttons into moves -----
-// Holding only A runs to the smart place: your hoop, or the ball.
-function autoRunSpot() {
-  const me = players[myPlayer];
-  const teamHasBall = ball.state !== "loose" && offense === me.team;
-  if (!teamHasBall && mode === "play") return ball;
-  const hoop = hoopFor(offense === me.team ? me.team : 1 - me.team);
-  return { x: hoop.x - Math.sign(hoop.x) * 1.5, z: 0 };
-}
-
 function updateControls(seconds) {
   if (meterResult && (meterResult.time -= seconds) <= 0) meterResult = null;
   if (!isPlaying() || !players[myPlayer]) { meter = null; return; }
@@ -125,8 +126,9 @@ function updateControls(seconds) {
   let x = (keysDown.ArrowRight ? 1 : 0) - (keysDown.ArrowLeft ? 1 : 0) + joystick.moveX;
   let z = (keysDown.ArrowDown ? 1 : 0) - (keysDown.ArrowUp ? 1 : 0) + joystick.moveY;
   if (keysDown.a && Math.hypot(x, z) < 0.1) {
-    const me = players[myPlayer], spot = autoRunSpot();
-    if (distance(me, spot) > 0.4) { x = spot.x - me.x; z = spot.z - me.z; }
+    // Only A: keep running the way you are facing. You are always the one steering.
+    x = Math.sin(players[myPlayer].face);
+    z = Math.cos(players[myPlayer].face);
   }
   const length = Math.max(1, Math.hypot(x, z));
   myInput.x = x / length;
