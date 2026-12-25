@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Full Court</title>
+  <style>
+    body { margin: 0; background: #11162b; color: white; font-family: system-ui, sans-serif; text-align: center; }
+    h1 { margin: 6px; font-size: 1.3rem; }
+    /* The 3D court and the see-through canvas for words and buttons sit in the same box. */
+    #stage { position: relative; margin: 0 auto; width: min(100vw, 140vh); aspect-ratio: 16 / 10; overflow: hidden; }
+    /* These stop phones from scrolling, zooming or opening a menu while you play. */
+    #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none;
+      -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    #online { max-width: 760px; margin: 12px auto; padding: 12px; border-radius: 14px; background: #1d2547; }
+    #online h2 { margin: 0 0 8px; font-size: 1.15rem; }
+    #online p { margin: 8px 0 0; font-size: 0.9rem; }
+    /* 16px letters stop iPhones from zooming in when you type. */
+    #online input, #online button { margin: 4px; padding: 10px 14px; border: 0; border-radius: 10px; font: bold 16px system-ui, sans-serif; }
+    #online input { width: 8.5em; }
+    #roomCode { text-transform: uppercase; }
+    #online button { background: #ffd166; color: #14213d; cursor: pointer; }
+    #onlineNote { color: #ffe066; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>🏀 Full Court</h1>
+  <div id="stage">
+    <canvas id="world"></canvas>
+    <canvas id="game" width="960" height="600"></canvas>
+  </div>
+  <p>Arrows steer, A runs, hold S to shoot, D passes or steals. On a phone, use the joystick and buttons.</p>
+  <div id="online">
+    <div id="joinRow">
+      <h2>🌐 Play against friends (up to 10 people)</h2>
+      <input id="roomCode" maxlength="8" placeholder="Room code" aria-label="Room code" autocomplete="off">
+      <input id="roomPassword" type="password" maxlength="30" placeholder="Password?" aria-label="Password, if you want one" autocomplete="off">
+      <button id="hostButton">Host a game</button>
+      <button id="joinButton">Join</button>
+      <p>Host: make up a code, or leave it empty to get one. Don't use your name. Friends type the same code and press Join.</p>
+    </div>
+    <button id="leaveButton" hidden>Leave room</button>
+    <p id="onlineNote"></p>
+    <p id="netStatus"></p>
+    <p>Only play online with people you know. Playing together lets their computer see your internet address.</p>
+  </div>
+  <script src="engine3d.js?v=1"></script>
+  <script src="game.js?v=1"></script>
+  <script src="computer.js?v=1"></script>
+  <script src="controls.js?v=1"></script>
+  <script src="sounds.js?v=1"></script>
+  <script src="court3d.js?v=1"></script>
+  <script src="screens.js?v=1"></script>
+  <script src="online.js?v=1"></script>
+  <script src="main.js?v=1"></script>
+  <!-- Trystero connects players' browsers. The version number is pinned so an update can't break the game. -->
+  <script type="module">
+    try {
+      const trystero = await import("https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm");
+      window.joinRoom = trystero.joinRoom;
+      window.trysteroStatus = "ready";
+    } catch (error) {
+      console.error(error);
+      window.trysteroStatus = "failed";
+    }
+    window.dispatchEvent(new Event("trystero-loaded"));
+  </script>
+</body>
+</html>
