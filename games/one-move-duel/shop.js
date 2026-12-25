@@ -7,7 +7,10 @@ const rebirthPrice = 500;  // the 1st rebirth. The 2nd costs double, the 3rd cos
 const mostExtraHearts = 3; // each rebirth gives 1 extra heart, up to this many
 
 // reach = how many squares away it can hit. power = hearts it takes away.
-// Some weapons have a special trick: overRocks, freezes or coinTimes.
+// Some have a special trick:
+//   overRocks = shoots over rocks          freezes = the monster can't move away
+//   coinTimes = more coins for each hit    splash = also hits monsters touching the one you hit
+//   hitsAll = hits every monster it can reach
 const weapons = [
   { id: "hammer", name: "Toy Hammer",    icon: "🔨", price: 0,   reach: 1, power: 1, hit: "BONK!" },
   { id: "snowball", name: "Snowball",    icon: "⚪", price: 15,  reach: 2, power: 1, hit: "SPLAT!" },
@@ -20,6 +23,22 @@ const weapons = [
   { id: "wand",   name: "Magic Wand",    icon: "🪄", price: 120, reach: 4, power: 2, hit: "ZAP!" },
   { id: "banana", name: "Banana Cannon", icon: "🍌", price: 200, reach: 5, power: 3, hit: "SPLOOSH!" },
   { id: "rainbow", name: "Rainbow Laser", icon: "🌈", price: 300, reach: 7, power: 4, hit: "SPARKLE BLAST!", overRocks: true, trick: "Goes over rocks" },
+
+  // Silly blasters. "blaster: true" puts them in their own part of the shop.
+  { blaster: true, id: "bubble",   name: "Bubble Blaster",       icon: "🧼", price: 35,   reach: 4, power: 1, hit: "BLOOP!" },
+  { blaster: true, id: "water",    name: "Water Blaster",        icon: "🔫", price: 45,   reach: 3, power: 1, hit: "SPLASH!", splash: true, trick: "Splash" },
+  { blaster: true, id: "foam",     name: "Foam Blaster",         icon: "🧽", price: 55,   reach: 5, power: 1, hit: "FWOOMP!" },
+  { blaster: true, id: "popcorn",  name: "Popcorn Popper",       icon: "🍿", price: 90,   reach: 2, power: 1, hit: "POP POP POP!", hitsAll: true, trick: "Hits everyone" },
+  { blaster: true, id: "paint",    name: "Paint Blaster",        icon: "🎨", price: 110,  reach: 3, power: 2, hit: "SPLOTCH!", splash: true, trick: "Splash" },
+  { blaster: true, id: "marsh",    name: "Marshmallow Launcher", icon: "🍡", price: 130,  reach: 5, power: 2, hit: "FLUFF!" },
+  { blaster: true, id: "hotdog",   name: "Hot Dog Launcher",     icon: "🌭", price: 160,  reach: 4, power: 2, hit: "MUSTARD!", overRocks: true, trick: "Over rocks" },
+  { blaster: true, id: "coin",     name: "Coin Cannon",          icon: "💸", price: 180,  reach: 4, power: 1, hit: "CHA-CHING!", coinTimes: 5, trick: "5 times the hit coins" },
+  { blaster: true, id: "blizzard", name: "Blizzard Blaster",     icon: "❄️", price: 220,  reach: 4, power: 1, hit: "FREEEEZE!", hitsAll: true, freezes: true, trick: "Freezes everyone" },
+  { blaster: true, id: "confetti", name: "Confetti Cannon",      icon: "🎉", price: 240,  reach: 3, power: 2, hit: "PARTY!", hitsAll: true, trick: "Hits everyone" },
+  { blaster: true, id: "pizza",    name: "Pizza Launcher",       icon: "🍕", price: 280,  reach: 5, power: 3, hit: "EXTRA CHEESE!", splash: true, trick: "Splash" },
+  { blaster: true, id: "zapper",   name: "Lightning Blaster",    icon: "⚡", price: 350,  reach: 6, power: 2, hit: "KA-ZAP!", hitsAll: true, trick: "Hits everyone" },
+  { blaster: true, id: "donut",    name: "Donut Blaster",        icon: "🍩", price: 400,  reach: 7, power: 4, hit: "SPRINKLES!", splash: true, trick: "Splash" },
+  { blaster: true, id: "galaxy",   name: "Galaxy Blaster",       icon: "🌌", price: 1000, reach: 7, power: 5, hit: "GALAXY BLAST!", hitsAll: true, overRocks: true, trick: "Hits everyone, over rocks" },
 ];
 
 // ===== SAVING: coins stay in this browser, even after you lose =====
@@ -144,10 +163,17 @@ function addShopRow(icon, name, about, buttonText, canPress, action) {
   shopList.append(row);
 }
 
+function addShopTitle(text) {
+  const title = document.createElement("h3");
+  title.textContent = text;
+  shopList.append(title);
+}
+
 function drawShop() {
   document.getElementById("coins").textContent = "🪙 " + saved.coins + " coins" + (saved.rebirths ? "  ·  🔄 " + saved.rebirths : "");
   document.getElementById("fight").textContent = "Start fight " + (nextLevel() + 1) + "!";
   shopList.replaceChildren();
+  addShopTitle("Upgrades");
   const price = jumpPrices[saved.jumps];
   const about = "You jump " + jumpDistance() + " squares now";
   if (price === undefined) addShopRow("🦘", "Longer Jump", about, "Max!", false);
@@ -160,7 +186,14 @@ function drawShop() {
     ? "You lose your coins and everything you bought!"
     : "Start over. Forever: coins times " + (saved.rebirths + 2) + (saved.rebirths < mostExtraHearts ? ", +1 heart" : "");
   addShopRow("🔄", "Rebirth", rebirthAbout, rebirthSure ? "Do it!" : "🪙 " + nextRebirthPrice(), saved.coins >= nextRebirthPrice(), pressRebirth);
-  for (const weapon of weapons) {
+  addShopTitle("Weapons");
+  addWeaponRows(weapons.filter((weapon) => !weapon.blaster));
+  addShopTitle("Blasters");
+  addWeaponRows(weapons.filter((weapon) => weapon.blaster));
+}
+
+function addWeaponRows(list) {
+  for (const weapon of list) {
     const about = "Reach " + weapon.reach + " · Power " + weapon.power + (weapon.trick ? " · " + weapon.trick : "");
     if (weapon.id === saved.weapon) addShopRow(weapon.icon, weapon.name, about, "Using", false);
     else if (saved.owned.includes(weapon.id)) addShopRow(weapon.icon, weapon.name, about, "Use", true, () => useWeapon(weapon));

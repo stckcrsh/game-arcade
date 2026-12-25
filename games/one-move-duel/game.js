@@ -47,7 +47,7 @@ let boomTime = 0;     // when the last attack landed, for the flash
 let sparkles = [];
 let winCoins = 0;     // what the last win paid
 let shotStart = 0;    // when an arrow or zap started flying (0 means none)
-let shotTarget = null;
+let shotTargets = [];
 const shotTime = 200; // how long it flies, in milliseconds
 
 // ===== SQUARES: helpers for the board =====
@@ -111,6 +111,16 @@ function findTarget(spot) {
   const inReach = monsters.filter((monster) => canHit(spot, monster));
   inReach.sort((a, b) => distance(spot, a) - distance(spot, b) || a.hearts - b.hearts);
   return inReach[0];
+}
+
+// Most weapons hit one monster, but some hit a few at the same time.
+function findAllTargets(spot) {
+  const first = findTarget(spot);
+  if (!first) return [];
+  const weapon = myWeapon();
+  if (weapon.hitsAll) return monsters.filter((monster) => canHit(spot, monster));
+  if (weapon.splash) return monsters.filter((monster) => monster === first || isTouching(monster, first));
+  return [first];
 }
 
 // ===== STARTING A FIGHT =====
@@ -196,10 +206,10 @@ async function playRound(spot) {
   await hop(hero, spot);
   grabPrize();
 
-  const target = findTarget(hero);
-  if (target) {
-    await bonk(target);
-    if (target.hearts <= 0) beatMonster(target);
+  const targets = findAllTargets(hero);
+  if (targets.length) {
+    await bonk(targets);
+    for (const target of targets) if (target.hearts <= 0) beatMonster(target);
     if (monsters.length === 0) return winFight();
   }
 
@@ -210,7 +220,7 @@ async function playRound(spot) {
     return;
   }
 
-  await moveMonsters(target);
+  await moveMonsters(targets);
   if (round % prizeEvery === 0 && !prize) addPrize();
   round++;
   planAttacks();
@@ -218,32 +228,35 @@ async function playRound(spot) {
   phase = "choose";
 }
 
-async function moveMonsters(target) {
+async function moveMonsters(targets) {
   // Each one picks a square after the one before it, so two never land together.
   const hops = [];
   for (const monster of monsters) {
-    if (!monster.frozen) hops.push(hop(monster, enemyMoveSpot(monster, monster === target)));
+    if (!monster.frozen) hops.push(hop(monster, enemyMoveSpot(monster, targets.includes(monster))));
   }
   await Promise.all(hops);
   if (prize && isIn(monsters, prize)) prize = null; // a monster squashed it
 }
 
-async function bonk(enemy) {
+async function bonk(targets) {
   const weapon = myWeapon();
-  if (!isTouching(hero, enemy)) {
-    shotTarget = enemy;
+  if (targets.some((enemy) => !isTouching(hero, enemy))) {
+    shotTargets = targets;
     shotStart = performance.now();
     await wait(shotTime);
     shotStart = 0;
   }
-  enemy.hearts = Math.max(0, enemy.hearts - weapon.power - (hero.star ? starPower : 0));
-  const coins = earnCoins(coinsPerBonk * (weapon.coinTimes || 1));
-  enemy.frozen = Boolean(weapon.freezes);
+  const power = weapon.power + (hero.star ? starPower : 0);
+  for (const enemy of targets) {
+    enemy.hearts = Math.max(0, enemy.hearts - power);
+    enemy.frozen = Boolean(weapon.freezes);
+    addSparkles(enemy, "#ffe066", 14);
+  }
+  const coins = earnCoins(coinsPerBonk * (weapon.coinTimes || 1) * targets.length);
   message = (hero.star ? "⭐ SUPER " : "") + weapon.hit + " +" + coins + " coins";
   hero.star = false;
-  addSparkles(enemy, "#ffe066", 14);
   playSound(520, 0.12);
-  await shake(enemy);
+  await Promise.all(targets.map(shake));
 }
 
 // Taking a monster out of the list also takes away its red squares.
@@ -526,12 +539,13 @@ function drawMonsterHearts(enemy, x, y) {
 
 function drawShot(now) {
   if (!shotStart) return;
-  const enemy = shotTarget;
   const part = Math.min(1, (now - shotStart) / shotTime);
-  const x = (hero.x + (enemy.x - hero.x) * part) * size + 40;
-  const y = boardTop + (hero.y + (enemy.y - hero.y) * part) * size + 40;
-  circle(x, y, 14, "rgba(255, 224, 102, 0.6)");
-  circle(x, y, 8, "white");
+  for (const enemy of shotTargets) {
+    const x = (hero.x + (enemy.x - hero.x) * part) * size + 40;
+    const y = boardTop + (hero.y + (enemy.y - hero.y) * part) * size + 40;
+    circle(x, y, 14, "rgba(255, 224, 102, 0.6)");
+    circle(x, y, 8, "white");
+  }
 }
 
 function drawTop() {

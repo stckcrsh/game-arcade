@@ -10,6 +10,7 @@
 
 ## Done
 
+- 14 silly blasters
 - More monsters in every fight
 - Rebirth button
 - Income upgrade in the shop
