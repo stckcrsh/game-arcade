@@ -2,6 +2,7 @@
 const coinsPerBonk = 2;    // coins for every hit you land
 const coinsPerWin = 10;    // coins for beating enemy 1. Enemy 2 pays double, and so on
 const jumpPrices = [25, 50, 100]; // each one lets you jump 1 square farther
+const incomePrices = [40, 120, 250]; // first one pays 2 times the coins, then 3 times, then 4
 
 // reach = how many squares away it can hit. power = hearts it takes away.
 // Some weapons have a special trick: overRocks, freezes or coinTimes.
@@ -21,7 +22,7 @@ const weapons = [
 
 // ===== SAVING: coins stay in this browser, even after you lose =====
 const saveName = "one-move-duel-save";
-const saved = { coins: 0, jumps: 0, owned: ["hammer"], weapon: "hammer" };
+const saved = { coins: 0, jumps: 0, income: 0, owned: ["hammer"], weapon: "hammer" };
 
 function loadSave() {
   try {
@@ -29,6 +30,7 @@ function loadSave() {
     // Check everything, in case the save is broken or from an older version.
     if (old.coins > 0) saved.coins = Math.floor(old.coins);
     if (old.jumps > 0) saved.jumps = Math.min(jumpPrices.length, Math.floor(old.jumps));
+    if (old.income > 0) saved.income = Math.min(incomePrices.length, Math.floor(old.income));
     if (Array.isArray(old.owned)) {
       saved.owned = weapons.map((w) => w.id).filter((id) => id === "hammer" || old.owned.includes(id));
     }
@@ -41,9 +43,14 @@ function writeSave() {
 
 function myWeapon() { return weapons.find((weapon) => weapon.id === saved.weapon); }
 function jumpDistance() { return heroSteps + saved.jumps; }
+function coinTimes() { return 1 + saved.income; }
+
+// Gives you the coins, and tells the game how many you really got.
 function earnCoins(amount) {
-  saved.coins += amount;
+  const total = amount * coinTimes();
+  saved.coins += total;
   writeSave();
+  return total;
 }
 
 // ===== BUYING =====
@@ -64,6 +71,12 @@ function useWeapon(weapon) {
 function buyJump() {
   if (saved.jumps >= jumpPrices.length || !pay(jumpPrices[saved.jumps])) return;
   saved.jumps++;
+  writeSave();
+}
+
+function buyIncome() {
+  if (saved.income >= incomePrices.length || !pay(incomePrices[saved.income])) return;
+  saved.income++;
   writeSave();
 }
 
@@ -113,6 +126,10 @@ function drawShop() {
   const about = "You jump " + jumpDistance() + " squares now";
   if (price === undefined) addShopRow("🦘", "Longer Jump", about, "Max!", false);
   else addShopRow("🦘", "Longer Jump", about, "🪙 " + price, saved.coins >= price, buyJump);
+  const incomePrice = incomePrices[saved.income];
+  const incomeAbout = saved.income === 0 ? "Earn 2 times the coins" : "You earn " + coinTimes() + " times the coins now";
+  if (incomePrice === undefined) addShopRow("💰", "More Income", incomeAbout, "Max!", false);
+  else addShopRow("💰", "More Income", incomeAbout, "🪙 " + incomePrice, saved.coins >= incomePrice, buyIncome);
   for (const weapon of weapons) {
     const about = "Reach " + weapon.reach + " · Power " + weapon.power + (weapon.trick ? " · " + weapon.trick : "");
     if (weapon.id === saved.weapon) addShopRow(weapon.icon, weapon.name, about, "Using", false);

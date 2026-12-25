@@ -10,6 +10,7 @@
 
 ## Done
 
+- Income upgrade in the shop
 - Hit diagonally with every weapon
 - 7 more weapons, some with special tricks
 - Coins you keep when you lose, and a shop with weapons and longer jumps

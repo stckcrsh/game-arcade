@@ -34,6 +34,7 @@ let message = "";
 let phase = "title";  // title, choose, busy, won, lost or champion
 let boomTime = 0;     // when the last attack landed, for the flash
 let sparkles = [];
+let winCoins = 0;     // what the last win paid
 let shotStart = 0;    // when an arrow or zap started flying (0 means none)
 const shotTime = 200; // how long it flies, in milliseconds
 
@@ -191,8 +192,7 @@ async function bonk() {
     shotStart = 0;
   }
   enemy.hearts = Math.max(0, enemy.hearts - weapon.power - (hero.star ? starPower : 0));
-  const coins = coinsPerBonk * (weapon.coinTimes || 1);
-  earnCoins(coins);
+  const coins = earnCoins(coinsPerBonk * (weapon.coinTimes || 1));
   enemy.frozen = Boolean(weapon.freezes);
   message = (hero.star ? "⭐ SUPER " : "") + weapon.hit + " +" + coins + " coins";
   hero.star = false;
@@ -219,7 +219,7 @@ async function landAttack() {
 function winFight() {
   danger = [];
   enemy.gone = true;
-  earnCoins(coinsPerWin * (level + 1));
+  winCoins = earnCoins(coinsPerWin * (level + 1));
   addSparkles(enemy, enemies[level].color, 40);
   playSound(660, 0.15);
   setTimeout(() => playSound(880, 0.3), 150);
@@ -296,7 +296,7 @@ function choose(spot) {
     return;
   }
   // A brand new player goes straight to the fight. Everyone else visits the shop.
-  if (phase === "title" && saved.coins === 0 && saved.owned.length === 1 && saved.jumps === 0) return startFight(0);
+  if (phase === "title" && saved.coins === 0 && saved.owned.length === 1 && saved.jumps === 0 && saved.income === 0) return startFight(0);
   const next = nextLevel();
   phase = "shop";
   shopLevel = next;
@@ -498,9 +498,9 @@ function drawSparkles(seconds) {
 function drawPopup() {
   const screens = {
     title: ["One Move Duel", "You get ONE move each round.", "Red squares get hit next. Don't stop there!", "Stop on a 🎯 square to hit the enemy."],
-    won: ["You beat " + enemies[level].name + "!", "POOF! +" + coinsPerWin * (level + 1) + " coins", "Next up: " + (enemies[level + 1] || {}).name],
+    won: ["You beat " + enemies[level].name + "!", "POOF! +" + winCoins + " coins", "Next up: " + (enemies[level + 1] || {}).name],
     lost: ["You got knocked out!", enemies[level].name + " wins this time.", "You keep your 🪙 " + saved.coins + ". Go spend them!"],
-    champion: ["YOU ARE THE CHAMPION!", "Every enemy went POOF!", "👑"],
+    champion: ["YOU ARE THE CHAMPION!", "Every enemy went POOF! +" + winCoins + " coins", "👑"],
   };
   const lines = screens[phase];
   if (!lines) return;
