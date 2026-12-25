@@ -1,4 +1,4 @@
-# One Move Duel
+# Monster Fights
 
 The main rules are in the `CLAUDE.md` at the top of the workspace.
 
@@ -8,3 +8,4 @@ The main rules are in the `CLAUDE.md` at the top of the workspace.
 - **What works now:** 4 enemies, 4 attack types (always dodgeable), rocks, heart and star prizes, sounds, retry. Pretend coins (kept after losing, saved in the browser) and a shop between fights in `shop.js`: 11 weapons with reach, power and special tricks (over rocks, freeze, extra coins). Every weapon hits straight and diagonally, longer jumps, and more income (up to 4 times the coins). Rebirth (500 coins, then 1000...) resets coins and shop items and goes back to enemy 1, but forever multiplies coins and adds a heart (up to 3).
 - **Known bugs:** none known
 - **Coding ideas he has learned here:** none yet
+- **Name:** It used to be called One Move Duel, so the folder and the save name still say `one-move-duel`. Keep the save name, or players lose their coins.

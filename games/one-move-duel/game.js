@@ -497,7 +497,7 @@ function drawSparkles(seconds) {
 
 function drawPopup() {
   const screens = {
-    title: ["One Move Duel", "You get ONE move each round.", "Red squares get hit next. Don't stop there!", "Stop on a 🎯 square to hit the enemy."],
+    title: ["Monster Fights", "You get ONE move each round.", "Red squares get hit next. Don't stop there!", "Stop on a 🎯 square to hit the enemy."],
     won: ["You beat " + enemies[level].name + "!", "POOF! +" + winCoins + " coins", "Next up: " + (enemies[level + 1] || {}).name],
     lost: ["You got knocked out!", enemies[level].name + " wins this time.", "You keep your 🪙 " + saved.coins + ". Go spend them!"],
     champion: ["YOU ARE THE CHAMPION!", "Every enemy went POOF! +" + winCoins + " coins", "👑"],

@@ -1,4 +1,4 @@
-# Ideas for One Move Duel
+# Ideas for Monster Fights
 
 ## Next
 
