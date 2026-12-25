@@ -19,7 +19,8 @@
     button { min-width: 92px; padding: 12px; border: 0; border-radius: 10px; background: #ffe066; color: #222; font: bold 1rem system-ui, sans-serif; cursor: pointer; }
     button:disabled { background: #57507c; color: #d5d0ee; cursor: default; }
     button:focus-visible { outline: 4px solid white; }
-    #fight { background: #6fd15a; font-size: 1.3rem; padding: 14px 28px; margin: 8px; }
+    /* Stays at the bottom, so you never have to scroll to find it. */
+    #fight { position: sticky; bottom: 4px; box-shadow: 0 0 0 6px #1b1830; background: #6fd15a; font-size: 1.3rem; padding: 14px 28px; margin: 8px; }
   </style>
 </head>
 <body>

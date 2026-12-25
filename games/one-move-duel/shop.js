@@ -4,11 +4,19 @@ const coinsPerWin = 10;    // coins for beating enemy 1. Enemy 2 pays double, an
 const jumpPrices = [25, 50, 100]; // each one lets you jump 1 square farther
 
 // reach = how many squares away it can hit. power = hearts it takes away.
+// Some weapons have a special trick: overRocks, corners, freezes or coinTimes.
 const weapons = [
   { id: "hammer", name: "Toy Hammer",    icon: "🔨", price: 0,   reach: 1, power: 1, hit: "BONK!" },
+  { id: "snowball", name: "Snowball",    icon: "⚪", price: 15,  reach: 2, power: 1, hit: "SPLAT!" },
   { id: "bow",    name: "Sticky Bow",    icon: "🏹", price: 30,  reach: 3, power: 1, hit: "THWIP!" },
   { id: "glove",  name: "Boxing Glove",  icon: "🥊", price: 50,  reach: 1, power: 2, hit: "POW!" },
+  { id: "boomerang", name: "Boomerang",  icon: "🪃", price: 60,  reach: 3, power: 1, hit: "WHOOSH!", overRocks: true, trick: "Flies over rocks" },
+  { id: "chicken", name: "Rubber Chicken", icon: "🐔", price: 75, reach: 1, power: 2, hit: "SQUAWK!", corners: true, trick: "Hits corners too" },
+  { id: "piggy",  name: "Piggy Popper",  icon: "🐷", price: 80,  reach: 2, power: 1, hit: "OINK!", coinTimes: 3, trick: "3 times the hit coins" },
+  { id: "freeze", name: "Freeze Ray",    icon: "🧊", price: 100, reach: 3, power: 1, hit: "BRRR!", freezes: true, trick: "Enemy can't move after" },
   { id: "wand",   name: "Magic Wand",    icon: "🪄", price: 120, reach: 4, power: 2, hit: "ZAP!" },
+  { id: "banana", name: "Banana Cannon", icon: "🍌", price: 200, reach: 5, power: 3, hit: "SPLOOSH!" },
+  { id: "rainbow", name: "Rainbow Laser", icon: "🌈", price: 300, reach: 7, power: 4, hit: "SPARKLE BLAST!", overRocks: true, trick: "Goes over rocks" },
 ];
 
 // ===== SAVING: coins stay in this browser, even after you lose =====
@@ -101,16 +109,16 @@ function drawShop() {
   document.getElementById("coins").textContent = "🪙 " + saved.coins + " coins";
   document.getElementById("fight").textContent = "Fight " + enemies[nextLevel()].name + "!";
   shopList.replaceChildren();
-  for (const weapon of weapons) {
-    const about = "Reach " + weapon.reach + " · Power " + weapon.power;
-    if (weapon.id === saved.weapon) addShopRow(weapon.icon, weapon.name, about, "Using", false);
-    else if (saved.owned.includes(weapon.id)) addShopRow(weapon.icon, weapon.name, about, "Use", true, () => useWeapon(weapon));
-    else addShopRow(weapon.icon, weapon.name, about, "🪙 " + weapon.price, saved.coins >= weapon.price, () => useWeapon(weapon));
-  }
   const price = jumpPrices[saved.jumps];
   const about = "You jump " + jumpDistance() + " squares now";
   if (price === undefined) addShopRow("🦘", "Longer Jump", about, "Max!", false);
   else addShopRow("🦘", "Longer Jump", about, "🪙 " + price, saved.coins >= price, buyJump);
+  for (const weapon of weapons) {
+    const about = "Reach " + weapon.reach + " · Power " + weapon.power + (weapon.trick ? " · " + weapon.trick : "");
+    if (weapon.id === saved.weapon) addShopRow(weapon.icon, weapon.name, about, "Using", false);
+    else if (saved.owned.includes(weapon.id)) addShopRow(weapon.icon, weapon.name, about, "Use", true, () => useWeapon(weapon));
+    else addShopRow(weapon.icon, weapon.name, about, "🪙 " + weapon.price, saved.coins >= weapon.price, () => useWeapon(weapon));
+  }
 }
 
 // The tap that opens the shop could also press a button by accident.

@@ -41,6 +41,8 @@ const shotTime = 200; // how long it flies, in milliseconds
 function same(a, b) { return a.x === b.x && a.y === b.y; }
 function isIn(list, spot) { return list.some((other) => same(other, spot)); }
 function distance(a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); }
+// Touching counts corners too, like a king in chess.
+function isTouching(a, b) { return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) === 1; }
 function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
 
 function allSquares() {
@@ -72,9 +74,12 @@ function heroChoices() { return squaresInReach(hero, enemy, jumpDistance()); }
 
 // You can hit in a straight line, as far as your weapon reaches. Rocks block it.
 function canHitFrom(spot) {
+  const weapon = myWeapon();
+  if (weapon.corners && isTouching(spot, enemy)) return true;
   if (spot.x !== enemy.x && spot.y !== enemy.y) return false;
   const far = distance(spot, enemy);
-  if (far > myWeapon().reach) return false;
+  if (far > weapon.reach) return false;
+  if (weapon.overRocks) return true;
   const dx = Math.sign(enemy.x - spot.x);
   const dy = Math.sign(enemy.y - spot.y);
   for (let i = 1; i < far; i++) {
@@ -89,6 +94,7 @@ function startFight(newLevel) {
   round = 1;
   prize = null;
   enemy.gone = false;
+  enemy.frozen = false;
   sparkles = [];
   Object.assign(hero, { x: 0, y: 3, hearts: heroHearts, star: false });
   Object.assign(enemy, { x: 7, y: 2, hearts: enemies[level].hearts });
@@ -149,6 +155,7 @@ function enemyMoveSpot(wasBonked) {
 async function playRound(spot) {
   phase = "busy";
   message = "";
+  enemy.frozen = false; // the ice melts after one round
   await hop(hero, spot);
   grabPrize();
 
@@ -165,7 +172,7 @@ async function playRound(spot) {
     return;
   }
 
-  await hop(enemy, enemyMoveSpot(bonked));
+  if (!enemy.frozen) await hop(enemy, enemyMoveSpot(bonked));
   if (prize && same(prize, enemy)) prize = null; // the enemy squashed it
   if (round % prizeEvery === 0 && !prize) addPrize();
   round++;
@@ -176,14 +183,16 @@ async function playRound(spot) {
 
 async function bonk() {
   const weapon = myWeapon();
-  if (distance(hero, enemy) > 1) {
+  if (!isTouching(hero, enemy)) {
     shotStart = performance.now();
     await wait(shotTime);
     shotStart = 0;
   }
   enemy.hearts = Math.max(0, enemy.hearts - weapon.power - (hero.star ? starPower : 0));
-  earnCoins(coinsPerBonk);
-  message = (hero.star ? "⭐ SUPER " : "") + weapon.hit + " +" + coinsPerBonk + " coins";
+  const coins = coinsPerBonk * (weapon.coinTimes || 1);
+  earnCoins(coins);
+  enemy.frozen = Boolean(weapon.freezes);
+  message = (hero.star ? "⭐ SUPER " : "") + weapon.hit + " +" + coins + " coins";
   hero.star = false;
   addSparkles(enemy, "#ffe066", 14);
   playSound(520, 0.12);
@@ -451,6 +460,7 @@ function drawEnemy(now) {
   }
   drawEyes(x, y, true);
   box(x - 8, y + 14, 16, 4, "#222");
+  if (enemy.frozen) box(x - 33, y - 34, 66, 66, "rgba(150, 225, 255, 0.55)"); // ice block
 }
 
 function drawShot(now) {
