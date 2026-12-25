@@ -6,12 +6,22 @@ const prizeEvery = 4;     // a heart or star shows up after this many rounds
 const wallCount = 5;      // how many rocks are on the board
 const heroColor = "#3fa9f5";
 
-// The enemies, in order. Attacks can be "slam", "beam", "bomb" or "stripes".
-const enemies = [
-  { name: "Gloop",      color: "#6fd15a", hearts: 4, steps: 1, attacks: ["slam", "bomb"] },
-  { name: "Boltbot",    color: "#f2a33a", hearts: 5, steps: 1, attacks: ["beam", "bomb"] },
-  { name: "Spookums",   color: "#b58cf0", hearts: 6, steps: 2, attacks: ["stripes", "slam", "beam"] },
-  { name: "King Grump", color: "#ef5b6e", hearts: 8, steps: 2, attacks: ["stripes", "beam", "bomb", "slam"] },
+const mostAttackers = 2;  // how many monsters can attack in the same round
+
+// The kinds of monsters. Attacks can be "slam", "beam", "bomb" or "stripes".
+const monsterKinds = {
+  gloop:    { name: "Gloop",      color: "#6fd15a", hearts: 2, steps: 1, attacks: ["slam", "bomb"] },
+  boltbot:  { name: "Boltbot",    color: "#f2a33a", hearts: 3, steps: 1, attacks: ["beam", "bomb"] },
+  spookums: { name: "Spookums",   color: "#b58cf0", hearts: 4, steps: 2, attacks: ["stripes", "slam", "beam"] },
+  king:     { name: "King Grump", color: "#ef5b6e", hearts: 7, steps: 2, attacks: ["stripes", "beam", "bomb", "slam"] },
+};
+
+// Who is in each fight. Add more names to make a fight harder! (6 is the most.)
+const fights = [
+  ["gloop", "gloop"],
+  ["boltbot", "gloop", "gloop"],
+  ["spookums", "boltbot", "boltbot"],
+  ["king", "spookums", "boltbot", "gloop"],
 ];
 
 // ===== SETUP =====
@@ -23,11 +33,12 @@ const size = 80;      // how wide one square is
 const boardTop = 100; // the space above the board is for hearts
 
 const hero = { x: 0, y: 0, hearts: 0, star: false };
-const enemy = { x: 0, y: 0, hearts: 1, star: false };
+let monsters = [];    // everyone you still have to beat
+// Where the monsters stand when a fight starts.
+const startSpots = [[7, 2], [6, 4], [6, 0], [7, 5], [5, 2], [7, 0]];
 let level = 0;
 let round = 1;
 let walls = [];
-let danger = [];      // the red squares that are about to get hit
 let prize = null;
 let cursor = { x: 0, y: 0 };
 let message = "";
@@ -36,6 +47,7 @@ let boomTime = 0;     // when the last attack landed, for the flash
 let sparkles = [];
 let winCoins = 0;     // what the last win paid
 let shotStart = 0;    // when an arrow or zap started flying (0 means none)
+let shotTarget = null;
 const shotTime = 200; // how long it flies, in milliseconds
 
 // ===== SQUARES: helpers for the board =====
@@ -53,7 +65,7 @@ function allSquares() {
 }
 
 // Spread out one step at a time, so you can't walk through rocks or each other.
-function squaresInReach(walker, other, steps) {
+function squaresInReach(walker, others, steps) {
   const found = [{ x: walker.x, y: walker.y }];
   let edge = found.slice();
   for (let i = 0; i < steps; i++) {
@@ -62,7 +74,7 @@ function squaresInReach(walker, other, steps) {
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const next = { x: spot.x + dx, y: spot.y + dy };
         const onBoard = next.x >= 0 && next.y >= 0 && next.x < columns && next.y < rows;
-        if (!onBoard || isIn(walls, next) || same(next, other) || isIn(found, next)) continue;
+        if (!onBoard || isIn(walls, next) || isIn(others, next) || isIn(found, next)) continue;
         found.push(next);
         nextEdge.push(next);
       }
@@ -71,10 +83,13 @@ function squaresInReach(walker, other, steps) {
   }
   return found;
 }
-function heroChoices() { return squaresInReach(hero, enemy, jumpDistance()); }
+function heroChoices() { return squaresInReach(hero, monsters, jumpDistance()); }
+
+// Every red square, from all the monsters together.
+function dangerSquares() { return monsters.flatMap((monster) => monster.danger); }
 
 // You can hit in a straight line or a diagonal line, as far as your weapon reaches. Rocks block it.
-function canHitFrom(spot) {
+function canHit(spot, enemy) {
   const weapon = myWeapon();
   const across = Math.abs(enemy.x - spot.x);
   const down = Math.abs(enemy.y - spot.y);
@@ -91,20 +106,28 @@ function canHitFrom(spot) {
   return true;
 }
 
+// You hit the closest monster. If two are just as close, you hit the weaker one.
+function findTarget(spot) {
+  const inReach = monsters.filter((monster) => canHit(spot, monster));
+  inReach.sort((a, b) => distance(spot, a) - distance(spot, b) || a.hearts - b.hearts);
+  return inReach[0];
+}
+
 // ===== STARTING A FIGHT =====
 function startFight(newLevel) {
   level = newLevel;
   round = 1;
   prize = null;
-  enemy.gone = false;
-  enemy.frozen = false;
   sparkles = [];
   Object.assign(hero, { x: 0, y: 3, hearts: maxHearts(), star: false });
-  Object.assign(enemy, { x: 7, y: 2, hearts: enemies[level].hearts });
+  monsters = fights[level].map((id, i) => {
+    const kind = monsterKinds[id];
+    return { id, kind, x: startSpots[i][0], y: startSpots[i][1], hearts: kind.hearts, danger: [], frozen: false };
+  });
   placeWalls();
   cursor = { x: hero.x, y: hero.y };
-  planAttack();
-  message = "Dodge the red squares. Stop on a 🎯 to hit " + enemies[level].name + "!";
+  planAttacks();
+  message = "Dodge the red squares. Stop on a 🎯 to hit a monster!";
   phase = "choose";
 }
 
@@ -114,17 +137,17 @@ function placeWalls() {
     walls = [];
     while (walls.length < wallCount) {
       const spot = pick(allSquares());
-      if (distance(spot, hero) > 1 && distance(spot, enemy) > 1 && !isIn(walls, spot)) walls.push(spot);
+      if (distance(spot, hero) > 1 && monsters.every((monster) => distance(spot, monster) > 1) && !isIn(walls, spot)) walls.push(spot);
     }
-  } while (squaresInReach(hero, { x: -1, y: -1 }, 99).length < columns * rows - wallCount);
+  } while (squaresInReach(hero, [], 99).length < columns * rows - wallCount);
 }
 
-// ===== THE ENEMY'S BRAIN =====
-function attackSquares(kind) {
+// ===== THE MONSTERS' BRAINS =====
+function attackSquares(enemy, kind) {
   const target = { x: hero.x, y: hero.y };
   const side = pick([0, 1]);
   return allSquares().filter((spot) => {
-    if (same(spot, enemy) || isIn(walls, spot)) return false;
+    if (isIn(monsters, spot) || isIn(walls, spot)) return false;
     if (kind === "slam") return Math.abs(spot.x - enemy.x) <= 1 && Math.abs(spot.y - enemy.y) <= 1;
     // Beams shoot over the squares right next to the enemy, so close up is safe!
     if (kind === "beam") return (spot.x === enemy.x || spot.y === enemy.y) && distance(spot, enemy) > 1;
@@ -133,60 +156,82 @@ function attackSquares(kind) {
   });
 }
 
-// The enemy shows its attack BEFORE you move. Only allow attacks you can dodge.
-function planAttack() {
-  for (let i = 0; i < 20; i++) {
-    danger = attackSquares(pick(enemies[level].attacks));
-    if (heroChoices().some((spot) => !isIn(danger, spot))) return;
+// Monsters show their attacks BEFORE you move. Skip any attack that would
+// leave you with nowhere safe to go.
+function planAttacks() {
+  for (const monster of monsters) monster.danger = [];
+  const choices = heroChoices();
+  let attackers = 0;
+  const mixedUp = monsters.slice().sort(() => Math.random() - 0.5); // so they take turns
+  for (const monster of mixedUp) {
+    if (attackers >= mostAttackers) return;
+    for (let i = 0; i < 10 && monster.danger.length === 0; i++) {
+      monster.danger = attackSquares(monster, pick(monster.kind.attacks));
+      const danger = dangerSquares();
+      if (choices.every((spot) => isIn(danger, spot))) monster.danger = [];
+    }
+    if (monster.danger.length) attackers++;
   }
-  danger = [];
 }
 
-function enemyMoveSpot(wasBonked) {
+function enemyMoveSpot(enemy, wasBonked) {
+  const others = monsters.filter((monster) => monster !== enemy);
   if (wasBonked) {
     // Bounce away, so you have to chase it again.
     const far = allSquares().filter((spot) =>
-      distance(spot, hero) >= 2 && !isTouching(spot, hero) && distance(spot, hero) <= 4 && !isIn(walls, spot));
+      distance(spot, hero) >= 2 && !isTouching(spot, hero) && distance(spot, hero) <= 4 &&
+      !isIn(walls, spot) && !isIn(others, spot));
     if (far.length) return pick(far);
   }
-  const choices = squaresInReach(enemy, hero, enemies[level].steps);
+  const choices = squaresInReach(enemy, [hero, ...others], enemy.kind.steps);
   if (Math.random() < 0.3) return pick(choices);
   return choices.sort((a, b) => distance(a, hero) - distance(b, hero))[0];
 }
 
-// ===== ONE ROUND: you move, bonk, the attack lands, the enemy moves =====
+// ===== ONE ROUND: you move and hit, the attacks land, the monsters move =====
 async function playRound(spot) {
   phase = "busy";
   message = "";
-  enemy.frozen = false; // the ice melts after one round
+  for (const monster of monsters) monster.frozen = false; // the ice melts after one round
   await hop(hero, spot);
   grabPrize();
 
-  const bonked = canHitFrom(hero);
-  if (bonked) {
-    await bonk();
-    if (enemy.hearts <= 0) return winFight();
+  const target = findTarget(hero);
+  if (target) {
+    await bonk(target);
+    if (target.hearts <= 0) beatMonster(target);
+    if (monsters.length === 0) return winFight();
   }
 
-  await landAttack();
+  await landAttacks();
   if (hero.hearts <= 0) {
     phase = "lost";
     playSound(150, 0.5);
     return;
   }
 
-  if (!enemy.frozen) await hop(enemy, enemyMoveSpot(bonked));
-  if (prize && same(prize, enemy)) prize = null; // the enemy squashed it
+  await moveMonsters(target);
   if (round % prizeEvery === 0 && !prize) addPrize();
   round++;
-  planAttack();
+  planAttacks();
   cursor = { x: hero.x, y: hero.y };
   phase = "choose";
 }
 
-async function bonk() {
+async function moveMonsters(target) {
+  // Each one picks a square after the one before it, so two never land together.
+  const hops = [];
+  for (const monster of monsters) {
+    if (!monster.frozen) hops.push(hop(monster, enemyMoveSpot(monster, monster === target)));
+  }
+  await Promise.all(hops);
+  if (prize && isIn(monsters, prize)) prize = null; // a monster squashed it
+}
+
+async function bonk(enemy) {
   const weapon = myWeapon();
   if (!isTouching(hero, enemy)) {
+    shotTarget = enemy;
     shotStart = performance.now();
     await wait(shotTime);
     shotStart = 0;
@@ -201,9 +246,20 @@ async function bonk() {
   await shake(enemy);
 }
 
-async function landAttack() {
-  boomTime = performance.now();
-  playSound(110, 0.2);
+// Taking a monster out of the list also takes away its red squares.
+function beatMonster(enemy) {
+  monsters = monsters.filter((monster) => monster !== enemy);
+  message = "POOF! " + enemy.kind.name + " is gone!";
+  addSparkles(enemy, enemy.kind.color, 40);
+  playSound(660, 0.15);
+}
+
+async function landAttacks() {
+  const danger = dangerSquares();
+  if (danger.length) {
+    boomTime = performance.now();
+    playSound(110, 0.2);
+  }
   if (isIn(danger, hero)) {
     hero.hearts--;
     message = "Ouch! You lost a heart.";
@@ -213,22 +269,18 @@ async function landAttack() {
     if (!message) message = "Dodged!";
     await wait(300);
   }
-  danger = [];
+  for (const monster of monsters) monster.danger = [];
 }
 
 function winFight() {
-  danger = [];
-  enemy.gone = true;
   winCoins = earnCoins(coinsPerWin * (level + 1));
-  addSparkles(enemy, enemies[level].color, 40);
-  playSound(660, 0.15);
   setTimeout(() => playSound(880, 0.3), 150);
-  phase = level === enemies.length - 1 ? "champion" : "won";
+  phase = level === fights.length - 1 ? "champion" : "won";
 }
 
 function addPrize() {
   const open = allSquares().filter((spot) =>
-    !isIn(walls, spot) && !same(spot, enemy) && distance(spot, hero) >= 2);
+    !isIn(walls, spot) && !isIn(monsters, spot) && distance(spot, hero) >= 2);
   prize = { ...pick(open), kind: pick(["heart", "star"]) };
 }
 
@@ -356,6 +408,7 @@ function words(text, x, y, fontSize, color = "white", align = "center") {
 
 function drawBoard(now) {
   const choices = phase === "choose" ? heroChoices() : [];
+  const danger = dangerSquares();
   const glow = 0.5 + Math.sin(now / 250) * 0.2;
   const boom = now - boomTime < 300 && phase === "busy";
   for (const spot of allSquares()) {
@@ -371,7 +424,7 @@ function drawBoard(now) {
       pen.lineWidth = 5;
       pen.strokeRect(x + 6, y + 6, size - 12, size - 12);
     }
-    if (isIn(choices, spot) && canHitFrom(spot)) words("🎯", x + 19, y + size - 18, 20);
+    if (isIn(choices, spot) && findTarget(spot)) words("🎯", x + 19, y + size - 18, 20);
     if (isIn(walls, spot)) {
       circle(x + 40, y + 46, 29, "#6d6a7c");
       circle(x + 33, y + 38, 16, "#8d8a9c");
@@ -435,18 +488,17 @@ function drawHero(now) {
   words(myWeapon().icon, x + 25, y - 4, 28);
 }
 
-function drawEnemy(now) {
-  if (enemy.gone) return;
+function drawMonster(enemy, now) {
   const spot = screenSpot(enemy, now);
   const x = spot.x;
   const y = spot.y - spot.jump + Math.sin(now / 300) * 2;
-  const color = enemies[level].color;
+  const color = enemy.kind.color;
   circle(spot.x, spot.y + 26, 23, "rgba(0, 0, 0, 0.25)");
-  if (level === 1) { // robot: square, with an antenna
+  if (enemy.id === "boltbot") { // robot: square, with an antenna
     box(x - 2, y - 36, 4, 14, "#ddd");
     circle(x, y - 36, 5, "#ff5555");
     box(x - 25, y - 23, 50, 48, color);
-  } else if (level === 2) { // ghost: round top and wavy bottom
+  } else if (enemy.id === "spookums") { // ghost: round top and wavy bottom
     circle(x, y - 3, 25, color);
     box(x - 25, y - 3, 50, 20, color);
     for (const side of [-17, 0, 17]) circle(x + side, y + 17, 8, color);
@@ -454,7 +506,7 @@ function drawEnemy(now) {
     circle(x, y + 2, 27, color);
     box(x - 27, y + 2, 54, 23, color);
   }
-  if (level === 3) {
+  if (enemy.id === "king") {
     pen.fillStyle = "#ffd84d";
     pen.beginPath();
     for (const [dx, dy] of [[-20, -18], [-22, -38], [-10, -28], [0, -40], [10, -28], [22, -38], [20, -18]]) pen.lineTo(x + dx, y + dy);
@@ -463,10 +515,18 @@ function drawEnemy(now) {
   drawEyes(x, y, true);
   box(x - 8, y + 14, 16, 4, "#222");
   if (enemy.frozen) box(x - 33, y - 34, 66, 66, "rgba(150, 225, 255, 0.55)"); // ice block
+  drawMonsterHearts(enemy, spot.x, spot.y + 33);
+}
+
+function drawMonsterHearts(enemy, x, y) {
+  const wide = enemy.hearts * 10;
+  box(x - wide / 2 - 2, y - 6, wide + 4, 12, "rgba(20, 16, 45, 0.8)");
+  for (let i = 0; i < enemy.hearts; i++) circle(x - wide / 2 + 5 + i * 10, y, 4, "#d9a6ff");
 }
 
 function drawShot(now) {
   if (!shotStart) return;
+  const enemy = shotTarget;
   const part = Math.min(1, (now - shotStart) / shotTime);
   const x = (hero.x + (enemy.x - hero.x) * part) * size + 40;
   const y = boardTop + (hero.y + (enemy.y - hero.y) * part) * size + 40;
@@ -478,8 +538,8 @@ function drawTop() {
   box(0, 0, canvas.width, boardTop, "#2a2547");
   words("You", 14, 20, 20, heroColor, "left");
   words("❤️".repeat(hero.hearts), 14, 47, 21, "white", "left");
-  words(enemies[level].name, 626, 20, 20, enemies[level].color, "right");
-  words("💜".repeat(enemy.hearts), 626, 47, 21, "white", "right");
+  words("Fight " + (level + 1) + " of " + fights.length, 626, 20, 20, "#ff9aa8", "right");
+  words("👾 " + monsters.length + " left", 626, 47, 20, "white", "right");
   words("Round " + round, 320, 18, 18, "#c9c3ee");
   words("🪙 " + saved.coins, 320, 46, 20, "#ffe066");
   words(message, 320, 80, 19, "#ffe066");
@@ -495,12 +555,20 @@ function drawSparkles(seconds) {
   }
 }
 
+// Like "Boltbot and 2 friends"
+function describeFight(number) {
+  const ids = fights[number];
+  if (!ids) return "";
+  const friends = ids.length - 1;
+  return monsterKinds[ids[0]].name + (friends ? " and " + friends + (friends === 1 ? " friend" : " friends") : "");
+}
+
 function drawPopup() {
   const screens = {
-    title: ["Monster Fights", "You get ONE move each round.", "Red squares get hit next. Don't stop there!", "Stop on a 🎯 square to hit the enemy."],
-    won: ["You beat " + enemies[level].name + "!", "POOF! +" + winCoins + " coins", "Next up: " + (enemies[level + 1] || {}).name],
-    lost: ["You got knocked out!", enemies[level].name + " wins this time.", "You keep your 🪙 " + saved.coins + ". Go spend them!"],
-    champion: ["YOU ARE THE CHAMPION!", "Every enemy went POOF! +" + winCoins + " coins", "👑"],
+    title: ["Monster Fights", "You get ONE move each round.", "Red squares get hit next. Don't stop there!", "Stop on a 🎯 square to hit a monster."],
+    won: ["You won fight " + (level + 1) + "!", "All gone! POOF! +" + winCoins + " coins", "Next up: " + describeFight(level + 1)],
+    lost: ["You got knocked out!", "The monsters win this time.", "You keep your 🪙 " + saved.coins + ". Go spend them!"],
+    champion: ["YOU ARE THE CHAMPION!", "Every monster went POOF! +" + winCoins + " coins", "👑"],
   };
   const lines = screens[phase];
   if (!lines) return;
@@ -516,7 +584,7 @@ function gameLoop(now) {
   const seconds = Math.max(0, Math.min(0.05, (now - lastTime) / 1000));
   lastTime = now;
   drawBoard(now);
-  drawEnemy(now);
+  for (const monster of monsters) drawMonster(monster, now);
   drawHero(now);
   drawShot(now);
   drawTop();

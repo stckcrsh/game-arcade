@@ -10,6 +10,7 @@
 
 ## Done
 
+- More monsters in every fight
 - Rebirth button
 - Income upgrade in the shop
 - Hit diagonally with every weapon

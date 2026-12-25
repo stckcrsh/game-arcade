@@ -1,6 +1,6 @@
 // ===== SHOP SETTINGS: change these numbers and see what happens! =====
 const coinsPerBonk = 2;    // coins for every hit you land
-const coinsPerWin = 10;    // coins for beating enemy 1. Enemy 2 pays double, and so on
+const coinsPerWin = 10;    // coins for winning fight 1. Fight 2 pays double, and so on
 const jumpPrices = [25, 50, 100]; // each one lets you jump 1 square farther
 const incomePrices = [40, 120, 250]; // first one pays 2 times the coins, then 3 times, then 4
 const rebirthPrice = 500;  // the 1st rebirth. The 2nd costs double, the 3rd costs triple...
@@ -98,7 +98,7 @@ function pressRebirth() {
   rebirthSure = false;
   Object.assign(saved, { coins: 0, jumps: 0, income: 0, owned: ["hammer"], weapon: "hammer", rebirths: saved.rebirths + 1 });
   writeSave();
-  shopLevel = 0; // back to the first enemy
+  shopLevel = 0; // back to the first fight
   playSound(520, 0.2);
   setTimeout(() => playSound(780, 0.2), 150);
   setTimeout(() => playSound(1040, 0.4), 300);
@@ -146,7 +146,7 @@ function addShopRow(icon, name, about, buttonText, canPress, action) {
 
 function drawShop() {
   document.getElementById("coins").textContent = "🪙 " + saved.coins + " coins" + (saved.rebirths ? "  ·  🔄 " + saved.rebirths : "");
-  document.getElementById("fight").textContent = "Fight " + enemies[nextLevel()].name + "!";
+  document.getElementById("fight").textContent = "Start fight " + (nextLevel() + 1) + "!";
   shopList.replaceChildren();
   const price = jumpPrices[saved.jumps];
   const about = "You jump " + jumpDistance() + " squares now";
