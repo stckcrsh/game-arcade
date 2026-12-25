@@ -66,6 +66,7 @@ function steadyRandom(number) {
 }
 
 function draw() {
+  if (isOutfieldMode()) { drawOutfield(); return; }
   drawStadium();
   drawField();
   drawFielders();
@@ -115,8 +116,9 @@ function drawFan(row, seat) {
   const hairs = ["#2b2118", "#6b4423", "#d9a441", "#e63946"];
   const number = row * 50 + seat;
   const pick = (list, extra) => list[Math.floor(steadyRandom(number + extra) * list.length)];
-  const jumping = mode === "hit" && !flight.foul && flight.landed;
-  const hop = jumping ? Math.abs(Math.sin(modeTime * 9 + number)) * (flight.homeRun ? 7 : 3) : 0;
+  const bigCheer = (mode === "hit" && flight.homeRun) || mode === "fieldDone";
+  const jumping = (mode === "hit" && !flight.foul && flight.landed) || (mode === "fieldDone" && fieldPlayWasGood);
+  const hop = jumping ? Math.abs(Math.sin(modeTime * 9 + number)) * (bigCheer ? 7 : 3) : 0;
   const x = seat * 17 + (row % 2) * 8, y = 88 + row * 17 - hop;
   box(pick(shirts, 0.1), x - 5, y + 4, 10, 9);
   if (jumping) line(pick(skins, 0.2), 2, [[x - 7, y - 5], [x - 4, y + 5], [x + 4, y + 5], [x + 7, y - 5]]);
@@ -405,17 +407,17 @@ function drawScoreboard() {
   words("Best: " + best, 780, 29, 22, "white", "right");
   drawLights("Strikes", 180, strikes, strikesForOut, "#ffd166");
   drawLights("Outs", 370, outs, outsForGameOver, "#ff5d5d");
-  drawLittleBases(590, 21);
+  drawLittleBases(590, 21, runners.map((runner) => Math.round(runner.start + runProgress)));
 }
 function drawLights(name, x, lit, total, color) {
   words(name, x, 28, 18, "white", "left");
   for (let i = 0; i < total; i++) circle(i < lit ? color : "#3d4f6e", x + 85 + i * 24, 21, 8);
 }
 // Three little diamonds light up when a runner is on that base.
-function drawLittleBases(x, y) {
+function drawLittleBases(x, y, takenBases) {
   const spots = [[1, 18, 5], [2, 0, -8], [3, -18, 5]];
   for (const [base, sideX, sideY] of spots) {
-    const taken = runners.some((runner) => Math.round(runner.start + runProgress) === base);
+    const taken = takenBases.includes(base);
     const bx = x + sideX, by = y + sideY;
     shape(taken ? "#80ffdb" : "#3d4f6e", [[bx - 9, by], [bx, by - 9], [bx + 9, by], [bx, by + 9]]);
   }
@@ -445,13 +447,17 @@ function drawRunHelp() {
 }
 
 function drawTitle() {
-  box("rgba(11, 29, 56, 0.85)", 90, 100, 620, 310);
-  words("⚾ LIL TANK HITTER ⚾", 400, 158, 44, "#ffe066");
-  words("Swing when the ball fills the yellow circle: Space or tap", 400, 203, 21);
-  words("Then HOLD A (or hold the screen) to run!", 400, 238, 23, "#80ffdb");
-  words("Let go at a base before the ball gets back.", 400, 270, 21);
-  pitches.forEach((kind, i) => words(kind.name, 190 + i * 140, 318, 23, kind.color));
-  words("Press Space or tap to play", 400, 380, 28, "#80ffdb");
+  box("rgba(11, 29, 56, 0.85)", 60, 75, 680, 360);
+  words("⚾ LIL TANK HITTER ⚾", 400, 130, 44, "#ffe066");
+  words("What do you want to play?", 400, 168, 23);
+  drawMenuCard(80, "#e63946", "BAT", ["Swing when the ball fills", "the yellow circle: Space or tap", "HOLD A or the screen to run", "Let go to stop at a base"], "Press Space or tap here");
+  drawMenuCard(410, "#2a9d5b", "OUTFIELD", ["Catch when the ball fills", "the yellow circle: S or tap", "Aim with the mouse, D to throw", "On a phone, tap the target"], "Press S or tap here");
+}
+function drawMenuCard(x, color, name, lines, howToStart) {
+  box(color, x, 185, 310, 235);
+  words(name, x + 155, 228, 36);
+  lines.forEach((text, i) => words(text, x + 155, 262 + i * 28, 18));
+  words(howToStart, x + 155, 402, 23, "#ffe066");
 }
 
 function drawGameOver() {
@@ -462,5 +468,5 @@ function drawGameOver() {
   words("Triples: " + hitCounts.TRIPLE, 400, 265, 23);
   words("Doubles: " + hitCounts.DOUBLE, 400, 295, 23);
   words("Singles: " + hitCounts.SINGLE, 400, 325, 23);
-  words("Press Space or tap to play again", 400, 385, 25, "#80ffdb");
+  words("Press Space or tap for the menu", 400, 385, 25, "#80ffdb");
 }

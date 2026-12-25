@@ -27,6 +27,7 @@ const luckyRunTime = 0.5; // sometimes the fielder is slower, by up to this many
 
 // ===== THE GAME'S MEMORY =====
 // mode is one of: title, windup, pitch, hit, result, over
+// (outfield.js has more modes for the outfield game)
 let mode = "title";
 let modeTime = 0; // seconds since this mode started
 let score = 0, strikes = 0, outs = 0;
@@ -81,11 +82,22 @@ function nextPitch() {
   setMode("windup");
 }
 
+function isGameOver() {
+  return (mode === "over" || mode === "fieldOver") && modeTime > 0.7; // the wait stops accidental presses
+}
+function goToMenu() {
+  message = ""; smallMessage = "";
+  runners = [];
+  batterIsRunning = false;
+  swingTime = null;
+  setMode("title");
+}
+
 // ===== SWINGING =====
 function pressButton() {
   wakeUpSound();
   if (mode === "title") startGame();
-  else if (mode === "over" && modeTime > 0.7) startGame(); // the wait stops accidental restarts
+  else if (isGameOver()) goToMenu();
   else if (mode === "pitch" && swingTime === null) swing();
 }
 
@@ -171,6 +183,7 @@ function update(seconds) {
   modeTime += seconds;
   if (swingTime !== null) swingTime += seconds;
   moveSparks(seconds);
+  if (isOutfieldMode()) updateOutfield(seconds);
 
   if (mode === "windup" && modeTime >= windupSeconds) setMode("pitch");
   if (mode === "pitch") updatePitch();
@@ -365,7 +378,10 @@ function playOut() { beep(300, 120, 0.35, "sawtooth"); }
 
 // ===== CONTROLS =====
 window.addEventListener("keydown", (event) => {
-  if (event.key.toLowerCase() === "a") runKeyDown = true;
+  const key = event.key.toLowerCase();
+  if (key === "a") runKeyDown = true;
+  if (key === "s" && !event.repeat) pressCatchKey();
+  if (key === "d" && !event.repeat) throwBall(0);
   if (event.key !== " " && event.key !== "Enter") return;
   event.preventDefault(); // don't scroll the page
   if (!event.repeat) pressButton(); // holding the key down doesn't count
@@ -373,7 +389,29 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("keyup", (event) => {
   if (event.key.toLowerCase() === "a") runKeyDown = false;
 });
-canvas.addEventListener("pointerdown", () => { screenHeld = true; pressButton(); });
+function pressCatchKey() {
+  wakeUpSound();
+  if (mode === "title") startOutfield();
+  else tryCatch();
+}
+
+// The canvas can be shrunk to fit a phone, so turn screen spots into game spots.
+function findSpot(event) {
+  const area = canvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - area.left) * (canvas.width / area.width),
+    y: (event.clientY - area.top) * (canvas.height / area.height),
+  };
+}
+canvas.addEventListener("pointermove", (event) => { aimSpot = findSpot(event); });
+canvas.addEventListener("pointerdown", (event) => {
+  aimSpot = findSpot(event);
+  screenHeld = true;
+  if (mode === "title" && aimSpot.x > 400) pressCatchKey(); // the right side is the outfield
+  else if (mode === "fly") tryCatch();
+  else if (mode === "aim") throwBall(event.pointerType === "touch" ? fingerHelp : 0);
+  else pressButton();
+});
 window.addEventListener("pointerup", () => { screenHeld = false; });
 window.addEventListener("pointercancel", () => { screenHeld = false; });
 // iPhones only turn sound on when a finger lifts up.
