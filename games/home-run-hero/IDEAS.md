@@ -20,3 +20,4 @@ Suggestions from Claude, for him to pick from:
 - Way more detail: sharper picture, crowd wave, blimp, flags, mowed grass, uniforms, glove laces, confetti, a tank on the helmet
 - Hold and let go to swing, tap fast to bunt (90% chance of an out)
 - 9 innings, with a winner at the end
+- 5 seconds at most to run the bases, and the screen does not say what kind of hit it was

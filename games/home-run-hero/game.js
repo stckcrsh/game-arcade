@@ -27,6 +27,7 @@ const tapsToBunt = 2; // how many quick taps in a row make a bunt
 const tapGap = 0.4; // the most seconds allowed between those taps
 
 const runnerSpeed = 1.1; // bases you run in one second
+const runTimeLimit = 5; // the most seconds you ever get to run the bases
 const homeRunJog = 1.6; // on a home run you go this many times faster
 const extraRunTime = 0.7; // spare seconds before the ball gets back. Bigger = easier!
 const luckyRunTime = 0.5; // sometimes the fielder is slower, by up to this many seconds
@@ -38,7 +39,7 @@ let mode = "title";
 let modeTime = 0; // seconds since this mode started
 let score = 0, strikes = 0, outs = 0;
 let inning = 1; // one inning = you bat, then you play the outfield
-let hitCounts = {};
+let hits = 0; // in the whole game
 let runners = []; // each has a start base: 0 = home, 1 = first, 2 = second, 3 = third
 let runProgress = 0; // how many bases everyone has run since the hit
 let runKeyDown = false, screenHeld = false;
@@ -76,7 +77,7 @@ function startGame() {
   theirTotal = 0;
   outsMade = 0;
   inning = 1;
-  hitCounts = { "HOME RUN": 0, TRIPLE: 0, DOUBLE: 0, SINGLE: 0 };
+  hits = 0;
   startBatting();
 }
 
@@ -176,16 +177,17 @@ function describeTiming(secondsOff) {
 
 function hitFair(result, secondsOff) {
   const bases = { SINGLE: 1, DOUBLE: 2, TRIPLE: 3, "HOME RUN": 4 }[result];
-  hitCounts[result]++;
+  hits++;
   strikes = 0;
-  message = result + "!";
+  message = "HIT!"; // we do not say how big: watch the ball and decide how far to run
   // Early swings go left and late swings go right, like real baseball.
   const side = secondsOff / singleTiming;
   const landX = 400 + side * 170 + (Math.random() - 0.5) * 150;
   const landY = { SINGLE: 218, DOUBLE: 196, TRIPLE: 180, "HOME RUN": 95 }[result];
   const height = { SINGLE: 40, DOUBLE: 90, TRIPLE: 120, "HOME RUN": 150 }[result];
   // A bigger hit takes longer to throw back, so you have time for more bases.
-  const backSeconds = bases / runnerSpeed + extraRunTime + Math.random() * luckyRunTime;
+  const throwBack = bases / runnerSpeed + extraRunTime + Math.random() * luckyRunTime;
+  const backSeconds = bases === 4 ? runTimeLimit : Math.min(runTimeLimit, throwBack);
   flight = {
     fromX: ball.x, fromY: ball.y, landX, landY, height, seconds: 0.7 + bases * 0.25,
     backSeconds, landed: false, foul: false, homeRun: bases === 4,
@@ -297,8 +299,8 @@ function updateHit(seconds) {
     return;
   }
   moveRunners(seconds);
-  if (runProgress === 4) finishPlay("HOME RUN!", "Everybody scored!");
-  else if (!flight.homeRun && modeTime >= flight.backSeconds) ballIsBack();
+  if (runProgress === 4) finishPlay("YOU SCORED!", "All the way around the bases!");
+  else if (modeTime >= flight.backSeconds) ballIsBack();
 }
 
 function moveHitBall() {
@@ -353,7 +355,7 @@ function scoreRunners() {
   runners = runners.filter((runner) => !isHome(runner)); // they leave the field
 }
 
-// The pitcher has the ball again. Anyone between bases is in trouble!
+// Time is up, or the pitcher has the ball again. Anyone between bases is in trouble!
 function ballIsBack() {
   const nearlyThere = 0.1; // sliding in counts as safe
   const reached = Math.floor(runProgress + nearlyThere);
@@ -366,8 +368,8 @@ function ballIsBack() {
   }
   runProgress = reached;
   scoreRunners();
-  const baseName = ["", "first", "second", "third"][reached];
-  if (!isOut) finishPlay("SAFE!", "You made it to " + baseName + " base");
+  const baseName = ["", "first base", "second base", "third base", "home"][reached];
+  if (!isOut) finishPlay("SAFE!", "You made it to " + baseName);
   else if (reached === 0 && flight.bunt) finishPlay("OUT!", "They threw your bunt to first base");
   else if (reached === 0) finishPlay("OUT!", "Hold A or the screen to run to first");
   else finishPlay("TAGGED OUT!", "Let go at a base before the ball gets back");

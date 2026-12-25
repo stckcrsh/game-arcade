@@ -259,7 +259,7 @@ function drawMessages() {
     drawSwitchSign(outsToSwitch + " OUTS!", "Grab your glove! Time to play the outfield.", "Make " + throwsToSwitch + " perfect throws to bat again");
   }
   else if (message) {
-    words(message, 400, 120, message === "HOME RUN!" ? 68 : 54, "#ffe066");
+    words(message, 400, 120, 54, "#ffe066");
     if (smallMessage) box("rgba(11, 29, 56, 0.85)", 170, 136, 460, 32); // covers the fence signs
     words(smallMessage, 400, 158, 22);
     if (swingTime !== null || mode === "result") words(pitch.name, 785, 485, 22, pitch.color, "right");
@@ -275,15 +275,15 @@ function drawBattingHelp() {
   words(text, 400, 72, 24, "#80ffdb");
 }
 
-// The bar shrinks as the ball comes back. Be on a base before it's empty!
+// A full bar is 5 seconds. The ball comes back sooner on small hits, so they start with less.
 function drawRunHelp() {
   const text = isRunHeld() ? "Running! Let go to stop at a base" : "HOLD A (or hold the screen) TO RUN!";
   words(text, 400, 345, 27, isRunHeld() ? "white" : "#80ffdb");
-  if (flight.homeRun) return;
-  const left = keepBetween(1 - modeTime / flight.backSeconds, 0, 1);
+  const secondsLeft = Math.max(0, flight.backSeconds - modeTime);
+  const left = keepBetween(secondsLeft / runTimeLimit, 0, 1);
   box("#0b1d38", 277, 360, 246, 22);
-  box(left > 0.35 ? "#06d6a0" : "#ff5d5d", 280, 363, 240 * left, 16);
-  words("Ball coming back!", 400, 377, 14);
+  box(secondsLeft > 1 ? "#06d6a0" : "#ff5d5d", 280, 363, 240 * left, 16);
+  words("Time left: " + secondsLeft.toFixed(1), 400, 377, 15);
 }
 
 function drawTitle() {
@@ -319,7 +319,6 @@ function drawGameOver() {
   words("You " + score + "   Them " + theirTotal, 400, 185, 34, "#80ffdb");
   words("Your best ever: " + best + (best === 1 ? " run" : " runs"), 400, 226, 21);
   words("Outs you made: " + outsMade, 400, 272, 21);
-  words("Home runs: " + hitCounts["HOME RUN"] + "   Triples: " + hitCounts.TRIPLE, 400, 310, 21);
-  words("Doubles: " + hitCounts.DOUBLE + "   Singles: " + hitCounts.SINGLE, 400, 342, 21);
+  words("Hits you got: " + hits, 400, 310, 21);
   words("Press Space or tap for the menu", 400, 400, 25, "#80ffdb");
 }
