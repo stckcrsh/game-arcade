@@ -4,14 +4,14 @@ const coinsPerWin = 10;    // coins for beating enemy 1. Enemy 2 pays double, an
 const jumpPrices = [25, 50, 100]; // each one lets you jump 1 square farther
 
 // reach = how many squares away it can hit. power = hearts it takes away.
-// Some weapons have a special trick: overRocks, corners, freezes or coinTimes.
+// Some weapons have a special trick: overRocks, freezes or coinTimes.
 const weapons = [
   { id: "hammer", name: "Toy Hammer",    icon: "🔨", price: 0,   reach: 1, power: 1, hit: "BONK!" },
   { id: "snowball", name: "Snowball",    icon: "⚪", price: 15,  reach: 2, power: 1, hit: "SPLAT!" },
   { id: "bow",    name: "Sticky Bow",    icon: "🏹", price: 30,  reach: 3, power: 1, hit: "THWIP!" },
   { id: "glove",  name: "Boxing Glove",  icon: "🥊", price: 50,  reach: 1, power: 2, hit: "POW!" },
   { id: "boomerang", name: "Boomerang",  icon: "🪃", price: 60,  reach: 3, power: 1, hit: "WHOOSH!", overRocks: true, trick: "Flies over rocks" },
-  { id: "chicken", name: "Rubber Chicken", icon: "🐔", price: 75, reach: 1, power: 2, hit: "SQUAWK!", corners: true, trick: "Hits corners too" },
+  { id: "chicken", name: "Rubber Chicken", icon: "🐔", price: 75, reach: 1, power: 3, hit: "SQUAWK!" },
   { id: "piggy",  name: "Piggy Popper",  icon: "🐷", price: 80,  reach: 2, power: 1, hit: "OINK!", coinTimes: 3, trick: "3 times the hit coins" },
   { id: "freeze", name: "Freeze Ray",    icon: "🧊", price: 100, reach: 3, power: 1, hit: "BRRR!", freezes: true, trick: "Enemy can't move after" },
   { id: "wand",   name: "Magic Wand",    icon: "🪄", price: 120, reach: 4, power: 2, hit: "ZAP!" },

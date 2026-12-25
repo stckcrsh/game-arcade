@@ -10,6 +10,7 @@
 
 ## Done
 
+- Hit diagonally with every weapon
 - 7 more weapons, some with special tricks
 - Coins you keep when you lose, and a shop with weapons and longer jumps
 - Move once per round until the enemy is beaten, with no blood

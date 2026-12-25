@@ -72,12 +72,14 @@ function squaresInReach(walker, other, steps) {
 }
 function heroChoices() { return squaresInReach(hero, enemy, jumpDistance()); }
 
-// You can hit in a straight line, as far as your weapon reaches. Rocks block it.
+// You can hit in a straight line or a diagonal line, as far as your weapon reaches. Rocks block it.
 function canHitFrom(spot) {
   const weapon = myWeapon();
-  if (weapon.corners && isTouching(spot, enemy)) return true;
-  if (spot.x !== enemy.x && spot.y !== enemy.y) return false;
-  const far = distance(spot, enemy);
+  const across = Math.abs(enemy.x - spot.x);
+  const down = Math.abs(enemy.y - spot.y);
+  // On a diagonal, you go across and down by the same amount.
+  if (across !== 0 && down !== 0 && across !== down) return false;
+  const far = Math.max(across, down);
   if (far > weapon.reach) return false;
   if (weapon.overRocks) return true;
   const dx = Math.sign(enemy.x - spot.x);
@@ -143,7 +145,7 @@ function enemyMoveSpot(wasBonked) {
   if (wasBonked) {
     // Bounce away, so you have to chase it again.
     const far = allSquares().filter((spot) =>
-      distance(spot, hero) >= 2 && distance(spot, hero) <= 4 && !isIn(walls, spot));
+      distance(spot, hero) >= 2 && !isTouching(spot, hero) && distance(spot, hero) <= 4 && !isIn(walls, spot));
     if (far.length) return pick(far);
   }
   const choices = squaresInReach(enemy, hero, enemies[level].steps);
