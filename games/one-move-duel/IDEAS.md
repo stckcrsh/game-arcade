@@ -4,10 +4,11 @@
 
 ## Someday
 
-- Pick your own weapon (a bow that reaches far, a shield)
+- A shield
 - Play against a friend
 - More enemies
 
 ## Done
 
+- Coins you keep when you lose, and a shop with weapons and longer jumps
 - Move once per round until the enemy is beaten, with no blood

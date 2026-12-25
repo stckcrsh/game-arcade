@@ -10,12 +10,29 @@
     p { margin: 8px 12px; }
     /* touch-action stops phones from scrolling while you play. */
     canvas { display: block; margin: 0 auto; max-width: 100%; max-height: 82vh; touch-action: none; }
+    #shop { position: fixed; inset: 0; overflow: auto; background: #1b1830; padding: 12px; outline: none; }
+    #shop[hidden] { display: none; }
+    #shop h2 { margin: 4px; color: #ffe066; }
+    #coins { font-size: 1.3rem; font-weight: bold; }
+    .row { display: flex; justify-content: space-between; align-items: center; max-width: 440px; margin: 8px auto; padding: 10px 14px; box-sizing: border-box; background: #2f2952; border-radius: 12px; text-align: left; font-size: 1.1rem; font-weight: bold; }
+    .row small { display: block; font-weight: normal; color: #c9c3ee; }
+    button { min-width: 92px; padding: 12px; border: 0; border-radius: 10px; background: #ffe066; color: #222; font: bold 1rem system-ui, sans-serif; cursor: pointer; }
+    button:disabled { background: #57507c; color: #d5d0ee; cursor: default; }
+    button:focus-visible { outline: 4px solid white; }
+    #fight { background: #6fd15a; font-size: 1.3rem; padding: 14px 28px; margin: 8px; }
   </style>
 </head>
 <body>
   <h1>One Move Duel</h1>
   <canvas id="game" width="640" height="580"></canvas>
   <p>Tap a glowing square to move. Or use the arrow keys, then Space.</p>
+  <div id="shop" tabindex="-1" hidden>
+    <h2>Shop</h2>
+    <div id="coins"></div>
+    <div id="shopList"></div>
+    <button id="fight">Fight!</button>
+  </div>
+  <script src="shop.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

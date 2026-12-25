@@ -1,8 +1,7 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
 const heroHearts = 5;     // how many hits you can take
-const heroSteps = 2;      // how many squares you can go in your one move
-const bonkPower = 1;      // how many hearts a bonk takes away
-const starPower = 3;      // how strong a bonk is after you grab a star
+const heroSteps = 2;      // how many squares you can go before buying longer jumps
+const starPower = 2;      // extra power for your next hit after you grab a star
 const prizeEvery = 4;     // a heart or star shows up after this many rounds
 const wallCount = 5;      // how many rocks are on the board
 const heroColor = "#3fa9f5";
@@ -35,6 +34,8 @@ let message = "";
 let phase = "title";  // title, choose, busy, won, lost or champion
 let boomTime = 0;     // when the last attack landed, for the flash
 let sparkles = [];
+let shotStart = 0;    // when an arrow or zap started flying (0 means none)
+const shotTime = 200; // how long it flies, in milliseconds
 
 // ===== SQUARES: helpers for the board =====
 function same(a, b) { return a.x === b.x && a.y === b.y; }
@@ -67,20 +68,34 @@ function squaresInReach(walker, other, steps) {
   }
   return found;
 }
-function heroChoices() { return squaresInReach(hero, enemy, heroSteps); }
+function heroChoices() { return squaresInReach(hero, enemy, jumpDistance()); }
+
+// You can hit in a straight line, as far as your weapon reaches. Rocks block it.
+function canHitFrom(spot) {
+  if (spot.x !== enemy.x && spot.y !== enemy.y) return false;
+  const far = distance(spot, enemy);
+  if (far > myWeapon().reach) return false;
+  const dx = Math.sign(enemy.x - spot.x);
+  const dy = Math.sign(enemy.y - spot.y);
+  for (let i = 1; i < far; i++) {
+    if (isIn(walls, { x: spot.x + dx * i, y: spot.y + dy * i })) return false;
+  }
+  return true;
+}
 
 // ===== STARTING A FIGHT =====
 function startFight(newLevel) {
   level = newLevel;
   round = 1;
   prize = null;
+  enemy.gone = false;
   sparkles = [];
   Object.assign(hero, { x: 0, y: 3, hearts: heroHearts, star: false });
   Object.assign(enemy, { x: 7, y: 2, hearts: enemies[level].hearts });
   placeWalls();
   cursor = { x: hero.x, y: hero.y };
   planAttack();
-  message = "Dodge the red squares. Stop next to " + enemies[level].name + " to bonk!";
+  message = "Dodge the red squares. Stop on a 🎯 to hit " + enemies[level].name + "!";
   phase = "choose";
 }
 
@@ -137,7 +152,7 @@ async function playRound(spot) {
   await hop(hero, spot);
   grabPrize();
 
-  const bonked = distance(hero, enemy) === 1;
+  const bonked = canHitFrom(hero);
   if (bonked) {
     await bonk();
     if (enemy.hearts <= 0) return winFight();
@@ -160,8 +175,15 @@ async function playRound(spot) {
 }
 
 async function bonk() {
-  enemy.hearts = Math.max(0, enemy.hearts - (hero.star ? starPower : bonkPower));
-  message = hero.star ? "⭐ SUPER BONK!" : "BONK!";
+  const weapon = myWeapon();
+  if (distance(hero, enemy) > 1) {
+    shotStart = performance.now();
+    await wait(shotTime);
+    shotStart = 0;
+  }
+  enemy.hearts = Math.max(0, enemy.hearts - weapon.power - (hero.star ? starPower : 0));
+  earnCoins(coinsPerBonk);
+  message = (hero.star ? "⭐ SUPER " : "") + weapon.hit + " +" + coinsPerBonk + " coins";
   hero.star = false;
   addSparkles(enemy, "#ffe066", 14);
   playSound(520, 0.12);
@@ -186,6 +208,7 @@ async function landAttack() {
 function winFight() {
   danger = [];
   enemy.gone = true;
+  earnCoins(coinsPerWin * (level + 1));
   addSparkles(enemy, enemies[level].color, 40);
   playSound(660, 0.15);
   setTimeout(() => playSound(880, 0.3), 150);
@@ -255,16 +278,26 @@ function playSound(pitch, seconds) {
 
 // ===== CONTROLS =====
 function choose(spot) {
-  if (phase === "busy") return;
+  if (phase === "busy" || phase === "shop") return;
   if (phase === "choose") {
     if (isIn(heroChoices(), spot)) playRound(spot);
     else message = "Too far! Pick a glowing square.";
     return;
   }
-  enemy.gone = false;
-  if (phase === "won") startFight(level + 1);
-  else if (phase === "lost") startFight(level);
-  else startFight(0);
+  // A brand new player goes straight to the fight. Everyone else visits the shop.
+  if (phase === "title" && saved.coins === 0 && saved.owned.length === 1 && saved.jumps === 0) return startFight(0);
+  const next = nextLevel();
+  phase = "shop";
+  shopLevel = next;
+  openShop(() => startFight(next));
+}
+
+let shopLevel = 0; // who you fight when you leave the shop
+function nextLevel() {
+  if (phase === "shop") return shopLevel;
+  if (phase === "won") return level + 1;
+  if (phase === "lost") return level;
+  return 0;
 }
 
 canvas.addEventListener("pointerdown", (event) => {
@@ -277,6 +310,7 @@ canvas.addEventListener("pointerdown", (event) => {
 
 const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 window.addEventListener("keydown", (event) => {
+  if (phase === "shop") return; // the shop has its own buttons
   if (arrows[event.key]) {
     event.preventDefault(); // don't scroll the page
     if (phase !== "choose") return;
@@ -326,6 +360,7 @@ function drawBoard(now) {
       pen.lineWidth = 5;
       pen.strokeRect(x + 6, y + 6, size - 12, size - 12);
     }
+    if (isIn(choices, spot) && canHitFrom(spot)) words("🎯", x + 19, y + size - 18, 20);
     if (isIn(walls, spot)) {
       circle(x + 40, y + 46, 29, "#6d6a7c");
       circle(x + 33, y + 38, 16, "#8d8a9c");
@@ -378,9 +413,6 @@ function drawHero(now) {
   const y = spot.y - spot.jump;
   circle(spot.x, spot.y + 24, 20, "rgba(0, 0, 0, 0.25)");
   if (hero.star) circle(x, y, 35, "rgba(255, 224, 102, 0.6)");
-  // Toy hammer
-  box(x + 22, y - 12, 6, 34, "#a9713f");
-  box(x + 13, y - 24, 24, 15, hero.star ? "#ffe066" : "#ff7b7b");
   circle(x, y + 4, 23, heroColor);
   box(x - 23, y - 14, 46, 8, "#ffffff"); // headband
   drawEyes(x, y + 3, false);
@@ -389,6 +421,7 @@ function drawHero(now) {
   pen.beginPath();
   pen.arc(x, y + 12, 6, 0.2, Math.PI - 0.2);
   pen.stroke();
+  words(myWeapon().icon, x + 25, y - 4, 28);
 }
 
 function drawEnemy(now) {
@@ -420,13 +453,23 @@ function drawEnemy(now) {
   box(x - 8, y + 14, 16, 4, "#222");
 }
 
+function drawShot(now) {
+  if (!shotStart) return;
+  const part = Math.min(1, (now - shotStart) / shotTime);
+  const x = (hero.x + (enemy.x - hero.x) * part) * size + 40;
+  const y = boardTop + (hero.y + (enemy.y - hero.y) * part) * size + 40;
+  circle(x, y, 14, "rgba(255, 224, 102, 0.6)");
+  circle(x, y, 8, "white");
+}
+
 function drawTop() {
   box(0, 0, canvas.width, boardTop, "#2a2547");
   words("You", 14, 20, 20, heroColor, "left");
   words("❤️".repeat(hero.hearts), 14, 47, 21, "white", "left");
   words(enemies[level].name, 626, 20, 20, enemies[level].color, "right");
   words("💜".repeat(enemy.hearts), 626, 47, 21, "white", "right");
-  words("Round " + round, 320, 20, 18, "#c9c3ee");
+  words("Round " + round, 320, 18, 18, "#c9c3ee");
+  words("🪙 " + saved.coins, 320, 46, 20, "#ffe066");
   words(message, 320, 80, 19, "#ffe066");
 }
 
@@ -442,9 +485,9 @@ function drawSparkles(seconds) {
 
 function drawPopup() {
   const screens = {
-    title: ["One Move Duel", "You get ONE move each round.", "Red squares get hit next. Don't stop there!", "Stop next to the enemy to bonk it."],
-    won: ["You beat " + enemies[level].name + "!", "It went POOF in " + round + " rounds.", "Next up: " + (enemies[level + 1] || {}).name],
-    lost: ["You got knocked out!", enemies[level].name + " wins this time.", "You can try this fight again."],
+    title: ["One Move Duel", "You get ONE move each round.", "Red squares get hit next. Don't stop there!", "Stop on a 🎯 square to hit the enemy."],
+    won: ["You beat " + enemies[level].name + "!", "POOF! +" + coinsPerWin * (level + 1) + " coins", "Next up: " + (enemies[level + 1] || {}).name],
+    lost: ["You got knocked out!", enemies[level].name + " wins this time.", "You keep your 🪙 " + saved.coins + ". Go spend them!"],
     champion: ["YOU ARE THE CHAMPION!", "Every enemy went POOF!", "👑"],
   };
   const lines = screens[phase];
@@ -463,6 +506,7 @@ function gameLoop(now) {
   drawBoard(now);
   drawEnemy(now);
   drawHero(now);
+  drawShot(now);
   drawTop();
   drawPopup();
   drawSparkles(seconds);
