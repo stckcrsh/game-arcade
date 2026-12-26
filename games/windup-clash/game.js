@@ -17,40 +17,48 @@ const smallestWind = 0.25;     // a quick tap still gives this much spring (0.25
 const toysPerFaction = 5;
 const toyKinds = [
   // Clockwork Collection
-  { name: "Speedster",   faction: 0, cost: 1, speed: 168, health: 2,  power: 1, wind: 7,  fullWind: 1.5 },
-  { name: "Iron Turtle", faction: 0, cost: 2, speed: 67,  health: 12, power: 1, wind: 16, fullWind: 3 },
+  { name: "Speedster",   faction: 0, cost: 1, speed: 168, health: 2,  power: 1, wind: 7,  fullWind: 1.5,
+    tip: "Cheap and fast — good for early scoring runs." },
+  { name: "Iron Turtle", faction: 0, cost: 2, speed: 67,  health: 12, power: 1, wind: 16, fullWind: 3,
+    tip: "Slow but tough — holds a lane a long time." },
   { name: "Boom Bot",    faction: 0, cost: 2, speed: 101, health: 1,  power: 0, wind: 9,  fullWind: 2,
-    instakill: true },
-  { name: "Scrapper",    faction: 0, cost: 2, speed: 101, health: 5,  power: 3, wind: 11, fullWind: 2.5 },
+    instakill: true, tip: "Destroys the first enemy it touches, then it's gone too." },
+  { name: "Scrapper",    faction: 0, cost: 2, speed: 101, health: 5,  power: 3, wind: 11, fullWind: 2.5,
+    tip: "Solid all-rounder — good value for its cost." },
   // Rewinder doesn't march at all (speed 0) — it's a stationary turret that friends
   // walk straight through. It can boost up to 3 different friends, then it's spent.
   { name: "Rewinder",    faction: 0, cost: 2, speed: 0,   health: 4,  power: 0, wind: 18, fullWind: 3,
-    rewinds: true, rewindAmount: 3, rewindCharges: 3 },
+    rewinds: true, rewindAmount: 3, rewindCharges: 3,
+    tip: "Doesn't march — a turret that gives 3 passing friends extra spring." },
   // Springwood Swarm
-  { name: "Scout Ant",   faction: 1, cost: 1, speed: 185, health: 2,  power: 1, wind: 6,  fullWind: 1.2 },
-  { name: "Iron Beetle", faction: 1, cost: 2, speed: 59,  health: 9,  power: 2, wind: 16, fullWind: 3 },
+  { name: "Scout Ant",   faction: 1, cost: 1, speed: 185, health: 2,  power: 1, wind: 6,  fullWind: 1.2,
+    tip: "Cheapest and winds up fastest — great for early rushes." },
+  { name: "Iron Beetle", faction: 1, cost: 2, speed: 59,  health: 9,  power: 2, wind: 16, fullWind: 3,
+    tip: "Slow but tough, like a smaller Iron Turtle." },
   { name: "Firebug",     faction: 1, cost: 2, speed: 109, health: 2,  power: 0, wind: 9,  fullWind: 2,
-    blast: 4, blastLanes: 0 },
+    blast: 4, blastLanes: 0, tip: "Explodes on contact, or when its spring runs out." },
   { name: "Spring Wasp", faction: 1, cost: 2, speed: 143, health: 2,  power: 1, wind: 8,  fullWind: 2.4,
-    flies: true },
+    flies: true, tip: "Flies straight over the first enemy it meets." },
   // Caterpillar (was Centipede): hits harder with friends backing it up — +1 damage
   // for each supporting toy close behind, up to two (so 2, 3 or 4 damage).
   { name: "Caterpillar", faction: 1, cost: 2, speed: 84,  health: 4,  power: 2, wind: 12, fullWind: 2.4,
-    formationBonus: true, formationRange: 168, formationCapBonus: 2 },
+    formationBonus: true, formationRange: 168, formationCapBonus: 2,
+    tip: "Hits harder with friends marching close behind it." },
   // The Ooze
   { name: "Droplet",     faction: 2, cost: 1, speed: 168, health: 2,  power: 1, wind: 7,  fullWind: 1.5,
-    isFusionFuel: true },
+    isFusionFuel: true, tip: "Cheap — scores alone, or feeds a Fusion Core." },
   { name: "Gel Guardian",faction: 2, cost: 3, speed: 67,  health: 10, power: 1, wind: 14, fullWind: 3.2,
-    splitsOnDeath: true },
+    splitsOnDeath: true, tip: "Tough blocker — splits into 2 Droplets when destroyed." },
   { name: "Acid Slime",  faction: 2, cost: 2, speed: 109, health: 2,  power: 1, wind: 9,  fullWind: 2.2,
-    acid: true, acidDamage: 3, acidStaminaDrain: 4 },
+    acid: true, acidDamage: 3, acidStaminaDrain: 4, tip: "Sacrifices itself for a big hit and a spring drain." },
   { name: "Leech",       faction: 2, cost: 2, speed: 92,  health: 4,  power: 1, wind: 12, fullWind: 2.6,
-    leech: true, leechRate: 1 },
+    leech: true, leechRate: 1, tip: "Steals the enemy's spring for itself while fighting." },
   // Fusion Core grows by absorbing up to 2 Droplets. Each absorb's gain is its own
   // step (health jumps by fusionHealthGain[n], speed by fusionSpeedGain[n], stamina
   // cap by fusionWindGain[n]), matching the "Greater Slime" then "Mega Slime" stages.
   { name: "Fusion Core", faction: 2, cost: 2, speed: 67,  health: 3,  power: 1, wind: 12, fullWind: 2.8,
-    fusionCore: true, fusionPowerGain: 2, fusionHealthGain: [3, 4], fusionWindGain: [4, 4], fusionSpeedGain: [8, 8] },
+    fusionCore: true, fusionPowerGain: 2, fusionHealthGain: [3, 4], fusionWindGain: [4, 4], fusionSpeedGain: [8, 8],
+    tip: "Weak alone — absorbs up to 2 Droplets to grow huge." },
 ];
 // Droplet's index, looked up once — Gel Guardian spawns these when it dies, and
 // Fusion Core absorbs them wherever they meet it in the same lane.
@@ -437,6 +445,7 @@ window.addEventListener("keydown", (event) => {
   if (event.key === "ArrowDown" || event.key === "s") chosenLane = Math.min(laneCount - 1, chosenLane + 1);
   if (winding) winding.lane = chosenLane; // you can change lanes while winding
   if (event.key === "m") sounds.toggle(); // M for mute
+  if (event.key === "Escape" && mode !== "menu") goToMenu(); // back to the menu mid-match
   // Holding a key makes the computer "press" it again and again. event.repeat skips those.
   if ((event.key === " " || event.key === "Enter") && !event.repeat) {
     if (match.phase === "over") playAgain();
@@ -463,9 +472,13 @@ function findSpot(event) {
 
 canvas.addEventListener("pointerdown", (event) => {
   const spot = findSpot(event);
-  // The sound button in the top bar (it's drawn in art.js).
+  // The sound and home buttons in the top bar (they're drawn in art.js).
   if (Math.hypot(spot.x - soundButton.x, spot.y - soundButton.y) < soundButton.radius + 6) {
     sounds.toggle();
+    return;
+  }
+  if (mode !== "menu" && Math.hypot(spot.x - homeButton.x, spot.y - homeButton.y) < homeButton.radius + 6) {
+    goToMenu();
     return;
   }
   if (match.phase === "over") { playAgain(); return; }
@@ -502,6 +515,24 @@ function playAgain() {
 function startMatch() {
   match = newMatch();
   computerTimer = computerThinkTime;
+}
+
+// Back to the menu from the middle of a match (the in-game home button, or Escape).
+// Leaves any online room first, so the room code is free to join again right after.
+async function goToMenu() {
+  winding = null;
+  if (net.room) {
+    await net.room.leave();
+    net.room = null;
+    net.friendHere = false;
+    net.friendPeerId = "";
+    net.roomCode = "";
+    net.locked = false;
+  }
+  mode = "menu";
+  startMatch();
+  showMenu();
+  showNetStatus();
 }
 
 // ===== DEMO: toys march around behind the menu, just for show =====
@@ -697,6 +728,7 @@ function goFullScreen() {
 
 // Faction picker: pick which 5 toys show up in your tray.
 const factionButtonIds = ["factionClockwork", "factionSpringwood", "factionOoze"];
+const factionNames = ["⚙️ Clockwork Collection", "🐛 Springwood Swarm", "🟢 The Ooze"];
 const factionBlurbs = [
   "Balanced, reliable, defensive: steady toys that hold a lane and outlast.",
   "Aggressive, mobile, swarming: fast bugs that pressure every lane.",
@@ -710,6 +742,26 @@ function pickFaction(faction) {
   document.getElementById("factionBlurb").textContent = factionBlurbs[faction];
 }
 factionButtonIds.forEach((id, i) => document.getElementById(id).addEventListener("click", () => pickFaction(i)));
+
+// ===== TOY GUIDE: one card per faction, with its strategy and each toy's trick =====
+function buildGuide() {
+  const content = document.getElementById("guideContent");
+  content.innerHTML = factionNames.map((name, faction) => {
+    const toys = toyKinds.filter((kind) => kind.faction === faction);
+    const list = toys.map((kind) => `<li><b>${kind.name}:</b> ${kind.tip}</li>`).join("");
+    return `<div class="faction-card"><h2>${name}</h2><p class="blurb">${factionBlurbs[faction]}</p><ul>${list}</ul></div>`;
+  }).join("");
+}
+
+document.getElementById("guideButton").addEventListener("click", () => {
+  buildGuide();
+  document.getElementById("menuMain").classList.add("hidden");
+  document.getElementById("guideView").classList.remove("hidden");
+});
+document.getElementById("guideCloseButton").addEventListener("click", () => {
+  document.getElementById("guideView").classList.add("hidden");
+  document.getElementById("menuMain").classList.remove("hidden");
+});
 
 // Picks a faction other than the one given — used so the computer never plays your faction.
 function otherFaction(faction) {

@@ -1070,6 +1070,7 @@ function noticeWhatHappened(seconds) {
 
 // ===== TOP BAR =====
 const soundButton = { x: 316, y: 30, radius: 15 };
+const homeButton = { x: 584, y: 30, radius: 15 }; // back to the menu (mirrors soundButton)
 
 function drawTopBar() {
   const shine = pen.createLinearGradient(0, 0, 0, topBarHeight);
@@ -1145,6 +1146,13 @@ function drawTopBar() {
   paint("#4a3f80", 2);
   pen.font = "15px sans-serif";
   pen.fillText(sounds.on ? "🔊" : "🔇", soundButton.x, soundButton.y + 1);
+
+  // Home button: back to the menu (only really clickable mid-match — the menu
+  // overlay sits on top and catches clicks whenever it's showing).
+  circle(homeButton.x, homeButton.y, homeButton.radius);
+  paint("#4a3f80", 2);
+  pen.font = "15px sans-serif";
+  pen.fillText("🏠", homeButton.x, homeButton.y + 1);
 }
 
 // ===== TOY CARDS =====

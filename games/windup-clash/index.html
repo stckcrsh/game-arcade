@@ -55,6 +55,19 @@
     #menu .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
     #menu .small { font-size: 0.85rem; color: #ccc; }
     #menuMessage { min-height: 1.2em; color: #ffd27a; }
+    /* The toy guide swaps in over the main menu content, inside the same overlay. */
+    #guideView.hidden { display: none; }
+    #guideView { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    #guideContent { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; max-width: 100%; }
+    .faction-card {
+      background: rgba(255, 255, 255, 0.06); border: 2px solid #2a1d3d; border-radius: 10px;
+      padding: 8px 12px; width: 240px; text-align: left; box-sizing: border-box;
+    }
+    .faction-card h2 { margin: 0 0 4px; font-size: 1rem; }
+    .faction-card .blurb { margin: 0 0 8px; font-size: 0.78rem; color: #cfc8ee; }
+    .faction-card ul { margin: 0; padding: 0; list-style: none; font-size: 0.78rem; line-height: 1.4; }
+    .faction-card li { margin-bottom: 4px; }
+    .faction-card b { color: #ffd24a; }
     /* The online status sits on top of the game, under "First to 10". */
     #net {
       position: absolute; top: 5.5%; left: 50%; transform: translateX(-50%); margin: 0;
@@ -68,6 +81,8 @@
       #menu p { font-size: 0.8rem; }
       #menu input { font-size: 1rem; padding: 3px; }
       #menu button { font-size: 0.95rem; padding: 6px 14px; }
+      .faction-card { width: 200px; padding: 6px 10px; }
+      .faction-card ul { font-size: 0.7rem; }
     }
     /* Phone held up and down: ask to turn it sideways, the board is wide. */
     #turn { display: none; }
@@ -84,27 +99,35 @@
     <canvas id="game" width="900" height="560"></canvas>
     <p id="net">Online: loading…</p>
     <div id="menu">
-      <h1>🎄 Wind-Up Clash 🎅</h1>
-      <p>Hold your finger on a lane to wind up a toy. Hold longer for more spring! Let go to send it marching. Get toys to the far side to score!</p>
-      <div class="row">
-        <button id="factionClockwork" class="faction picked">⚙️ Clockwork Collection</button>
-        <button id="factionSpringwood" class="faction">🐛 Springwood Swarm</button>
-        <button id="factionOoze" class="faction">🟢 The Ooze</button>
+      <div id="menuMain">
+        <h1>🎄 Wind-Up Clash 🎅</h1>
+        <p>Hold your finger on a lane to wind up a toy. Hold longer for more spring! Let go to send it marching. Get toys to the far side to score!</p>
+        <div class="row">
+          <button id="factionClockwork" class="faction picked">⚙️ Clockwork Collection</button>
+          <button id="factionSpringwood" class="faction">🐛 Springwood Swarm</button>
+          <button id="factionOoze" class="faction">🟢 The Ooze</button>
+        </div>
+        <p class="small" id="factionBlurb">Balanced, reliable, defensive: steady toys that hold a lane and outlast.</p>
+        <div class="row">
+          <label for="roomCode">Room code:</label>
+          <input id="roomCode" maxlength="8" autocomplete="off">
+          <label for="roomPassword">Password:</label>
+          <input id="roomPassword" type="password" maxlength="30" autocomplete="off" placeholder="optional">
+        </div>
+        <p class="small">Both players must type the same password, or they won't find each other.</p>
+        <div class="row">
+          <button id="onlineButton">🌐 Play a friend</button>
+          <button id="computerButton" class="blue">🤖 Play the computer</button>
+        </div>
+        <button id="guideButton">📖 Toy guide</button>
+        <p class="small">Keyboard: 1–5 picks a toy, ↑ ↓ picks a lane, hold Space to wind, Esc for this menu.</p>
+        <p id="menuMessage"></p>
       </div>
-      <p class="small" id="factionBlurb">Balanced, reliable, defensive: steady toys that hold a lane and outlast.</p>
-      <div class="row">
-        <label for="roomCode">Room code:</label>
-        <input id="roomCode" maxlength="8" autocomplete="off">
-        <label for="roomPassword">Password:</label>
-        <input id="roomPassword" type="password" maxlength="30" autocomplete="off" placeholder="optional">
+      <div id="guideView" class="hidden">
+        <h1>📖 Toy Guide</h1>
+        <div id="guideContent"></div>
+        <button id="guideCloseButton">⬅ Back</button>
       </div>
-      <p class="small">Both players must type the same password, or they won't find each other.</p>
-      <div class="row">
-        <button id="onlineButton">🌐 Play a friend</button>
-        <button id="computerButton" class="blue">🤖 Play the computer</button>
-      </div>
-      <p class="small">Keyboard: 1–5 picks a toy, ↑ ↓ picks a lane, hold Space to wind.</p>
-      <p id="menuMessage"></p>
     </div>
   </div>
   <div id="turn"><div style="font-size: 4rem;">🔄</div><p>Turn your phone sideways to play!</p></div>
