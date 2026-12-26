@@ -3,7 +3,7 @@
 ## Next
 
 - Attacks that tick once per second instead of smooth damage-per-second
-- Rewind button: spend 1 spring to wind a toy back up
+- Maybe let the guest see Overdrive charge icons on remote toys too (right now `overdriveCharges` isn't sent in the network snapshot, same as a couple of older Fusion Core fields already weren't)
 
 ## Someday
 
@@ -13,6 +13,7 @@
 
 ## Done
 
+- Gameplay update v0.3: winding is exponential now, not a straight line — holding all the way to 100% gives 125% of a toy's base spring, not just 100%, which also changed every toy's real spring cap (`maxWind`). Iron Turtle, Scrapper, Boom Bot and Rewinder can keep winding past 100% up to 150% to charge an Overdrive ability instead of extra spring: Iron Turtle's Defensive Shockwave (auto-hits nearby enemies when one gets close), Scrapper's Power Strike (next hit on a new enemy is doubled), Boom Bot's Enhanced Explosion (its instakill splashes nearby enemies too), and Rewinder, whose old stamina-boost ability is gone — it's now a Charging Station that hands out Overdrive charges to passing friends instead. Scoring changed from a flat +1 to each toy's own victory-point value (Fusion Core's grows with each stage, 1/2/3).
 - Match setup screen for playtesting: "Play the computer" and "Play a friend" now open a setup screen (the same one for both) where you pick your faction; for the computer, you also pick its faction and its AI strategy — "Balanced" (the original behavior) or the new "Rush" (always sends only its cheapest, fastest toy).
 - Toy guide button on the menu: one brief card per faction (its strategy, plus a one-line trick for each of its 5 toys). A 🏠 button in the top bar (or Escape) backs out of a match to the menu without reloading the page — it leaves any online room cleanly too, so you can start a different one right after.
 - Full stat rebalance across all 15 toys, plus new moves: Rewinder is now a stationary turret that friends walk straight through and that can boost up to 3 of them before it's spent; Centipede renamed Caterpillar and its pack bonus now scales with how many supporters are close behind (2/3/4 damage); Acid Slime now drains enemy spring too, not just health; Fusion Core's growth into "Greater Slime" then "Mega Slime" now has its own health/speed/spring-cap gain per step instead of just adding the Droplet's own stats; several toys got cheaper or had their spring/wind-up time retuned.

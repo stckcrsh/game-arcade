@@ -7,6 +7,8 @@ const armyPointRegenSeconds = 3; // seconds it takes to earn back 1 army point
 const computerThinkTime = 2.2; // seconds between computer moves (smaller = harder)
 const sendsPerSecond = 15;     // how often the host tells the guest what's happening
 const smallestWind = 0.25;     // a quick tap still gives this much spring (0.25 = a quarter)
+const windBonusMultiplier = 1.25; // a fully wound (100%) toy starts with this much of its base spring (125%)
+const overwindSeconds = 4;     // extra seconds past full wind for an Overdrive-capable toy to reach 150% (Overdrive)
 
 // Every kind of toy, in factions of five. faction 0 = Clockwork Collection
 // (steady, reliable, defensive), faction 1 = Springwood Swarm (fast, swarming bugs),
@@ -14,51 +16,60 @@ const smallestWind = 0.25;     // a quick tap still gives this much spring (0.25
 // cost = army points it uses, speed = steps per second, health = hit points,
 // power = damage per second while fighting, wind = seconds of spring before it
 // falls over, fullWind = seconds you hold to wind this toy all the way up.
+// victoryPoints: a toy that reaches the far side scores this many points — independent
+// of its cost (see the v0.3 scoring table), not always the same number.
+// canOverwind + overdriveMax: a Clockwork toy that's wound past 100% all the way to 150%
+// charges an Overdrive ability instead of extra spring (spring stops growing at 100%).
+// A toy at overdriveMax already stored can't take another charge from a Rewinder.
 const toysPerFaction = 5;
 const toyKinds = [
   // Clockwork Collection
   { name: "Speedster",   faction: 0, cost: 1, speed: 168, health: 2,  power: 1, wind: 7,  fullWind: 1.5,
-    tip: "Cheap and fast — good for early scoring runs." },
+    victoryPoints: 1, tip: "Cheap and fast — good for early scoring runs." },
   { name: "Iron Turtle", faction: 0, cost: 2, speed: 67,  health: 12, power: 1, wind: 16, fullWind: 3,
-    tip: "Slow but tough — holds a lane a long time." },
+    victoryPoints: 2, canOverwind: true, overdriveMax: 2, shockwave: true, shockwaveRange: 84, shockwaveDamage: 2,
+    tip: "Slow but tough. Overdrive (wind to 150%): Defensive Shockwave — hits all nearby enemies for 2." },
   { name: "Boom Bot",    faction: 0, cost: 2, speed: 101, health: 1,  power: 0, wind: 9,  fullWind: 2,
-    instakill: true, tip: "Destroys the first enemy it touches, then it's gone too." },
+    instakill: true, victoryPoints: 1, canOverwind: true, overdriveMax: 1, enhancedExplosion: true,
+    tip: "Destroys the first enemy it touches, then it's gone too. Overdrive: also hits nearby enemies for 2." },
   { name: "Scrapper",    faction: 0, cost: 2, speed: 101, health: 5,  power: 3, wind: 11, fullWind: 2.5,
-    tip: "Solid all-rounder — good value for its cost." },
+    victoryPoints: 2, canOverwind: true, overdriveMax: 2, powerStrike: true,
+    tip: "Solid all-rounder. Overdrive: Power Strike — its next hit on a new enemy deals double damage." },
   // Rewinder doesn't march at all (speed 0) — it's a stationary turret that friends
-  // walk straight through. It can boost up to 3 different friends, then it's spent.
+  // walk straight through. It can charge up to 3 different friends, then it's spent.
   { name: "Rewinder",    faction: 0, cost: 2, speed: 0,   health: 4,  power: 0, wind: 18, fullWind: 3,
-    rewinds: true, rewindAmount: 3, rewindCharges: 3,
-    tip: "Doesn't march — a turret that gives 3 passing friends extra spring." },
+    rewinds: true, rewindCharges: 3, canOverwind: true, victoryPoints: 0,
+    tip: "Doesn't march — a Charging Station that gives 3 passing friends an Overdrive charge." },
   // Springwood Swarm
   { name: "Scout Ant",   faction: 1, cost: 1, speed: 185, health: 2,  power: 1, wind: 6,  fullWind: 1.2,
-    tip: "Cheapest and winds up fastest — great for early rushes." },
+    victoryPoints: 1, tip: "Cheapest and winds up fastest — great for early rushes." },
   { name: "Iron Beetle", faction: 1, cost: 2, speed: 59,  health: 9,  power: 2, wind: 16, fullWind: 3,
-    tip: "Slow but tough, like a smaller Iron Turtle." },
+    victoryPoints: 2, tip: "Slow but tough, like a smaller Iron Turtle." },
   { name: "Firebug",     faction: 1, cost: 2, speed: 109, health: 2,  power: 0, wind: 9,  fullWind: 2,
-    blast: 4, blastLanes: 0, tip: "Explodes on contact, or when its spring runs out." },
+    blast: 4, blastLanes: 0, victoryPoints: 1, tip: "Explodes on contact, or when its spring runs out." },
   { name: "Spring Wasp", faction: 1, cost: 2, speed: 143, health: 2,  power: 1, wind: 8,  fullWind: 2.4,
-    flies: true, tip: "Flies straight over the first enemy it meets." },
+    flies: true, victoryPoints: 1, tip: "Flies straight over the first enemy it meets." },
   // Caterpillar (was Centipede): hits harder with friends backing it up — +1 damage
   // for each supporting toy close behind, up to two (so 2, 3 or 4 damage).
   { name: "Caterpillar", faction: 1, cost: 2, speed: 84,  health: 4,  power: 2, wind: 12, fullWind: 2.4,
-    formationBonus: true, formationRange: 168, formationCapBonus: 2,
+    formationBonus: true, formationRange: 168, formationCapBonus: 2, victoryPoints: 2,
     tip: "Hits harder with friends marching close behind it." },
   // The Ooze
   { name: "Droplet",     faction: 2, cost: 1, speed: 168, health: 2,  power: 1, wind: 7,  fullWind: 1.5,
-    isFusionFuel: true, tip: "Cheap — scores alone, or feeds a Fusion Core." },
+    isFusionFuel: true, victoryPoints: 1, tip: "Cheap — scores alone, or feeds a Fusion Core." },
   { name: "Gel Guardian",faction: 2, cost: 3, speed: 67,  health: 10, power: 1, wind: 14, fullWind: 3.2,
-    splitsOnDeath: true, tip: "Tough blocker — splits into 2 Droplets when destroyed." },
+    splitsOnDeath: true, victoryPoints: 2, tip: "Tough blocker — splits into 2 Droplets when destroyed." },
   { name: "Acid Slime",  faction: 2, cost: 2, speed: 109, health: 2,  power: 1, wind: 9,  fullWind: 2.2,
-    acid: true, acidDamage: 3, acidStaminaDrain: 4, tip: "Sacrifices itself for a big hit and a spring drain." },
+    acid: true, acidDamage: 3, acidStaminaDrain: 4, victoryPoints: 1, tip: "Sacrifices itself for a big hit and a spring drain." },
   { name: "Leech",       faction: 2, cost: 2, speed: 92,  health: 4,  power: 1, wind: 12, fullWind: 2.6,
-    leech: true, leechRate: 1, tip: "Steals the enemy's spring for itself while fighting." },
+    leech: true, leechRate: 1, victoryPoints: 2, tip: "Steals the enemy's spring for itself while fighting." },
   // Fusion Core grows by absorbing up to 2 Droplets. Each absorb's gain is its own
   // step (health jumps by fusionHealthGain[n], speed by fusionSpeedGain[n], stamina
   // cap by fusionWindGain[n]), matching the "Greater Slime" then "Mega Slime" stages.
+  // Its victory points grow with each stage too: Fusion Core 1, Greater Slime 2, Mega Slime 3.
   { name: "Fusion Core", faction: 2, cost: 2, speed: 67,  health: 3,  power: 1, wind: 12, fullWind: 2.8,
     fusionCore: true, fusionPowerGain: 2, fusionHealthGain: [3, 4], fusionWindGain: [4, 4], fusionSpeedGain: [8, 8],
-    tip: "Weak alone — absorbs up to 2 Droplets to grow huge." },
+    victoryPointsByStage: [1, 2, 3], tip: "Weak alone — absorbs up to 2 Droplets to grow huge." },
 ];
 // Droplet's index, looked up once — Gel Guardian spawns these when it dies, and
 // Fusion Core absorbs them wherever they meet it in the same lane.
@@ -116,28 +127,40 @@ function grantArmyPoints(side, amount) {
 
 // One place that builds a toy, so a freshly launched one and a split-off Droplet
 // (born mid-battlefield, not through the tray) always end up with the same shape.
-function makeToy(kindIndex, side, lane, x, wind) {
+// overwound: true only for a Clockwork toy launched fully charged to 150% Overdrive.
+function makeToy(kindIndex, side, lane, x, wind, overwound = false) {
   const kind = toyKinds[kindIndex];
+  // A Rewinder launched overwound can charge one extra friend (4 instead of 3); any
+  // other Overdrive-capable toy launched overwound starts already holding 1 charge.
+  const rewindCharges = kind.rewinds ? (kind.rewindCharges || 0) + (overwound ? 1 : 0) : 0;
+  const startingOverdrive = !kind.rewinds && kind.overdriveMax && overwound ? 1 : 0;
   return {
     id: nextToyId++, kind: kindIndex, side, lane, x, down: 0,
     health: kind.health, maxHealth: kind.health, // maxHealth grows when a Fusion Core absorbs a Droplet
-    wind, maxWind: kind.wind,                    // maxWind grows the same way
+    // maxWind is this toy's true spring ceiling: base spring times the full-wind bonus
+    // (125%), so a fully wound toy's bar reads 100% full. Grows the same way maxHealth does.
+    wind, maxWind: kind.wind * windBonusMultiplier,
     absorbed: 0,          // Fusion Core: how many Droplets it has absorbed (max 2)
     bonusPower: 0,        // Fusion Core: extra damage per second from absorbing
     bonusSpeed: 0,        // Fusion Core: extra speed per second from absorbing
     visualScale: 1,       // Fusion Core: drawn a little bigger per absorption
     flewOverId: null,     // Spring Wasp: the id of the one enemy it's allowed to fly straight through
-    rewindCharges: kind.rewindCharges || 0, // Rewinder: how many more friends it can still boost
-    boostedIds: [],        // Rewinder: ids of friends already boosted (each only gets it once)
+    rewindCharges,         // Rewinder: how many more friends it can still charge up
+    boostedIds: [],        // Rewinder: ids of friends already charged (each only gets it once)
+    overdriveCharges: startingOverdrive, // Iron Turtle/Scrapper/Boom Bot: stored Overdrive uses
+    shockwaveCooldown: 0,  // Iron Turtle: seconds until its Defensive Shockwave can trigger again
+    powerStruckId: null,   // Scrapper: id of the enemy its last Power Strike bonus already hit
   };
 }
 
 // ===== RULES: only the host (or a computer game) runs these =====
-// windAmount is how much you wound it up: from smallestWind up to 1 (all the way).
-function launchToy(side, kindIndex, lane, windAmount = 1) {
+// windProgress is how much you wound it up: from smallestWind up to 1 (fully wound), and,
+// for Overdrive-capable toys only, on up to 1.5 (fully charged to Overdrive).
+function launchToy(side, kindIndex, lane, windProgress = 1) {
   const kind = toyKinds[kindIndex];
   if (!kind || match.phase !== "playing") return;
-  windAmount = Math.max(smallestWind, Math.min(1, Number(windAmount) || 1));
+  const maxProgress = kind.canOverwind ? 1.5 : 1;
+  windProgress = Math.max(smallestWind, Math.min(maxProgress, Number(windProgress) || 1));
   if (match.armyPoints[side] < kind.cost) return; // not enough army points saved up yet
   // Don't stack a new toy right on top of a friendly one at the start — except a
   // Rewinder, which never moves away and is meant to be walked straight through.
@@ -146,8 +169,14 @@ function launchToy(side, kindIndex, lane, windAmount = 1) {
     Math.abs(toy.x - edgeX[side]) < toySize);
   if (crowded) return;
 
+  // Overwinding never costs extra army points, and only counts if it reached 150%
+  // exactly — stopping partway through Overdrive (100%–150%) grants nothing extra.
+  const overwound = kind.canOverwind && windProgress >= maxProgress;
+  const staminaProgress = Math.min(1, windProgress); // spring itself stops growing at 100%
+  const startingWind = kind.wind * staminaProgress * Math.pow(windBonusMultiplier, staminaProgress);
+
   match.armyPoints[side] -= kind.cost; // spent now — toys dying or scoring never refunds it
-  match.toys.push(makeToy(kindIndex, side, lane, edgeX[side], kind.wind * windAmount));
+  match.toys.push(makeToy(kindIndex, side, lane, edgeX[side], startingWind, overwound));
 }
 
 // Gel Guardian: when it's destroyed in combat, it splits into two Droplets that
@@ -215,11 +244,16 @@ function explode(bomb) {
   bomb.health = 0;
 }
 
-// The nearest standing friendly toy close to this one that hasn't gotten its
-// bonus yet. Used by the stationary Rewinder, which friends pass by in either sense.
-function nearbyUnboostedFriend(toy, maxGap) {
+// The nearest standing friendly toy close to this one that can still take an
+// Overdrive charge: it must be an Overdrive-capable combat toy (so not a Speedster
+// or another Rewinder), not already full, and not already charged by this Rewinder.
+// Used by the stationary Rewinder, which friends pass by in either sense.
+function nearbyUnchargedEligibleFriend(toy, maxGap) {
   for (const other of match.toys) {
     if (other === toy || other.side !== toy.side || other.lane !== toy.lane || other.down > 0) continue;
+    const otherKind = toyKinds[other.kind];
+    if (otherKind.rewinds || !otherKind.overdriveMax) continue;
+    if (other.overdriveCharges >= otherKind.overdriveMax) continue;
     if (toy.boostedIds.includes(other.id)) continue;
     if (Math.abs(other.x - toy.x) < maxGap) return other;
   }
@@ -255,17 +289,31 @@ function updateToy(toy, seconds) {
     return;
   }
 
-  // Rewinder: a stationary turret. Up to 3 different friends passing through get
-  // +3s of spring beyond their normal max — a real bonus, not just a top-up. Once
-  // its charges (or its own spring) run out, its job is done and it's cleared away.
+  // Rewinder's Charging Station: a stationary turret. Up to 3 (4 if it was itself
+  // launched overwound) different eligible friends passing through each get an
+  // Overdrive charge. Once its charges (or its own spring) run out, it's cleared away.
   if (kind.rewinds && toy.rewindCharges > 0) {
-    const friend = nearbyUnboostedFriend(toy, 45);
+    const friend = nearbyUnchargedEligibleFriend(toy, 45);
     if (friend) {
-      friend.wind += kind.rewindAmount;
+      friend.overdriveCharges += 1;
       toy.boostedIds.push(friend.id);
       toy.rewindCharges -= 1;
-      addPop("+" + kind.rewindAmount + "s", friend.x, laneMiddle(friend.lane) - 20);
+      addPop("⚡", friend.x, laneMiddle(friend.lane) - 20);
       if (toy.rewindCharges === 0) { toy.health = 0; return; }
+    }
+  }
+
+  // Iron Turtle's Defensive Shockwave: an Overdrive charge, consumed the moment an
+  // enemy comes within range in its own or an adjacent lane — no need to touch it.
+  toy.shockwaveCooldown = Math.max(0, toy.shockwaveCooldown - seconds);
+  if (kind.shockwave && toy.overdriveCharges > 0 && toy.shockwaveCooldown <= 0) {
+    const nearbyEnemies = match.toys.filter((other) => other.side !== toy.side && other.down === 0 &&
+      Math.abs(other.lane - toy.lane) <= 1 && Math.abs(other.x - toy.x) < kind.shockwaveRange);
+    if (nearbyEnemies.length > 0) {
+      for (const enemy of nearbyEnemies) enemy.health -= kind.shockwaveDamage;
+      toy.overdriveCharges -= 1;
+      toy.shockwaveCooldown = 1; // at most once a second
+      addPop("💥", toy.x, laneMiddle(toy.lane) - 20);
     }
   }
 
@@ -287,7 +335,19 @@ function updateToy(toy, seconds) {
   }
 
   if (meetingEnemy && !flyingPast) {
-    if (kind.instakill) { other.health = 0; toy.health = 0; return; } // Boom Bot: both are gone, no armor saves them
+    if (kind.instakill) { // Boom Bot: both are gone, no armor saves them
+      other.health = 0;
+      toy.health = 0;
+      // Enhanced Explosion (Overdrive): also splashes 2 damage onto other nearby enemies in its lane.
+      if (kind.enhancedExplosion && toy.overdriveCharges > 0) {
+        for (const splash of match.toys) {
+          if (splash !== other && splash.side !== toy.side && splash.lane === toy.lane && Math.abs(splash.x - toy.x) < 84) {
+            splash.health -= 2;
+          }
+        }
+      }
+      return;
+    }
     if (kind.blast) { explode(toy); return; }
     if (kind.acid) { // Acid Slime: one big hit plus a stamina drain, then it's gone too
       other.health -= kind.acidDamage;
@@ -297,6 +357,14 @@ function updateToy(toy, seconds) {
     }
     let power = kind.power + toy.bonusPower; // bonusPower: a Fusion Core hits harder after absorbing Droplets
     if (kind.formationBonus) power += friendlyBehindCount(toy, kind.formationRange, kind.formationCapBonus); // Caterpillar: +1 per supporting friend close behind
+    // Scrapper's Power Strike (Overdrive): one extra burst of damage, the moment it
+    // first meets a new enemy, equal to its own power — doubling that hit.
+    if (kind.powerStrike && toy.overdriveCharges > 0 && toy.powerStruckId !== other.id) {
+      other.health -= power;
+      toy.overdriveCharges -= 1;
+      toy.powerStruckId = other.id;
+      addPop("⚡", toy.x, laneMiddle(toy.lane) - 20);
+    }
     other.health -= power * seconds;
     if (kind.leech) { // Leech: steals spring from whoever it's fighting
       const stolen = Math.min(kind.leechRate * seconds, other.wind);
@@ -313,13 +381,21 @@ function updateToy(toy, seconds) {
     toy.x += direction * (kind.speed + toy.bonusSpeed) * seconds; // nobody (or just a flown-over enemy/Rewinder) in the way, so walk
   }
 
-  // Made it to the far side? Score!
+  // Made it to the far side? Score — how much depends on which toy it was.
   const reachedEnd = toy.side === 0 ? toy.x >= canvas.width - 20 : toy.x <= 20;
   if (reachedEnd) {
-    match.score[toy.side] += 1;
-    addPop("+1", toy.x - direction * 30, laneMiddle(toy.lane));
+    const points = toyVictoryPoints(toy);
+    match.score[toy.side] += points;
+    addPop("+" + points, toy.x - direction * 30, laneMiddle(toy.lane));
     toy.scored = true;
   }
+}
+
+// How many victory points a toy is worth when it reaches the far side. Independent
+// of its army point cost — a Fusion Core's points grow with each stage it's reached.
+function toyVictoryPoints(toy) {
+  const kind = toyKinds[toy.kind];
+  return kind.fusionCore ? kind.victoryPointsByStage[toy.absorbed] : kind.victoryPoints;
 }
 
 function updateMatch(seconds) {
@@ -429,13 +505,14 @@ function canLaunchNow() {
   return true;
 }
 
-// When you let go, this decides who should handle it.
-function tryLaunch(lane, kind, windAmount) {
+// When you let go, this decides who should handle it. windProgress can be up to 1.5
+// for an Overdrive-capable toy — launchToy() itself works out if that means Overdrive.
+function tryLaunch(lane, kind, windProgress) {
   if (!canLaunchNow()) return;
   if (mode === "guest") {
-    net.sendCommand({ kind, lane, wind: windAmount }); // ask the host to do it
+    net.sendCommand({ kind, lane, wind: windProgress }); // ask the host to do it
   } else {
-    launchToy(mySide, kind, lane, windAmount);
+    launchToy(mySide, kind, lane, windProgress);
   }
 }
 
@@ -451,20 +528,35 @@ function startWinding(lane) {
   winding = { lane, kind: chosenKind, startTime: performance.now() };
 }
 
-// How wound up the toy is right now, from smallestWind to 1.
-function windSoFar() {
-  if (!winding) return 0;
+// Everything about how wound up the toy being held right now is, for both launching
+// and the UI: windProgress (smallestWind..1, then on to 1.5 for Overdrive-capable
+// toys), the projected starting spring if released now, and the Overdrive phase.
+function windingState() {
+  if (!winding) return null;
+  const kind = toyKinds[winding.kind];
   const heldSeconds = (performance.now() - winding.startTime) / 1000;
-  const fullWind = toyKinds[winding.kind].fullWind;
-  return Math.min(1, smallestWind + (1 - smallestWind) * (heldSeconds / fullWind));
+  let windProgress = Math.min(1, smallestWind + (1 - smallestWind) * (heldSeconds / kind.fullWind));
+  let overdriveProgress = 0;
+  if (kind.canOverwind && heldSeconds > kind.fullWind) {
+    overdriveProgress = Math.min(1, (heldSeconds - kind.fullWind) / overwindSeconds);
+    windProgress = 1 + 0.5 * overdriveProgress;
+  }
+  const staminaProgress = Math.min(1, windProgress);
+  const stamina = kind.wind * staminaProgress * Math.pow(windBonusMultiplier, staminaProgress);
+  return {
+    windProgress, stamina,
+    canOverwind: Boolean(kind.canOverwind),
+    overdriveProgress,
+    overwound: Boolean(kind.canOverwind) && overdriveProgress >= 1,
+  };
 }
 
 function finishWinding() {
   if (!winding) return;
-  const amount = windSoFar();
+  const state = windingState();
   const { lane, kind } = winding;
   winding = null;
-  tryLaunch(lane, kind, amount);
+  tryLaunch(lane, kind, state.windProgress);
 }
 
 function laneAt(spot) {

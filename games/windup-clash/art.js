@@ -750,8 +750,7 @@ function drawToy(toy) {
   const time = performance.now() / 1000;
   // maxWind/maxHealth (not kind.wind/kind.health) because a Fusion Core's caps grow
   // as it absorbs Droplets, so its bars have to be measured against its own caps.
-  // Capped at 1 so a Rewinder's bonus (which pushes wind past the normal max) doesn't
-  // draw the bar past its own box.
+  // Capped at 0-1 just to be safe against any rounding at the very top or bottom.
   const windLeft = Math.min(1, Math.max(0, toy.wind / toy.maxWind));
   const fallen = Math.min(1, toy.down * 4); // 0 = standing, 1 = flat on its back
 
@@ -798,6 +797,13 @@ function drawToy(toy) {
     roundBox(toy.x - 18, barY - 7, 36 * healthLeft, 5, 2.5);
     pen.fillStyle = "#4cd964";
     pen.fill();
+  }
+
+  // Stored Overdrive charges: a small lightning bolt above the toy for each one.
+  if (toy.overdriveCharges > 0) {
+    for (let i = 0; i < toy.overdriveCharges; i++) {
+      outlinedText("⚡", toy.x - 10 + i * 12, barY - 15, 14, "#7df9ff");
+    }
   }
 }
 
@@ -1029,7 +1035,7 @@ function noticeWhatHappened(seconds) {
       burst(pop.x, pop.y, 6, ["#5a5470"], 140, { type: "puff", size: 10, gravity: -40 });
       shake = 10;
       if (!quiet) sounds.boom();
-    } else if (pop.text === "+1") {
+    } else if (pop.text.startsWith("+") && !isNaN(Number(pop.text.slice(1)))) {
       const scorer = pop.x > canvas.width / 2 ? 0 : 1;
       burst(pop.x, pop.y, 30, [teamPaint[scorer].main, teamPaint[scorer].light, gold, "white"], 300,
         { upward: true, size: 7, life: 1.1, gravity: 420 });
@@ -1197,7 +1203,7 @@ function drawTray() {
     toyPainters[index](teamPaint[mySide], { step: picked ? time * 8 : 0, key: time * 4, fight: false, time });
     pen.restore();
 
-    // Name and cost.
+    // Name, cost (gear icon) and victory points (star icon) it's worth if it scores.
     const textColor = picked ? inkColor : "white";
     pen.fillStyle = textColor;
     pen.font = "900 14px system-ui, sans-serif";
@@ -1208,6 +1214,16 @@ function drawTray() {
     pen.fillStyle = textColor;
     pen.font = "900 17px system-ui, sans-serif";
     pen.fillText(String(kind.cost), x + 94, y + 51);
+    const vp = kind.fusionCore ? kind.victoryPointsByStage[0] : kind.victoryPoints;
+    outlinedText("⭐", x + 115, y + 51, 13, gold);
+    pen.fillStyle = textColor;
+    pen.font = "900 14px system-ui, sans-serif";
+    pen.textAlign = "left";
+    pen.fillText(String(vp), x + 126, y + 51);
+    // A tiny lightning tag on the four toys with an Overdrive ability.
+    if (kind.canOverwind) {
+      outlinedText("⚡OD", x + width - 10, y + 26, 10, "#7df9ff", "right");
+    }
     pen.font = "bold 11px system-ui, sans-serif";
     pen.globalAlpha = 0.6;
     pen.textAlign = "right";
@@ -1233,10 +1249,11 @@ function drawTray() {
 function drawPops() {
   for (const pop of match.pops) {
     if (pop.text === "💥") continue; // the shockwave shows this one
+    const scored = pop.text.startsWith("+") && !isNaN(Number(pop.text.slice(1)));
     const grow = Math.min(1, pop.age * 8); // pops in big, fast
-    const size = (pop.text === "+1" ? 30 : 22) * (0.6 + 0.6 * grow - 0.2 * pop.age);
+    const size = (scored ? 30 : 22) * (0.6 + 0.6 * grow - 0.2 * pop.age);
     pen.globalAlpha = Math.max(0, 1 - pop.age);
-    const color = pop.text === "+1" ? gold : "white";
+    const color = scored ? gold : "white";
     outlinedText(pop.text, pop.x, pop.y - pop.age * 34, size, color);
   }
   pen.globalAlpha = 1;
@@ -1277,38 +1294,53 @@ let tickTimer = 0;
 
 function drawWinding(seconds) {
   if (!winding) return;
-  const amount = windSoFar();
+  const state = windingState();
   const x = edgeX[mySide] + (mySide === 0 ? 22 : -22);
   const groundY = laneMiddle(winding.lane) + 14;
   const time = performance.now() / 1000;
+  const shake = Math.min(1, state.windProgress);
 
   tickTimer -= seconds;
-  if (tickTimer <= 0 && amount < 1) { sounds.tick(amount); tickTimer = 0.11 - amount * 0.05; }
+  if (tickTimer <= 0 && state.windProgress < 1) { sounds.tick(state.windProgress); tickTimer = 0.11 - state.windProgress * 0.05; }
 
   oval(x, groundY + 4, 22, 5);
   pen.fillStyle = "rgba(60,30,10,0.25)";
   pen.fill();
   pen.save();
-  pen.translate(x + (Math.random() - 0.5) * 2 * amount, groundY - 14);
+  pen.translate(x + (Math.random() - 0.5) * 2 * shake, groundY - 14);
   pen.globalAlpha = 0.9;
   drawToyArt(winding.kind, mySide, { step: 0, key: time * 25, fight: false, time });
   pen.restore();
   pen.globalAlpha = 1;
 
-  // The ring.
+  // The ring: fills gold 0–100% (normal spring), then — only for Overdrive-capable
+  // toys — a second electric-blue ring fills 100–150% (charging Overdrive).
   const ringY = groundY - 14;
+  const normalAmount = Math.min(1, state.windProgress);
+  const ringColor = state.overwound ? "#7df9ff" : normalAmount >= 1 ? "#4cd964" : gold;
   circle(x, ringY, 36);
   pen.lineWidth = 7;
   pen.strokeStyle = "rgba(42,29,61,0.45)";
   pen.stroke();
   pen.beginPath();
-  pen.arc(x, ringY, 36, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * amount);
+  pen.arc(x, ringY, 36, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * normalAmount);
   pen.lineCap = "round";
-  pen.strokeStyle = amount >= 1 ? "#4cd964" : gold;
+  pen.strokeStyle = normalAmount >= 1 ? "#4cd964" : gold;
   pen.stroke();
+  if (state.canOverwind && state.overdriveProgress > 0) {
+    circle(x, ringY, 44);
+    pen.lineWidth = 5;
+    pen.strokeStyle = "rgba(42,29,61,0.45)";
+    pen.stroke();
+    pen.beginPath();
+    pen.arc(x, ringY, 44, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * state.overdriveProgress);
+    pen.strokeStyle = "#7df9ff";
+    pen.stroke();
+  }
   pen.lineCap = "butt";
-  const label = amount >= 1 ? "FULL!" : Math.round(amount * 100) + "%";
-  outlinedText(label, x + (mySide === 0 ? 14 : -14), ringY - 48, 16, amount >= 1 ? "#4cd964" : gold);
+  const label = state.overwound ? "OVERDRIVE!" : normalAmount >= 1 ? "FULL!" : Math.round(normalAmount * 100) + "%";
+  outlinedText(label, x + (mySide === 0 ? 14 : -14), ringY - 56, 16, ringColor);
+  outlinedText(state.stamina.toFixed(1) + "s", x + (mySide === 0 ? 14 : -14), ringY - 38, 12, "white");
 }
 
 // ===== DRAW EVERYTHING =====
