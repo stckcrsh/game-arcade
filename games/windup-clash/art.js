@@ -499,7 +499,7 @@ function drawSpringWasp(team, look) {
   pen.fill();
 }
 
-function drawCentipede(team, look) {
+function drawCaterpillar(team, look) {
   // A row of little legs along the body, rippling like a wave.
   pen.strokeStyle = team.dark;
   pen.lineWidth = 1.8;
@@ -664,7 +664,7 @@ function drawFusionCore(team, look) {
 // Same order as toyKinds: Clockwork Collection's 5, Springwood Swarm's 5, then The Ooze's 5.
 const toyPainters = [
   drawMouse, drawTurtle, drawBomb, drawBot, drawRex,
-  drawScoutAnt, drawIronBeetle, drawFirebug, drawSpringWasp, drawCentipede,
+  drawScoutAnt, drawIronBeetle, drawFirebug, drawSpringWasp, drawCaterpillar,
   drawDroplet, drawGelGuardian, drawAcidSlime, drawLeech, drawFusionCore,
 ];
 
@@ -750,7 +750,9 @@ function drawToy(toy) {
   const time = performance.now() / 1000;
   // maxWind/maxHealth (not kind.wind/kind.health) because a Fusion Core's caps grow
   // as it absorbs Droplets, so its bars have to be measured against its own caps.
-  const windLeft = Math.max(0, toy.wind / toy.maxWind);
+  // Capped at 1 so a Rewinder's bonus (which pushes wind past the normal max) doesn't
+  // draw the bar past its own box.
+  const windLeft = Math.min(1, Math.max(0, toy.wind / toy.maxWind));
   const fallen = Math.min(1, toy.down * 4); // 0 = standing, 1 = flat on its back
 
   // Soft shadow on the floor.

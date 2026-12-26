@@ -18,32 +18,39 @@ const toysPerFaction = 5;
 const toyKinds = [
   // Clockwork Collection
   { name: "Speedster",   faction: 0, cost: 1, speed: 168, health: 2,  power: 1, wind: 7,  fullWind: 1.5 },
-  { name: "Iron Turtle", faction: 0, cost: 3, speed: 67,  health: 12, power: 1, wind: 14, fullWind: 3.5 },
+  { name: "Iron Turtle", faction: 0, cost: 2, speed: 67,  health: 12, power: 1, wind: 16, fullWind: 3 },
   { name: "Boom Bot",    faction: 0, cost: 2, speed: 101, health: 1,  power: 0, wind: 9,  fullWind: 2,
     instakill: true },
   { name: "Scrapper",    faction: 0, cost: 2, speed: 101, health: 5,  power: 3, wind: 11, fullWind: 2.5 },
-  { name: "Rewinder",    faction: 0, cost: 3, speed: 84,  health: 3,  power: 1, wind: 12, fullWind: 3,
-    rewinds: true, rewindAmount: 3 },
+  // Rewinder doesn't march at all (speed 0) — it's a stationary turret that friends
+  // walk straight through. It can boost up to 3 different friends, then it's spent.
+  { name: "Rewinder",    faction: 0, cost: 2, speed: 0,   health: 4,  power: 0, wind: 18, fullWind: 3,
+    rewinds: true, rewindAmount: 3, rewindCharges: 3 },
   // Springwood Swarm
   { name: "Scout Ant",   faction: 1, cost: 1, speed: 185, health: 2,  power: 1, wind: 6,  fullWind: 1.2 },
-  { name: "Iron Beetle", faction: 1, cost: 3, speed: 59,  health: 9,  power: 2, wind: 16, fullWind: 3.5 },
+  { name: "Iron Beetle", faction: 1, cost: 2, speed: 59,  health: 9,  power: 2, wind: 16, fullWind: 3 },
   { name: "Firebug",     faction: 1, cost: 2, speed: 109, health: 2,  power: 0, wind: 9,  fullWind: 2,
     blast: 4, blastLanes: 0 },
   { name: "Spring Wasp", faction: 1, cost: 2, speed: 143, health: 2,  power: 1, wind: 8,  fullWind: 2.4,
     flies: true },
-  { name: "Centipede",   faction: 1, cost: 2, speed: 84,  health: 4,  power: 2, wind: 12, fullWind: 2.4,
-    packBonus: true },
+  // Caterpillar (was Centipede): hits harder with friends backing it up — +1 damage
+  // for each supporting toy close behind, up to two (so 2, 3 or 4 damage).
+  { name: "Caterpillar", faction: 1, cost: 2, speed: 84,  health: 4,  power: 2, wind: 12, fullWind: 2.4,
+    formationBonus: true, formationRange: 168, formationCapBonus: 2 },
   // The Ooze
-  { name: "Droplet",     faction: 2, cost: 1, speed: 175, health: 2,  power: 1, wind: 6,  fullWind: 1.3,
+  { name: "Droplet",     faction: 2, cost: 1, speed: 168, health: 2,  power: 1, wind: 7,  fullWind: 1.5,
     isFusionFuel: true },
-  { name: "Gel Guardian",faction: 2, cost: 3, speed: 58,  health: 13, power: 1, wind: 15, fullWind: 3.2,
+  { name: "Gel Guardian",faction: 2, cost: 3, speed: 67,  health: 10, power: 1, wind: 14, fullWind: 3.2,
     splitsOnDeath: true },
-  { name: "Acid Slime",  faction: 2, cost: 2, speed: 100, health: 2,  power: 1, wind: 9,  fullWind: 2,
-    acid: true, acidDamage: 7 },
-  { name: "Leech",       faction: 2, cost: 2, speed: 110, health: 4,  power: 1, wind: 10, fullWind: 2.2,
-    leech: true, leechRate: 1.5 },
-  { name: "Fusion Core", faction: 2, cost: 2, speed: 90,  health: 3,  power: 1, wind: 9,  fullWind: 2.1,
-    fusionCore: true, fusionPowerGain: 2 },
+  { name: "Acid Slime",  faction: 2, cost: 2, speed: 109, health: 2,  power: 1, wind: 9,  fullWind: 2.2,
+    acid: true, acidDamage: 3, acidStaminaDrain: 4 },
+  { name: "Leech",       faction: 2, cost: 2, speed: 92,  health: 4,  power: 1, wind: 12, fullWind: 2.6,
+    leech: true, leechRate: 1 },
+  // Fusion Core grows by absorbing up to 2 Droplets. Each absorb's gain is its own
+  // step (health jumps by fusionHealthGain[n], speed by fusionSpeedGain[n], stamina
+  // cap by fusionWindGain[n]), matching the "Greater Slime" then "Mega Slime" stages.
+  { name: "Fusion Core", faction: 2, cost: 2, speed: 67,  health: 3,  power: 1, wind: 12, fullWind: 2.8,
+    fusionCore: true, fusionPowerGain: 2, fusionHealthGain: [3, 4], fusionWindGain: [4, 4], fusionSpeedGain: [8, 8] },
 ];
 // Droplet's index, looked up once — Gel Guardian spawns these when it dies, and
 // Fusion Core absorbs them wherever they meet it in the same lane.
@@ -109,9 +116,11 @@ function makeToy(kindIndex, side, lane, x, wind) {
     wind, maxWind: kind.wind,                    // maxWind grows the same way
     absorbed: 0,          // Fusion Core: how many Droplets it has absorbed (max 2)
     bonusPower: 0,        // Fusion Core: extra damage per second from absorbing
+    bonusSpeed: 0,        // Fusion Core: extra speed per second from absorbing
     visualScale: 1,       // Fusion Core: drawn a little bigger per absorption
     flewOverId: null,     // Spring Wasp: the id of the one enemy it's allowed to fly straight through
-    rewound: false,       // Rewinder: has it already restored a friend's spring?
+    rewindCharges: kind.rewindCharges || 0, // Rewinder: how many more friends it can still boost
+    boostedIds: [],        // Rewinder: ids of friends already boosted (each only gets it once)
   };
 }
 
@@ -122,9 +131,11 @@ function launchToy(side, kindIndex, lane, windAmount = 1) {
   if (!kind || match.phase !== "playing") return;
   windAmount = Math.max(smallestWind, Math.min(1, Number(windAmount) || 1));
   if (match.armyPoints[side] < kind.cost) return; // not enough army points saved up yet
-  // Don't stack a new toy right on top of a friendly one at the start.
+  // Don't stack a new toy right on top of a friendly one at the start — except a
+  // Rewinder, which never moves away and is meant to be walked straight through.
   const crowded = match.toys.some((toy) =>
-    toy.side === side && toy.lane === lane && Math.abs(toy.x - edgeX[side]) < toySize);
+    toy.side === side && toy.lane === lane && !toyKinds[toy.kind].rewinds &&
+    Math.abs(toy.x - edgeX[side]) < toySize);
   if (crowded) return;
 
   match.armyPoints[side] -= kind.cost; // spent now — toys dying or scoring never refunds it
@@ -143,6 +154,8 @@ function spawnDroplets(parent) {
 // Fusion Core absorbs a Droplet wherever they meet in the same lane (from either
 // direction — whichever of a/b is the Core eats whichever is the Droplet).
 // This never spends or refunds army points — only deploying from the tray does that.
+// Each absorb is its own step ("Greater Slime" then "Mega Slime"): health and
+// stamina caps jump by that step's own gain, not by the Droplet's own stats.
 function tryFuse(a, b) {
   let core, fuel;
   if (toyKinds[a.kind].fusionCore && toyKinds[b.kind].isFusionFuel && a.absorbed < 2) { core = a; fuel = b; }
@@ -150,13 +163,14 @@ function tryFuse(a, b) {
   else return false;
 
   const coreKind = toyKinds[core.kind];
-  const fuelKind = toyKinds[fuel.kind];
+  const step = core.absorbed; // 0 for the first Droplet absorbed, 1 for the second
   core.absorbed += 1;
-  core.maxHealth += fuelKind.health;
-  core.health = Math.min(core.health + fuel.health, core.maxHealth);
-  core.maxWind += fuelKind.wind;
+  core.maxHealth += coreKind.fusionHealthGain[step];
+  core.health += coreKind.fusionHealthGain[step]; // preserves existing damage, doesn't top it off
+  core.maxWind += coreKind.fusionWindGain[step];
   core.wind = Math.min(core.wind + fuel.wind, core.maxWind); // merging combines their remaining spring
   core.bonusPower += coreKind.fusionPowerGain;
+  core.bonusSpeed += coreKind.fusionSpeedGain[step];
   core.visualScale += 0.25;
   fuel.merged = true;
   addPop("✨", core.x, laneMiddle(core.lane) - 20);
@@ -193,24 +207,29 @@ function explode(bomb) {
   bomb.health = 0;
 }
 
-// The closest standing friendly toy ahead of this one, within maxGap. Used by Rewinder.
-function closeFriendAhead(toy, maxGap) {
-  const direction = toy.side === 0 ? 1 : -1;
-  let best = null;
-  let bestGap = maxGap;
+// The nearest standing friendly toy close to this one that hasn't gotten its
+// bonus yet. Used by the stationary Rewinder, which friends pass by in either sense.
+function nearbyUnboostedFriend(toy, maxGap) {
   for (const other of match.toys) {
     if (other === toy || other.side !== toy.side || other.lane !== toy.lane || other.down > 0) continue;
-    const gap = (other.x - toy.x) * direction;
-    if (gap > 0 && gap < bestGap) { best = other; bestGap = gap; }
+    if (toy.boostedIds.includes(other.id)) continue;
+    if (Math.abs(other.x - toy.x) < maxGap) return other;
   }
-  return best;
+  return null;
 }
 
-// Is there a standing friendly toy close behind this one? Used by Centipede's pack bonus.
-function friendlyBehind(toy, maxGap) {
+// How many standing friendly toys are close behind this one, up to cap. Used by
+// Caterpillar's formation bonus (each one close behind adds +1 damage).
+function friendlyBehindCount(toy, maxGap, cap) {
   const direction = toy.side === 0 ? 1 : -1;
-  return match.toys.some((other) => other !== toy && other.side === toy.side && other.lane === toy.lane &&
-    other.down === 0 && (toy.x - other.x) * direction > 0 && (toy.x - other.x) * direction < maxGap);
+  let count = 0;
+  for (const other of match.toys) {
+    if (other === toy || other.side !== toy.side || other.lane !== toy.lane || other.down > 0) continue;
+    const gap = (toy.x - other.x) * direction;
+    if (gap > 0 && gap < maxGap) count += 1;
+    if (count >= cap) break;
+  }
+  return count;
 }
 
 function updateToy(toy, seconds) {
@@ -228,13 +247,17 @@ function updateToy(toy, seconds) {
     return;
   }
 
-  // Rewinder: once per deployment, give a nearby friend ahead of it some spring back.
-  if (kind.rewinds && !toy.rewound) {
-    const friend = closeFriendAhead(toy, 60);
+  // Rewinder: a stationary turret. Up to 3 different friends passing through get
+  // +3s of spring beyond their normal max — a real bonus, not just a top-up. Once
+  // its charges (or its own spring) run out, its job is done and it's cleared away.
+  if (kind.rewinds && toy.rewindCharges > 0) {
+    const friend = nearbyUnboostedFriend(toy, 45);
     if (friend) {
-      friend.wind = Math.min(friend.maxWind, friend.wind + kind.rewindAmount);
-      toy.rewound = true;
+      friend.wind += kind.rewindAmount;
+      toy.boostedIds.push(friend.id);
+      toy.rewindCharges -= 1;
       addPop("+" + kind.rewindAmount + "s", friend.x, laneMiddle(friend.lane) - 20);
+      if (toy.rewindCharges === 0) { toy.health = 0; return; }
     }
   }
 
@@ -258,9 +281,14 @@ function updateToy(toy, seconds) {
   if (meetingEnemy && !flyingPast) {
     if (kind.instakill) { other.health = 0; toy.health = 0; return; } // Boom Bot: both are gone, no armor saves them
     if (kind.blast) { explode(toy); return; }
-    if (kind.acid) { other.health -= kind.acidDamage; toy.health = 0; return; } // Acid Slime: one big hit, then it's gone too
+    if (kind.acid) { // Acid Slime: one big hit plus a stamina drain, then it's gone too
+      other.health -= kind.acidDamage;
+      other.wind = Math.max(0, other.wind - kind.acidStaminaDrain);
+      toy.health = 0;
+      return;
+    }
     let power = kind.power + toy.bonusPower; // bonusPower: a Fusion Core hits harder after absorbing Droplets
-    if (kind.packBonus && friendlyBehind(toy, 40)) power += 1; // Centipede hits harder with a friend close behind
+    if (kind.formationBonus) power += friendlyBehindCount(toy, kind.formationRange, kind.formationCapBonus); // Caterpillar: +1 per supporting friend close behind
     other.health -= power * seconds;
     if (kind.leech) { // Leech: steals spring from whoever it's fighting
       const stolen = Math.min(kind.leechRate * seconds, other.wind);
@@ -271,8 +299,10 @@ function updateToy(toy, seconds) {
     // Checked at the same distance as the "queue behind a friend" case just below — otherwise
     // a Droplet queues just outside the tighter "touching" range and never quite catches up to fuse.
     return; // a Fusion Core and a Droplet just combined into one toy
-  } else if (!(other && gap < toySize + 4 && other.side === toy.side)) {
-    toy.x += direction * kind.speed * seconds; // nobody (or just a flown-over enemy) in the way, so walk
+  } else if (other && other.side === toy.side && !toyKinds[other.kind].rewinds && gap < toySize + 4) {
+    // Queue up behind a friend in the way — unless it's a Rewinder, which friends walk straight through.
+  } else {
+    toy.x += direction * (kind.speed + toy.bonusSpeed) * seconds; // nobody (or just a flown-over enemy/Rewinder) in the way, so walk
   }
 
   // Made it to the far side? Score!
