@@ -1,7 +1,9 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
 const christmas = true;        // 🎄 Santa hats on the toys, lights and snow! Set to false after Christmas
 const pointsToWin = 10;        // first side to this many points wins
-const maxSprings = 10;         // your army can have this many springs' worth of toys out at once
+const startingArmyPoints = 3;  // army points each side starts a match with
+const maxArmyPoints = 10;      // the most army points a side can bank up
+const armyPointRegenSeconds = 3; // seconds it takes to earn back 1 army point
 const computerThinkTime = 2.2; // seconds between computer moves (smaller = harder)
 const sendsPerSecond = 15;     // how often the host tells the guest what's happening
 const smallestWind = 0.25;     // a quick tap still gives this much spring (0.25 = a quarter)
@@ -9,7 +11,7 @@ const smallestWind = 0.25;     // a quick tap still gives this much spring (0.25
 // Every kind of toy, in factions of five. faction 0 = Clockwork Collection
 // (steady, reliable, defensive), faction 1 = Springwood Swarm (fast, swarming bugs),
 // faction 2 = The Ooze (weak alone, but Droplets feed a Fusion Core to grow it).
-// cost = springs it uses, speed = steps per second, health = hit points,
+// cost = army points it uses, speed = steps per second, health = hit points,
 // power = damage per second while fighting, wind = seconds of spring before it
 // falls over, fullWind = seconds you hold to wind this toy all the way up.
 const toysPerFaction = 5;
@@ -75,7 +77,8 @@ function newMatch() {
     phase: "playing", // "playing" or "over"
     winner: -1,
     score: [0, 0],
-    springs: [maxSprings, maxSprings], // nothing deployed yet, so all springs are free
+    armyPoints: [startingArmyPoints, startingArmyPoints], // spendable, slowly regenerates
+    armyRegen: [0, 0], // seconds banked toward each side's next army point
     toys: [],
     pops: [], // little words that float up, like "POW!"
   };
@@ -90,15 +93,10 @@ let chosenKind = 0;                 // which toy card is picked (an index into t
 let chosenLane = 2;                 // lane for the keyboard arrow
 let computerTimer = computerThinkTime;
 
-// How many springs' worth of toys a side currently has out on the battlefield.
-// A fallen toy (down > 0) doesn't count — its springs are already free again.
-// costUsed (not kind.cost) because a Fusion Core's cost grows as it absorbs Droplets.
-function springsUsed(side) {
-  let total = 0;
-  for (const toy of match.toys) {
-    if (toy.side === side && toy.down === 0) total += toy.costUsed;
-  }
-  return total;
+// The one place that hands out army points, capped at the bank limit. Regen uses
+// this, and later a faction ability that grants bonus points can reuse it too.
+function grantArmyPoints(side, amount) {
+  match.armyPoints[side] = Math.min(maxArmyPoints, match.armyPoints[side] + amount);
 }
 
 // One place that builds a toy, so a freshly launched one and a split-off Droplet
@@ -109,7 +107,6 @@ function makeToy(kindIndex, side, lane, x, wind) {
     id: nextToyId++, kind: kindIndex, side, lane, x, down: 0,
     health: kind.health, maxHealth: kind.health, // maxHealth grows when a Fusion Core absorbs a Droplet
     wind, maxWind: kind.wind,                    // maxWind grows the same way
-    costUsed: kind.cost,  // how many springs this one instance occupies right now
     absorbed: 0,          // Fusion Core: how many Droplets it has absorbed (max 2)
     bonusPower: 0,        // Fusion Core: extra damage per second from absorbing
     visualScale: 1,       // Fusion Core: drawn a little bigger per absorption
@@ -124,12 +121,13 @@ function launchToy(side, kindIndex, lane, windAmount = 1) {
   const kind = toyKinds[kindIndex];
   if (!kind || match.phase !== "playing") return;
   windAmount = Math.max(smallestWind, Math.min(1, Number(windAmount) || 1));
-  if (maxSprings - springsUsed(side) < kind.cost) return; // not enough free springs right now
+  if (match.armyPoints[side] < kind.cost) return; // not enough army points saved up yet
   // Don't stack a new toy right on top of a friendly one at the start.
   const crowded = match.toys.some((toy) =>
     toy.side === side && toy.lane === lane && Math.abs(toy.x - edgeX[side]) < toySize);
   if (crowded) return;
 
+  match.armyPoints[side] -= kind.cost; // spent now — toys dying or scoring never refunds it
   match.toys.push(makeToy(kindIndex, side, lane, edgeX[side], kind.wind * windAmount));
 }
 
@@ -144,7 +142,7 @@ function spawnDroplets(parent) {
 
 // Fusion Core absorbs a Droplet wherever they meet in the same lane (from either
 // direction — whichever of a/b is the Core eats whichever is the Droplet).
-// Growing this way keeps the combined unit's full springs cost (it never gets cheaper).
+// This never spends or refunds army points — only deploying from the tray does that.
 function tryFuse(a, b) {
   let core, fuel;
   if (toyKinds[a.kind].fusionCore && toyKinds[b.kind].isFusionFuel && a.absorbed < 2) { core = a; fuel = b; }
@@ -154,7 +152,6 @@ function tryFuse(a, b) {
   const coreKind = toyKinds[core.kind];
   const fuelKind = toyKinds[fuel.kind];
   core.absorbed += 1;
-  core.costUsed += fuelKind.cost;
   core.maxHealth += fuelKind.health;
   core.health = Math.min(core.health + fuel.health, core.maxHealth);
   core.maxWind += fuelKind.wind;
@@ -304,11 +301,15 @@ function updateMatch(seconds) {
   // Keep only toys that are still in play (merged Droplets vanish quietly, no POW).
   match.toys = match.toys.filter((toy) => !toy.gone && !toy.scored && !toy.merged && toy.down < 1.2);
 
-  // Springs free up the moment a toy leaves the battlefield (no regenerating over time).
-  // Clamped to 0: a Gel Guardian's split can briefly push a side's springs used past
-  // maxSprings, since the two new Droplets don't cost anything extra to spawn.
+  // Army points slowly regenerate. Banked seconds, not a timestamp, so this respects
+  // sim time (pausing just stops calling this). No hidden regen builds up once full.
   for (let side = 0; side < 2; side++) {
-    match.springs[side] = Math.max(0, maxSprings - springsUsed(side));
+    if (match.armyPoints[side] >= maxArmyPoints) { match.armyRegen[side] = 0; continue; }
+    match.armyRegen[side] += seconds;
+    if (match.armyRegen[side] >= armyPointRegenSeconds) {
+      match.armyRegen[side] -= armyPointRegenSeconds;
+      grantArmyPoints(side, 1);
+    }
   }
 
   for (let side = 0; side < 2; side++) {
@@ -328,10 +329,16 @@ function computerMove(seconds) {
   const side = 1;
   const start = computerFaction * toysPerFaction;
   const affordable = [];
+  let priciest = 0;
   for (let index = start; index < start + toysPerFaction; index++) {
-    if (toyKinds[index].cost <= match.springs[side]) affordable.push(index);
+    priciest = Math.max(priciest, toyKinds[index].cost);
+    if (toyKinds[index].cost <= match.armyPoints[side]) affordable.push(index);
   }
   if (affordable.length === 0) return;
+
+  // Saving vs. spending: if it can't yet afford its priciest toy, sometimes hold back
+  // and let points keep banking instead of always blowing them on something cheap.
+  if (match.armyPoints[side] < priciest && Math.random() < 0.4) return;
 
   // Defend the lane where a blue toy has walked the farthest. Otherwise pick any lane.
   let lane = Math.floor(Math.random() * laneCount);
@@ -365,8 +372,8 @@ let winding = null; // while you're holding: { lane, kind, startTime }
 
 function startWinding(lane) {
   if (!canLaunchNow() || winding) return;
-  // You can start winding even with no springs free right now — you just won't be
-  // able to launch until one of your toys leaves the battlefield and frees some up.
+  // You can start winding even with no army points to spare right now — you just won't be
+  // able to launch until you've saved up enough (they regenerate over time).
   // Whichever card is picked right now is the toy you're winding, even if you change
   // cards afterward — each toy has its own full-wind time (that's Scout Ant's whole trick).
   winding = { lane, kind: chosenKind, startTime: performance.now() };
@@ -567,7 +574,8 @@ const net = {
       p: match.phase === "over" ? 1 : 0,
       w: match.winner,
       sc: match.score,
-      sp: match.springs.map((n) => Math.round(n * 10) / 10),
+      ap: match.armyPoints,
+      ar: match.armyRegen.map((n) => Math.round(n * 100) / 100),
       t: match.toys.map((t) => [t.id, t.kind, t.side, t.lane, Math.round(t.x),
         Math.round(t.health * 10) / 10, Math.round(t.wind * 10) / 10, Math.round(t.down * 10) / 10,
         Math.round(t.maxHealth * 10) / 10, Math.round(t.maxWind * 10) / 10, Math.round(t.visualScale * 100) / 100]),
@@ -584,7 +592,8 @@ const net = {
     match.phase = data.p ? "over" : "playing";
     match.winner = data.w;
     match.score = data.sc;
-    match.springs = data.sp;
+    match.armyPoints = data.ap;
+    match.armyRegen = data.ar;
     match.toys = data.t.map(([id, kind, side, lane, x, health, wind, down, maxHealth, maxWind, visualScale]) => ({
       id, kind, side, lane, targetX: x, x: id in oldX ? oldX[id] : x, health, wind, down,
       maxHealth, maxWind, visualScale, // a Fusion Core's caps and size grow, so the guest needs these too

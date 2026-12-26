@@ -1094,15 +1094,30 @@ function drawTopBar() {
       paint(i < match.score[side] ? gold : "rgba(255,255,255,0.12)", 1.5);
     }
 
-    // Spring meter: a gear, then 10 boxes that fill up.
-    drawGear(edge + toward * 9, 43, 9, gold);
-    const springs = match.springs[side];
-    for (let i = 0; i < maxSprings; i++) {
+    // Army point meter: a gear (ringed with regen progress), then boxes that fill up.
+    const armyPoints = match.armyPoints[side];
+    const gearX = edge + toward * 9;
+    if (armyPoints < maxArmyPoints) {
+      const regenProgress = match.armyRegen[side] / armyPointRegenSeconds;
+      circle(gearX, 43, 13);
+      pen.lineWidth = 3;
+      pen.strokeStyle = "rgba(255,255,255,0.18)";
+      pen.stroke();
+      pen.beginPath();
+      pen.arc(gearX, 43, 13, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * regenProgress);
+      pen.lineWidth = 3;
+      pen.lineCap = "round";
+      pen.strokeStyle = gold;
+      pen.stroke();
+      pen.lineCap = "butt";
+    }
+    drawGear(gearX, 43, 9, gold);
+    for (let i = 0; i < maxArmyPoints; i++) {
       const boxX = left ? edge + 24 + i * 15 : edge - 24 - (i + 1) * 15 + 3;
       roundBox(boxX, 37, 12, 12, 3);
       pen.fillStyle = "rgba(0,0,0,0.35)";
       pen.fill();
-      const fill = Math.max(0, Math.min(1, springs - i));
+      const fill = Math.max(0, Math.min(1, armyPoints - i));
       if (fill > 0) {
         // Fill from the bottom up, cut to the box's rounded shape.
         pen.save();
@@ -1113,7 +1128,7 @@ function drawTopBar() {
         pen.restore();
       }
     }
-    outlinedText(String(Math.floor(springs)), left ? edge + 24 + maxSprings * 15 + 8 : edge - 24 - maxSprings * 15 - 8,
+    outlinedText(String(Math.floor(armyPoints)), left ? edge + 24 + maxArmyPoints * 15 + 8 : edge - 24 - maxArmyPoints * 15 - 8,
       43, 15, "white", left ? "left" : "right");
   }
 
@@ -1135,14 +1150,15 @@ function drawTray() {
   pen.fillStyle = "#241c45";
   pen.fillRect(0, trayTop, canvas.width, canvas.height - trayTop);
   const cardWidth = canvas.width / toysPerFaction;
-  const mySprings = match.springs[mySide];
+  const myArmyPoints = match.armyPoints[mySide];
+  const myRegenProgress = match.armyRegen[mySide] / armyPointRegenSeconds;
   const time = performance.now() / 1000;
   const start = myFaction * toysPerFaction;
 
   toyKinds.slice(start, start + toysPerFaction).forEach((kind, i) => {
     const index = start + i; // the real index into toyKinds, for art/cost/picked checks
     const picked = index === chosenKind;
-    const canAfford = kind.cost <= mySprings;
+    const canAfford = kind.cost <= myArmyPoints;
     const lift = picked ? 4 : 0;
     const x = i * cardWidth + 5;
     const y = trayTop + 8 - lift;
@@ -1196,7 +1212,7 @@ function drawTray() {
       roundBox(x + 12, y + height - 14, width - 24, 6, 3);
       pen.fillStyle = "rgba(0,0,0,0.5)";
       pen.fill();
-      roundBox(x + 12, y + height - 14, (width - 24) * (mySprings / kind.cost), 6, 3);
+      roundBox(x + 12, y + height - 14, (width - 24) * myRegenProgress, 6, 3);
       pen.fillStyle = gold;
       pen.fill();
     }

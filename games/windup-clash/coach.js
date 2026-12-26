@@ -70,7 +70,7 @@ function startCoach(lessons, saveName, where) {
 const inAMatch = () => mode !== "menu";
 
 startCoach([
-  { words: "Pick a toy card (1-5). Then HOLD your finger on a lane (or hold Space) to wind it up. Let go to send it marching! Toys cost springs ⚙️.",
+  { words: "Pick a toy card (1-5). Then HOLD your finger on a lane (or hold Space) to wind it up. Let go to send it marching! Toys cost army points ⚙️.",
     when: inAMatch, done: () => match.toys.some((toy) => toy.side === mySide) },
   { words: "Hold longer = more spring 🔑 = the toy walks farther before it falls over. Try a big wind-up!",
     // Done when one of your toys has almost a full spring (it was wound up a lot).
