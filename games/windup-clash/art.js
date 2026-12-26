@@ -529,10 +529,143 @@ function drawCentipede(team, look) {
   pen.fill();
 }
 
-// Same order as toyKinds: Clockwork Collection's 5, then Springwood Swarm's 5.
+// ===== THE OOZE: wobbly wind-up slime toys =====
+
+function drawDroplet(team, look) {
+  // Wobbles wide and tall as it oozes along — no legs, it just squishes forward.
+  const squish = Math.sin(look.step * 0.3) * 0.18;
+  drawWindKey(-13, -10, look.key);
+  pen.save();
+  pen.scale(1 + squish, 1 - squish);
+  oval(0, -4, 15, 13);
+  paint(team.main, 2);
+  oval(-5, -10, 5, 3, -0.4);
+  pen.fillStyle = team.light;
+  pen.fill();
+  pen.restore();
+  for (const side of [-1, 1]) {
+    circle(5 * side + 2, -7, 3.5);
+    paint("white", 1.2);
+    circle(5 * side + 2 + Math.sin(look.time) * 1, -7, 1.7);
+    pen.fillStyle = inkColor;
+    pen.fill();
+  }
+}
+
+function drawGelGuardian(team, look) {
+  const squish = Math.sin(look.step * 0.2) * 0.1;
+  drawWindKey(-24, -10, look.key);
+  // A wide, flattened blob — built to block, not to run.
+  pen.save();
+  pen.scale(1 + squish, 1 - squish);
+  oval(0, -2, 24, 18);
+  paint(team.main, 2);
+  // A crack down the middle hints at how it splits when it finally gives out.
+  pen.strokeStyle = team.dark;
+  pen.lineWidth = 2;
+  pen.beginPath();
+  pen.moveTo(-3, -16); pen.lineTo(3, -4); pen.lineTo(-2, 10);
+  pen.stroke();
+  oval(-8, -12, 7, 4, -0.3);
+  pen.fillStyle = team.light;
+  pen.fill();
+  pen.restore();
+  for (const side of [-1, 1]) {
+    circle(9 * side + 3, -8, 4.5);
+    paint("white", 1.3);
+    circle(9 * side + 3, -8, 2.2);
+    pen.fillStyle = inkColor;
+    pen.fill();
+  }
+}
+
+function drawAcidSlime(team, look) {
+  const squish = Math.sin(look.step * 0.35) * 0.2;
+  drawWindKey(-13, -8, look.key);
+  pen.save();
+  pen.scale(1 + squish, 1 - squish);
+  // A spiky, drippy outline — this one isn't friendly to touch.
+  pen.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const angle = (i / 10) * Math.PI * 2;
+    const r = i % 2 === 0 ? 15 : 11;
+    pen.lineTo(Math.cos(angle) * r, -4 + Math.sin(angle) * r * 0.85);
+  }
+  pen.closePath();
+  paint(team.main, 2);
+  pen.restore();
+  // Bubbling acid spots that pop in and out.
+  for (let i = 0; i < 3; i++) {
+    const fizz = Math.max(0, Math.sin(look.time * 6 + i * 2));
+    circle(-6 + i * 7, -8 - fizz * 3, 1.5 + fizz * 1.5);
+    pen.fillStyle = "rgba(170,255,120,0.8)";
+    pen.fill();
+  }
+  circle(5, -5, 3.5);
+  paint("white", 1.2);
+  circle(5, -5, 1.7);
+  pen.fillStyle = inkColor;
+  pen.fill();
+}
+
+function drawLeech(team, look) {
+  const squish = Math.sin(look.step * 0.3) * 0.15;
+  drawWindKey(-18, -8, look.key);
+  // A stretched-out blob with a little sucking straw reaching forward.
+  pen.save();
+  pen.scale(1 + squish, 1 - squish);
+  oval(-2, -4, 18, 10);
+  paint(team.main, 2);
+  oval(-9, -8, 5, 2.5, -0.3);
+  pen.fillStyle = team.light;
+  pen.fill();
+  pen.restore();
+  const reach = look.fight ? 6 + Math.sin(look.time * 10) * 2 : 2;
+  roundBox(12, -6, 8 + reach, 3, 1.5);
+  paint(metal.mid, 1.2);
+  circle(15 + reach, -4.5, 3);
+  paint(team.dark, 1.2);
+  circle(2, -5, 3);
+  paint("white", 1.2);
+  circle(2, -5, 1.5);
+  pen.fillStyle = inkColor;
+  pen.fill();
+}
+
+function drawFusionCore(team, look) {
+  const squish = Math.sin(look.step * 0.3) * 0.15;
+  drawWindKey(-13, -10, look.key);
+  pen.save();
+  pen.scale(1 + squish, 1 - squish);
+  oval(0, -4, 14, 12);
+  paint(team.main, 2);
+  pen.restore();
+  // A glowing core that gets bigger and brighter the more Droplets it has absorbed.
+  const glow = 4 + look.absorbed * 2.5 + Math.sin(look.time * 5) * 1;
+  circle(0, -5, glow + 2);
+  pen.fillStyle = "rgba(255,255,255,0.35)";
+  pen.fill();
+  circle(0, -5, glow);
+  pen.fillStyle = gold;
+  pen.fill();
+  // Tiny orbiting beads, one per Droplet it has already absorbed.
+  for (let i = 0; i < look.absorbed; i++) {
+    const angle = look.time * 2 + i * Math.PI;
+    circle(Math.cos(angle) * 13, -5 + Math.sin(angle) * 10, 2.5);
+    paint(team.light, 1);
+  }
+  for (const side of [-1, 1]) {
+    circle(4 * side + 1, -9, 2.5);
+    pen.fillStyle = inkColor;
+    pen.fill();
+  }
+}
+
+// Same order as toyKinds: Clockwork Collection's 5, Springwood Swarm's 5, then The Ooze's 5.
 const toyPainters = [
   drawMouse, drawTurtle, drawBomb, drawBot, drawRex,
   drawScoutAnt, drawIronBeetle, drawFirebug, drawSpringWasp, drawCentipede,
+  drawDroplet, drawGelGuardian, drawAcidSlime, drawLeech, drawFusionCore,
 ];
 
 // Draw one toy at (0, 0). side picks the paint, and red toys face left.
@@ -552,6 +685,7 @@ function drawToyArt(kindIndex, side, look) {
 const hatSpots = [
   [13, -9, 6], [25, -4, 6], [-6, -15, 6], [0, -30, 9], [20, -29, 8],
   [12, -14, 5], [2, -22, 8], [-8, -10, 5], [4, -12, 5], [22, -10, 5],
+  [0, -16, 5], [-3, -18, 6], [0, -18, 5], [-2, -17, 5], [0, -16, 5],
 ];
 
 // A Santa hat that flops backward (toys face right, so back is to the left).
@@ -614,7 +748,9 @@ function drawToy(toy) {
   const kind = toyKinds[toy.kind];
   const groundY = laneMiddle(toy.lane) + 14;
   const time = performance.now() / 1000;
-  const windLeft = Math.max(0, toy.wind / kind.wind);
+  // maxWind/maxHealth (not kind.wind/kind.health) because a Fusion Core's caps grow
+  // as it absorbs Droplets, so its bars have to be measured against its own caps.
+  const windLeft = Math.max(0, toy.wind / toy.maxWind);
   const fallen = Math.min(1, toy.down * 4); // 0 = standing, 1 = flat on its back
 
   // Soft shadow on the floor.
@@ -627,6 +763,7 @@ function drawToy(toy) {
     key: fallen ? 0 : time * (3 + 9 * windLeft) + toy.id,    // more spring = faster key
     fight: fallen === 0 && isFighting(toy),
     time: time + toy.id,
+    absorbed: toy.absorbed || 0, // Fusion Core: how many Droplets it has eaten so far
   };
   const bounce = fallen ? 0 : Math.abs(Math.sin(look.step * 0.5)) * 2;
 
@@ -638,6 +775,7 @@ function drawToy(toy) {
   pen.rotate(backwards * fallen * Math.PI / 2);
   pen.translate(0, -14);
   if (look.fight) pen.translate((Math.random() - 0.5) * 1.5, 0); // jiggles while fighting
+  pen.scale(toy.visualScale, toy.visualScale); // a grown Fusion Core is drawn a bit bigger
   drawToyArt(toy.kind, toy.side, look);
   pen.restore();
 
@@ -650,7 +788,7 @@ function drawToy(toy) {
   roundBox(toy.x - 18, barY, 36 * windLeft, 5, 2.5);
   pen.fillStyle = windLeft < 0.25 ? "#ff9a3d" : gold;
   pen.fill();
-  const healthLeft = Math.max(0, toy.health / kind.health);
+  const healthLeft = Math.max(0, toy.health / toy.maxHealth);
   if (healthLeft < 0.999) {
     roundBox(toy.x - 18, barY - 7, 36, 5, 2.5);
     pen.fillStyle = "rgba(42,29,61,0.6)";

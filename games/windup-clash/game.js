@@ -6,13 +6,13 @@ const computerThinkTime = 2.2; // seconds between computer moves (smaller = hard
 const sendsPerSecond = 15;     // how often the host tells the guest what's happening
 const smallestWind = 0.25;     // a quick tap still gives this much spring (0.25 = a quarter)
 
-// Every kind of toy, in two factions of five. faction 0 = Clockwork Collection
-// (steady, reliable, defensive), faction 1 = Springwood Swarm (fast, swarming bugs).
+// Every kind of toy, in factions of five. faction 0 = Clockwork Collection
+// (steady, reliable, defensive), faction 1 = Springwood Swarm (fast, swarming bugs),
+// faction 2 = The Ooze (weak alone, but Droplets feed a Fusion Core to grow it).
 // cost = springs it uses, speed = steps per second, health = hit points,
 // power = damage per second while fighting, wind = seconds of spring before it
 // falls over, fullWind = seconds you hold to wind this toy all the way up.
 const toysPerFaction = 5;
-const factionNames = ["Clockwork Collection", "Springwood Swarm"];
 const toyKinds = [
   // Clockwork Collection
   { name: "Speedster",   faction: 0, cost: 1, speed: 168, health: 2,  power: 1, wind: 7,  fullWind: 1.5 },
@@ -31,7 +31,21 @@ const toyKinds = [
     flies: true },
   { name: "Centipede",   faction: 1, cost: 2, speed: 84,  health: 4,  power: 2, wind: 12, fullWind: 2.4,
     packBonus: true },
+  // The Ooze
+  { name: "Droplet",     faction: 2, cost: 1, speed: 175, health: 2,  power: 1, wind: 6,  fullWind: 1.3,
+    isFusionFuel: true },
+  { name: "Gel Guardian",faction: 2, cost: 3, speed: 58,  health: 13, power: 1, wind: 15, fullWind: 3.2,
+    splitsOnDeath: true },
+  { name: "Acid Slime",  faction: 2, cost: 2, speed: 100, health: 2,  power: 1, wind: 9,  fullWind: 2,
+    acid: true, acidDamage: 7 },
+  { name: "Leech",       faction: 2, cost: 2, speed: 110, health: 4,  power: 1, wind: 10, fullWind: 2.2,
+    leech: true, leechRate: 1.5 },
+  { name: "Fusion Core", faction: 2, cost: 2, speed: 90,  health: 3,  power: 1, wind: 9,  fullWind: 2.1,
+    fusionCore: true, fusionPowerGain: 2 },
 ];
+// Droplet's index, looked up once — Gel Guardian spawns these when it dies, and
+// Fusion Core absorbs them wherever they meet it in the same lane.
+const dropletIndex = toyKinds.findIndex((kind) => kind.name === "Droplet");
 
 // ===== BOARD SIZES =====
 const canvas = document.getElementById("game");
@@ -78,12 +92,30 @@ let computerTimer = computerThinkTime;
 
 // How many springs' worth of toys a side currently has out on the battlefield.
 // A fallen toy (down > 0) doesn't count — its springs are already free again.
+// costUsed (not kind.cost) because a Fusion Core's cost grows as it absorbs Droplets.
 function springsUsed(side) {
   let total = 0;
   for (const toy of match.toys) {
-    if (toy.side === side && toy.down === 0) total += toyKinds[toy.kind].cost;
+    if (toy.side === side && toy.down === 0) total += toy.costUsed;
   }
   return total;
+}
+
+// One place that builds a toy, so a freshly launched one and a split-off Droplet
+// (born mid-battlefield, not through the tray) always end up with the same shape.
+function makeToy(kindIndex, side, lane, x, wind) {
+  const kind = toyKinds[kindIndex];
+  return {
+    id: nextToyId++, kind: kindIndex, side, lane, x, down: 0,
+    health: kind.health, maxHealth: kind.health, // maxHealth grows when a Fusion Core absorbs a Droplet
+    wind, maxWind: kind.wind,                    // maxWind grows the same way
+    costUsed: kind.cost,  // how many springs this one instance occupies right now
+    absorbed: 0,          // Fusion Core: how many Droplets it has absorbed (max 2)
+    bonusPower: 0,        // Fusion Core: extra damage per second from absorbing
+    visualScale: 1,       // Fusion Core: drawn a little bigger per absorption
+    flewOverId: null,     // Spring Wasp: the id of the one enemy it's allowed to fly straight through
+    rewound: false,       // Rewinder: has it already restored a friend's spring?
+  };
 }
 
 // ===== RULES: only the host (or a computer game) runs these =====
@@ -98,12 +130,40 @@ function launchToy(side, kindIndex, lane, windAmount = 1) {
     toy.side === side && toy.lane === lane && Math.abs(toy.x - edgeX[side]) < toySize);
   if (crowded) return;
 
-  match.toys.push({
-    id: nextToyId++, kind: kindIndex, side, lane,
-    x: edgeX[side], health: kind.health, wind: kind.wind * windAmount, down: 0,
-    flewOverId: null, // Spring Wasp: the id of the one enemy it's allowed to fly straight through
-    rewound: false,   // Rewinder: has it already restored a friend's spring?
-  });
+  match.toys.push(makeToy(kindIndex, side, lane, edgeX[side], kind.wind * windAmount));
+}
+
+// Gel Guardian: when it's destroyed in combat, it splits into two Droplets that
+// share its remaining spring between them.
+function spawnDroplets(parent) {
+  const sharedWind = parent.wind / 2;
+  for (const offset of [-14, 14]) {
+    match.toys.push(makeToy(dropletIndex, parent.side, parent.lane, parent.x + offset, sharedWind));
+  }
+}
+
+// Fusion Core absorbs a Droplet wherever they meet in the same lane (from either
+// direction — whichever of a/b is the Core eats whichever is the Droplet).
+// Growing this way keeps the combined unit's full springs cost (it never gets cheaper).
+function tryFuse(a, b) {
+  let core, fuel;
+  if (toyKinds[a.kind].fusionCore && toyKinds[b.kind].isFusionFuel && a.absorbed < 2) { core = a; fuel = b; }
+  else if (toyKinds[b.kind].fusionCore && toyKinds[a.kind].isFusionFuel && b.absorbed < 2) { core = b; fuel = a; }
+  else return false;
+
+  const coreKind = toyKinds[core.kind];
+  const fuelKind = toyKinds[fuel.kind];
+  core.absorbed += 1;
+  core.costUsed += fuelKind.cost;
+  core.maxHealth += fuelKind.health;
+  core.health = Math.min(core.health + fuel.health, core.maxHealth);
+  core.maxWind += fuelKind.wind;
+  core.wind = Math.min(core.wind + fuel.wind, core.maxWind); // merging combines their remaining spring
+  core.bonusPower += coreKind.fusionPowerGain;
+  core.visualScale += 0.25;
+  fuel.merged = true;
+  addPop("✨", core.x, laneMiddle(core.lane) - 20);
+  return true;
 }
 
 // Find the closest standing toy in front of this one, in the same lane.
@@ -175,7 +235,7 @@ function updateToy(toy, seconds) {
   if (kind.rewinds && !toy.rewound) {
     const friend = closeFriendAhead(toy, 60);
     if (friend) {
-      friend.wind = Math.min(toyKinds[friend.kind].wind, friend.wind + kind.rewindAmount);
+      friend.wind = Math.min(friend.maxWind, friend.wind + kind.rewindAmount);
       toy.rewound = true;
       addPop("+" + kind.rewindAmount + "s", friend.x, laneMiddle(friend.lane) - 20);
     }
@@ -201,9 +261,19 @@ function updateToy(toy, seconds) {
   if (meetingEnemy && !flyingPast) {
     if (kind.instakill) { other.health = 0; toy.health = 0; return; } // Boom Bot: both are gone, no armor saves them
     if (kind.blast) { explode(toy); return; }
-    let power = kind.power;
+    if (kind.acid) { other.health -= kind.acidDamage; toy.health = 0; return; } // Acid Slime: one big hit, then it's gone too
+    let power = kind.power + toy.bonusPower; // bonusPower: a Fusion Core hits harder after absorbing Droplets
     if (kind.packBonus && friendlyBehind(toy, 40)) power += 1; // Centipede hits harder with a friend close behind
     other.health -= power * seconds;
+    if (kind.leech) { // Leech: steals spring from whoever it's fighting
+      const stolen = Math.min(kind.leechRate * seconds, other.wind);
+      other.wind -= stolen;
+      toy.wind = Math.min(toy.maxWind, toy.wind + stolen);
+    }
+  } else if (other && other.side === toy.side && gap < toySize + 4 && tryFuse(toy, other)) {
+    // Checked at the same distance as the "queue behind a friend" case just below — otherwise
+    // a Droplet queues just outside the tighter "touching" range and never quite catches up to fuse.
+    return; // a Fusion Core and a Droplet just combined into one toy
   } else if (!(other && gap < toySize + 4 && other.side === toy.side)) {
     toy.x += direction * kind.speed * seconds; // nobody (or just a flown-over enemy) in the way, so walk
   }
@@ -228,14 +298,17 @@ function updateMatch(seconds) {
     if (toy.health <= 0 && !toy.gone) {
       addPop("POW!", toy.x, laneMiddle(toy.lane) - 20);
       toy.gone = true;
+      if (toyKinds[toy.kind].splitsOnDeath) spawnDroplets(toy);
     }
   }
-  // Keep only toys that are still in play.
-  match.toys = match.toys.filter((toy) => !toy.gone && !toy.scored && toy.down < 1.2);
+  // Keep only toys that are still in play (merged Droplets vanish quietly, no POW).
+  match.toys = match.toys.filter((toy) => !toy.gone && !toy.scored && !toy.merged && toy.down < 1.2);
 
   // Springs free up the moment a toy leaves the battlefield (no regenerating over time).
+  // Clamped to 0: a Gel Guardian's split can briefly push a side's springs used past
+  // maxSprings, since the two new Droplets don't cost anything extra to spawn.
   for (let side = 0; side < 2; side++) {
-    match.springs[side] = maxSprings - springsUsed(side);
+    match.springs[side] = Math.max(0, maxSprings - springsUsed(side));
   }
 
   for (let side = 0; side < 2; side++) {
@@ -496,7 +569,8 @@ const net = {
       sc: match.score,
       sp: match.springs.map((n) => Math.round(n * 10) / 10),
       t: match.toys.map((t) => [t.id, t.kind, t.side, t.lane, Math.round(t.x),
-        Math.round(t.health * 10) / 10, Math.round(t.wind * 10) / 10, Math.round(t.down * 10) / 10]),
+        Math.round(t.health * 10) / 10, Math.round(t.wind * 10) / 10, Math.round(t.down * 10) / 10,
+        Math.round(t.maxHealth * 10) / 10, Math.round(t.maxWind * 10) / 10, Math.round(t.visualScale * 100) / 100]),
       po: match.pops.map((p) => [p.id, p.text, Math.round(p.x), Math.round(p.y), Math.round(p.age * 100) / 100]),
     };
   },
@@ -511,8 +585,9 @@ const net = {
     match.winner = data.w;
     match.score = data.sc;
     match.springs = data.sp;
-    match.toys = data.t.map(([id, kind, side, lane, x, health, wind, down]) => ({
+    match.toys = data.t.map(([id, kind, side, lane, x, health, wind, down, maxHealth, maxWind, visualScale]) => ({
       id, kind, side, lane, targetX: x, x: id in oldX ? oldX[id] : x, health, wind, down,
+      maxHealth, maxWind, visualScale, // a Fusion Core's caps and size grow, so the guest needs these too
     }));
     match.pops = data.po.map(([id, text, x, y, age]) => ({ id, text, x, y, age }));
   },
@@ -582,26 +657,34 @@ function goFullScreen() {
 }
 
 // Faction picker: pick which 5 toys show up in your tray.
+const factionButtonIds = ["factionClockwork", "factionSpringwood", "factionOoze"];
 const factionBlurbs = [
   "Balanced, reliable, defensive: steady toys that hold a lane and outlast.",
   "Aggressive, mobile, swarming: fast bugs that pressure every lane.",
+  "Setup and fusion: weak alone, but feed Droplets into a Fusion Core to grow it into something much bigger.",
 ];
 
 function pickFaction(faction) {
   myFaction = faction;
   chosenKind = myFaction * toysPerFaction;
-  document.getElementById("factionClockwork").classList.toggle("picked", faction === 0);
-  document.getElementById("factionSpringwood").classList.toggle("picked", faction === 1);
+  factionButtonIds.forEach((id, i) => document.getElementById(id).classList.toggle("picked", i === faction));
   document.getElementById("factionBlurb").textContent = factionBlurbs[faction];
 }
-document.getElementById("factionClockwork").addEventListener("click", () => pickFaction(0));
-document.getElementById("factionSpringwood").addEventListener("click", () => pickFaction(1));
+factionButtonIds.forEach((id, i) => document.getElementById(id).addEventListener("click", () => pickFaction(i)));
+
+// Picks a faction other than the one given — used so the computer never plays your faction.
+function otherFaction(faction) {
+  const totalFactions = toyKinds.length / toysPerFaction;
+  let pick;
+  do { pick = Math.floor(Math.random() * totalFactions); } while (pick === faction);
+  return pick;
+}
 
 document.getElementById("computerButton").addEventListener("click", () => {
   goFullScreen();
   mode = "computer";
   mySide = 0;
-  computerFaction = 1 - myFaction; // the computer always plays the other faction, for variety
+  computerFaction = otherFaction(myFaction); // the computer always plays a different faction, for variety
   startMatch();
   menu.classList.add("hidden");
 });

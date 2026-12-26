@@ -13,6 +13,7 @@
 
 ## Done
 
+- Third faction: The Ooze (Droplet, Gel Guardian, Acid Slime, Leech, Fusion Core). Its trick is fusion — a Droplet that catches up to a friendly Fusion Core in the same lane gets absorbed, so the Core grows stronger (up to two Droplets). A Gel Guardian that's destroyed in combat splits into two Droplets instead, sharing its remaining spring between them.
 - Two factions: Clockwork Collection (Speedster, Iron Turtle, Boom Bot, Scrapper, Rewinder) and Springwood Swarm (Scout Ant, Iron Beetle, Firebug, Spring Wasp, Centipede), with a picker in the menu. Each toy now has its own wind-up time too, not one shared for everyone. The computer always plays whichever faction you didn't pick.
 - Springs now work as army capacity: a toy's springs stay used up the whole time it's on the battlefield and come back the moment it leaves, instead of springs slowly refilling on their own
 - Polish: drawn tin toys with spinning wind-up keys, wood floor, sparks, confetti and bomb shockwaves, sounds, nicer cards and top bar, demo behind the menu
