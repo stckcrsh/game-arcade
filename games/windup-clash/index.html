@@ -36,7 +36,9 @@
       background: radial-gradient(ellipse at center, rgba(36, 28, 69, 0.9) 35%, rgba(20, 14, 40, 0.25) 100%);
       touch-action: pan-y; /* the menu can scroll on tiny screens */
     }
-    #menu.hidden { display: none; }
+    /* !important because #menu's own "display: flex" below is otherwise more specific
+       than this plain class, which would stop hiding it from actually working. */
+    .hidden { display: none !important; }
     #menu h1 {
       margin: 0; font-size: 2.2rem; font-weight: 900; color: #ffd24a; letter-spacing: 1px;
       /* A dark outline and drop shadow, like the words in the game. */
@@ -50,14 +52,13 @@
     #menu #roomPassword { text-transform: none; }
     #menu button { font-size: 1.1rem; padding: 10px 18px; border-radius: 10px; border: none; cursor: pointer; background: #ffcc33; }
     #menu button.blue { background: #6ec6ff; }
-    #menu button.faction { opacity: 0.55; }
-    #menu button.faction.picked { opacity: 1; outline: 3px solid white; }
+    #menu button.faction, #menu button.ai { opacity: 0.55; }
+    #menu button.faction.picked, #menu button.ai.picked { opacity: 1; outline: 3px solid white; }
     #menu .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
     #menu .small { font-size: 0.85rem; color: #ccc; }
     #menuMessage { min-height: 1.2em; color: #ffd27a; }
-    /* The toy guide swaps in over the main menu content, inside the same overlay. */
-    #guideView.hidden { display: none; }
-    #guideView { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    /* The toy guide and match setup swap in over the main menu content, inside the same overlay. */
+    #guideView, #setupView { display: flex; flex-direction: column; align-items: center; gap: 8px; }
     #guideContent { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; max-width: 100%; }
     .faction-card {
       background: rgba(255, 255, 255, 0.06); border: 2px solid #2a1d3d; border-radius: 10px;
@@ -103,30 +104,55 @@
         <h1>🎄 Wind-Up Clash 🎅</h1>
         <p>Hold your finger on a lane to wind up a toy. Hold longer for more spring! Let go to send it marching. Get toys to the far side to score!</p>
         <div class="row">
-          <button id="factionClockwork" class="faction picked">⚙️ Clockwork Collection</button>
-          <button id="factionSpringwood" class="faction">🐛 Springwood Swarm</button>
-          <button id="factionOoze" class="faction">🟢 The Ooze</button>
-        </div>
-        <p class="small" id="factionBlurb">Balanced, reliable, defensive: steady toys that hold a lane and outlast.</p>
-        <div class="row">
-          <label for="roomCode">Room code:</label>
-          <input id="roomCode" maxlength="8" autocomplete="off">
-          <label for="roomPassword">Password:</label>
-          <input id="roomPassword" type="password" maxlength="30" autocomplete="off" placeholder="optional">
-        </div>
-        <p class="small">Both players must type the same password, or they won't find each other.</p>
-        <div class="row">
-          <button id="onlineButton">🌐 Play a friend</button>
-          <button id="computerButton" class="blue">🤖 Play the computer</button>
+          <button id="modeComputerButton" class="blue">🤖 Play the computer</button>
+          <button id="modeFriendButton">🌐 Play a friend</button>
         </div>
         <button id="guideButton">📖 Toy guide</button>
         <p class="small">Keyboard: 1–5 picks a toy, ↑ ↓ picks a lane, hold Space to wind, Esc for this menu.</p>
-        <p id="menuMessage"></p>
       </div>
       <div id="guideView" class="hidden">
         <h1>📖 Toy Guide</h1>
         <div id="guideContent"></div>
         <button id="guideCloseButton">⬅ Back</button>
+      </div>
+      <div id="setupView" class="hidden">
+        <h1 id="setupTitle">🤖 Play the computer</h1>
+        <p class="small">Your faction:</p>
+        <div class="row">
+          <button id="factionClockwork" class="faction picked">⚙️ Clockwork Collection</button>
+          <button id="factionSpringwood" class="faction">🐛 Springwood Swarm</button>
+          <button id="factionOoze" class="faction">🟢 The Ooze</button>
+        </div>
+        <p class="small" id="factionBlurb">Balanced, reliable, defensive: steady toys that hold a lane and outlast.</p>
+        <div id="setupComputerOnly">
+          <p class="small">Computer's faction:</p>
+          <div class="row">
+            <button id="compFactionClockwork" class="faction">⚙️ Clockwork Collection</button>
+            <button id="compFactionSpringwood" class="faction picked">🐛 Springwood Swarm</button>
+            <button id="compFactionOoze" class="faction">🟢 The Ooze</button>
+          </div>
+          <p class="small" id="compFactionBlurb">Aggressive, mobile, swarming: fast bugs that pressure every lane.</p>
+          <p class="small">Computer's strategy:</p>
+          <div class="row">
+            <button id="aiBalancedButton" class="ai picked">🎲 Balanced</button>
+            <button id="aiRushButton" class="ai">🏃 Rush</button>
+          </div>
+          <p class="small" id="aiBlurb">Picks all sorts of its toys, sometimes saving up army points for a pricier one.</p>
+        </div>
+        <div id="setupFriendOnly" class="hidden">
+          <div class="row">
+            <label for="roomCode">Room code:</label>
+            <input id="roomCode" maxlength="8" autocomplete="off">
+            <label for="roomPassword">Password:</label>
+            <input id="roomPassword" type="password" maxlength="30" autocomplete="off" placeholder="optional">
+          </div>
+          <p class="small">Both players must type the same password, or they won't find each other.</p>
+        </div>
+        <div class="row">
+          <button id="setupBackButton">⬅ Back</button>
+          <button id="setupStartButton" class="blue">▶️ Start match</button>
+        </div>
+        <p id="menuMessage"></p>
       </div>
     </div>
   </div>

@@ -13,6 +13,7 @@
 
 ## Done
 
+- Match setup screen for playtesting: "Play the computer" and "Play a friend" now open a setup screen (the same one for both) where you pick your faction; for the computer, you also pick its faction and its AI strategy — "Balanced" (the original behavior) or the new "Rush" (always sends only its cheapest, fastest toy).
 - Toy guide button on the menu: one brief card per faction (its strategy, plus a one-line trick for each of its 5 toys). A 🏠 button in the top bar (or Escape) backs out of a match to the menu without reloading the page — it leaves any online room cleanly too, so you can start a different one right after.
 - Full stat rebalance across all 15 toys, plus new moves: Rewinder is now a stationary turret that friends walk straight through and that can boost up to 3 of them before it's spent; Centipede renamed Caterpillar and its pack bonus now scales with how many supporters are close behind (2/3/4 damage); Acid Slime now drains enemy spring too, not just health; Fusion Core's growth into "Greater Slime" then "Mega Slime" now has its own health/speed/spring-cap gain per step instead of just adding the Droplet's own stats; several toys got cheaper or had their spring/wind-up time retuned.
 - Army points now regenerate over time (1 every 3 seconds, up to 10 banked) instead of freeing up only when a toy leaves the battlefield. Toys cost points to deploy and never refund them, even when they die or score, so spending is a real choice. A ring on the gear icon (and a bar on cards you can't afford) shows when the next point lands.

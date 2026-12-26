@@ -359,11 +359,45 @@ function updateMatch(seconds) {
 }
 
 // ===== THE COMPUTER PLAYER =====
+// Which strategy it's using right now — picked on the setup screen. Each one is
+// its own short function below, so a new strategy is just one more function plus
+// a line in this dispatch table.
+let aiStrategy = "balanced";
+const aiStrategies = { balanced: computerMoveBalanced, rush: computerMoveRush };
+
 function computerMove(seconds) {
   computerTimer -= seconds;
   if (computerTimer > 0) return;
   computerTimer = computerThinkTime * (0.6 + Math.random() * 0.8);
+  aiStrategies[aiStrategy]();
+}
 
+// Defend the lane where a blue toy has walked the farthest. Otherwise pick any lane.
+function computerDefendLane() {
+  let lane = Math.floor(Math.random() * laneCount);
+  let farthest = canvas.width * 0.4;
+  for (const toy of match.toys) {
+    if (toy.side === 0 && toy.down === 0 && toy.x > farthest) { farthest = toy.x; lane = toy.lane; }
+  }
+  return lane;
+}
+
+// The toy in a faction with the lowest cost, ties broken by whichever is fastest.
+// Every faction's cost-1 toy happens to be its fastest too, by design.
+function cheapestFastestToy(faction) {
+  const start = faction * toysPerFaction;
+  let best = start;
+  for (let index = start + 1; index < start + toysPerFaction; index++) {
+    const kind = toyKinds[index];
+    const bestKind = toyKinds[best];
+    if (kind.cost < bestKind.cost || (kind.cost === bestKind.cost && kind.speed > bestKind.speed)) best = index;
+  }
+  return best;
+}
+
+// "Balanced": picks all sorts of its toys, and sometimes holds back to save up for
+// a pricier one instead of always blowing its points on something cheap.
+function computerMoveBalanced() {
   const side = 1;
   const start = computerFaction * toysPerFaction;
   const affordable = [];
@@ -373,19 +407,19 @@ function computerMove(seconds) {
     if (toyKinds[index].cost <= match.armyPoints[side]) affordable.push(index);
   }
   if (affordable.length === 0) return;
-
-  // Saving vs. spending: if it can't yet afford its priciest toy, sometimes hold back
-  // and let points keep banking instead of always blowing them on something cheap.
   if (match.armyPoints[side] < priciest && Math.random() < 0.4) return;
 
-  // Defend the lane where a blue toy has walked the farthest. Otherwise pick any lane.
-  let lane = Math.floor(Math.random() * laneCount);
-  let farthest = canvas.width * 0.4;
-  for (const toy of match.toys) {
-    if (toy.side === 0 && toy.down === 0 && toy.x > farthest) { farthest = toy.x; lane = toy.lane; }
-  }
   const kindIndex = affordable[Math.floor(Math.random() * affordable.length)];
-  launchToy(side, kindIndex, lane);
+  launchToy(side, kindIndex, computerDefendLane());
+}
+
+// "Rush": only ever sends its cheapest, fastest toy, the instant it can afford one.
+// Good for playtesting how a faction holds up against nothing but that one toy.
+function computerMoveRush() {
+  const side = 1;
+  const kindIndex = cheapestFastestToy(computerFaction);
+  if (toyKinds[kindIndex].cost > match.armyPoints[side]) return;
+  launchToy(side, kindIndex, computerDefendLane());
 }
 
 // ===== CONTROLS =====
@@ -532,6 +566,7 @@ async function goToMenu() {
   mode = "menu";
   startMatch();
   showMenu();
+  showMenuMain(); // back to the top screen, not whichever setup/guide view was open before
   showNetStatus();
 }
 
@@ -743,6 +778,34 @@ function pickFaction(faction) {
 }
 factionButtonIds.forEach((id, i) => document.getElementById(id).addEventListener("click", () => pickFaction(i)));
 
+// Computer-faction picker (setup screen, "Play the computer" only).
+const compFactionButtonIds = ["compFactionClockwork", "compFactionSpringwood", "compFactionOoze"];
+
+function pickComputerFaction(faction) {
+  computerFaction = faction;
+  compFactionButtonIds.forEach((id, i) => document.getElementById(id).classList.toggle("picked", i === faction));
+  document.getElementById("compFactionBlurb").textContent = factionBlurbs[faction];
+}
+compFactionButtonIds.forEach((id, i) => document.getElementById(id).addEventListener("click", () => pickComputerFaction(i)));
+
+// AI strategy picker (setup screen, "Play the computer" only).
+const aiStrategyButtonIds = { balanced: "aiBalancedButton", rush: "aiRushButton" };
+const aiStrategyBlurbs = {
+  balanced: "Picks all sorts of its toys, sometimes saving up army points for a pricier one.",
+  rush: "Always sends its cheapest, fastest toy the instant it can afford one — nothing fancier.",
+};
+
+function pickAiStrategy(strategy) {
+  aiStrategy = strategy;
+  for (const key in aiStrategyButtonIds) {
+    document.getElementById(aiStrategyButtonIds[key]).classList.toggle("picked", key === strategy);
+  }
+  document.getElementById("aiBlurb").textContent = aiStrategyBlurbs[strategy];
+}
+for (const key in aiStrategyButtonIds) {
+  document.getElementById(aiStrategyButtonIds[key]).addEventListener("click", () => pickAiStrategy(key));
+}
+
 // ===== TOY GUIDE: one card per faction, with its strategy and each toy's trick =====
 function buildGuide() {
   const content = document.getElementById("guideContent");
@@ -753,34 +816,48 @@ function buildGuide() {
   }).join("");
 }
 
+function showMenuMain() {
+  document.getElementById("guideView").classList.add("hidden");
+  document.getElementById("setupView").classList.add("hidden");
+  document.getElementById("menuMain").classList.remove("hidden");
+}
+
 document.getElementById("guideButton").addEventListener("click", () => {
   buildGuide();
   document.getElementById("menuMain").classList.add("hidden");
   document.getElementById("guideView").classList.remove("hidden");
 });
-document.getElementById("guideCloseButton").addEventListener("click", () => {
-  document.getElementById("guideView").classList.add("hidden");
-  document.getElementById("menuMain").classList.remove("hidden");
-});
+document.getElementById("guideCloseButton").addEventListener("click", showMenuMain);
 
-// Picks a faction other than the one given — used so the computer never plays your faction.
-function otherFaction(faction) {
-  const totalFactions = toyKinds.length / toysPerFaction;
-  let pick;
-  do { pick = Math.floor(Math.random() * totalFactions); } while (pick === faction);
-  return pick;
-}
+// ===== MATCH SETUP SCREEN: used for both "Play the computer" and "Play a friend" =====
+// setupMode says which one, so the Start button knows what to do and the
+// computer-only/friend-only sections know which half of themselves to show.
+let setupMode = "computer";
 
-document.getElementById("computerButton").addEventListener("click", () => {
+function openSetup(forFriend) {
   goFullScreen();
-  mode = "computer";
-  mySide = 0;
-  computerFaction = otherFaction(myFaction); // the computer always plays a different faction, for variety
-  startMatch();
-  menu.classList.add("hidden");
-});
+  setupMode = forFriend ? "friend" : "computer";
+  document.getElementById("setupTitle").textContent = forFriend ? "🌐 Play a friend" : "🤖 Play the computer";
+  document.getElementById("setupComputerOnly").classList.toggle("hidden", forFriend);
+  document.getElementById("setupFriendOnly").classList.toggle("hidden", !forFriend);
+  document.getElementById("setupStartButton").textContent = forFriend ? "🌐 Play a friend" : "▶️ Start match";
+  document.getElementById("menuMessage").textContent = "";
+  document.getElementById("menuMain").classList.add("hidden");
+  document.getElementById("setupView").classList.remove("hidden");
+}
+document.getElementById("modeComputerButton").addEventListener("click", () => openSetup(false));
+document.getElementById("modeFriendButton").addEventListener("click", () => openSetup(true));
+document.getElementById("setupBackButton").addEventListener("click", showMenuMain);
 
-document.getElementById("onlineButton").addEventListener("click", async () => {
+document.getElementById("setupStartButton").addEventListener("click", async () => {
+  if (setupMode === "computer") {
+    mode = "computer";
+    mySide = 0;
+    startMatch();
+    menu.classList.add("hidden");
+    return;
+  }
+
   const code = roomInput.value.trim().toUpperCase();
   if (!code) { showMenu("Type a room code first."); return; }
   if (window.trysteroStatus !== "ready") {
@@ -788,7 +865,6 @@ document.getElementById("onlineButton").addEventListener("click", async () => {
     return;
   }
   if (net.room) { showMenu("Already in room " + net.roomCode + ". Refresh to change rooms."); return; }
-  goFullScreen();
   menu.classList.add("hidden");
   await net.join(code, document.getElementById("roomPassword").value);
 });
