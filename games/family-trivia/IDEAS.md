@@ -1,16 +1,18 @@
 # Ideas for Family Brain Battle
 
-## Next
+## Next (he wants all of these as modes)
 
-- Add your own questions
+- ⚡ Speed Race: the fastest right answer online gets a bonus point
+- 👾 Boss Battle: the whole family against a Brain Monster
+- 👨‍👩‍👧 Teams: kids against grown-ups
+- 🎡 Spin the Wheel: a wheel picks the topic, with surprise spaces
+- 🃏 Power Cards: one-time helpers, like "remove two wrong answers"
 
 ## Someday
 
-- Pick your own animal online
-- Bonus point online for the fastest right answer
-- Teams, like kids against grown-ups
-- Double points in the last round
-- Picture or emoji puzzle questions
+- Pick your own animal online, with new ones like a dinosaur or dragon
+- Animal Battles: made-up matchups where everybody votes
+- Add your own questions
 - Christmas mode 🎄
 
 ## Done
@@ -18,3 +20,4 @@
 - Turns, topics, three levels, timers and stealing
 - Game show look: light beams, chunky buttons, colored answers, confetti
 - Room codes, so everyone can play on their own device
+- Mode picker with Classic, True or False, Who Would Win?, Emoji Puzzles, Hot Streak and Double Finish

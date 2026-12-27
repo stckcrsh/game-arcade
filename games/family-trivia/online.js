@@ -22,11 +22,12 @@ const online = {
 function newState() {
   return {
     phase: "lobby", // lobby, board, question, result or end
+    mode: modes.indexOf(mode), // which game mode, as a number
     game: 0, round: 1, rounds: 3, picker: 0,
     question: null, // { topic, level, index, order }
     left: 0, // milliseconds left to answer
     age: 0, // how long the host has been hosting
-    players: [], // { id, animal, score, here, answer }  answer: -1 = none yet, -2 = secret
+    players: [], // { id, animal, score, streak, earned, here, answer }  answer: -1 = none yet, -2 = secret
   };
 }
 
@@ -97,8 +98,12 @@ async function leaveRoom(reason) {
   clearTimeout(online.questionTimer);
   if (online.wakeLock) online.wakeLock.release().catch(() => {});
   Object.assign(online, { room: null, state: null, wakeLock: null });
-  showOnlineSetup(reason);
-  await oldRoom.leave();
+  // Joining the same room twice from one page sometimes gets stuck, so start with a fresh page.
+  // sessionStorage remembers the message for this tab while the page reloads.
+  try { sessionStorage.setItem("trivia-note", reason || ""); } catch (error) { /* it's only a message */ }
+  const waitASecond = new Promise((done) => setTimeout(done, 1000));
+  try { await Promise.race([oldRoom.leave(), waitASecond]); } catch (error) { console.error(error); }
+  location.reload();
 }
 
 // A sleeping phone drops out of the room, so ask the screen to stay on.
@@ -120,7 +125,7 @@ function updatePlayers() {
 
   for (const id of [online.myId, ...online.peers]) {
     if (state.players.some((player) => player.id === id)) continue;
-    const newcomer = { id, animal: 0, score: 0, here: true, answer: -1 };
+    const newcomer = { id, animal: 0, score: 0, streak: 0, earned: 0, here: true, answer: -1 };
     if (state.players.length < mostPlayers) {
       newcomer.animal = animals.findIndex((_, i) => !state.players.some((player) => player.animal === i));
       state.players.push(newcomer);
@@ -139,7 +144,7 @@ function updatePlayers() {
 function startOnlineGame() {
   const state = online.state;
   state.players = state.players.filter((player) => player.here);
-  for (const player of state.players) Object.assign(player, { score: 0, answer: -1 });
+  for (const player of state.players) Object.assign(player, { score: 0, streak: 0, earned: 0, answer: -1 });
   Object.assign(state, { phase: "board", game: state.game + 1, round: 1, picker: 0, question: null });
   shareState();
 }
@@ -153,11 +158,11 @@ function handleMove(id, move) {
   const [kind, first, second] = move;
 
   if (kind === "pick" && state.phase === "board" && state.players[state.picker] === player) {
-    if (topics[first] && levels[second]) askEveryone(first, second);
+    if (mode.topics[first] && levels[second]) askEveryone(first, second);
   }
   if (kind === "answer" && state.phase === "question" && player.answer === -1) {
     // "first" says which question this is for, so a late tap can't answer the next one.
-    if (first !== questionName(state) || ![0, 1, 2, 3].includes(second)) return;
+    if (first !== questionName(state) || !state.question.order.includes(second)) return;
     player.answer = second;
     if (everyoneAnswered()) showAnswer();
     else shareState();
@@ -166,10 +171,10 @@ function handleMove(id, move) {
 
 function askEveryone(topic, level) {
   const state = online.state;
-  const pile = topics[topic][levels[level]];
-  const index = pile.indexOf(drawQuestion(topics[topic], levels[level]));
+  const pile = mode.topics[topic][levels[level]];
+  const index = pile.indexOf(drawQuestion(mode.topics[topic], levels[level]));
   for (const player of state.players) player.answer = -1;
-  state.question = { topic, level, index, order: shuffle([0, 1, 2, 3]) };
+  state.question = { topic, level, index, order: mixChoices(readQuestion(pile[index]).choices) };
   state.phase = "question";
   online.hostDeadline = Date.now() + answerSeconds * 1000;
   clearTimeout(online.questionTimer);
@@ -186,8 +191,10 @@ function showAnswer() {
   clearTimeout(online.questionTimer);
   if (!state || state.phase !== "question") return;
   for (const player of state.players) {
-    // Answer 0 is right, because the right answer is always first in questions.js.
-    if (player.answer === 0) player.score += points[levels[state.question.level]];
+    // Answer 0 is right, because the right answer is always first in "choices".
+    player.earned = 0;
+    if (player.answer === 0) player.earned = givePoints(player, points[levels[state.question.level]], state.round === state.rounds);
+    else player.streak = 0;
   }
   state.phase = "result";
   shareState();
@@ -237,15 +244,18 @@ function hearState(data, from) {
 
 // Never trust a message from another device without checking it first.
 function isGoodState(data) {
-  if (!data || !["lobby", "board", "question", "result", "end"].includes(data.phase)) return false;
+  if (!data || !modes[data.mode] || !["lobby", "board", "question", "result", "end"].includes(data.phase)) return false;
   if (![data.game, data.round, data.rounds, data.picker, data.left, data.age].every(Number.isFinite)) return false;
   if (!Array.isArray(data.players) || data.players.length > mostPlayers) return false;
-  if (!data.players.every((player) => player && animals[player.animal] && Number.isFinite(player.score))) return false;
+  if (!data.players.every((player) => player && animals[player.animal] && [player.score, player.streak, player.earned].every(Number.isFinite))) return false;
   if (data.phase !== "lobby" && !data.players[data.picker]) return false;
   if (data.phase !== "question" && data.phase !== "result") return true;
   const asked = data.question;
-  return Boolean(asked && topics[asked.topic] && levels[asked.level] && topics[asked.topic][levels[asked.level]][asked.index]
-    && Array.isArray(asked.order) && [...asked.order].sort().join() === "0,1,2,3");
+  const topic = asked && modes[data.mode].topics[asked.topic];
+  const pile = topic && topic[levels[asked.level]];
+  if (!pile || !pile[asked.index] || !Array.isArray(asked.order)) return false;
+  const order = [...asked.order].sort().join();
+  return order === "0,1" || order === "0,1,2,3";
 }
 
 function makeMove(move) {
@@ -353,10 +363,11 @@ function showHostLeft() {
 
 function showState() {
   const state = online.state;
+  mode = modes[state.mode];
   // The score list and winner screen are shared with one-screen games, so fill in their players.
-  players = state.players.map((player) => ({ name: animalName(player) + (player.here ? "" : " 💤"), score: player.score }));
+  players = state.players.map((player) => ({ name: animalName(player) + (player.here ? "" : " 💤"), score: player.score, streak: player.streak }));
   if (state.phase !== "question") online.shownQuestion = "";
-  if (state.phase === "lobby") showLobby(state);
+  if (state.phase === "lobby") refreshScreen("lobby", () => showLobby(state));
   if (state.phase === "board") showOnlineBoard(state);
   if (state.phase === "question") showOnlineQuestion(state);
   if (state.phase === "result") showOnlineResult(state);
@@ -380,12 +391,14 @@ function showLobby(state) {
   }
   pieces.push(make("p", "", state.players.length + " of " + mostPlayers + " players"), list);
   if (online.isHost) {
+    pieces.push(makeModePicker((choice) => { state.mode = modes.indexOf(choice); shareState(); }));
     pieces.push(makeRoundPicker(state.rounds, (choice) => { state.rounds = choice; shareState(); }));
     const start = makeButton("Start!", "big", startOnlineGame);
     start.disabled = state.players.length < fewestOnline;
     if (start.disabled) start.textContent = "Waiting for players...";
     pieces.push(start);
   } else {
+    pieces.push(make("h2", "", mode.icon + " " + mode.name), make("p", "", mode.about));
     pieces.push(make("p", "", state.rounds + " rounds. Waiting for the host to start..."));
   }
   showOnlineScreen(...pieces);
@@ -394,11 +407,11 @@ function showLobby(state) {
 function showOnlineBoard(state) {
   const picker = state.players[state.picker];
   const isMe = picker.id === online.myId;
-  const pieces = [make("p", "", "Round " + state.round + " of " + state.rounds)];
+  const pieces = [make("p", "", "Round " + state.round + " of " + state.rounds + " • " + starHint(state.round === state.rounds))];
   if (isMe) {
     pieces.push(
       make("h2", "", "Your turn! Pick a question for everyone"),
-      makeBoard((topic, level) => makeMove(["pick", topics.indexOf(topic), levels.indexOf(level)])),
+      makeBoard((topic, level) => makeMove(["pick", mode.topics.indexOf(topic), levels.indexOf(level)])),
     );
   } else {
     pieces.push(make("div", "logo", animals[picker.animal][0]), make("h2", "", animals[picker.animal][1] + " is picking a question..."));
@@ -410,8 +423,11 @@ function showOnlineBoard(state) {
 // Turn the numbers in the state into the real words from questions.js.
 function findQuestion(state) {
   const { topic, level, index, order } = state.question;
-  const [text, ...choices] = topics[topic][levels[level]][index];
-  return { text, choices, right: choices[0], answers: order.map((n) => choices[n]), missed: null, topic: topics[topic].name, prize: points[levels[level]] };
+  const { text, choices, fact } = readQuestion(mode.topics[topic][levels[level]][index]);
+  return {
+    text, choices, fact, right: choices[0], answers: order.map((n) => choices[n]), missed: null,
+    topic: mode.topics[topic].name, prize: worth(points[levels[level]], state.round === state.rounds),
+  };
 }
 
 function showOnlineQuestion(state) {
@@ -433,7 +449,7 @@ function showOnlineQuestion(state) {
     });
     showOnlineScreen(
       make("p", "", question.topic + " for " + pointWord(question.prize)),
-      bar, make("div", "question", question.text), answers, count,
+      bar, makeQuestionCard(question.text), answers, count,
     );
     startTimer(answerSeconds, barFill, () => {}, state.left);
   }
@@ -448,15 +464,16 @@ function showOnlineResult(state) {
   const me = state.players.find((player) => player.id === online.myId);
   let message = "Here's the answer!"; // you joined in the middle
   if (me) {
-    if (me.answer === 0) message = "🎉 You got " + pointWord(question.prize) + "!";
+    if (me.answer === 0) message = (me.earned > question.prize ? "🔥" : "🎉") + " You got " + pointWord(me.earned) + "!";
     else if (me.answer > 0) message = "❌ Not " + question.choices[me.answer] + "!";
     else message = "⏰ No answer from you!";
   }
   const winners = state.players.filter((player) => player.answer === 0).map((player) => animals[player.animal][0]);
   const pieces = [
     make("h2", "", message),
-    make("div", "question", question.text),
+    makeQuestionCard(question.text),
     make("div", "right", "✅ " + question.right),
+    make("p", "fact", question.fact),
     make("p", "", winners.length ? "Got it right: " + winners.join(" ") : "Nobody got that one!"),
   ];
   if (online.isHost) pieces.push(makeButton("Next", "big", nextPicker));
@@ -477,4 +494,9 @@ function showOnlineEnd() {
 
 // ===== START =====
 // A link with a code in it, like index.html?room=ABCD, goes straight to joining.
-if (new URLSearchParams(location.search).get("room")) showOnlineSetup();
+let leftNote = null; // not null means we just left a room
+try {
+  leftNote = sessionStorage.getItem("trivia-note");
+  sessionStorage.removeItem("trivia-note");
+} catch (error) { /* it's only a message */ }
+if (leftNote !== null || new URLSearchParams(location.search).get("room")) showOnlineSetup(leftNote || "");

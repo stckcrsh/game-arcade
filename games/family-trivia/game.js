@@ -3,6 +3,8 @@ const answerSeconds = 30; // how long you get to answer
 const stealSeconds = 10;  // how long a stealer gets
 const points = { easy: 1, medium: 2, hard: 3 };
 const stealPoints = 1;
+const streakLength = 2; // Hot Streak mode: how many right in a row to catch fire
+const streakBonus = 2;  // extra points for each right answer while on fire
 const roundChoices = [2, 3, 5]; // each round, everybody gets one turn
 const fewestPlayers = 3;
 const mostPlayers = 10;
@@ -22,7 +24,8 @@ let rounds = 3;
 let players = [];
 let turn = 0; // counts every turn in the game: 0, 1, 2...
 let timerId = null;
-const decks = {}; // questions waiting to be asked, for each topic and level
+const decks = new Map(); // questions waiting to be asked, for each topic and level
+let screenName = ""; // so we know when the same screen is only being updated
 
 // ===== HELPERS =====
 // Make one piece of the page, like a button or a heading.
@@ -41,8 +44,21 @@ function makeButton(text, className, whenClicked) {
 
 function showScreen(...pieces) {
   clearInterval(timerId);
+  screenName = "";
+  screen.classList.remove("still");
   screen.replaceChildren(...pieces);
   window.scrollTo(0, 0);
+}
+
+// Redraw a screen you are already looking at, without jumping to the top.
+function refreshScreen(name, draw) {
+  const isSame = screenName === name;
+  const spot = window.scrollY;
+  draw();
+  screenName = name;
+  if (!isSame) return;
+  screen.classList.add("still");
+  window.scrollTo(0, spot);
 }
 
 function shuffle(list) {
@@ -118,14 +134,17 @@ function showSetup() {
     showSetup();
   });
 
-  showScreen(
-    make("div", "logo", "🧠"),
-    make("h1", "", "Family Brain Battle"),
-    make("p", "", "Everyone shares one screen. Pick a question, answer it, and steal when someone misses!"),
-    countRow, names, roundRow,
+  const modePicker = makeModePicker((choice) => {
+    mode = choice;
+    showSetup();
+  });
+
+  refreshScreen("setup", () => showScreen(
+    make("h1", "", "Pick a mode"), modePicker,
+    make("h2", "", "Who's playing?"), countRow, names, roundRow,
     makeButton("Play!", "big", startGame),
     makeButton("Back", "small", showMenu),
-  );
+  ));
 }
 
 function makeRoundPicker(current, whenPicked) {
@@ -161,7 +180,7 @@ function startGame() {
   players = [];
   for (let i = 0; i < playerCount; i++) {
     const [emoji, animalName] = animals[i];
-    players.push({ name: emoji + " " + (typedNames[i].trim() || animalName), score: 0 });
+    players.push({ name: emoji + " " + (typedNames[i].trim() || animalName), score: 0, streak: 0 });
   }
   turn = 0;
   showBoard();
@@ -173,18 +192,27 @@ function currentPlayer() {
   return players[turn % players.length];
 }
 
+function isLastRound() {
+  return turn >= players.length * (rounds - 1);
+}
+
 function showBoard() {
   const round = Math.floor(turn / players.length) + 1;
   showScreen(
-    make("p", "", "Round " + round + " of " + rounds + " • each ★ is 1 point"),
+    make("p", "", "Round " + round + " of " + rounds + " • " + starHint(isLastRound())),
     make("h2", "", currentPlayer().name + ", pick a question!"),
     makeBoard(startQuestion), makeScores(turn % players.length),
   );
 }
 
+function starHint(lastRound) {
+  if (mode.doubleLast && lastRound) return "💥 DOUBLE POINTS! Each ★ is 2 points";
+  return "each ★ is 1 point";
+}
+
 function makeBoard(whenPicked) {
   const board = make("div", "board");
-  for (const topic of topics) {
+  for (const topic of mode.topics) {
     // The emoji comes before the first space in the topic's name.
     const space = topic.name.indexOf(" ");
     const label = make("div", "topic");
@@ -204,27 +232,29 @@ function makeBoard(whenPicked) {
 function makeScores(whoseTurn) {
   const list = make("ul", "scores");
   players.forEach((player, i) => {
-    list.append(make("li", i === whoseTurn ? "now" : "", player.name + ": " + player.score));
+    list.append(make("li", i === whoseTurn ? "now" : "", player.name + ": " + player.score + (isOnFire(player) ? " 🔥" : "")));
   });
   return list;
 }
 
 function drawQuestion(topic, level) {
-  const key = topic.name + level;
+  const pile = topic[level];
   // Mix up the pile again only when every question in it has been used.
-  if (!decks[key] || decks[key].length === 0) decks[key] = shuffle(topic[level]);
-  return decks[key].pop();
+  if (!decks.has(pile) || decks.get(pile).length === 0) decks.set(pile, shuffle(pile));
+  return decks.get(pile).pop();
 }
 
 // ===== ASK A QUESTION =====
 function startQuestion(topic, level) {
-  const [text, right, ...wrong] = drawQuestion(topic, level);
-  const question = { text, right, level, topic: topic.name, answers: shuffle([right, ...wrong]), missed: null };
+  const { text, choices, fact } = readQuestion(drawQuestion(topic, level));
+  const answers = mixChoices(choices).map((n) => choices[n]);
+  const question = { text, right: choices[0], fact, level, topic: topic.name, answers, missed: null };
   askQuestion(question, currentPlayer(), false);
 }
 
 function askQuestion(question, player, isSteal) {
-  const prize = isSteal ? stealPoints : points[question.level];
+  const basePoints = isSteal ? stealPoints : points[question.level];
+  const prize = worth(basePoints, isLastRound());
   const bar = make("div", "timer");
   const barFill = make("div");
   bar.append(barFill);
@@ -232,13 +262,18 @@ function askQuestion(question, player, isSteal) {
   function finish(answer) {
     clearInterval(timerId);
     if (answer === question.right) {
-      player.score += prize;
+      // A steal is only a small prize, so it doesn't count toward a hot streak.
+      let earned = prize;
+      if (isSteal) player.score += prize;
+      else earned = givePoints(player, basePoints, isLastRound());
       playNotes([523, 659, 784]);
-      showResult(question, "🎉 " + player.name + " gets " + pointWord(prize) + "!");
+      showResult(question, (earned > prize ? "🔥 " : "🎉 ") + player.name + " gets " + pointWord(earned) + "!");
     } else {
       playNotes([220, 165]);
       const oops = answer === null ? "⏰ Time's up!" : "❌ Not " + answer + "!";
-      if (isSteal) {
+      if (!isSteal) player.streak = 0;
+      // With only two answers, a miss gives away the right one. So no stealing.
+      if (isSteal || question.answers.length === 2) {
         showResult(question, oops + " No points this time.");
       } else {
         question.missed = answer;
@@ -250,10 +285,14 @@ function askQuestion(question, player, isSteal) {
   showScreen(
     make("p", "", question.topic + " for " + pointWord(prize)),
     make("h2", "", player.name + (isSteal ? " is stealing!" : "'s question")),
-    bar, make("div", "question", question.text),
+    bar, makeQuestionCard(question.text),
     makeAnswers(question, finish),
   );
   startTimer(isSteal ? stealSeconds : answerSeconds, barFill, () => finish(null));
+}
+
+function makeQuestionCard(text) {
+  return make("div", mode.topics === emojiTopics ? "question emojis" : "question", text);
 }
 
 function makeAnswers(question, whenPicked) {
@@ -293,8 +332,8 @@ function offerSteal(question, oops) {
   }
   showScreen(
     make("h2", "", oops),
-    make("div", "question", question.text),
-    make("p", "", "Know it? First to shout STEAL gets a try for " + pointWord(stealPoints) + ". Tap their name:"),
+    makeQuestionCard(question.text),
+    make("p", "", "Know it? First to shout STEAL gets a try for " + pointWord(worth(stealPoints, isLastRound())) + ". Tap their name:"),
     names,
     makeButton("Nobody knows", "big", () => showResult(question, "Nobody got that one!")),
   );
@@ -305,7 +344,7 @@ function showResult(question, message) {
   const answer = make("div", "right", "✅ " + question.right);
   const isLastTurn = turn + 1 >= players.length * rounds;
   const next = makeButton(isLastTurn ? "See who won!" : "Next player", "big", nextTurn);
-  showScreen(make("h2", "", message), make("div", "question", question.text), answer, next, makeScores(turn % players.length));
+  showScreen(make("h2", "", message), makeQuestionCard(question.text), answer, make("p", "fact", question.fact), next, makeScores(turn % players.length));
   next.focus(); // so the Enter key works
 }
 
@@ -346,9 +385,10 @@ function showWinner(buttons, show) {
 
 // ===== KEYBOARD: press 1, 2, 3 or 4 to answer =====
 window.addEventListener("keydown", (event) => {
-  if (event.repeat || !["1", "2", "3", "4"].includes(event.key)) return;
+  if (event.repeat || event.target.tagName === "INPUT" || !["1", "2", "3", "4"].includes(event.key)) return;
   const answers = screen.querySelectorAll(".answers button");
-  if (answers.length === 4) answers[Number(event.key) - 1].click();
+  const picked = answers[Number(event.key) - 1];
+  if (picked) picked.click();
 });
 
 showMenu();
