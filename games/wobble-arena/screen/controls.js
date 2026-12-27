@@ -1,10 +1,10 @@
-// ===== CONTROLS: left thumb moves, right thumb does ACTION and DASH =====
+// ===== CONTROLS: left thumb moves, right thumb does ACTION, DASH and POWER =====
 // Every finger has its own number, so moving and hitting work at the same time.
 const stickZone = document.getElementById("stickZone"), stick = document.getElementById("stick"), knob = document.getElementById("knob");
 const stickSize = 56; // how far your thumb slides for full speed
 const myStick = { finger: null, homeX: 0, homeY: 0, x: 0, y: 0 };
 const keysDown = new Set();
-let onPress = () => {}; // main.js fills this in: onPress("action") or onPress("dash")
+let onPress = () => {}; // main.js fills this in: onPress("action"), "dash" or "power"
 
 function showStick() {
   const zone = stickZone.getBoundingClientRect();
@@ -45,7 +45,7 @@ for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
   stickZone.addEventListener(name, (event) => { if (event.pointerId === myStick.finger) letGoStick(); });
 }
 
-for (const [id, what] of [["actionButton", "action"], ["dashButton", "dash"]]) {
+for (const [id, what] of [["actionButton", "action"], ["dashButton", "dash"], ["powerButton", "power"]]) {
   const button = document.getElementById(id);
   button.addEventListener("pointerdown", (event) => {
     event.preventDefault();
@@ -58,8 +58,8 @@ document.getElementById("playing").addEventListener("contextmenu", (event) => ev
 // iPhones need this too, or a long press opens the magnifying glass.
 document.getElementById("playing").addEventListener("touchstart", (event) => { if (!event.target.closest("#top")) event.preventDefault(); }, { passive: false });
 
-// ----- Keyboard: arrows or WASD, Space or J for action, Shift or K for dash -----
-const actionKeys = ["Space", "KeyJ"], dashKeys = ["ShiftLeft", "ShiftRight", "KeyK"];
+// ----- Keyboard: arrows or WASD, Space or J for action, Shift or K for dash, E or L for power -----
+const actionKeys = ["Space", "KeyJ"], dashKeys = ["ShiftLeft", "ShiftRight", "KeyK"], powerKeys = ["KeyE", "KeyL"];
 window.addEventListener("keydown", (event) => {
   if (event.target.matches && event.target.matches("input, button, summary")) return;
   if (document.getElementById("playing").hidden) return;
@@ -68,6 +68,7 @@ window.addEventListener("keydown", (event) => {
   keysDown.add(event.code);
   if (actionKeys.includes(event.code)) onPress("action");
   if (dashKeys.includes(event.code)) onPress("dash");
+  if (powerKeys.includes(event.code)) onPress("power");
 });
 window.addEventListener("keyup", (event) => keysDown.delete(event.code));
 

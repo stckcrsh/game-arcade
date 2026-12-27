@@ -117,6 +117,14 @@ function showResult(session, view) {
   el("resultNote").textContent = session.isHost ? (waiting > 0 ? "Waiting for friends to press Play again..." : "") : session.amReady() ? "Waiting for the host..." : "";
 }
 
+// When you pick up gear, a note says what it does for a few seconds.
+const gearNote = { text: "", until: 0 };
+function explainGear(id) {
+  const { name, about, power } = gearInfo(id);
+  gearNote.text = name + ": " + about + (power ? " POWER: " + power.name + "." : "");
+  gearNote.until = performance.now() + 4000;
+}
+
 // ----- The words and numbers over the match -----
 let shownScores = "", shownBanner = "";
 function showHud(view, session) {
@@ -137,7 +145,7 @@ function showHud(view, session) {
   const left = Math.ceil(view.clock.left);
   setText("clock", goal ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : "");
   el("clock").classList.toggle("hurry", view.clock.phase === "sudden" || left <= 10);
-  setText("tip", mode.tip ? mode.tip(view.modeInfo) : "");
+  setText("tip", performance.now() < gearNote.until ? gearNote.text : mode.tip ? mode.tip(view.modeInfo) : "");
 
   let big = "", small = "";
   if (view.countdown > 0) { big = String(Math.ceil(view.countdown)); small = mode.how; }
@@ -155,9 +163,21 @@ function showHud(view, session) {
   if (waiting) setText("warning", "Waiting for the host's phone... " + Math.max(0, Math.ceil(online.giveUpAfter - session.sinceHost)));
 
   setText("actionLabel", view.label || "HIT");
-  el("actionButton").classList.toggle("special", ["GRAB", "DELIVER", "PICK UP", "PASS"].includes(view.label));
-  el("actionButton").style.setProperty("--wait", me ? (me.hitWait / combat.hitCooldown).toFixed(2) : 0);
+  el("actionButton").classList.toggle("special", ["GRAB", "DELIVER", "PICK UP", "PASS", "EQUIP"].includes(view.label));
+  el("actionButton").style.setProperty("--wait", me ? Math.min(1, me.hitWait / weapons[me.weapon].hit.cooldown).toFixed(2) : 0);
+  if (me) showPower(mode, me);
+  el("gearLine").hidden = !me || (me.weapon === emptySlot.weapon && me.relic === emptySlot.relic);
+  if (me) setText("gearLine", [weapons[me.weapon], relics[me.relic]].filter((g) => g.id !== emptySlot[gearSlot(g.id)]).map((g) => g.icon + " " + g.name).join("   "));
   el("dashButton").style.setProperty("--wait", me ? (me.dashWait / movement.dashCooldown).toFixed(2) : 0);
 }
+// The POWER button shows your weapon, the seconds left, or why it can't be used.
+function showPower(mode, me) {
+  const problem = powerProblem(mode, me), { power, icon } = weapons[me.weapon], waiting = me.powerWait > 0.05;
+  setText("powerIcon", power ? icon : "✦");
+  setText("powerWord", problem || (waiting ? String(Math.ceil(me.powerWait)) : "POWER"));
+  el("powerButton").classList.toggle("off", Boolean(problem));
+  el("powerButton").classList.toggle("ready", !problem && !waiting);
+  el("powerButton").style.setProperty("--wait", power ? Math.min(1, me.powerWait / power.cooldown).toFixed(2) : 0);
+}
 function setText(id, text) { if (el(id).textContent !== text) el(id).textContent = text; }
-function forgetScreens() { shownLobby = shownResult = shownScores = shownBanner = ""; }
+function forgetScreens() { gearNote.until = 0; shownLobby = shownResult = shownScores = shownBanner = ""; }

@@ -68,6 +68,12 @@ function paintFloor(view) {
     pen.strokeStyle = "rgba(255,255,255,.55)"; pen.lineWidth = 5;
     pen.beginPath(); pen.ellipse(spot.x, spot.y * tilt, 60, 60 * tilt, 0, 0, Math.PI * 2); pen.stroke();
   }
+  // Spots where gear appears
+  for (const spot of arena.gearSpots || []) {
+    oval(pen, spot.x, spot.y * tilt, 34, 34 * tilt, "rgba(27,31,59,.22)");
+    pen.strokeStyle = spot.slot === "relic" || (spot.gear && gearSlot(spot.gear) === "relic") ? "#6fe0a5" : "#ffd23f"; pen.lineWidth = 4;
+    pen.beginPath(); pen.ellipse(spot.x, spot.y * tilt, 34, 34 * tilt, 0, 0, Math.PI * 2); pen.stroke();
+  }
   // Goo pits
   for (const pit of arena.pits) {
     pen.fillStyle = "#4d2f86"; pen.beginPath(); pen.roundRect(pit.x, pit.y * tilt, pit.w, pit.h * tilt, 22); pen.fill();
@@ -125,16 +131,20 @@ function drawMatch(view, seconds) {
 
   const fighters = view.fighters.filter((f) => f.out <= 0), items = view.items.filter((i) => !i.away);
   for (const thing of [...fighters, ...items]) if (!thing.holder) oval(pen, thing.x, thing.y * tilt, thing.radius, thing.radius * 0.5, "rgba(20,24,50,.25)");
-  for (const f of fighters) drawFeetRing(pen, f, view);
+  for (const zone of view.zones) drawZone(pen, zone, view, time);
+  for (const f of fighters) { drawWarning(pen, f, time); drawFeetRing(pen, f, view); }
 
   // Draw far things first, so near things cover them.
   const queue = view.walls.map((wall) => ({ y: wall.y + wall.h, draw: () => drawWall(pen, wall, view.arena, time) }));
   for (const f of fighters) queue.push({ y: f.y, draw: () => placeFighter(pen, f, view, time) });
   for (const item of items) if (!item.holder) queue.push({ y: item.y, draw: () => placeItem(pen, item, view, time) });
+  for (const shot of view.shots) queue.push({ y: shot.y, draw: () => drawShot(pen, shot, view, time) });
   queue.sort((a, b) => a.y - b.y).forEach((thing) => thing.draw());
 
   drawEffects(pen);
   for (const f of fighters) if (f.kind === "player") drawName(pen, f, view, time);
+  const offered = items.find((i) => i.id === view.target && i.kind === "gear"); // the name of what you'd pick up
+  if (offered) outlined(pen, gearInfo(offered.gear).name, offered.x, offered.y * tilt - 62, 20, "#fff");
   drawMarkers(pen, view, time);
 }
 
@@ -177,15 +187,17 @@ function placeFighter(pen, f, view, time) {
   pen.translate(f.x, f.y * tilt - f.z);
   if (f.dodge > 0) pen.globalAlpha = 0.55;
   else if (f.safe > 0) pen.globalAlpha = 0.7 + Math.sin(time * 25) * 0.25; // blinking means hits do less right now
-  if (f.swing > 0) { // whoosh!
+  const swung = f.swing > 0 && weapons[f.weapon][f.casting || "hit"];
+  if (swung && swung.aim.shape === "cone") { // whoosh!
     pen.strokeStyle = "rgba(255,255,255,.85)"; pen.lineWidth = 9; pen.lineCap = "round";
     const angle = Math.atan2(Math.sin(f.face) * tilt, Math.cos(f.face));
-    pen.beginPath(); pen.arc(0, -20, f.radius + 36, angle - 0.8, angle + 0.8); pen.stroke();
+    pen.beginPath(); pen.arc(0, -20, (f.radius + 36) * swung.aim.reach, angle - swung.aim.angle * 0.76, angle + swung.aim.angle * 0.76); pen.stroke();
   }
   const flash = effects.flash.has(f.id);
   if (f.kind === "goblin") drawGoblin(pen, f, time, flash);
   else if (view.seats[f.seat]) drawFighter(pen, f, view.seats[f.seat].look, time, flash);
   const held = view.items.find((i) => i.id === f.holding);
+  if (f.speedBoost < 0.95) oval(pen, 0, -4, 30, 11, "rgba(170,230,255,.7)"); // chilly feet
   if (held) { pen.translate(0, f.kind === "goblin" ? -44 : -52); drawItem[held.kind](pen, time); }
   if (view.target === f.id) drawTarget(pen, -24, time);
   pen.restore();
@@ -194,7 +206,8 @@ function placeItem(pen, item, view, time) {
   pen.save();
   pen.translate(item.x, item.y * tilt - item.z);
   if (item.z > 6 && item.kind !== "orb") pen.rotate(Math.sin(time * 9 + item.id) * 0.25);
-  drawItem[item.kind](pen, time);
+  if (item.kind === "gear") drawGroundGear(pen, item.gear, time);
+  else drawItem[item.kind](pen, time);
   if (view.target === item.id) drawTarget(pen, -18, time);
   pen.restore();
 }
@@ -221,6 +234,7 @@ function drawName(pen, f, view, time) {
   const y = f.y * tilt - f.z - (f.holding ? 122 : 82);
   const mark = f.team >= 0 ? teamColors[f.team].mark + " " : "";
   outlined(pen, mark + (f.seat === view.mySeat ? "YOU" : fighterNames[seat.look.name]), f.x, y, 17, f.team >= 0 ? teamColors[f.team].color : fighterColors[seat.look.color].body);
+  if (relics[f.relic].icon) { pen.font = "15px sans-serif"; pen.fillStyle = "#fff"; pen.fillText(relics[f.relic].icon, f.x, y - 17); }
   if (f.seat === view.mySeat) outlined(pen, "▼", f.x, y + 17 + Math.sin(time * 5) * 2, 13, "#fff");
 }
 

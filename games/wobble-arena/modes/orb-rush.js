@@ -2,6 +2,7 @@
 addMode({
   id: "orb", name: "Orb Rush", emoji: "🔮", arena: "gooGarden", teams: 0,
   players: { min: 2, max: 4 },
+  gear: orbRush.gear,
   how: "Grab the orb and keep it! 1 point every second. First to " + orbRush.winScore + " wins. Bonk whoever has it.",
 
   createState(tools) {

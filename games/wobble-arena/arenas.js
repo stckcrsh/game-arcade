@@ -6,6 +6,8 @@
 //   springs pads that launch you   items    things to throw
 //   spawns  where fighters start   (team arenas: teamSpawns, one list per team)
 //   spots   special places a game mode needs
+//   gearSpots  where weapons and relics appear. Two spots with the same pair start with
+//              the same thing, so it's fair. gear: "hammer" makes it always that one.
 const arenas = {
   gooGarden: {
     name: "Goo Garden", width: 1200, height: 720,
@@ -33,6 +35,11 @@ const arenas = {
     ],
     spawns: [{ x: 130, y: 110 }, { x: 1070, y: 610 }, { x: 1070, y: 110 }, { x: 130, y: 610 }],
     spots: { orb: { x: 600, y: 360 } },
+    gearSpots: [
+      { slot: "weapon", x: 225, y: 360, pair: "sides" }, { slot: "weapon", x: 975, y: 360, pair: "sides" },
+      { slot: "weapon", x: 500, y: 200, pair: "middle" }, { slot: "weapon", x: 700, y: 520, pair: "middle" },
+      { slot: "relic", x: 700, y: 200, pair: "relics" }, { slot: "relic", x: 500, y: 520, pair: "relics" },
+    ],
   },
 
   goblinLane: {
@@ -60,6 +67,12 @@ const arenas = {
       treasure: { x: 900, y: 450 },
       goals: [{ x: 0, y: 360, w: 105, h: 180 }, { x: 1695, y: 360, w: 105, h: 180 }],
     },
+    gearSpots: [
+      { slot: "weapon", x: 250, y: 140, pair: "home" }, { slot: "weapon", x: 1550, y: 140, pair: "home" },
+      { slot: "weapon", x: 560, y: 130, pair: "path" }, { slot: "weapon", x: 1240, y: 130, pair: "path" },
+      { slot: "relic", x: 400, y: 570, pair: "relics" }, { slot: "relic", x: 1400, y: 570, pair: "relics" },
+      { slot: "relic", x: 900, y: 650 }, // only one, so both teams want it
+    ],
   },
 
   playground: {
@@ -76,5 +89,11 @@ const arenas = {
     ],
     spawns: [{ x: 150, y: 330 }, { x: 900, y: 330 }, { x: 550, y: 440 }, { x: 550, y: 70 }],
     spots: {},
+    // One of everything to try. Taken gear comes back after a few seconds.
+    gearSpots: [
+      ...["hammer", "daggers", "shield", "staff", "gauntlet"].map((gear, i) => ({ gear, x: 130 + i * 78, y: 205 })),
+      ...["boots", "anchor", "crystal", "ring"].map((gear, i) => ({ gear, x: 800 + i * 80, y: 60 })),
+      ...["frost", "charm", "magnet", "belt"].map((gear, i) => ({ gear, x: 800 + i * 80, y: 600 })),
+    ],
   },
 };

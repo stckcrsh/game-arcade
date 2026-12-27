@@ -5,16 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#1b1f3b">
   <title>Wobble Arena</title>
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <canvas id="game"></canvas>
 
-  <!-- Playing: two thumbs, one stick and two buttons -->
+  <!-- Playing: two thumbs, one stick and three buttons -->
   <div id="playing" hidden>
     <div id="stickZone"><div id="stick"><div id="knob"></div></div></div>
     <button id="actionButton" class="round"><span id="actionLabel">HIT</span></button>
     <button id="dashButton" class="round"><span>DASH</span></button>
+    <button id="powerButton" class="round"><span id="powerIcon"></span><span id="powerWord">POWER</span></button>
+    <div id="gearLine" hidden></div>
     <div id="top">
       <button id="quitButton" aria-label="Leave the match">✕</button>
       <div id="scores"></div>
@@ -118,30 +120,35 @@
     </section>
   </main>
 
-  <script src="settings.js?v=1"></script>
-  <script src="arenas.js?v=1"></script>
-  <script src="engine/world.js?v=1"></script>
-  <script src="engine/moving.js?v=1"></script>
-  <script src="engine/fighting.js?v=1"></script>
-  <script src="engine/items.js?v=1"></script>
-  <script src="engine/action.js?v=1"></script>
-  <script src="engine/paths.js?v=1"></script>
-  <script src="modes/tools.js?v=1"></script>
-  <script src="modes/orb-rush.js?v=1"></script>
-  <script src="modes/goblin-rush.js?v=1"></script>
-  <script src="modes/playground.js?v=1"></script>
-  <script src="engine/robots.js?v=1"></script>
-  <script src="online/messages.js?v=1"></script>
-  <script src="online/transport.js?v=1"></script>
-  <script src="online/host.js?v=1"></script>
-  <script src="online/guest.js?v=1"></script>
-  <script src="screen/sounds.js?v=1"></script>
-  <script src="screen/effects.js?v=1"></script>
-  <script src="screen/draw-fighters.js?v=1"></script>
-  <script src="screen/draw-arena.js?v=1"></script>
-  <script src="screen/controls.js?v=1"></script>
-  <script src="screen/menus.js?v=1"></script>
-  <script src="screen/main.js?v=1"></script>
+  <script src="settings.js?v=2"></script>
+  <script src="arenas.js?v=2"></script>
+  <script src="engine/world.js?v=2"></script>
+  <script src="engine/moving.js?v=2"></script>
+  <script src="engine/fighting.js?v=2"></script>
+  <script src="engine/items.js?v=2"></script>
+  <script src="engine/action.js?v=2"></script>
+  <script src="engine/paths.js?v=2"></script>
+  <script src="engine/gear.js?v=2"></script>
+  <script src="engine/powers.js?v=2"></script>
+  <script src="gear/weapons.js?v=2"></script>
+  <script src="gear/relics.js?v=2"></script>
+  <script src="modes/tools.js?v=2"></script>
+  <script src="modes/orb-rush.js?v=2"></script>
+  <script src="modes/goblin-rush.js?v=2"></script>
+  <script src="modes/playground.js?v=2"></script>
+  <script src="engine/robots.js?v=2"></script>
+  <script src="online/messages.js?v=2"></script>
+  <script src="online/transport.js?v=2"></script>
+  <script src="online/host.js?v=2"></script>
+  <script src="online/guest.js?v=2"></script>
+  <script src="screen/sounds.js?v=2"></script>
+  <script src="screen/effects.js?v=2"></script>
+  <script src="screen/draw-fighters.js?v=2"></script>
+  <script src="screen/draw-gear.js?v=2"></script>
+  <script src="screen/draw-arena.js?v=2"></script>
+  <script src="screen/controls.js?v=2"></script>
+  <script src="screen/menus.js?v=2"></script>
+  <script src="screen/main.js?v=2"></script>
   <!-- Trystero connects players' browsers. The version number is pinned so an update can't break the game. -->
   <script type="module">
     try {

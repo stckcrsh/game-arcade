@@ -14,13 +14,14 @@ function angleBetween(a, b) {
 function canAct(f) { return f.stun <= 0 && f.down <= 0 && f.out <= 0 && !f.gone; }
 
 function startDash(world, f) {
-  if (!canAct(f) || f.dashWait > 0) return false;
+  if (!canAct(f) || f.dashWait > 0 || f.dash > 0) return false;
   const length = Math.hypot(f.input.x, f.input.y);
   f.dashX = length > 0.2 ? f.input.x / length : Math.cos(f.face);
   f.dashY = length > 0.2 ? f.input.y / length : Math.sin(f.face);
   f.dash = movement.dashSeconds;
+  f.dashSpeed = movement.dashSpeed; // some powers zoom at their own speed
   f.dodge = movement.dodgeSeconds;
-  f.dashWait = movement.dashCooldown;
+  f.dashWait = movement.dashCooldown * gearStat(f, "dashWait");
   tell(world, "Dash", { who: f.id, x: f.x, y: f.y });
   return true;
 }
@@ -32,13 +33,13 @@ function moveFighter(world, f, seconds) {
   const steering = canAct(f);
 
   if (f.dash > 0 && f.down <= 0) {
-    const speed = movement.dashSpeed * (kind ? kind.dash : 1);
+    const speed = f.dashSpeed * (kind ? kind.dash : 1);
     f.walkX = f.dashX * speed;
     f.walkY = f.dashY * speed;
     f.dash -= seconds;
   } else {
-    let speed = (f.kind === "goblin" ? goblinBody.speed : movement.speed) * f.modeSpeed * (kind ? kind.walk : 1);
-    if (f.windup > 0) speed *= 0.6;
+    let speed = (f.kind === "goblin" ? goblinBody.speed : movement.speed) * f.modeSpeed * f.speedBoost * (kind ? kind.walk : 1);
+    if (f.windup > 0 || f.recover > 0) speed *= 0.6;
     const goalX = steering ? f.input.x * speed : 0, goalY = steering ? f.input.y * speed : 0;
     f.walkX = approach(f.walkX, goalX, movement.speedUp * seconds);
     f.walkY = approach(f.walkY, goalY, movement.speedUp * seconds);

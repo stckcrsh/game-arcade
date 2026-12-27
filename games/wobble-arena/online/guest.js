@@ -11,12 +11,12 @@ function createGuest({ look }) {
     now: 0, clockGap: null, snapshots: [], lastOrder: 0,
     guess: null, history: [], inputOrder: 0, sendWait: 0, leftoverTime: 0, fixX: 0, fixY: 0,
     waitingNews: [], lastNews: 0, listeners: [], snapshotCount: 0,
-    myInput: { x: 0, y: 0, action: 0, dash: 0 },
+    myInput: noInput(),
   };
 
   guest.attach = (transport) => { guest.transport = transport; guest.id = transport.id; };
   guest.onJoin = (id) => { guest.connected = true; guest.sayHello(id); };
-  guest.sayHello = (id) => guest.transport && guest.transport.send("lobby", { say: "hello", version: gameVersion, look: guest.look }, id);
+  guest.sayHello = (id) => guest.transport && guest.transport.send("lobby", { say: "hello", version: roomVersion, look: guest.look }, id);
   guest.onLeave = (id) => {
     if (id === guest.hostId) guest.lose("The host left, so this room is closed.");
   };
@@ -39,7 +39,7 @@ function createGuest({ look }) {
       return;
     }
     if (data.say !== "lobby" || !modes[data.mode] || !Array.isArray(data.people) || !Array.isArray(data.seats)) return;
-    if (data.version !== gameVersion) { guest.lose("Your game and the host's game are different versions. Both of you: refresh the page!"); return; }
+    if (data.version !== roomVersion) { guest.lose("Your game and the host's game are different versions. Both of you: refresh the page!"); return; }
     if (!guest.hostId) { guest.hostId = from; guest.session = data.session; }
     if (from !== guest.hostId || data.session !== guest.session) return;
     if (!isWhole(data.match, guest.match, 1e9)) return; // from an older match
@@ -60,7 +60,7 @@ function createGuest({ look }) {
   guest.newMatch = (match) => {
     Object.assign(guest, {
       match, snapshots: [], lastOrder: 0, clockGap: null, history: [], inputOrder: 0, fixX: 0, fixY: 0,
-      waitingNews: [], lastNews: 0, myInput: { x: 0, y: 0, action: 0, dash: 0 },
+      waitingNews: [], lastNews: 0, myInput: noInput(),
       // A tiny world with no fighters, just for guessing our own moves
       guess: { arena: arenas[modes[guest.modeId].arena], quiet: true, time: 0, tick: 0, walls: [], fighters: [], me: null },
     });
@@ -102,7 +102,7 @@ function createGuest({ look }) {
     const real = snapshot.fighters.find((f) => f.seat === guest.mySeat && guest.mySeat >= 0);
     if (!real) { guest.guess.me = null; return; }
     const before = guest.guess.me;
-    const me = { ...real, input: { x: 0, y: 0, action: 0, dash: 0 }, bumpWait: 9, ramWait: Infinity, alreadyHit: [], gone: false };
+    const me = { ...real, input: noInput(), bumpWait: 9, ramWait: Infinity, alreadyHit: [], boosts: [], gone: false };
     const held = snapshot.items.find((i) => i.id === real.holding);
     me.holdingKind = held ? held.kind : undefined;
     guest.guess.me = me;
@@ -121,7 +121,7 @@ function createGuest({ look }) {
   guest.guessTick = (me, input) => {
     guest.guess.time += tickSeconds;
     updateWalls(guest.guess);
-    for (const name of ["stun", "down", "safe", "windup", "swing", "hitWait", "dashWait", "dodge"]) me[name] = Math.max(0, me[name] - tickSeconds);
+    for (const name of ["stun", "down", "safe", "windup", "swing", "recover", "hitWait", "powerWait", "dashWait", "dodge"]) me[name] = Math.max(0, me[name] - tickSeconds);
     if (me.out > 0) return;
     me.input.x = input.x;
     me.input.y = input.y;
@@ -175,8 +175,8 @@ function createGuest({ look }) {
   guest.sendInput = () => {
     if (guest.phase !== "playing" || guest.mySeat < 0) return;
     guest.sendWait = 1 / online.inputsPerSecond;
-    const { x, y, action, dash } = guest.myInput;
-    guest.transport.send("input", [guest.match, guest.inputOrder, round2(x), round2(y), action, dash], guest.hostId);
+    const { x, y, action, dash, power, saw } = guest.myInput;
+    guest.transport.send("input", [guest.match, guest.inputOrder, round2(x), round2(y), action, dash, power, ...(saw || [0, 0])], guest.hostId);
   };
   guest.pressed = () => { guest.sendWait = 0; }; // a button press goes out on the very next tick
 
@@ -226,6 +226,7 @@ function createGuest({ look }) {
     return {
       arena: guest.guess.arena, mode: modes[guest.modeId], time, countdown: latest.countdown, clock: latest.clock,
       scores: latest.scores, walls: wallWorld.walls, seats: guest.seats, mySeat: guest.mySeat, fighters, items,
+      shots: b.shots.map((s) => between(s, a.shots)), zones: b.zones,
       modeInfo: latest.modeInfo, label: real ? actionLabels[real.label] || "HIT" : "", target: real ? real.target : 0,
     };
   };

@@ -1,7 +1,7 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
 // Everybody in a room must have the same numbers, so if you change any,
 // also change gameVersion. Then old and new copies won't mix by accident.
-const gameVersion = "1";
+const gameVersion = "2";
 
 // Distances are in "steps" (the arena is 1200 steps wide). Times are in seconds.
 const movement = {
@@ -60,13 +60,33 @@ const itemKinds = {
   orb: { radius: 18, throwSpeed: 330, lift: 200, objective: true, walk: 0.76, dash: 0.8, respawn: 0.8, holdOff: 0.5, loserHoldOff: 1.3 },
   supply: { radius: 18, throwSpeed: 330, lift: 200, objective: true, walk: 0.82, dash: 0.8, respawn: 0, holdOff: 0.5, loserHoldOff: 1.3 },
 };
+itemKinds.gear = { radius: 18, respawn: 0 }; // a weapon or relic on the ground
 const grabReach = 46; // how close you must be to pick something up
 
 const goblinBody = { radius: 22, speed: 92 };
 
+// Weapons and relics. Their own numbers are in gear/weapons.js and gear/relics.js.
+const gearRules = {
+  looseSeconds: 20, // gear you swapped away disappears after this
+  pickupDelay: 0.6, // nobody can grab swapped gear for this long
+  mostOnGround: 14,
+  mostShots: 24, mostZones: 8, // limits, so phones stay fast
+  longestBoost: 2, // no slow-down can ever last longer than this
+  // The least and most that gear can change each thing (1 = normal).
+  limits: { speed: [0.6, 1.35], push: [0.4, 1.5], dashWait: [0.6, 1.5], powerWait: [0.5, 1.5], fade: [0.5, 2], grab: [1, 1.5], throw: [1, 1.4] },
+};
+
 // Rules for each game mode.
+// gear: which weapons and relics can show up. A bigger number shows up more often, and
+// leaving one out means never. respawn is how many seconds until a taken spot fills again.
 const orbRush = { matchSeconds: 120, winScore: 30, suddenSeconds: 20, pointsPerSecond: 1,
   holderWobble: 1.5, // the orb makes you tippy: hits wobble you 1.5 times as much
+  gear: {
+    weapons: { hammer: 1, daggers: 1, shield: 1, staff: 1, gauntlet: 1 },
+    relics: { boots: 1, anchor: 1, crystal: 1, ring: 1, frost: 1, magnet: 1, belt: 1 }, // no goblins here, so no charm
+    respawn: 16,
+    powerWithTreasure: false, // no powers while you hold the orb
+  },
 };
 const goblinRush = {
   matchSeconds: 180, winScore: 5, suddenSeconds: 45,
@@ -74,9 +94,15 @@ const goblinRush = {
   claimRange: 115, claimSeconds: 1.5,
   dazedSeconds: 2.2, // how long a goblin sits after it drops its sack
   looseSackSeconds: 14, // a sack nobody wants goes away after this
+  gear: {
+    weapons: { hammer: 1, daggers: 1, shield: 1, staff: 1, gauntlet: 1 },
+    relics: { boots: 1, anchor: 1, crystal: 1, ring: 1, frost: 1, charm: 1, magnet: 1, belt: 1 },
+    respawn: 18,
+    powerWithTreasure: true,
+  },
 };
 
-const robotSkill = { thinkSeconds: 0.2, hitChance: 0.55, dashChance: 0.12, throwChance: 0.35 };
+const robotSkill = { thinkSeconds: 0.2, hitChance: 0.55, dashChance: 0.12, throwChance: 0.35, powerChance: 0.35, gearRange: 330 };
 
 const online = {
   mostPlayers: 4,

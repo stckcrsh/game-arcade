@@ -6,12 +6,15 @@ const lessons = [
   { text: "Walk to a crate and press PICK UP.", news: "Grabbed" },
   { text: "Run toward the robot and press THROW!", news: "Thrown" },
   { text: "Press DASH to zoom out of the way.", news: "Dash" },
-  { text: "Goo and springs are fun too. Play as long as you like!", news: "never" },
+  { text: "Weapons are at the top! Walk to one and press EQUIP.", news: "Equipped" },
+  { text: "Now press POWER for its special move.", news: "Power" },
+  { text: "Relics are on the right. They help you all the time. Goo and springs are fun too. Play as long as you like!", news: "never" },
 ];
 
 addMode({
   id: "play", name: "Playground", emoji: "🛝", arena: "playground", teams: 0,
   players: { min: 1, max: 4 },
+  gear: { respawn: 3 },
   how: "Learn the moves. Nobody wins or loses here. The host presses the ✕ to stop.",
 
   createState() { return { lesson: 0, count: 0 }; },

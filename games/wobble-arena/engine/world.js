@@ -11,6 +11,7 @@ function createWorld({ mode, seats, seed = 1 }) {
     mode, arena, tick: 0, time: 0, seed, nextId: 1,
     countdown: countdownSeconds,
     fighters: [], items: [], walls: [],
+    shots: [], zones: [], castCount: 0, // flying shots, and places like whirlwinds
     scores: Array(mode.teams || seats.length).fill(0),
     clock: { phase: "play", left: 0 }, // phase: play or sudden
     result: null,
@@ -29,6 +30,7 @@ function createWorld({ mode, seats, seed = 1 }) {
     fighter.robot = Boolean(seat.robot);
   });
   for (const item of arena.items) addItem(world, item.kind, item.x, item.y);
+  startGear(world);
   world.api = modeTools(world);
   world.modeState = mode.createState(world.api);
   mode.onStart(world.api);
@@ -44,15 +46,20 @@ function addFighter(world, kind, x, y, team) {
     knockX: 0, knockY: 0, liftSpeed: 0, // being knocked around
     face: x < world.arena.width / 2 ? 0 : Math.PI,
     wobble: 0, sinceHit: 9, stun: 0, stunGuard: 0, down: 0, safe: 0,
-    windup: 0, swing: 0, hitWait: 0, alreadyHit: [],
-    dash: 0, dashX: 1, dashY: 0, dashWait: 0, dodge: 0,
+    weapon: emptySlot.weapon, relic: emptySlot.relic, boosts: [], speedBoost: 1,
+    casting: "", cast: null, windup: 0, swing: 0, recover: 0, hitWait: 0, powerWait: 0, alreadyHit: [],
+    dash: 0, dashSpeed: movement.dashSpeed, dashX: 1, dashY: 0, dashWait: 0, dodge: 0,
     holding: 0, out: 0, gone: false, bumpWait: 0,
     modeSpeed: 1, modeWobble: 1, // a game mode may change how fast or how wobbly someone is
-    input: { x: 0, y: 0, action: 0, dash: 0 }, usedAction: 0, usedDash: 0,
+    input: noInput(), usedAction: 0, usedDash: 0, usedPower: 0,
   };
   world.fighters.push(fighter);
   return fighter;
 }
+
+// What a player is pressing. The buttons count presses. saw is what the ACTION button
+// said when it was pressed: [label number, target].
+function noInput() { return { x: 0, y: 0, action: 0, dash: 0, power: 0, saw: null }; }
 
 // The world's own dice. The same seed always rolls the same numbers, so tests can repeat a match.
 function roll(world) {
@@ -89,20 +96,23 @@ function stepWorld(world) {
   }
   if (world.countdown > 0) {
     world.countdown = Math.max(0, world.countdown - tickSeconds);
-    for (const f of world.fighters) { f.usedAction = f.input.action; f.usedDash = f.input.dash; }
+    for (const f of world.fighters) skipButtons(f);
     if (world.countdown === 0) tell(world, "Go");
     return;
   }
   for (const fighter of world.fighters) {
     if (fighter.gone) continue;
     updateTimers(world, fighter, tickSeconds);
-    if (fighter.out > 0) { fighter.usedAction = fighter.input.action; fighter.usedDash = fighter.input.dash; continue; }
+    if (fighter.out > 0) { skipButtons(fighter); continue; }
     useButtons(world, fighter);
     moveFighter(world, fighter, tickSeconds);
-    updateHit(world, fighter, tickSeconds);
+    updateMove(world, fighter, tickSeconds);
   }
   separateFighters(world);
   updateItems(world, tickSeconds);
+  updateShots(world, tickSeconds);
+  updateZones(world, tickSeconds);
+  updateGearSpots(world, tickSeconds);
   touchArena(world);
   world.mode.onTick(world.api, tickSeconds);
   while (world.modeNews.length) world.mode.onNews(world.api, world.modeNews.shift());
@@ -112,12 +122,16 @@ function stepWorld(world) {
 
 // Each press has a number. A number we already used does nothing, so a message
 // that arrives twice can't hit twice.
+function skipButtons(f) { f.usedAction = f.input.action; f.usedDash = f.input.dash; f.usedPower = f.input.power; }
 function useButtons(world, fighter) {
   const pressedDash = fighter.input.dash > fighter.usedDash;
   const pressedAction = fighter.input.action > fighter.usedAction;
+  const pressedPower = fighter.input.power > fighter.usedPower;
   fighter.usedDash = Math.max(fighter.usedDash, fighter.input.dash);
   fighter.usedAction = Math.max(fighter.usedAction, fighter.input.action);
+  fighter.usedPower = Math.max(fighter.usedPower, fighter.input.power);
   if (pressedDash) startDash(world, fighter);
+  if (pressedPower) startMove(world, fighter, "power");
   if (pressedAction) doAction(world, fighter);
 }
 
@@ -126,10 +140,12 @@ function removeFighter(world, fighter) {
   world.fighters = world.fighters.filter((f) => f !== fighter);
 }
 
-// A player whose phone left the room. Their things drop and they vanish.
+// A player whose phone left the room. Their things and gear drop and they vanish.
 function playerLeft(world, fighter) {
   if (fighter.gone) return;
   dropItem(world, fighter);
+  dropAllGear(world, fighter);
+  stopMove(fighter);
   fighter.gone = true;
   tell(world, "Left", { who: fighter.id, x: fighter.x, y: fighter.y });
 }

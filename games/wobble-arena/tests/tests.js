@@ -307,7 +307,9 @@ test("a brand new mode works without touching the engine", () => {
 
 test("goblins and robots can walk everywhere they need to", () => {
   for (const id of ["gooGarden", "goblinLane", "playground"]) {
-    const arena = arenas[id], goals = [...arena.spawns, ...arena.items];
+    const arena = arenas[id], goals = [...arena.spawns, ...arena.items, ...arena.gearSpots];
+    const inTheWay = [...arena.walls, ...arena.pits, ...arena.gates.map((g) => ({ x: g.x, y: g.y, w: g.w + g.moveX, h: g.h + g.moveY }))];
+    for (const spot of arena.gearSpots) check(!inTheWay.some((box) => Math.hypot(spot.x - keepBetween(spot.x, box.x, box.x + box.w), spot.y - keepBetween(spot.y, box.y, box.y + box.h)) < 18), id + " has gear stuck in something: " + JSON.stringify(spot));
     for (const from of arena.spawns) for (const to of goals) {
       let spot = { ...from }, steps = 0;
       while (Math.hypot(spot.x - to.x, spot.y - to.y) > 5 && steps++ < 40) spot = { ...nextStep(arena, spot, to) };
@@ -415,13 +417,14 @@ test("cheating and broken messages change nothing", () => {
   send("world", fake); // pretending to be the host
   send("event", { m: host.match, list: [{ number: 9999, type: "Over" }] });
   send("lobby", { ...host.lobbyNews(), phase: "over", scores: [0, 99, 0] });
-  for (const bad of [null, 5, "hi", {}, [], [host.match, 1e6, NaN, 0, 1, 1], [host.match, 1e6, "1", 0, 0, 0], [host.match - 1, 1e6, 1, 0, 9, 9],
-    [host.match, -5, 1, 1, 1, 1], { score: 100 }, [host.match, 1e6, 1e9, 0, 0, 0]]) send("input", bad);
+  for (const bad of [null, 5, "hi", {}, [], [host.match, 1e6, NaN, 0, 1, 1, 1, 0, 0], [host.match, 1e6, "1", 0, 0, 0, 0, 0, 0], [host.match - 1, 1e6, 1, 0, 9, 9, 9, 0, 0],
+    [host.match, -5, 1, 1, 1, 1, 1, 0, 0], { score: 100 }, [host.match, 1e6, 1e9, 0, 0, 0, 0, 0, 0], [host.match, 1e6, 0, 0, 0, 0, 0.5, 0, 0],
+    [host.match, 1e6, 0, 0, 1, 0, 0, 77, 0], [host.match, 1e6, 0, 0, 0, 0, 1, 0, 0, "hammer"]]) send("input", bad);
   room.move(0.5);
   check(JSON.stringify(host.world.scores) === scores, "host scores changed");
   check(host.world.fighters.map((f) => f.x + f.y).join() === before, "somebody moved");
   check(victim.phase === "playing" && Math.max(...victim.getView().scores) < 1, "the other guest believed a fake");
-  check(Math.hypot(readInput([1, 1, 9, 9, 0, 0]).x, readInput([1, 1, 9, 9, 0, 0]).y) <= 1.0001, "speed cheating");
+  check(Math.hypot(readInput([1, 1, 9, 9, 0, 0, 0, 0, 0]).x, readInput([1, 1, 9, 9, 0, 0, 0, 0, 0]).y) <= 1.0001, "speed cheating");
 });
 
 test("a phone that goes quiet stops walking", () => {
@@ -517,4 +520,347 @@ test("Goblin Rush online: guests see the same goblins and score", () => {
   check(JSON.stringify(guest.getView().scores) === JSON.stringify(host.world.scores), "scores");
   const goblins = (list) => list.filter((f) => f.kind === "goblin").map((f) => f.id).join();
   check(goblins(guest.getView().fighters) === goblins(host.world.fighters), "goblins");
+});
+
+// ----- Weapons and relics -----
+const gearWeapons = weaponOrder.filter((id) => id !== "fists"), gearRelics = relicOrder.filter((id) => id !== "none");
+function press(world, f, button, seconds = 1 / 60) { f.input[button]++; run(world, seconds); }
+const impactsOn = (world, f) => world.news.filter((n) => n.type === "Impact" && n.who === f.id);
+
+test("everyone starts with fists, and all 5 weapons and 8 relics exist", () => {
+  const world = createWorld({ mode: modes.orb, seats: [{}, {}, {}, {}], seed: 3 });
+  check(gearWeapons.length === 5 && gearRelics.length === 8, gearWeapons + " / " + gearRelics);
+  check(world.fighters.every((f) => f.weapon === "fists" && f.relic === "none" && gearStat(f, "speed") === 1), "not equal");
+  for (const mode of [modes.orb, modes.goblin]) {
+    const w = createWorld({ mode, seats: [{ team: 0 }, { team: 1 }], seed: 3 });
+    for (const pad of w.pads) {
+      check(pad.item, "empty spot");
+      const twin = w.pads.find((p) => p !== pad && p.spot.pair && p.spot.pair === pad.spot.pair);
+      if (twin) check(findItem(w, twin.item).gear === findItem(w, pad.item).gear, "both sides should start the same");
+    }
+  }
+});
+
+test("a move in the gear list with a mistake is refused", () => {
+  const broken = (weapon) => { try { addWeapon(weapon); return false; } catch (error) { return true; } };
+  const hit = weapons.fists.hit;
+  check(broken({ id: "fists", hit }), "same id twice");
+  check(broken({ id: "oops", hit: { ...hit, effects: [{ do: "explode" }] } }), "unknown effect");
+  check(broken({ id: "oops", hit: { ...hit, cooldown: 0.01 } }), "cooldown too short");
+  check(!weapons.oops, "it should not be added");
+});
+
+test("EQUIP takes gear, SWAP leaves the old one, and cooldowns stay", () => {
+  const world = testWorld(1), f = world.fighters[0];
+  addGear(world, "hammer", 530, 500);
+  check(chooseAction(world, f).label === "EQUIP", "offer");
+  press(world, f, "action");
+  check(f.weapon === "hammer" && !world.items.length, "took it");
+  press(world, f, "power", 1.2);
+  const wait = f.powerWait;
+  check(wait > 6, "power is waiting");
+  addGear(world, "daggers", f.x + 20, f.y);
+  press(world, f, "action");
+  check(f.weapon === "daggers" && world.items.length === 1 && world.items[0].gear === "hammer", "swapped");
+  check(f.powerWait > wait - 0.1, "swapping reset the cooldown");
+  press(world, f, "power");
+  check(f.casting !== "power", "used a power too soon");
+  run(world, 0.8);
+  press(world, f, "action"); // and back again
+  check(f.weapon === "hammer" && f.powerWait > 4, "still waiting after swapping back");
+  run(world, gearRules.looseSeconds + 1);
+  check(!world.items.length, "old gear goes away");
+});
+
+test("two people equip the same weapon: only one gets it", () => {
+  const world = testWorld(), [a, b] = world.fighters;
+  a.team = b.team = 0;
+  b.x = 560; b.face = Math.PI;
+  addGear(world, "staff", 530, 500);
+  a.input.action = b.input.action = 1;
+  run(world, 1 / 60);
+  check([a, b].filter((f) => f.weapon === "staff").length === 1 && !world.items.length, "exactly one owner");
+});
+
+test("a staff user can still pick up gear with an enemy far away", () => {
+  const world = testWorld(), [a, b] = world.fighters;
+  a.weapon = "staff"; b.x = 700;
+  addGear(world, "boots", 530, 500);
+  check(chooseAction(world, a).label === "EQUIP", "should offer the boots");
+  b.x = 580;
+  check(chooseAction(world, a).label === "HIT", "someone very close comes first");
+});
+
+test("the button does what the player saw, or nothing surprising", () => {
+  const world = testWorld(1), f = world.fighters[0], place = (label) => actionLabels.indexOf(label);
+  const item = addGear(world, "hammer", 530, 500);
+  check(agreeOnAction(world, f, [place("HIT"), 0]).type === "hit", "saw HIT, so don't swap");
+  check(agreeOnAction(world, f, [place("EQUIP"), item.id]).type === "equip", "saw EQUIP");
+  check(agreeOnAction(world, f, [place("EQUIP"), 999]) === null, "that gear is gone");
+  const goblins = createWorld({ mode: modes.goblin, seats: [{ team: 0 }, { team: 1 }], seed: 1 }), me = goblins.fighters[0];
+  goblins.countdown = 0;
+  grabItem(goblins, me, addItem(goblins, "supply", me.x, me.y));
+  check(chooseAction(goblins, me).label === "PASS", "not at the gate");
+  me.input = { ...noInput(), action: 1, saw: [place("DELIVER"), 0] };
+  run(goblins, 1 / 60);
+  check(me.holding, "saw DELIVER but it's too far: don't drop the sack");
+});
+
+test("every weapon hits with its own numbers, and a press is one hit", () => {
+  const notes = [];
+  for (const id of gearWeapons) {
+    const world = testWorld(), [a, b] = world.fighters;
+    a.weapon = id;
+    a.input.action = 1;
+    run(world, 0.6);
+    const hits = impactsOn(world, b);
+    check(hits.length === 1 && hits[0].wobble > 0, id + " landed " + hits.length);
+    notes.push(id + " " + hits[0].size);
+  }
+  return notes.join(", ");
+});
+
+test("one POWER press is one power, and it can't be used again too soon", () => {
+  for (const id of gearWeapons) {
+    const world = testWorld(1), f = world.fighters[0];
+    f.weapon = id;
+    f.input.power = 1;
+    run(world, 1);
+    f.input.power = 2;
+    run(world, 1);
+    check(world.news.filter((n) => n.type === "Power").length === 1, id + " cast twice");
+  }
+  const world = testWorld(1);
+  press(world, world.fighters[0], "power", 0.5);
+  check(!world.news.some((n) => n.type === "Power"), "fists have no power");
+});
+
+test("getting bonked stops a move, and the cooldown is still used up", () => {
+  const world = testWorld(), [a, b] = world.fighters;
+  a.weapon = "hammer";
+  press(world, a, "power", 0.1);
+  check(a.casting === "power" && a.windup > 0, "winding up");
+  giveImpact(world, { source: b, target: a, ...hitRules() });
+  run(world, 1);
+  check(!impactsOn(world, b).length && a.powerWait > 6, "the slam should have been stopped");
+});
+
+test("no move goes through a wall", () => {
+  for (const id of gearWeapons) for (const button of ["action", "power"]) {
+    const world = testWorld(), [a, b] = world.fighters;
+    world.arena = { ...world.arena, walls: [{ x: 540, y: 300, w: 14, h: 400 }] };
+    a.weapon = id; b.x = 590;
+    a.input[button] = 1;
+    run(world, 2.5, () => { check(a.x < 540, id + " went through the wall"); b.x = 590; b.y = 500; });
+    check(!impactsOn(world, b).length, id + " " + button + " hit through a wall");
+  }
+});
+
+test("moves never hit teammates", () => {
+  for (const id of gearWeapons) for (const button of ["action", "power"]) {
+    const world = testWorld(), [a, b] = world.fighters;
+    a.team = b.team = 0;
+    a.weapon = id;
+    press(world, a, button, 2.5);
+    check(!impactsOn(world, b).length, id + " " + button);
+  }
+});
+
+test("the whirlwind hits 3 times at most, then goes away", () => {
+  const world = testWorld(), [a, b] = world.fighters;
+  a.weapon = "staff"; b.x = 650;
+  a.input.power = 1;
+  run(world, 2.6, () => { b.x = 680; b.y = 500; });
+  check(impactsOn(world, b).length === 3 && !world.zones.length, impactsOn(world, b).length + " hits");
+});
+
+test("a dagger lunge moves, hits once, and leaves DASH alone", () => {
+  const world = testWorld(), [a, b] = world.fighters;
+  a.weapon = "daggers"; b.x = 600;
+  press(world, a, "power", 0.6);
+  check(a.x > 600 && a.x < 700, "lunged to " + Math.round(a.x));
+  check(impactsOn(world, b).length === 1 && a.dashWait === 0 && a.dodge === 0, "one hit, no free dodge");
+});
+
+test("the shield helps friends close by, never adds up, and ends if you fall", () => {
+  const push = (shields, down) => {
+    const world = testWorld(4), [a, b, , friend] = world.fighters;
+    for (const f of [a, b, friend]) f.team = 0;
+    friend.x = 560; friend.y = 560;
+    a.weapon = friend.weapon = "shield";
+    if (shields > 0) a.input.power = 1;
+    if (shields > 1) friend.input.power = 1;
+    run(world, 0.4);
+    if (down) { a.down = 0.5; run(world, 1 / 60); }
+    b.knockX = b.knockY = b.wobble = 0;
+    giveImpact(world, { target: b, ...hitRules() });
+    return [b.wobble, Math.hypot(b.knockX, b.knockY)];
+  };
+  const none = push(0), one = push(1), two = push(2), fallen = push(1, true);
+  check(Math.abs(one[0] / none[0] - 0.65) < 0.01 && one[1] < none[1] * 0.6, "helped " + one);
+  check(two.join() === one.join(), "two shields should not add up");
+  check(fallen.join() === none.join(), "should end when its owner falls");
+});
+
+test("the gauntlet pulls people and crates, but never takes the orb or gear", () => {
+  const world = testWorld(), [a, b] = world.fighters;
+  a.weapon = "gauntlet"; b.x = 690;
+  const crate = addItem(world, "crate", 500, 640), gear = addGear(world, "boots", 400, 420);
+  const orb = addItem(world, "orb", 680, 500);
+  grabItem(world, b, orb);
+  press(world, a, "action", 1);
+  check(b.x < 660 && b.x > 550 && b.holding === orb.id, "pulled to " + Math.round(b.x));
+  a.x = 500; a.y = 500; b.x = 1500; b.y = 800;
+  press(world, a, "power", 1.5);
+  check(crate.y < 600 && !crate.holder && gear.x === 400, "crate at " + Math.round(crate.y));
+});
+
+test("relics add nothing that stays behind, and nothing goes over its limit", () => {
+  const world = testWorld(1), f = world.fighters[0];
+  for (let i = 0; i < 5; i++) for (const id of gearRelics) {
+    addGear(world, id, f.x + 10, f.y);
+    f.input.action++;
+    run(world, 0.05);
+    check(f.relic === id, "took " + id);
+    world.items = [];
+  }
+  f.relic = "none";
+  run(world, 0.1);
+  for (const stat in gearRules.limits) check(gearStat(f, stat) === 1, stat + " stayed changed");
+  f.relic = "boots";
+  for (let i = 0; i < 9; i++) addBoost(world, f, { name: "test" + i, stat: "speed", amount: 1.5, seconds: 99 });
+  check(gearStat(f, "speed") === gearRules.limits.speed[1] && f.boosts[0].left <= gearRules.longestBoost, "over the limit");
+});
+
+test("each relic does its job", () => {
+  const start = (relic) => { const world = testWorld(); world.fighters[0].relic = relic; return [world, ...world.fighters]; };
+  const walk = (relic) => { const [world, a, b] = start(relic); b.y = 900; a.input.x = 1; run(world, 1); return a.x - 500; };
+  check(Math.abs(walk("boots") / walk("none") - 1.12) < 0.01, "boots");
+  const knock = (relic) => { const [world, a] = start(relic); giveImpact(world, { target: a, ...hitRules() }); return a.knockX; };
+  check(Math.abs(knock("anchor") / knock("none") - 0.75) < 0.01, "anchor");
+  const dash = (relic) => { const [world, a] = start(relic); press(world, a, "dash"); return a.dashWait; };
+  check(Math.abs(dash("crystal") / dash("none") - 0.8) < 0.01, "crystal");
+  const fade = (relic) => { const [world, a] = start(relic); a.wobble = 80; run(world, 1); return 80 - a.wobble; };
+  check(Math.abs(fade("ring") / fade("none") - 1.3) < 0.01, "ring");
+  const [world, a, b] = start("frost");
+  press(world, a, "action", 0.3);
+  check(b.speedBoost === 0.85 && b.boosts.length === 1, "frost");
+  run(world, 0.8);
+  check(b.speedBoost === 1 && !b.boosts.length, "frost wears off");
+  const grab = (relic) => { const [w, f] = start(relic); w.fighters[1].y = 900; return canGrab(f, addItem(w, "crate", 582, 500)); };
+  check(!grab("none") && grab("magnet"), "magnet");
+  const toss = (relic) => { const [w, f] = start(relic); const c = addItem(w, "crate", 540, 500); w.fighters[1].y = 900; grabItem(w, f, c); throwItem(w, f); return c.knockX; };
+  check(Math.abs(toss("belt") / toss("none") - 1.2) < 0.01, "belt");
+  const rush = createWorld({ mode: modes.goblin, seats: [{ team: 0 }, { team: 1 }], seed: 1 }), [me, them] = rush.fighters;
+  rush.countdown = 0;
+  const goblin = addFighter(rush, "goblin", me.x + 80, me.y, 0);
+  me.relic = "charm";
+  run(rush, 1 / 60);
+  check(goblin.speedBoost === 1.15 && me.speedBoost === 1 && them.speedBoost === 1, "charm");
+});
+
+test("no powers while holding the orb, but a sack is fine", () => {
+  for (const [id, kind, allowed] of [["orb", "orb", false], ["goblin", "supply", true]]) {
+    const world = createWorld({ mode: modes[id], seats: [{ team: 0 }, { team: 1 }], seed: 1 }), f = world.fighters[0];
+    world.countdown = 0;
+    f.weapon = "shield";
+    grabItem(world, f, addItem(world, kind, f.x, f.y));
+    press(world, f, "power");
+    check((f.casting === "power") === allowed, id);
+    check(f.weapon === "shield" && f.holding, "keeps the weapon while carrying");
+  }
+});
+
+test("falling in the goo keeps your gear; leaving drops it", () => {
+  const world = createWorld({ mode: modes.orb, seats: [{}, {}, {}], seed: 2 });
+  world.countdown = 0;
+  const f = world.fighters[0];
+  Object.assign(f, { x: 600, y: 120, weapon: "shield", relic: "boots" });
+  addBoost(world, f, { name: "x", stat: "speed", amount: 0.8, seconds: 2 });
+  run(world, 1.7);
+  check(f.weapon === "shield" && f.relic === "boots" && !f.boosts.length, "kept");
+  playerLeft(world, f);
+  const left = world.items.filter((i) => i.fades > 0).map((i) => i.gear).sort().join();
+  check(left === "boots,shield" && f.weapon === "fists", left);
+});
+
+test("lots of attackers with weapons still can't lock somebody down", () => {
+  const world = testWorld(4), [me, ...others] = world.fighters;
+  const kit = ["daggers", "gauntlet", "staff"];
+  let free = 0, stuck = 0, longest = 0, ticks = 0;
+  run(world, 20, () => {
+    me.x = 1500; me.y = 500;
+    others.forEach((f, i) => {
+      Object.assign(f, { x: 1500 + Math.cos(i * 2.1) * 75, y: 500 + Math.sin(i * 2.1) * 75, face: i * 2.1 + Math.PI, weapon: kit[i], relic: "frost", team: 1, z: 0 });
+      f.input.action++; f.input.power++;
+    });
+    ticks++;
+    if (canAct(me)) { free++; stuck = 0; } else longest = Math.max(longest, ++stuck);
+  });
+  check(longest / 60 <= combat.knockdownSeconds + combat.stumbleSeconds, "stuck for " + longest / 60);
+  check(free / ticks > 0.3, "free only " + free / ticks);
+  return "could act " + Math.round(free / ticks * 100) + "% of the time";
+});
+
+test("a sixth weapon and a ninth relic need only a list of numbers", () => {
+  addWeapon({ id: "fish", name: "Big Fish", icon: "🐟", about: "Slap!", power: null,
+    hit: { ...weapons.fists.hit, effects: [{ do: "bonk", wobble: 40, push: 2 }] } });
+  addRelic({ id: "socks", name: "Lucky Socks", icon: "🧦", about: "Fast!", stats: { speed: 1.2, throw: 1.1 } });
+  const mode = { ...plainMode, gear: { weapons: { fish: 1 }, relics: { socks: 1 }, respawn: 5 } };
+  arenas.testRoom.gearSpots = [{ slot: "weapon", x: 530, y: 500 }, { slot: "relic", x: 500, y: 566 }];
+  const world = createWorld({ mode, seats: [{}, {}], seed: 1 }), [a, b] = world.fighters;
+  world.countdown = 0; b.x = 900; a.face = 0;
+  press(world, a, "action", 0.1);
+  press(world, a, "action", 0.1);
+  check(a.weapon === "fish" && a.relic === "socks", a.weapon + " " + a.relic);
+  b.x = a.x + 80; b.y = a.y;
+  press(world, a, "action", 0.3);
+  check(impactsOn(world, b)[0].wobble === 40, "slap");
+  run(world, 5.5);
+  check(world.items.filter((i) => i.kind === "gear").length === 2, "the spots fill up again");
+  // Put everything back, so the other tests see only the real gear.
+  delete arenas.testRoom.gearSpots; delete weapons.fish; delete relics.socks;
+  weaponOrder.pop(); relicOrder.pop();
+});
+
+test("every phone sees the same gear, cooldowns, shots and zones", () => {
+  const room = pretendRoom({ guests: 2, delay: 0.06, shake: 0.04, repeat: 1 });
+  room.begin();
+  room.move(3);
+  const { host, guests: [guest, other] } = room, { world } = host, f = world.fighters[1];
+  let powers = 0;
+  host.listeners.push((n) => { if (n.type === "Power") powers++; });
+  world.items = world.items.filter((i) => i.kind !== "crate");
+  Object.assign(f, { x: 600, y: 480, knockX: 0, knockY: 0 });
+  const staff = addGear(world, "staff", 620, 480);
+  room.move(0.4);
+  check(guest.getView().label === "EQUIP" && guest.getView().target === staff.id, "guest is offered it: " + guest.getView().label);
+  guest.myInput.saw = [actionLabels.indexOf("EQUIP"), staff.id];
+  guest.myInput.action++; guest.pressed();
+  room.move(0.4);
+  check(f.weapon === "staff", "equipped");
+  guest.myInput.power++; guest.pressed();
+  room.move(0.6);
+  for (const g of [guest, other]) {
+    const view = g.getView(), me = view.fighters.find((p) => p.id === f.id);
+    check(me.weapon === "staff" && Math.abs(me.powerWait - f.powerWait) < 0.3, "weapon and cooldown");
+    check(view.zones.length === 1 && view.zones[0].effect.look === "wind", "whirlwind");
+  }
+  check(powers === 1, "repeated messages cast it " + powers + " times");
+  guest.myInput.saw = [0, 0];
+  guest.myInput.action++; guest.pressed();
+  room.move(0.45);
+  check(world.shots.length === 1 && other.getView().shots.length === 1, "gust");
+  room.move(2.5);
+  check(!world.shots.length && !world.zones.length && !guest.getView().shots.length && !guest.getView().zones.length, "all gone");
+});
+
+test("different gear means a different room version", () => {
+  check(roomVersion.startsWith(gameVersion + "-"), roomVersion);
+  const world = createWorld({ mode: modes.orb, seats: [{}, {}], seed: 1 });
+  const fake = () => JSON.parse(JSON.stringify(makeSnapshot(world, 1, 1, {})));
+  check(readSnapshot(fake()), "a real snapshot is fine");
+  const spoil = [(s) => { s.f[0][fighterParts.findIndex((p) => p[0] === "weapon")] = 99; }, (s) => { s.h = [[1, 1, 1, 0, 0, 0, 0]]; },
+    (s) => { s.z = [[1, 99, 2, 0, 0, 1, 0]]; }, (s) => { delete s.h; }, (s) => { s.i.find((i) => itemNames[i[1]] === "gear")[7] = -1; }];
+  spoil.forEach((change, i) => { const s = fake(); change(s); check(readSnapshot(s) === null, "believed broken snapshot " + i); });
 });

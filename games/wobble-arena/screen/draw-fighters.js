@@ -56,9 +56,13 @@ function drawFighter(pen, f, look, time, flash = false) {
   if (f.swing > 0) reach = 50;
   const hands = f.holding ? [[-17, -52], [17, -52]]
     : [-1, 1].map((s) => [aimX * reach - aimY * 17 * s, -22 + (aimY * reach + aimX * 17 * s) * 0.6]);
-  const drawHands = () => hands.forEach(([x, y]) => oval(pen, x, y, 9, 9, color.dark));
+  const drawHands = () => {
+    hands.forEach(([x, y]) => oval(pen, x, y, 9, 9, color.dark));
+    if (!f.holding) drawHeldWeapon(pen, f, hands, time);
+  };
   const handsBehind = aimY < -0.3 && !f.holding;
   if (handsBehind) drawHands();
+  if (f.holding) drawWeaponOnBack(pen, f, time);
   // Body
   oval(pen, 0, -25, 27, 25, color.dark);
   oval(pen, 0, -27, 26, 24, flash ? "#ffffff" : color.body);

@@ -1,4 +1,29 @@
-# Playtest report (first version, 2026-12-27)
+# Playtest report
+
+## Weapons and relics (version 2, 2026-12-27)
+
+Automatic tests (57 now, 23 of them about gear) check every weapon and relic: one hit per press, walls, teammates, cooldowns after swapping, two people grabbing the same thing, limits, falling, leaving, repeated messages, and adding a sixth weapon with only a list of numbers. Three people attacking non-stop with weapons still leave you able to act 56% of the time.
+
+Three browsers on one Mac, through real Trystero, in Orb Rush and Goblin Rush: one guest equipped and used all five weapons, and all three screens showed the same weapon, cooldown, zones and places. 60 frames a second. When that guest left, their gear dropped.
+
+**Robot matches** (60 each, one robot with a weapon against one with fists):
+
+| Weapon | Orb Rush, first numbers | Orb Rush now | Goblin Rush now |
+|---|---|---|---|
+| War Hammer | 20 of 60 | 33 | 43 |
+| Twin Daggers | 7 | 18 | 28 |
+| Guardian Shield | 0 | 11 | 38 |
+| Storm Staff | 0 | 8 | 6 |
+| Grappling Gauntlet | 3 | 5 | 1 |
+
+- The first numbers came from the developer prompt. Fists beat everything, so basic hits were made stronger.
+- Robots walk right up to people, press slowly and don't back away. That makes the staff, gauntlet and daggers look weaker than they should be with a person. **Watch these three first with real players.**
+- Four robots finding their own gear in Orb Rush: each corner won 15 of 60, so the map looks fair.
+- Relics against no relic (40 matches each): Anchor Stone won 30 in Orb Rush and 28 in Goblin Rush, so it may be the strongest. Feather Boots, Wind Crystal and Recovery Ring won 19 to 27. The other four were not measured this way.
+
+Not checked: any real phone, whether three right-thumb buttons are comfortable, and whether powers are fun or annoying to be hit by.
+
+# First version (2026-12-27)
 
 ## Checked by the automatic tests (34 tests)
 

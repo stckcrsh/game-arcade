@@ -12,7 +12,7 @@ function createHost({ look, robots = 0, modeId = modeOrder[0], offline = false, 
     world: null, brains: null, result: null, problem: "",
     seen: {}, order: 0, leftoverTime: 0, sendWait: 0, lobbyWait: 0, startWait: 0, acks: new Set(),
     outbox: [], busy: new Set(), listeners: [],
-    myInput: { x: 0, y: 0, action: 0, dash: 0 },
+    myInput: noInput(),
   };
 
   host.attach = (transport) => {
@@ -51,7 +51,7 @@ function createHost({ look, robots = 0, modeId = modeOrder[0], offline = false, 
     if (channel !== "lobby" || !data || typeof data !== "object") return;
     const person = host.people.find((p) => p.id === from);
     if (data.say === "hello") {
-      if (data.version !== gameVersion) { host.transport.send("lobby", { say: "no", why: "version" }, from); return; }
+      if (data.version !== roomVersion) { host.transport.send("lobby", { say: "no", why: "version" }, from); return; }
       if (!person) {
         if (host.people.length >= online.mostPlayers) { host.transport.send("lobby", { say: "no", why: "full" }, from); return; }
         host.people.push({ id: from, look: host.freeLook(cleanLook(data.look), from), ready: false, here: true });
@@ -110,7 +110,7 @@ function createHost({ look, robots = 0, modeId = modeOrder[0], offline = false, 
     return "";
   };
   host.lobbyNews = () => ({
-    say: "lobby", version: gameVersion, session: host.session, phase: host.phase, match: host.match, mode: host.modeId,
+    say: "lobby", version: roomVersion, session: host.session, phase: host.phase, match: host.match, mode: host.modeId,
     people: host.people.map((p) => ({ id: p.id, look: p.look, ready: p.ready })),
     seats: host.seats, result: host.phase === "over" ? host.result : null, scores: host.world ? host.world.scores.map(round2) : [],
   });
@@ -130,7 +130,7 @@ function createHost({ look, robots = 0, modeId = modeOrder[0], offline = false, 
     host.planSeats();
     host.world = createWorld({ mode: modes[host.modeId], seats: host.seats, seed: seed === null ? Math.floor(Math.random() * 1e9) : seed });
     host.brains = createRobots(host.world);
-    Object.assign(host, { result: null, seen: {}, order: 0, leftoverTime: 0, outbox: [], myInput: { x: 0, y: 0, action: 0, dash: 0 } });
+    Object.assign(host, { result: null, seen: {}, order: 0, leftoverTime: 0, outbox: [], myInput: noInput() });
     host.sendLobby();
     host.tryBegin();
     return true;
@@ -161,7 +161,7 @@ function createHost({ look, robots = 0, modeId = modeOrder[0], offline = false, 
     seen.order = input.order;
     seen.age = 0;
     const fighter = host.world.fighters.find((f) => f.kind === "player" && f.seat === seat);
-    if (fighter) Object.assign(fighter.input, { x: input.x, y: input.y, action: input.action, dash: input.dash });
+    if (fighter) Object.assign(fighter.input, { x: input.x, y: input.y, action: input.action, dash: input.dash, power: input.power, saw: input.saw });
   };
 
   host.update = (seconds) => {
@@ -242,10 +242,18 @@ function createHost({ look, robots = 0, modeId = modeOrder[0], offline = false, 
     return {
       arena: world.arena, mode: world.mode, time: world.time, countdown: world.countdown, clock: world.clock,
       scores: world.scores, walls: world.walls, seats: host.seats, mySeat: 0,
-      fighters: world.fighters.filter((f) => !f.gone).map(between), items: world.items.map(between),
+      fighters: world.fighters.filter((f) => !f.gone).map(between), items: world.items.map(between), ...movesView(world, between),
       modeInfo: world.mode.getPublicState(world.api), label: action.label, target: action.target,
     };
   };
   host.leave = () => (host.transport ? host.transport.leave() : Promise.resolve());
   return host;
+}
+
+// Shots and zones the way the screen wants them
+function movesView(world, between = (thing) => thing) {
+  return {
+    shots: world.shots.map((s) => between({ id: s.id, look: s.effect.look, x: s.x, y: s.y, z: 0, oldX: s.oldX, oldY: s.oldY, oldZ: 0, face: Math.atan2(s.cast.dirY, s.cast.dirX), owner: s.cast.owner.id })),
+    zones: world.zones.map((z) => ({ id: z.id, effect: z.effect, x: z.x, y: z.y, left: z.left, follows: z.effect.follows ? z.cast.owner.id : 0 })),
+  };
 }

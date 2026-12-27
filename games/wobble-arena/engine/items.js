@@ -1,4 +1,5 @@
 // ===== ITEMS: crates, barrels and the things game modes add =====
+// Weapons and relics on the ground are items too (kind "gear"). See gear.js.
 // An item's state is idle, carried or flying. "away" counts down until it comes back.
 function addItem(world, kind, x, y) {
   const item = {
@@ -21,16 +22,16 @@ function canGrab(f, item) {
   if (item.state === "carried" || item.away > 0 || item.holdOff > 0 || f.holding || !canAct(f)) return false;
   if (item.loser === f.id && item.loserHoldOff > 0) return false;
   if (item.z > 30 || Math.hypot(item.knockX, item.knockY) > 260) return false;
-  return Math.hypot(item.x - f.x, item.y - f.y) < f.radius + item.radius + grabReach - 20;
+  return Math.hypot(item.x - f.x, item.y - f.y) < (f.radius + item.radius + grabReach - 20) * (itemKinds[item.kind].objective ? 1 : gearStat(f, "grab"));
 }
 
 function nearestGrab(world, f, wantObjective) {
   let best = null, bestScore = Infinity;
   for (const item of world.items) {
-    if (Boolean(itemKinds[item.kind].objective) !== wantObjective || !canGrab(f, item)) continue;
+    if (Boolean(itemKinds[item.kind].objective) !== wantObjective || !(item.kind === "gear" ? canEquip(f, item) : canGrab(f, item))) continue;
     const far = Math.hypot(item.x - f.x, item.y - f.y);
     const turn = Math.abs(angleBetween(f.face, Math.atan2(item.y - f.y, item.x - f.x)));
-    if (!wantObjective && far > 20 && turn > 1.6) continue; // crates must be in front of you
+    if (!wantObjective && ((item.kind !== "gear" && far > 20 && turn > 1.6) || !canSee(world, f, item))) continue; // crates must be in front of you
     if (far + turn * 15 < bestScore) { best = item; bestScore = far + turn * 15; }
   }
   return best;
@@ -38,7 +39,7 @@ function nearestGrab(world, f, wantObjective) {
 
 // The host takes grabs one at a time, so two people can never hold the same thing.
 function grabItem(world, f, item) {
-  if (!canGrab(f, item)) return false;
+  if (item.kind === "gear" || !canGrab(f, item)) return false;
   Object.assign(item, { state: "carried", holder: f.id, knockX: 0, knockY: 0, liftSpeed: 0 });
   f.holding = item.id;
   f.holdingKind = item.kind;
@@ -75,8 +76,9 @@ function throwItem(world, f) {
   if (target) f.face = Math.atan2(target.y - f.y, target.x - f.x);
   const item = letGo(world, f);
   if (!item) return;
-  item.knockX = Math.cos(f.face) * rules.throwSpeed;
-  item.knockY = Math.sin(f.face) * rules.throwSpeed;
+  const speed = rules.throwSpeed * (rules.objective ? 1 : gearStat(f, "throw"));
+  item.knockX = Math.cos(f.face) * speed;
+  item.knockY = Math.sin(f.face) * speed;
   item.liftSpeed = rules.lift;
   if (rules.objective) {
     item.thrower = -1;

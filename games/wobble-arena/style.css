@@ -33,6 +33,14 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 #actionButton { width: 112px; height: 112px; right: calc(22px + var(--right)); bottom: calc(26px + var(--down)); background: var(--sun); font-size: 19px; line-height: 1; }
 #dashButton { width: 82px; height: 82px; right: calc(146px + var(--right)); bottom: calc(18px + var(--down)); background: var(--sky); font-size: 16px; }
 #actionButton.special { background: var(--mint); }
+#powerButton { width: 80px; height: 80px; right: calc(24px + var(--right)); bottom: calc(150px + var(--down)); background: #ff8ad1; line-height: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+#powerIcon { font-size: 27px; }
+#powerWord { font-size: 12px; }
+#powerButton.off { opacity: .5; background: #9aa3c4; }
+#powerButton.ready { box-shadow: 0 0 0 5px rgba(255, 138, 209, .4); }
+#gearLine { position: absolute; left: 50%; bottom: calc(8px + var(--down)); transform: translateX(-50%); width: max-content; max-width: 40%; padding: 4px 12px;
+  border-radius: 12px; background: rgba(27, 31, 59, .72); font-weight: 700; font-size: 13px; text-align: center; white-space: pre-wrap; pointer-events: none; }
 
 #top { position: absolute; top: calc(6px + var(--up)); left: calc(10px + var(--left)); right: calc(10px + var(--right));
   display: flex; gap: 8px; align-items: center; pointer-events: none; }

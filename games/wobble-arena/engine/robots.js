@@ -25,11 +25,12 @@ function thinkRobot(world, me) {
     .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
   const enemyFar = enemy ? Math.hypot(enemy.x - me.x, enemy.y - me.y) : 9999;
 
-  let spot = goal;
+  const errand = goal.calm ? null : gearErrand(world, me);
+  let spot = errand || goal;
   if (goal.runAway) spot = safestSpot(world, me);
   const far = Math.hypot(spot.x - me.x, spot.y - me.y);
   me.input.x = me.input.y = 0;
-  if (far > (goal.close || 8)) {
+  if (far > (errand ? 8 : goal.close || 8)) {
     const step = nextStep(world.arena, me, spot);
     const dx = step.x - me.x, dy = step.y - me.y, size = Math.hypot(dx, dy) || 1;
     me.input.x = dx / size;
@@ -39,6 +40,7 @@ function thinkRobot(world, me) {
 
   const action = chooseAction(world, me);
   if (action.type === "mode" && action.label === goal.useLabel) { me.input.action++; return; }
+  if (action.type === "equip" && errand && action.target === errand.id) { me.input.action++; return; }
   if (action.label === "THROW") {
     if (aimTarget(world, me, 380, 0.6) && roll(world) < robotSkill.throwChance) me.input.action++;
     else if (enemy && enemyFar < 380) { me.input.x = (enemy.x - me.x) / enemyFar; me.input.y = (enemy.y - me.y) / enemyFar; }
@@ -46,9 +48,22 @@ function thinkRobot(world, me) {
     return;
   }
   if (action.type === "grab" && enemyFar > 130 && enemyFar < 450 && roll(world) < 0.3) { me.input.action++; return; }
-  if (enemy && enemyFar < 105 && !me.holding) {
-    me.input.x = (enemy.x - me.x) / enemyFar;
-    me.input.y = (enemy.y - me.y) / enemyFar;
+  // Every weapon says how close an enemy should be before its moves make sense.
+  const { hit, power } = weapons[me.weapon];
+  // Up close they charge in. From far away they only turn to aim, then get back to their goal.
+  const nearby = enemyFar < punchReach;
+  const face = () => {
+    me.input.x = (enemy.x - me.x) / enemyFar * (nearby ? 1 : 0.3);
+    me.input.y = (enemy.y - me.y) / enemyFar * (nearby ? 1 : 0.3);
+  };
+  const inFront = (move) => enemy && enemyFar < move.useWithin * punchReach && canSee(world, me, enemy);
+  if (power && me.powerWait <= 0 && !me.holding && inFront(power) && roll(world) < robotSkill.powerChance) {
+    face();
+    me.input.power++;
+    return;
+  }
+  if (inFront(hit) && !me.holding && (nearby || me.hitWait <= 0)) {
+    face();
     if (roll(world) < robotSkill.hitChance) me.input.action++;
     return;
   }
@@ -57,6 +72,14 @@ function thinkRobot(world, me) {
   if (chasing && !me.holding && roll(world) < 0.5) { me.input.dash++; return; }
   const chased = goal.runAway && enemyFar < 150;
   if (roll(world) < (chased ? 0.4 : robotSkill.dashChance) && far > 200) me.input.dash++;
+}
+
+// Is there gear close by for an empty slot? Then get that first.
+function gearErrand(world, me) {
+  if (me.holding) return null;
+  return world.items.filter((i) => i.kind === "gear" && me[gearSlot(i.gear)] === emptySlot[gearSlot(i.gear)])
+    .map((i) => ({ x: i.x, y: i.y, id: i.id, far: Math.hypot(i.x - me.x, i.y - me.y) }))
+    .filter((i) => i.far < robotSkill.gearRange).sort((a, b) => a.far - b.far)[0] || null;
 }
 
 // Somewhere far from all enemies, but not a long walk past them.

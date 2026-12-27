@@ -9,6 +9,7 @@ function listenToNews() {
     const view = session.getView();
     const me = view && view.fighters.find((f) => f.seat === view.mySeat && view.mySeat >= 0);
     if (newsSounds[news.type]) newsSounds[news.type](news);
+    if (news.type === "Equipped" && me && me.id === news.who) explainGear(news.gear);
     if (newsEffects[news.type]) newsEffects[news.type](news, Boolean(me && me.id === news.who));
   });
 }
@@ -121,6 +122,8 @@ window.addEventListener("keydown", wakeSpeaker, true);
 
 onPress = (what) => {
   if (!session || session.phase !== "playing") return;
+  const view = session.getView();
+  if (what === "action" && view) session.myInput.saw = [Math.max(0, actionLabels.indexOf(view.label)), view.target];
   session.myInput[what]++;
   if (!session.isHost) session.pressed();
 };
@@ -193,7 +196,7 @@ function drawTitleScene(seconds) {
   while (show.extra >= tickSeconds && !show.result) { show.extra -= tickSeconds; runRobots(show, show.brains); stepWorld(show); show.news = []; }
   drawMatch({
     arena: show.arena, mode: show.mode, time: show.time, walls: show.walls, seats: show.seats, mySeat: -1,
-    fighters: show.fighters, items: show.items, modeInfo: show.mode.getPublicState(show.api), target: 0,
+    fighters: show.fighters, items: show.items, ...movesView(show), modeInfo: show.mode.getPublicState(show.api), target: 0,
   }, seconds);
 }
 

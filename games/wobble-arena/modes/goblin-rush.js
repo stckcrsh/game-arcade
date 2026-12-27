@@ -6,6 +6,7 @@ const goblinJobs = { waiting: 0, marching: 1, dazed: 2, fetching: 3, goingHome: 
 addMode({
   id: "goblin", name: "Goblin Rush", emoji: "💰", arena: "goblinLane", teams: 2,
   players: { min: 2, max: 4 },
+  gear: goblinRush.gear,
   how: "Stand by a goblin to win it over. Guard it on the way to the other gate. " + goblinRush.winScore + " sacks wins!",
 
   createState() { return { goblins: [], loose: {}, nextGoblin: goblinRush.firstGoblin }; },
