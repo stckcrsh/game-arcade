@@ -1,7 +1,6 @@
-# Ideas for Gold Stripe
+# Ideas for Midnight Swing
 
 ## Next
-- Pick the hero's real name (`heroName` in `game.js`)
 - He picks: a boss, new moves, or more cities
 
 ## Someday
@@ -15,3 +14,4 @@
 - Swing between buildings
 - Bonk toasters with the yo-yo
 - Hero in a black suit with gold stripes
+- He named the hero Midnight Swing

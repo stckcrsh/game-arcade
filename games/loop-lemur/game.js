@@ -1,5 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
-const heroName = "Gold Stripe"; // your hero's name (it's the title too)
+const heroName = "Midnight Swing"; // your hero's name (it's the title too)
 const suitColor = "#17151f";     // black
 const stripeColor = "#ffc933";   // gold
 const playerSpeed = 330;   // how fast the hero runs
