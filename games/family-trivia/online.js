@@ -23,13 +23,14 @@ const online = {
 
 function newState() {
   return {
-    phase: "lobby", // lobby, who, board, question, result or end
+    phase: "lobby", // lobby, who, board, question, result, boss or end
+    boss: false, // true from the boss's entrance until the game ends
     mode: modes.indexOf(mode), // which game mode, as a number
     game: 0, round: 1, rounds: 3, picker: 0,
     question: null, // { topic, level, kid: { index, order }, adult: { index, order } }
     left: 0, // milliseconds left to answer
     age: 0, // how long the host has been hosting
-    players: [], // { id, animal, word, group, score, streak, earned, here, answer }  answer: -1 = none yet, -2 = secret
+    players: [], // { id, animal, word, group, boss, score, streak, earned, here, answer }  answer: -1 = none yet, -2 = secret
   };
 }
 
@@ -134,7 +135,7 @@ function updatePlayers() {
 
   for (const id of [online.myId, ...online.peers]) {
     if (state.players.some((player) => player.id === id)) continue;
-    const newcomer = { id, animal: 0, word: 0, group: "", score: 0, streak: 0, earned: 0, here: true, answer: -1 };
+    const newcomer = { id, animal: 0, word: 0, group: "", boss: false, score: 0, streak: 0, earned: 0, here: true, answer: -1 };
     if (state.players.length < mostPlayers) {
       newcomer.animal = characters.findIndex((_, i) => !state.players.some((player) => player.animal === i));
       state.players.push(newcomer);
@@ -148,14 +149,15 @@ function updatePlayers() {
   if (state.phase === "who" && everyoneChose()) startPicking();
   else if (state.phase === "board" && !state.players[state.picker].here) nextPicker();
   else if (state.phase === "question" && everyoneAnswered()) showAnswer();
+  else if (state.phase === "boss" && !state.players.some(isFighting)) endGame();
   else shareState();
 }
 
 function startOnlineGame() {
   const state = online.state;
   state.players = state.players.filter((player) => player.here);
-  for (const player of state.players) Object.assign(player, { group: "", score: 0, streak: 0, earned: 0, answer: -1 });
-  Object.assign(state, { phase: "who", game: state.game + 1, round: 1, picker: 0, question: null });
+  for (const player of state.players) Object.assign(player, { group: "", boss: false, score: 0, streak: 0, earned: 0, answer: -1 });
+  Object.assign(state, { phase: "who", boss: false, game: state.game + 1, round: 1, picker: 0, question: null });
   shareState();
 }
 
@@ -192,7 +194,7 @@ function handleMove(id, move) {
   if (kind === "pick" && state.phase === "board" && state.players[state.picker] === player) {
     if (mode.topics[first] && levels[second]) askEveryone(first, second);
   }
-  if (kind === "answer" && state.phase === "question" && player.group && player.answer === -1) {
+  if (kind === "answer" && state.phase === "question" && player.group && player.answer === -1 && canAnswer(player)) {
     // "first" says which question this is for, so a late tap can't answer the next one.
     if (first !== questionName(state) || !state.question[player.group].order.includes(second)) return;
     player.answer = second;
@@ -218,8 +220,16 @@ function askEveryone(topic, level) {
   shareState();
 }
 
+// In the boss question only the leaders answer. Everyone else watches.
+function canAnswer(player) {
+  return !online.state.boss || player.boss;
+}
+function isFighting(player) {
+  return player.boss && player.here;
+}
+
 function everyoneAnswered() {
-  return online.state.players.every((player) => player.answer !== -1 || !player.here || !player.group);
+  return online.state.players.every((player) => player.answer !== -1 || !player.here || !player.group || !canAnswer(player));
 }
 
 function showAnswer() {
@@ -229,26 +239,46 @@ function showAnswer() {
   for (const player of state.players) {
     // Answer 0 is right, because the right answer is always first in "choices".
     player.earned = 0;
-    if (player.answer === 0) player.earned = givePoints(player, points[levels[state.question.level]], state.round === state.rounds);
+    if (state.boss) {
+      if (player.boss) player.earned = scoreBoss(player, player.answer === 0);
+    } else if (player.answer === 0) player.earned = givePoints(player, points[levels[state.question.level]], state.round === state.rounds);
     else player.streak = 0;
   }
   state.phase = "result";
   shareState();
 }
 
+function endGame() {
+  online.state.phase = "end";
+  shareState();
+}
+
+function startBoss() {
+  const state = online.state;
+  const leaders = findLeaders(state.players.filter((player) => player.here));
+  if (leaders.length === 0) { endGame(); return; }
+  for (const player of state.players) player.boss = leaders.includes(player);
+  state.boss = true;
+  state.phase = "boss";
+  shareState();
+}
+
 function nextPicker() {
   const state = online.state;
+  if (state.boss) { endGame(); return; }
   // Go to the next person who is still here. After the last one, a new round starts.
   do {
     state.picker++;
     if (state.picker >= state.players.length) { state.picker = 0; state.round++; }
   } while (!state.players[state.picker].here);
-  state.phase = state.round > state.rounds ? "end" : "board";
+  if (state.round > state.rounds) { startBoss(); return; }
+  state.phase = "board";
   shareState();
 }
 
 function backToLobby() {
   online.state.phase = "lobby";
+  online.state.boss = false;
   updatePlayers();
 }
 
@@ -280,7 +310,7 @@ function hearState(data, from) {
 
 // Never trust a message from another device without checking it first.
 function isGoodState(data) {
-  if (!data || !modes[data.mode] || !["lobby", "who", "board", "question", "result", "end"].includes(data.phase)) return false;
+  if (!data || !modes[data.mode] || !["lobby", "who", "board", "question", "result", "boss", "end"].includes(data.phase)) return false;
   if (![data.game, data.round, data.rounds, data.picker, data.left, data.age].every(Number.isFinite)) return false;
   if (!Array.isArray(data.players) || data.players.length > mostPlayers) return false;
   if (!data.players.every((player) => player && characters[player.animal] && sillyWords[player.word] !== undefined && ["", "kid", "adult"].includes(player.group) && [player.score, player.streak, player.earned].every(Number.isFinite))) return false;
@@ -419,7 +449,7 @@ function showState() {
   }
   if (me && online.pickingLook) refreshScreen("look", () => showLookPicker(state, me));
   else if (state.phase === "lobby") refreshScreen("lobby", () => showLobby(state));
-  const needsToChoose = me && !me.group && !["lobby", "end"].includes(state.phase);
+  const needsToChoose = me && !me.group && !state.boss && !["lobby", "end"].includes(state.phase);
   if (needsToChoose) { // also catches people who join in the middle
     online.shownQuestion = "";
     if (screenName !== "ask") refreshScreen("ask", showAskGroup);
@@ -429,6 +459,7 @@ function showState() {
   if (state.phase === "board") showOnlineBoard(state);
   if (state.phase === "question") showOnlineQuestion(state);
   if (state.phase === "result") showOnlineResult(state);
+  if (state.phase === "boss") showOnlineBoss(state);
   if (state.phase === "end") showOnlineEnd();
 }
 
@@ -514,10 +545,20 @@ function showOnlineBoard(state) {
   showOnlineScreen(...pieces, makeScores(state.picker));
 }
 
+function showOnlineBoss(state) {
+  const fighters = state.players.filter((player) => player.boss);
+  const button = online.isHost
+    ? makeButton("Start the boss question!", "big", () => askEveryone(Math.floor(Math.random() * mode.topics.length), levels.indexOf("hard")))
+    : make("p", "", "The host will start the boss question.");
+  showOnlineScreen(...makeBossIntro(fighters.map(animalName)), button);
+}
+
 // Turn the numbers in the state into the real words from questions.js.
 function findQuestion(state) {
   const me = state.players.find((player) => player.id === online.myId);
-  const group = (me && me.group) || "kid";
+  // People watching the boss fight see the fighter's question.
+  const fighter = state.boss && !(me && me.boss) ? state.players.find((player) => player.boss) : me;
+  const group = (fighter && fighter.group) || "kid";
   const { topic, level } = state.question;
   const { index, order } = state.question[group];
   const { text, choices, fact } = readQuestion(findPile(mode.topics[topic], levels[level], group === "adult")[index]);
@@ -544,13 +585,18 @@ function showOnlineQuestion(state) {
       answers.children[question.answers.indexOf(answer)].classList.add("mine");
       makeMove(["answer", name, question.choices.indexOf(answer)]);
     });
+    const me = state.players.find((player) => player.id === online.myId);
+    const isWatching = state.boss && !(me && me.boss);
+    if (isWatching) answers.classList.add("locked");
+    let title = question.topic + " for " + pointWord(question.prize);
+    if (state.boss) title = "👾 BOSS QUESTION • " + (isWatching ? "You're watching!" : "It's all up to you!");
     showOnlineScreen(
-      make("p", "", question.topic + " for " + pointWord(question.prize)),
+      make("p", "", title),
       bar, makeQuestionCard(question.text), answers, count,
     );
     startTimer(answerSeconds, barFill, () => {}, state.left);
   }
-  const here = state.players.filter((player) => player.here);
+  const here = state.players.filter((player) => player.here && canAnswer(player));
   const done = here.filter((player) => player.answer !== -1).length;
   const count = document.getElementById("answered");
   if (count) count.textContent = done + " of " + here.length + " answered";
@@ -560,7 +606,8 @@ function showOnlineResult(state) {
   const question = findQuestion(state);
   const me = state.players.find((player) => player.id === online.myId);
   let message = "Here's the answer!"; // you joined in the middle
-  if (me) {
+  if (state.boss) message = describeBossFight(state);
+  else if (me) {
     if (me.answer === 0) message = (me.earned > question.prize ? "🔥" : "🎉") + " You got " + pointWord(me.earned) + "!";
     else if (me.answer > 0) message = "❌ Not " + question.choices[me.answer] + "!";
     else message = "⏰ No answer from you!";
@@ -571,15 +618,23 @@ function showOnlineResult(state) {
     makeQuestionCard(question.text),
     make("div", "right", "✅ " + question.right),
     make("p", "fact", question.fact),
-    make("p", "", winners.length ? "Got it right: " + winners.join(" ") : "Nobody got that one!"),
+    state.boss ? "" : make("p", "", winners.length ? "Got it right: " + winners.join(" ") : "Nobody got that one!"),
   ];
   if (online.isHost) pieces.push(makeButton("Next", "big", nextPicker));
   else pieces.push(make("p", "", "The host will press Next."));
-  showOnlineScreen(...pieces, makeScores(state.picker));
+  showOnlineScreen(...pieces, makeScores(state.boss ? state.players.findIndex((player) => player.boss) : state.picker));
   if (online.soundFor !== questionName(state)) { // play the sound once, not every time the screen updates
     online.soundFor = questionName(state);
-    playNotes(me && me.answer === 0 ? [523, 659, 784] : [220, 165]);
+    playNotes(state.players.some((player) => player.answer === 0 && (state.boss || player === me)) ? [523, 659, 784] : [220, 165]);
   }
+}
+
+function describeBossFight(state) {
+  return state.players.filter((player) => player.boss).map((player) => (
+    player.answer === 0
+      ? "🎉 " + animalName(player) + " beat the boss! +" + pointWord(player.earned)
+      : "👾 The boss beat " + animalName(player) + "! −" + pointWord(-player.earned)
+  )).join(" ");
 }
 
 function showOnlineEnd() {
