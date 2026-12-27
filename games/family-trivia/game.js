@@ -88,7 +88,18 @@ function playNotes(notes) {
   } catch (error) { /* No sound here? The game still works. */ }
 }
 
-// ===== SETUP SCREEN =====
+// ===== FIRST SCREEN =====
+function showMenu() {
+  showScreen(
+    make("div", "logo", "🧠"),
+    make("h1", "", "Family Brain Battle"),
+    make("p", "", "A trivia game for the whole family. How do you want to play?"),
+    makeButton("📺 Share one screen", "big", showSetup),
+    makeButton("📱 Use our own devices", "big", () => showOnlineSetup()), // in online.js
+  );
+}
+
+// ===== SETUP SCREEN (sharing one screen) =====
 function showSetup() {
   const fewer = makeButton("−", "", () => changePlayerCount(-1));
   const more = makeButton("+", "", () => changePlayerCount(1));
@@ -102,15 +113,10 @@ function showSetup() {
   const names = make("div", "names");
   for (let i = 0; i < playerCount; i++) names.append(makeNameBox(i));
 
-  const roundRow = make("div", "row");
-  for (const choice of roundChoices) {
-    const button = makeButton(choice + " rounds", choice === rounds ? "picked" : "", () => {
-      rounds = choice;
-      showSetup();
-    });
-    button.setAttribute("aria-pressed", choice === rounds);
-    roundRow.append(button);
-  }
+  const roundRow = makeRoundPicker(rounds, (choice) => {
+    rounds = choice;
+    showSetup();
+  });
 
   showScreen(
     make("div", "logo", "🧠"),
@@ -118,7 +124,18 @@ function showSetup() {
     make("p", "", "Everyone shares one screen. Pick a question, answer it, and steal when someone misses!"),
     countRow, names, roundRow,
     makeButton("Play!", "big", startGame),
+    makeButton("Back", "small", showMenu),
   );
+}
+
+function makeRoundPicker(current, whenPicked) {
+  const row = make("div", "row");
+  for (const choice of roundChoices) {
+    const button = makeButton(choice + " rounds", choice === current ? "picked" : "", () => whenPicked(choice));
+    button.setAttribute("aria-pressed", choice === current);
+    row.append(button);
+  }
+  return row;
 }
 
 function changePlayerCount(change) {
@@ -158,6 +175,14 @@ function currentPlayer() {
 
 function showBoard() {
   const round = Math.floor(turn / players.length) + 1;
+  showScreen(
+    make("p", "", "Round " + round + " of " + rounds + " • each ★ is 1 point"),
+    make("h2", "", currentPlayer().name + ", pick a question!"),
+    makeBoard(startQuestion), makeScores(turn % players.length),
+  );
+}
+
+function makeBoard(whenPicked) {
   const board = make("div", "board");
   for (const topic of topics) {
     // The emoji comes before the first space in the topic's name.
@@ -167,24 +192,20 @@ function showBoard() {
     board.append(label);
     for (const level of ["easy", "medium", "hard"]) {
       const text = level[0].toUpperCase() + level.slice(1);
-      const button = makeButton(text, level, () => startQuestion(topic, level));
+      const button = makeButton(text, level, () => whenPicked(topic, level));
       button.append(make("span", "stars", "★".repeat(points[level])));
       button.setAttribute("aria-label", topic.name + ", " + level + ", " + pointWord(points[level]));
       board.append(button);
     }
   }
-  showScreen(
-    make("p", "", "Round " + round + " of " + rounds + " • each ★ is 1 point"),
-    make("h2", "", currentPlayer().name + ", pick a question!"),
-    board, makeScores(),
-  );
+  return board;
 }
 
-function makeScores() {
+function makeScores(whoseTurn) {
   const list = make("ul", "scores");
-  for (const player of players) {
-    list.append(make("li", player === currentPlayer() ? "now" : "", player.name + ": " + player.score));
-  }
+  players.forEach((player, i) => {
+    list.append(make("li", i === whoseTurn ? "now" : "", player.name + ": " + player.score));
+  });
   return list;
 }
 
@@ -249,13 +270,17 @@ function makeAnswers(question, whenPicked) {
   return box;
 }
 
-function startTimer(seconds, barFill, whenDone) {
-  const endTime = Date.now() + seconds * 1000;
+// timeLeft is only needed online, when you join in the middle of a question.
+function startTimer(seconds, barFill, whenDone, timeLeft = seconds * 1000) {
+  const endTime = Date.now() + timeLeft;
   timerId = setInterval(() => {
     const left = endTime - Date.now();
     barFill.style.width = Math.max(0, left / (seconds * 10)) + "%";
     if (left < 5000) barFill.className = "hurry"; // turns red for the last 5 seconds
-    if (left <= 0) whenDone();
+    if (left <= 0) {
+      clearInterval(timerId);
+      whenDone();
+    }
   }, 100);
 }
 
@@ -280,17 +305,24 @@ function showResult(question, message) {
   const answer = make("div", "right", "✅ " + question.right);
   const isLastTurn = turn + 1 >= players.length * rounds;
   const next = makeButton(isLastTurn ? "See who won!" : "Next player", "big", nextTurn);
-  showScreen(make("h2", "", message), make("div", "question", question.text), answer, next, makeScores());
+  showScreen(make("h2", "", message), make("div", "question", question.text), answer, next, makeScores(turn % players.length));
   next.focus(); // so the Enter key works
 }
 
 function nextTurn() {
   turn++;
-  if (turn >= players.length * rounds) showWinner();
+  if (turn >= players.length * rounds) showLocalWinner();
   else showBoard();
 }
 
-function showWinner() {
+function showLocalWinner() {
+  const buttons = make("div");
+  buttons.append(makeButton("Play again", "big", startGame), makeButton("Change players", "big", showSetup));
+  showWinner(buttons, showScreen);
+}
+
+// Online games use this too, with their own buttons and their own way to show a screen.
+function showWinner(buttons, show) {
   const ranked = [...players].sort((a, b) => b.score - a.score);
   const best = ranked[0].score;
   const winners = ranked.filter((player) => player.score === best).map((player) => player.name);
@@ -304,9 +336,7 @@ function showWinner() {
     list.append(row);
   }
   playNotes([523, 659, 784, 1047]);
-  const buttons = make("div");
-  buttons.append(makeButton("Play again", "big", startGame), makeButton("Change players", "big", showSetup));
-  showScreen(
+  show(
     make("h1", "", winners.length === 1 ? "🏆 " + winners[0] + " wins!" : "🏆 It's a tie!"),
     make("p", "", winners.length > 1 ? winners.join(", ") + " share the win!" : "What a brain!"),
     list, buttons,
@@ -321,4 +351,4 @@ window.addEventListener("keydown", (event) => {
   if (answers.length === 4) answers[Number(event.key) - 1].click();
 });
 
-showSetup();
+showMenu();

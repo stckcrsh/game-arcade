@@ -90,6 +90,21 @@ input { font: inherit; font-size: 1.1rem; flex: 1; width: 100%; min-width: 0; pa
 .final li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 20px; }
 .final .first { background: var(--gold); color: var(--ink); font-weight: bold; font-size: 1.6rem; }
 
+/* Online rooms */
+.small { align-self: center; font-size: 1rem; padding: 8px 18px; background: var(--panel); color: #fff; margin: 8px; }
+.big:disabled { opacity: 0.6; }
+.code-box { flex: none; width: 170px; font-size: 1.8rem; font-weight: bold; letter-spacing: 6px; text-align: center; }
+.row > input { max-width: 330px; }
+.note { color: var(--gold); min-height: 1.5em; }
+.room-code { align-self: center; background: #fff; color: var(--ink); font-size: clamp(3rem, 15vw, 5rem); line-height: 1.1; font-weight: bold; letter-spacing: 0.15em; padding: 8px 20px 8px 32px; border-radius: 24px; }
+.lobby { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 10px 0; }
+.spot { background: var(--panel); border-radius: 18px; padding: 10px; width: 100px; font-weight: bold; }
+.spot.me { background: var(--gold); color: var(--ink); }
+.face { font-size: 2.4rem; line-height: 1.2; }
+.footer { margin-top: 20px; font-size: 0.95rem; }
+.locked button { opacity: 0.4; cursor: default; }
+.locked button.mine { opacity: 1; outline: 5px solid #fff; }
+
 /* Confetti */
 .confetti { position: fixed; top: -20px; width: 10px; height: 16px; pointer-events: none; animation: fall 3s linear forwards; }
 @keyframes fall { to { transform: translateY(110vh) rotate(900deg); } }

@@ -11,5 +11,18 @@
   <main id="screen"></main>
   <script src="questions.js"></script>
   <script src="game.js"></script>
+  <script src="online.js"></script>
+  <!-- Trystero connects the players' devices. It needs the internet; sharing one screen doesn't. -->
+  <script type="module">
+    try {
+      const trystero = await import("https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm");
+      window.joinRoom = trystero.joinRoom;
+      window.trysteroStatus = "ready";
+    } catch (error) {
+      console.error(error);
+      window.trysteroStatus = "failed";
+    }
+    window.dispatchEvent(new Event("trystero-loaded"));
+  </script>
 </body>
 </html>

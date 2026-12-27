@@ -1,0 +1,480 @@
+// ===== PLAY ON DIFFERENT DEVICES: online play with Trystero =====
+// One player is the "host". Their device makes the room code and runs the rules.
+// Everyone else's device sends only its moves (a pick or an answer) to the host.
+// The host sends back the "state": a small list of everything happening right now.
+// No names or chat are ever sent. Everybody is an animal.
+
+// ===== ONLINE SETTINGS =====
+const fewestOnline = 2; // how many people you need before the host can start
+const levels = ["easy", "medium", "hard"];
+
+const online = {
+  room: null, code: "", locked: false, isHost: false,
+  myId: "", hostId: "", hostStart: 0,
+  peers: [], // the other devices connected to us
+  state: null, // what is happening in the game (the host's copy is the real one)
+  shownQuestion: "", // which question is on my screen now
+  hostDeadline: 0, soundFor: "",
+  questionTimer: null, pingTimer: null, wakeLock: null,
+  sendState: null, sendMove: null,
+};
+
+function newState() {
+  return {
+    phase: "lobby", // lobby, board, question, result or end
+    game: 0, round: 1, rounds: 3, picker: 0,
+    question: null, // { topic, level, index, order }
+    left: 0, // milliseconds left to answer
+    age: 0, // how long the host has been hosting
+    players: [], // { id, animal, score, here, answer }  answer: -1 = none yet, -2 = secret
+  };
+}
+
+// ===== JOINING AND LEAVING =====
+async function goOnline(asHost, code, password) {
+  if (online.room) return;
+  if (window.trysteroStatus !== "ready") {
+    showNote(window.trysteroStatus === "failed"
+      ? "Room codes need the internet. You can still share one screen!"
+      : "Still loading. Try again in a second.");
+    return;
+  }
+  if (!asHost && code.length !== 4) { showNote("Type the 4-letter room code first."); return; }
+
+  // identity "none" lets two tabs on one computer be two players, which is great for testing.
+  const settings = { appId: "game-workshop/family-trivia", identity: "none", maxUsers: mostPlayers };
+  if (password) settings.password = password;
+  let room;
+  try {
+    room = window.joinRoom(settings, "room-" + code);
+  } catch (error) {
+    console.error(error);
+    showNote("That didn't work. Wait a second and try again.");
+    return;
+  }
+  Object.assign(online, {
+    room, code, isHost: asHost, locked: Boolean(password), myId: "", hostId: "",
+    hostStart: performance.now(), peers: [], state: asHost ? newState() : null, shownQuestion: "",
+  });
+
+  const stateNews = room.makeAction("state");
+  const moveNews = room.makeAction("move");
+  online.sendState = stateNews.send;
+  online.sendMove = moveNews.send;
+  stateNews.onMessage((data, from) => hearState(data, from.peerId));
+  moveNews.onMessage((data, from) => { if (online.isHost) handleMove(from.peerId, data); });
+  room.onPeerJoin(({ peerId }) => {
+    if (!online.peers.includes(peerId)) online.peers.push(peerId);
+    if (online.isHost) updatePlayers();
+    updateStatus();
+  });
+  room.onPeerLeave(({ peerId }) => {
+    online.peers = online.peers.filter((id) => id !== peerId);
+    if (online.isHost) updatePlayers();
+    else if (peerId === online.hostId) showHostLeft();
+    updateStatus();
+  });
+  room.onError((error) => {
+    if (error.code === "room-full") leaveRoom("That room is full. It already has " + mostPlayers + " players.");
+  });
+
+  online.pingTimer = setInterval(updateStatus, 3000);
+  keepScreenOn();
+  showLooking();
+  const self = await room.getSelf();
+  if (online.room !== room) return; // you left while it was connecting
+  online.myId = self.peerId;
+  if (asHost) {
+    online.hostId = online.myId;
+    updatePlayers();
+  }
+}
+
+async function leaveRoom(reason) {
+  const oldRoom = online.room;
+  if (!oldRoom) return;
+  clearInterval(online.pingTimer);
+  clearTimeout(online.questionTimer);
+  if (online.wakeLock) online.wakeLock.release().catch(() => {});
+  Object.assign(online, { room: null, state: null, wakeLock: null });
+  showOnlineSetup(reason);
+  await oldRoom.leave();
+}
+
+// A sleeping phone drops out of the room, so ask the screen to stay on.
+async function keepScreenOn() {
+  try { online.wakeLock = await navigator.wakeLock.request("screen"); } catch (error) { /* Not every device can. */ }
+}
+document.addEventListener("visibilitychange", () => {
+  if (online.room && document.visibilityState === "visible") keepScreenOn();
+});
+
+// ===== THE HOST RUNS THE RULES =====
+function updatePlayers() {
+  const state = online.state;
+  if (!state || !online.myId) return;
+  const isHere = (id) => id === online.myId || online.peers.includes(id);
+  for (const player of state.players) player.here = isHere(player.id);
+  // In the lobby, people who left lose their spot. During a game we keep it in case they come back.
+  if (state.phase === "lobby") state.players = state.players.filter((player) => player.here);
+
+  for (const id of [online.myId, ...online.peers]) {
+    if (state.players.some((player) => player.id === id)) continue;
+    const newcomer = { id, animal: 0, score: 0, here: true, answer: -1 };
+    if (state.players.length < mostPlayers) {
+      newcomer.animal = animals.findIndex((_, i) => !state.players.some((player) => player.animal === i));
+      state.players.push(newcomer);
+    } else {
+      const empty = state.players.findIndex((player) => !player.here);
+      if (empty < 0) continue;
+      newcomer.animal = state.players[empty].animal;
+      state.players[empty] = newcomer;
+    }
+  }
+  if (state.phase === "board" && !state.players[state.picker].here) nextPicker();
+  else if (state.phase === "question" && everyoneAnswered()) showAnswer();
+  else shareState();
+}
+
+function startOnlineGame() {
+  const state = online.state;
+  state.players = state.players.filter((player) => player.here);
+  for (const player of state.players) Object.assign(player, { score: 0, answer: -1 });
+  Object.assign(state, { phase: "board", game: state.game + 1, round: 1, picker: 0, question: null });
+  shareState();
+}
+
+// Every move comes through here, even the host's own.
+function handleMove(id, move) {
+  const state = online.state;
+  if (!state || !Array.isArray(move)) return;
+  const player = state.players.find((one) => one.id === id);
+  if (!player) return;
+  const [kind, first, second] = move;
+
+  if (kind === "pick" && state.phase === "board" && state.players[state.picker] === player) {
+    if (topics[first] && levels[second]) askEveryone(first, second);
+  }
+  if (kind === "answer" && state.phase === "question" && player.answer === -1) {
+    // "first" says which question this is for, so a late tap can't answer the next one.
+    if (first !== questionName(state) || ![0, 1, 2, 3].includes(second)) return;
+    player.answer = second;
+    if (everyoneAnswered()) showAnswer();
+    else shareState();
+  }
+}
+
+function askEveryone(topic, level) {
+  const state = online.state;
+  const pile = topics[topic][levels[level]];
+  const index = pile.indexOf(drawQuestion(topics[topic], levels[level]));
+  for (const player of state.players) player.answer = -1;
+  state.question = { topic, level, index, order: shuffle([0, 1, 2, 3]) };
+  state.phase = "question";
+  online.hostDeadline = Date.now() + answerSeconds * 1000;
+  clearTimeout(online.questionTimer);
+  online.questionTimer = setTimeout(showAnswer, answerSeconds * 1000);
+  shareState();
+}
+
+function everyoneAnswered() {
+  return online.state.players.every((player) => player.answer !== -1 || !player.here);
+}
+
+function showAnswer() {
+  const state = online.state;
+  clearTimeout(online.questionTimer);
+  if (!state || state.phase !== "question") return;
+  for (const player of state.players) {
+    // Answer 0 is right, because the right answer is always first in questions.js.
+    if (player.answer === 0) player.score += points[levels[state.question.level]];
+  }
+  state.phase = "result";
+  shareState();
+}
+
+function nextPicker() {
+  const state = online.state;
+  // Go to the next person who is still here. After the last one, a new round starts.
+  do {
+    state.picker++;
+    if (state.picker >= state.players.length) { state.picker = 0; state.round++; }
+  } while (!state.players[state.picker].here);
+  state.phase = state.round > state.rounds ? "end" : "board";
+  shareState();
+}
+
+function backToLobby() {
+  online.state.phase = "lobby";
+  updatePlayers();
+}
+
+function shareState() {
+  const state = online.state;
+  state.left = state.phase === "question" ? Math.max(0, online.hostDeadline - Date.now()) : 0;
+  state.age = Math.round(performance.now() - online.hostStart);
+  // Keep answers secret until the question is over. -2 means "answered, but I won't say what".
+  const hidden = state.players.map((player) => (
+    { ...player, answer: state.phase === "question" && player.answer >= 0 ? -2 : player.answer }
+  ));
+  if (online.peers.length) online.sendState({ ...state, players: hidden });
+  showState();
+}
+
+// ===== EVERYONE ELSE LISTENS TO THE HOST =====
+function hearState(data, from) {
+  if (!online.room || !isGoodState(data)) return;
+  if (online.isHost) { // two hosts got the same code, so the newer one has to leave
+    const mine = performance.now() - online.hostStart;
+    if (mine < data.age) leaveRoom("Somebody is already using that code. Make a new room!");
+    return;
+  }
+  if (online.hostId && online.hostId !== from && online.peers.includes(online.hostId)) return;
+  online.hostId = from;
+  online.state = data;
+  showState();
+}
+
+// Never trust a message from another device without checking it first.
+function isGoodState(data) {
+  if (!data || !["lobby", "board", "question", "result", "end"].includes(data.phase)) return false;
+  if (![data.game, data.round, data.rounds, data.picker, data.left, data.age].every(Number.isFinite)) return false;
+  if (!Array.isArray(data.players) || data.players.length > mostPlayers) return false;
+  if (!data.players.every((player) => player && animals[player.animal] && Number.isFinite(player.score))) return false;
+  if (data.phase !== "lobby" && !data.players[data.picker]) return false;
+  if (data.phase !== "question" && data.phase !== "result") return true;
+  const asked = data.question;
+  return Boolean(asked && topics[asked.topic] && levels[asked.level] && topics[asked.topic][levels[asked.level]][asked.index]
+    && Array.isArray(asked.order) && [...asked.order].sort().join() === "0,1,2,3");
+}
+
+function makeMove(move) {
+  if (online.isHost) handleMove(online.myId, move);
+  else online.sendMove(move, { target: online.hostId });
+}
+
+// ===== ONLINE SCREENS =====
+function animalName(player) {
+  return animals[player.animal].join(" ") + (player.id === online.myId ? " (you)" : "");
+}
+function questionName(state) {
+  return [state.game, state.round, state.picker].join("-");
+}
+function showNote(text) {
+  const note = document.getElementById("note");
+  if (note) note.textContent = text;
+}
+
+function makeRoomCode() {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // no I or O, they look like 1 and 0
+  let code = "";
+  for (let i = 0; i < 4; i++) code += letters[Math.floor(Math.random() * letters.length)];
+  return code;
+}
+
+function showOnlineSetup(reason) {
+  const linkCode = new URLSearchParams(location.search).get("room") || "";
+  const codeBox = make("input", "code-box");
+  codeBox.placeholder = "ABCD";
+  codeBox.autocomplete = "off";
+  codeBox.setAttribute("aria-label", "Room code");
+  const cleanCode = () => codeBox.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+  codeBox.value = linkCode;
+  codeBox.value = cleanCode();
+  codeBox.addEventListener("input", () => { codeBox.value = cleanCode(); });
+
+  const passwordBox = make("input");
+  passwordBox.placeholder = "Password (if you want one)";
+  passwordBox.autocomplete = "off";
+  passwordBox.maxLength = 30;
+  passwordBox.setAttribute("aria-label", "Password, if you want one");
+
+  const joinIt = () => goOnline(false, codeBox.value, passwordBox.value);
+  codeBox.addEventListener("keydown", (event) => { if (event.key === "Enter") joinIt(); });
+  const joinRow = make("div", "row");
+  joinRow.append(codeBox, makeButton("Join", "picked", joinIt));
+  const passwordRow = make("div", "row");
+  passwordRow.append(passwordBox);
+  const note = make("p", "note", typeof reason === "string" ? reason : "");
+  note.id = "note";
+  note.setAttribute("role", "status");
+
+  showScreen(
+    make("h1", "", "Use our own devices"),
+    make("p", "", "One person makes a room. Everyone else types the code. Only play with people you know!"),
+    makeButton("Make a room", "big", () => goOnline(true, makeRoomCode(), passwordBox.value)),
+    make("p", "", "or join one:"),
+    joinRow, passwordRow, note,
+    makeButton("Back", "small", showMenu),
+  );
+}
+
+// Every online screen gets a status line and a way out at the bottom.
+function showOnlineScreen(...pieces) {
+  const footer = make("div", "footer");
+  const status = make("span", "", "Room " + online.code);
+  status.id = "status";
+  footer.append(status, makeButton("Leave", "small", () => {
+    const midGame = online.state && !["lobby", "end"].includes(online.state.phase);
+    if (!midGame || confirm("Leave the game?")) leaveRoom("");
+  }));
+  showScreen(...pieces, footer);
+  updateStatus();
+}
+
+async function updateStatus() {
+  if (!online.room) return;
+  let text = "Room " + online.code + (online.locked ? " 🔒" : "") + " • ";
+  if (online.isHost) text += "🟢 " + online.peers.length + " connected";
+  else if (!online.peers.includes(online.hostId)) text += "🟡 connecting";
+  else {
+    text += "🟢 connected";
+    try { text += " • ping " + Math.round(await online.room.ping(online.hostId)) + " ms"; } catch (error) { /* try again soon */ }
+  }
+  const status = document.getElementById("status");
+  if (status && online.room) status.textContent = text;
+}
+
+function showLooking() {
+  showOnlineScreen(
+    make("div", "logo", "🔎"),
+    make("h2", "", online.isHost ? "Making your room..." : "Looking for room " + online.code + "..."),
+    make("p", "", online.isHost ? "" : "This can take a few seconds. Check the code. If the room has a password, everyone must type the same one."),
+  );
+}
+function showHostLeft() {
+  online.shownQuestion = "";
+  showOnlineScreen(
+    make("div", "logo", "👋"),
+    make("h2", "", "The host is gone"),
+    make("p", "", "Wait here if they might come back, or press Leave."),
+  );
+}
+
+function showState() {
+  const state = online.state;
+  // The score list and winner screen are shared with one-screen games, so fill in their players.
+  players = state.players.map((player) => ({ name: animalName(player) + (player.here ? "" : " 💤"), score: player.score }));
+  if (state.phase !== "question") online.shownQuestion = "";
+  if (state.phase === "lobby") showLobby(state);
+  if (state.phase === "board") showOnlineBoard(state);
+  if (state.phase === "question") showOnlineQuestion(state);
+  if (state.phase === "result") showOnlineResult(state);
+  if (state.phase === "end") showOnlineEnd();
+}
+
+function showLobby(state) {
+  const list = make("div", "lobby");
+  for (const player of state.players) {
+    const spot = make("div", player.id === online.myId ? "spot me" : "spot");
+    spot.append(make("div", "face", animals[player.animal][0]), make("div", "", player.id === online.myId ? "You!" : animals[player.animal][1]));
+    list.append(spot);
+  }
+  const pieces = [make("p", "", "Room code"), make("div", "room-code", online.code)];
+  if (online.isHost && location.protocol.startsWith("http")) {
+    const link = location.origin + location.pathname + "?room=" + online.code;
+    const copy = makeButton("Copy a link to this room", "small", async () => {
+      try { await navigator.clipboard.writeText(link); copy.textContent = "Copied!"; } catch (error) { copy.textContent = link; }
+    });
+    pieces.push(copy);
+  }
+  pieces.push(make("p", "", state.players.length + " of " + mostPlayers + " players"), list);
+  if (online.isHost) {
+    pieces.push(makeRoundPicker(state.rounds, (choice) => { state.rounds = choice; shareState(); }));
+    const start = makeButton("Start!", "big", startOnlineGame);
+    start.disabled = state.players.length < fewestOnline;
+    if (start.disabled) start.textContent = "Waiting for players...";
+    pieces.push(start);
+  } else {
+    pieces.push(make("p", "", state.rounds + " rounds. Waiting for the host to start..."));
+  }
+  showOnlineScreen(...pieces);
+}
+
+function showOnlineBoard(state) {
+  const picker = state.players[state.picker];
+  const isMe = picker.id === online.myId;
+  const pieces = [make("p", "", "Round " + state.round + " of " + state.rounds)];
+  if (isMe) {
+    pieces.push(
+      make("h2", "", "Your turn! Pick a question for everyone"),
+      makeBoard((topic, level) => makeMove(["pick", topics.indexOf(topic), levels.indexOf(level)])),
+    );
+  } else {
+    pieces.push(make("div", "logo", animals[picker.animal][0]), make("h2", "", animals[picker.animal][1] + " is picking a question..."));
+    if (online.isHost) pieces.push(makeButton("Skip their turn", "small", nextPicker));
+  }
+  showOnlineScreen(...pieces, makeScores(state.picker));
+}
+
+// Turn the numbers in the state into the real words from questions.js.
+function findQuestion(state) {
+  const { topic, level, index, order } = state.question;
+  const [text, ...choices] = topics[topic][levels[level]][index];
+  return { text, choices, right: choices[0], answers: order.map((n) => choices[n]), missed: null, topic: topics[topic].name, prize: points[levels[level]] };
+}
+
+function showOnlineQuestion(state) {
+  const name = questionName(state);
+  // Already on screen? Then only change the count, so nobody's tap gets lost.
+  if (online.shownQuestion !== name) {
+    online.shownQuestion = name;
+    const question = findQuestion(state);
+    const bar = make("div", "timer");
+    const barFill = make("div");
+    bar.append(barFill);
+    const count = make("p");
+    count.id = "answered";
+    const answers = makeAnswers(question, (answer) => {
+      if (answers.classList.contains("locked")) return;
+      answers.classList.add("locked");
+      answers.children[question.answers.indexOf(answer)].classList.add("mine");
+      makeMove(["answer", name, question.choices.indexOf(answer)]);
+    });
+    showOnlineScreen(
+      make("p", "", question.topic + " for " + pointWord(question.prize)),
+      bar, make("div", "question", question.text), answers, count,
+    );
+    startTimer(answerSeconds, barFill, () => {}, state.left);
+  }
+  const here = state.players.filter((player) => player.here);
+  const done = here.filter((player) => player.answer !== -1).length;
+  const count = document.getElementById("answered");
+  if (count) count.textContent = done + " of " + here.length + " answered";
+}
+
+function showOnlineResult(state) {
+  const question = findQuestion(state);
+  const me = state.players.find((player) => player.id === online.myId);
+  let message = "Here's the answer!"; // you joined in the middle
+  if (me) {
+    if (me.answer === 0) message = "🎉 You got " + pointWord(question.prize) + "!";
+    else if (me.answer > 0) message = "❌ Not " + question.choices[me.answer] + "!";
+    else message = "⏰ No answer from you!";
+  }
+  const winners = state.players.filter((player) => player.answer === 0).map((player) => animals[player.animal][0]);
+  const pieces = [
+    make("h2", "", message),
+    make("div", "question", question.text),
+    make("div", "right", "✅ " + question.right),
+    make("p", "", winners.length ? "Got it right: " + winners.join(" ") : "Nobody got that one!"),
+  ];
+  if (online.isHost) pieces.push(makeButton("Next", "big", nextPicker));
+  else pieces.push(make("p", "", "The host will press Next."));
+  showOnlineScreen(...pieces, makeScores(state.picker));
+  if (online.soundFor !== questionName(state)) { // play the sound once, not every time the screen updates
+    online.soundFor = questionName(state);
+    playNotes(me && me.answer === 0 ? [523, 659, 784] : [220, 165]);
+  }
+}
+
+function showOnlineEnd() {
+  const buttons = online.isHost
+    ? makeButton("Play again", "big", backToLobby)
+    : make("p", "", "Waiting for the host to play again...");
+  showWinner(buttons, showOnlineScreen);
+}
+
+// ===== START =====
+// A link with a code in it, like index.html?room=ABCD, goes straight to joining.
+if (new URLSearchParams(location.search).get("room")) showOnlineSetup();
