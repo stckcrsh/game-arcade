@@ -410,7 +410,7 @@ function showOnlineBoard(state) {
   const pieces = [make("p", "", "Round " + state.round + " of " + state.rounds + " • " + starHint(state.round === state.rounds))];
   if (isMe) {
     pieces.push(
-      make("h2", "", "Your turn! Pick a question for everyone"),
+      make("h2", "", "Your turn! How hard should it be?"),
       makeBoard((topic, level) => makeMove(["pick", mode.topics.indexOf(topic), levels.indexOf(level)])),
     );
   } else {

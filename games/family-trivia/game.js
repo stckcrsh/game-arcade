@@ -200,7 +200,7 @@ function showBoard() {
   const round = Math.floor(turn / players.length) + 1;
   showScreen(
     make("p", "", "Round " + round + " of " + rounds + " • " + starHint(isLastRound())),
-    make("h2", "", currentPlayer().name + ", pick a question!"),
+    make("h2", "", currentPlayer().name + ", how hard?"),
     makeBoard(startQuestion), makeScores(turn % players.length),
   );
 }
@@ -212,19 +212,13 @@ function starHint(lastRound) {
 
 function makeBoard(whenPicked) {
   const board = make("div", "board");
-  for (const topic of mode.topics) {
-    // The emoji comes before the first space in the topic's name.
-    const space = topic.name.indexOf(" ");
-    const label = make("div", "topic");
-    label.append(make("span", "icon", topic.name.slice(0, space)), make("span", "", topic.name.slice(space + 1)));
-    board.append(label);
-    for (const level of ["easy", "medium", "hard"]) {
-      const text = level[0].toUpperCase() + level.slice(1);
-      const button = makeButton(text, level, () => whenPicked(topic, level));
-      button.append(make("span", "stars", "★".repeat(points[level])));
-      button.setAttribute("aria-label", topic.name + ", " + level + ", " + pointWord(points[level]));
-      board.append(button);
-    }
+  for (const level of ["easy", "medium", "hard"]) {
+    const text = level[0].toUpperCase() + level.slice(1);
+    // The topic is a surprise: shuffle all the topics and take the first one.
+    const button = makeButton(text, level, () => whenPicked(shuffle(mode.topics)[0], level));
+    button.append(make("span", "stars", "★".repeat(points[level])));
+    button.setAttribute("aria-label", level + ", " + pointWord(points[level]));
+    board.append(button);
   }
   return board;
 }

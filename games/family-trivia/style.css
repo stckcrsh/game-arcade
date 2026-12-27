@@ -62,11 +62,9 @@ input { font: inherit; font-size: 1.1rem; flex: 1; width: 100%; min-width: 0; pa
 .still > * { animation: none !important; }
 
 /* Picking a question */
-.board { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 12px 8px; align-items: center; background: var(--panel); border-radius: 24px; padding: 16px; }
-.topic { display: flex; align-items: center; gap: 8px; text-align: left; font-weight: bold; font-size: 1.1rem; line-height: 1.15; }
-.topic .icon { font-size: 1.9rem; }
-.board button { padding: 6px; line-height: 1.2; }
-.board .stars { display: block; font-size: 0.95rem; letter-spacing: 2px; }
+.board { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.board button { min-height: 150px; font-size: clamp(1.2rem, 5vw, 1.9rem); border-radius: 24px; line-height: 1.4; }
+.board .stars { display: block; letter-spacing: 2px; }
 .easy { background: var(--green); }
 .medium { background: var(--orange); }
 .hard { background: var(--pink); }
@@ -121,10 +119,7 @@ input { font: inherit; font-size: 1.1rem; flex: 1; width: 100%; min-width: 0; pa
 @media (max-width: 520px) {
   .names { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .names label { font-size: 1.5rem; padding: 5px 6px 5px 8px; gap: 5px; }
-  .board { padding: 12px 8px; gap: 10px 6px; }
-  .topic { font-size: 0.9rem; gap: 5px; }
-  .topic .icon { font-size: 1.4rem; }
-  .board button { font-size: 0.95rem; }
+  .board { gap: 10px; }
   .answers { gap: 12px 10px; }
   .answers button { font-size: 1.1rem; gap: 8px; padding: 10px; }
   .answers .badge { width: 30px; height: 30px; line-height: 30px; }
