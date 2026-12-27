@@ -3,6 +3,8 @@ const answerSeconds = 30; // how long you get to answer
 const stealSeconds = 10;  // how long a stealer gets
 const points = { easy: 1, medium: 2, hard: 3 };
 const stealPoints = 1;
+// Which questions a grown-up really gets when they pick a level. Kids get just what they pick.
+const grownUpLevels = { easy: "medium", medium: "hard", hard: "expert" };
 const streakLength = 2; // Hot Streak mode: how many right in a row to catch fire
 const streakBonus = 2;  // extra points for each right answer while on fire
 const roundChoices = [2, 3, 5]; // each round, everybody gets one turn
@@ -14,7 +16,7 @@ const confettiPieces = 80; // how many fall when someone wins
 const screen = document.getElementById("screen");
 // Typed names stay in this list only. They are never saved or sent anywhere.
 const seats = []; // who sits where when you share one screen
-for (let i = 0; i < mostPlayers; i++) seats.push({ character: i, typedName: "" });
+for (let i = 0; i < mostPlayers; i++) seats.push({ character: i, typedName: "", isGrownUp: false });
 let playerCount = 4;
 let rounds = 3;
 let players = [];
@@ -104,7 +106,7 @@ function playNotes(notes) {
 function showMenu() {
   showScreen(
     make("div", "logo", "🧠"),
-    make("h1", "", "Family Brain Battle"),
+    make("h1", "", "Crazy Trivia"),
     make("p", "", "A trivia game for the whole family. How do you want to play?"),
     makeButton("📺 Share one screen", "big", showSetup),
     makeButton("📱 Use our own devices", "big", () => showOnlineSetup()), // in online.js
@@ -139,7 +141,7 @@ function showSetup() {
     make("h1", "", "Pick a mode"), modePicker,
     make("h2", "", "Who's playing?"), countRow,
     make("p", "", "Tap a face to change it. Type a nickname next to it."), names, roundRow,
-    makeButton("Play!", "big", startGame),
+    makeButton("Play!", "big", showWhoIsWho),
     makeButton("Back", "small", showMenu),
   ));
 }
@@ -191,11 +193,38 @@ function showCharacterPicker(i) {
   );
 }
 
+// Kids and grown-ups get different questions, so ask before the game starts.
+function showWhoIsWho() {
+  const list = make("div", "who");
+  for (let i = 0; i < playerCount; i++) {
+    const seat = seats[i];
+    const [emoji, plainName] = characters[seat.character];
+    const row = make("div", "who-row");
+    row.append(make("span", "who-name", emoji + " " + (seat.typedName.trim() || plainName)));
+    for (const isGrownUp of [false, true]) {
+      const button = makeButton(isGrownUp ? "🧑 Grown-up" : "🧒 Kid", seat.isGrownUp === isGrownUp ? "picked" : "", () => {
+        seat.isGrownUp = isGrownUp;
+        showWhoIsWho();
+      });
+      button.setAttribute("aria-pressed", seat.isGrownUp === isGrownUp);
+      row.append(button);
+    }
+    list.append(row);
+  }
+  refreshScreen("who", () => showScreen(
+    make("h2", "", "Who's a kid and who's a grown-up?"),
+    make("p", "", "Grown-ups get harder questions!"),
+    list,
+    makeButton("Start!", "big", startGame),
+    makeButton("Back", "small", showSetup),
+  ));
+}
+
 function startGame() {
   players = [];
   for (let i = 0; i < playerCount; i++) {
     const [emoji, plainName] = characters[seats[i].character];
-    players.push({ name: emoji + " " + (seats[i].typedName.trim() || plainName), score: 0, streak: 0 });
+    players.push({ name: emoji + " " + (seats[i].typedName.trim() || plainName), score: 0, streak: 0, isGrownUp: seats[i].isGrownUp });
   }
   turn = 0;
   showBoard();
@@ -246,8 +275,11 @@ function makeScores(whoseTurn) {
   return list;
 }
 
-function drawQuestion(topic, level) {
-  const pile = topic[level];
+function findPile(topic, level, isGrownUp) {
+  return topic[isGrownUp ? grownUpLevels[level] : level];
+}
+
+function drawQuestion(pile) {
   // Mix up the pile again only when every question in it has been used.
   if (!decks.has(pile) || decks.get(pile).length === 0) decks.set(pile, shuffle(pile));
   return decks.get(pile).pop();
@@ -255,7 +287,7 @@ function drawQuestion(topic, level) {
 
 // ===== ASK A QUESTION =====
 function startQuestion(topic, level) {
-  const { text, choices, fact } = readQuestion(drawQuestion(topic, level));
+  const { text, choices, fact } = readQuestion(drawQuestion(findPile(topic, level, currentPlayer().isGrownUp)));
   const answers = mixChoices(choices).map((n) => choices[n]);
   const question = { text, right: choices[0], fact, level, topic: topic.name, answers, missed: null };
   askQuestion(question, currentPlayer(), false);

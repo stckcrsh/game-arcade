@@ -1,5 +1,6 @@
 // ===== QUESTIONS: add your own! =====
 // Each line is: ["question", "RIGHT answer", "wrong", "wrong", "wrong"]
+// "expert" questions are only for grown-ups who pick Hard.
 // Always put the right answer first. The game mixes them up for you.
 const topics = [
   {
@@ -28,6 +29,13 @@ const topics = [
       ["What do you call animals that are busy at dawn and dusk?", "Crepuscular", "Nocturnal", "Diurnal", "Arboreal"],
       ["Which bird has the longest wingspan?", "Wandering albatross", "Andean condor", "Bald eagle", "Great white pelican"],
     ],
+    expert: [
+      ["What is a group of ferrets called?", "A business", "A gang", "A bundle", "A riot"],
+      ["What is a female fox called?", "Vixen", "Sow", "Doe", "Jill"],
+      ["The tiny rock hyrax is a close cousin of which animal?", "Elephant", "Guinea pig", "Rabbit", "Bear"],
+      ["What is the study of reptiles and amphibians called?", "Herpetology", "Ichthyology", "Entomology", "Ornithology"],
+      ["Which of these is a marsupial?", "Wombat", "Platypus", "Meerkat", "Lemur"],
+    ],
   },
   {
     name: "🔬 Science",
@@ -54,6 +62,13 @@ const topics = [
       ["What is the longest bone in your body?", "Femur", "Tibia", "Humerus", "Fibula"],
       ["What does a seismologist study?", "Earthquakes", "Weather", "Fossils", "Insects"],
       ["Which metal is a liquid at room temperature?", "Mercury", "Lead", "Tin", "Zinc"],
+    ],
+    expert: [
+      ["What is the chemical symbol for tungsten?", "W", "Tu", "T", "Tg"],
+      ["What is the biggest moon in our solar system?", "Ganymede", "Titan", "Callisto", "Europa"],
+      ["What unit measures electrical resistance?", "Ohm", "Volt", "Ampere", "Watt"],
+      ["Which blood type is the universal donor for red blood cells?", "O negative", "AB positive", "A positive", "B negative"],
+      ["What is the atomic number of carbon?", "6", "8", "12", "14"],
     ],
   },
   {
@@ -82,6 +97,13 @@ const topics = [
       ["What is the deepest lake in the world?", "Lake Baikal", "Lake Superior", "Lake Tanganyika", "Lake Victoria"],
       ["What is the capital of Brazil?", "Brasília", "Rio de Janeiro", "São Paulo", "Salvador"],
     ],
+    expert: [
+      ["What is the capital of Kazakhstan?", "Astana", "Almaty", "Tashkent", "Bishkek"],
+      ["Which African country was once called Abyssinia?", "Ethiopia", "Ghana", "Sudan", "Kenya"],
+      ["What is the capital of Myanmar?", "Naypyidaw", "Yangon", "Mandalay", "Vientiane"],
+      ["Which country has the most time zones, counting its territories?", "France", "Russia", "United States", "China"],
+      ["Which strait separates Spain from Morocco?", "Gibraltar", "Bosporus", "Hormuz", "Bering"],
+    ],
   },
   {
     name: "🍕 Food",
@@ -108,6 +130,13 @@ const topics = [
       ["Which country does Gouda cheese come from?", "Netherlands", "Switzerland", "Germany", "Denmark"],
       ["Which pasta's name means 'butterflies'?", "Farfalle", "Fusilli", "Orecchiette", "Linguine"],
       ["What is the savory \"fifth taste\" called?", "Umami", "Wasabi", "Miso", "Dashi"],
+    ],
+    expert: [
+      ["What is the main ingredient in baba ganoush?", "Eggplant", "Chickpeas", "Zucchini", "Lentils"],
+      ["Saffron comes from which flower?", "Crocus", "Marigold", "Tulip", "Hibiscus"],
+      ["What is agar, a thickener for desserts, made from?", "Seaweed", "Corn", "Animal bones", "Tree sap"],
+      ["Which spice comes from the same fruit as mace?", "Nutmeg", "Clove", "Allspice", "Cardamom"],
+      ["What does \"al dente\" mean in Italian?", "To the tooth", "To the taste", "With salt", "Quickly boiled"],
     ],
   },
   {
@@ -136,6 +165,13 @@ const topics = [
       ["What is Dumbledore's phoenix called?", "Fawkes", "Buckbeak", "Norbert", "Fang"],
       ["Who wrote The Jungle Book?", "Rudyard Kipling", "Robert Louis Stevenson", "Mark Twain", "Lewis Carroll"],
     ],
+    expert: [
+      ["Which movie won the first Oscar for Best Picture?", "Wings", "Sunrise", "Metropolis", "The Jazz Singer"],
+      ["Who wrote One Hundred Years of Solitude?", "Gabriel García Márquez", "Isabel Allende", "Jorge Luis Borges", "Pablo Neruda"],
+      ["Who directed Spirited Away?", "Hayao Miyazaki", "Akira Kurosawa", "Isao Takahata", "Mamoru Hosoda"],
+      ["Which novel begins with \"Call me Ishmael\"?", "Moby-Dick", "Treasure Island", "Robinson Crusoe", "The Old Man and the Sea"],
+      ["What is the hero's home island in The Odyssey?", "Ithaca", "Crete", "Rhodes", "Naxos"],
+    ],
   },
   {
     name: "🎲 Sports & Games",
@@ -162,6 +198,13 @@ const topics = [
       ["Where do most historians think chess began?", "India", "Russia", "England", "Egypt"],
       ["How many letter tiles are in an English Scrabble set, counting blanks?", "100", "75", "144", "200"],
       ["How many events are in a heptathlon?", "7", "5", "8", "10"],
+    ],
+    expert: [
+      ["Which city hosted the first modern Olympics, in 1896?", "Athens", "Paris", "London", "Rome"],
+      ["In snooker, how many points is the famous \"maximum break\"?", "147", "100", "180", "200"],
+      ["In chess, what is it called when every move you could make hurts you?", "Zugzwang", "Stalemate", "Fianchetto", "En passant"],
+      ["In fencing, which sword can score with its edge as well as its tip?", "Sabre", "Foil", "Épée", "Rapier"],
+      ["How many spaces are on a Monopoly board?", "40", "36", "44", "48"],
     ],
   },
 ];

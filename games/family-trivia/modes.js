@@ -26,6 +26,12 @@ const trueFalseTopics = [
       ["Some frogs can freeze in winter and hop away in spring.", true, "Wood frogs do it. Their hearts even stop for a while!"],
       ["Chameleons change color mostly to match what is behind them.", false, "It's mostly about their mood, their temperature and sending signals."],
     ],
+    expert: [
+      ["A rhino's horn is made of bone.", false, "It's keratin, the same stuff as your fingernails."],
+      ["Horses almost never throw up.", true, "A very strong muscle keeps food from coming back up."],
+      ["A blue whale could swallow a person whole.", false, "Its mouth is gigantic, but its throat is far too narrow."],
+      ["Dogs see only in black and white.", false, "They can see blues and yellows."],
+    ],
   },
   {
     name: "🌍 Earth & Space",
@@ -50,6 +56,12 @@ const trueFalseTopics = [
       ["Africa is in the north, south, east and west halves of the world.", true, "It's the only continent with land in all four."],
       ["Summer is hot because Earth is closer to the Sun.", false, "It's because Earth is tilted. Earth is closest to the Sun in January!"],
     ],
+    expert: [
+      ["Mercury is the hottest planet.", false, "Venus is hotter, because its thick air traps heat."],
+      ["Water can boil and freeze at the same time.", true, "It happens at one special temperature and pressure, called the triple point."],
+      ["Alaska has land in both the western and eastern halves of the world.", true, "Some of its islands are past the 180 degree line."],
+      ["Glass is really a very slow liquid.", false, "It's a solid. Old windows are uneven because of how they were made."],
+    ],
   },
   {
     name: "🍎 Food & Body",
@@ -73,6 +85,12 @@ const trueFalseTopics = [
       ["To a plant scientist, a strawberry is a true berry.", false, "It isn't, but a banana is!"],
       ["Blood is blue inside your body until it touches air.", false, "Blood is always red. Veins only look blue through your skin."],
       ["Your stomach makes itself a new lining every few days.", true, "It has to, because stomach acid is so strong."],
+    ],
+    expert: [
+      ["Eating lots of extra carrots gives you super night vision.", false, "Vitamin A keeps eyes healthy, but extra won't give you super sight."],
+      ["People have more than five senses.", true, "Balance is one. So is knowing where your arms and legs are."],
+      ["A cashew grows hanging from the bottom of a fruit.", true, "The fruit is called a cashew apple."],
+      ["Swallowed gum stays in your stomach for seven years.", false, "It usually passes through in a few days."],
     ],
   },
 ];
@@ -102,6 +120,12 @@ const whoWinsTopics = [
       ["Who is faster without diving?", "🦇 Free-tailed bat", "🐦 Common swift", "Scientists timed one of these bats at almost 100 miles an hour."],
       ["Who wins a running race?", "🐗 Warthog", "🐿️ Gray squirrel", "Warthogs can run about 30 miles an hour."],
     ],
+    expert: [
+      ["Who has the faster top speed?", "Springbok", "🦁 Lion", "Springboks can run about 55 miles an hour."],
+      ["Who has the faster top speed?", "🦈 Mako shark", "🦈 Great white shark", "Shortfin makos are the fastest sharks."],
+      ["Who wins a running race?", "🐻 Grizzly bear", "🏃 Fastest human ever", "Grizzlies can hit about 35 miles an hour. Usain Bolt hit about 27."],
+      ["Who is faster on land?", "🦎 Spiny-tailed iguana", "🦎 Komodo dragon", "The iguana has been timed at over 20 miles an hour."],
+    ],
   },
   {
     name: "⚖️ Heavyweights",
@@ -126,6 +150,12 @@ const whoWinsTopics = [
       ["Who is usually heavier?", "Southern cassowary", "Emu", "Emus are often taller, but cassowaries weigh more."],
       ["Who is heavier?", "🐍 Green anaconda", "🐍 Reticulated python", "The python is longer, but the anaconda is heavier."],
     ],
+    expert: [
+      ["Who is heavier?", "🐋 Fin whale", "🐋 Sperm whale", "Fin whales are second only to blue whales."],
+      ["Who is heavier?", "🐂 Gaur (a wild ox)", "Moose", "A big male gaur can weigh over 2,000 pounds."],
+      ["Who is heavier?", "🐧 Emperor penguin", "🦅 Andean condor", "Flying birds have to stay light. Penguins don't!"],
+      ["Who is heavier?", "Capybara", "🦫 Beaver", "Capybaras are the biggest rodents in the world."],
+    ],
   },
   {
     name: "💪 Super Powers",
@@ -149,6 +179,12 @@ const whoWinsTopics = [
       ["Who can go longer without a drink?", "🐀 Kangaroo rat", "🐪 Camel", "Kangaroo rats may never drink. They get water from their food."],
       ["Who is louder?", "🐋 Sperm whale", "🐒 Howler monkey", "Sperm whale clicks are the loudest sounds any animal makes."],
       ["Who has more teeth?", "🐌 Garden snail", "🦈 Great white shark", "The snail has thousands of tiny ones. The shark has about 300."],
+    ],
+    expert: [
+      ["Who can hold their breath longer?", "🐋 Cuvier's beaked whale", "🐋 Sperm whale", "One stayed down for 3 hours and 42 minutes."],
+      ["Who can live longer?", "🐚 Ocean quahog clam", "🐢 Giant tortoise", "One clam lived to be 507 years old."],
+      ["Who usually sleeps less?", "🐘 Wild African elephant", "🐨 Koala", "Two wild elephants that scientists tracked slept only about 2 hours a day."],
+      ["Who has the bigger brain?", "🐋 Sperm whale", "🐘 Elephant", "It's the heaviest brain of any animal, at about 17 pounds."],
     ],
   },
 ];
@@ -178,6 +214,12 @@ const emojiTopics = [
       ["🤖🌱🚀", "WALL-E", "Big Hero 6", "The Iron Giant", "Robots"],
       ["👨‍🔬🌧️🍔", "Cloudy with a Chance of Meatballs", "Flubber", "Ratatouille", "Honey, I Shrunk the Kids"],
     ],
+    expert: [
+      ["🐇⏰🎩☕", "Alice in Wonderland", "Hugo", "The Nutcracker", "Peter Rabbit"],
+      ["👩☂️🎶🧹", "Mary Poppins", "My Fair Lady", "Annie", "Bedknobs and Broomsticks"],
+      ["⛰️🎶👗👧👦", "The Sound of Music", "Heidi", "Annie", "Oliver!"],
+      ["🦈🏖️🚤", "Jaws", "The Little Mermaid", "Free Willy", "Cast Away"],
+    ],
   },
   {
     name: "🧩 Word Mash",
@@ -202,6 +244,12 @@ const emojiTopics = [
       ["🍞 + 🏆", "Breadwinner", "Shortbread", "Champion", "Breadstick"],
       ["🐂 + 👁️", "Bullseye", "Buffalo", "Cowboy", "Bulldog"],
     ],
+    expert: [
+      ["🚢 + 📐", "Shipshape", "Blueprint", "Dry dock", "Steamship"],
+      ["🐻 + 🦶", "Barefoot", "Bigfoot", "Footprint", "Bear hug"],
+      ["🔔 + 🧒", "Bellboy", "Doorbell", "Choirboy", "Alarm clock"],
+      ["⚓ + 👨", "Anchorman", "Fisherman", "Pirate", "Shipmate"],
+    ],
   },
   {
     name: "💬 Tales & Sayings",
@@ -225,6 +273,12 @@ const emojiTopics = [
       ["🧈🤲", "Butterfingers", "Bread and butter", "Smooth as butter", "Hands off"],
       ["💧🪣", "A drop in the bucket", "Kick the bucket", "Take a rain check", "Water under the bridge"],
       ["🌱👍", "A green thumb", "The grass is greener", "Thumbs up", "Turn over a new leaf"],
+    ],
+    expert: [
+      ["🐦✋ = 🐦🐦🌳", "A bird in the hand is worth two in the bush", "Kill two birds with one stone", "Birds of a feather flock together", "The early bird gets the worm"],
+      ["🥛😭🚫", "No use crying over spilled milk", "The land of milk and honey", "Cry me a river", "Sour grapes"],
+      ["🪨🌀🚫🌿", "A rolling stone gathers no moss", "Between a rock and a hard place", "Leave no stone unturned", "Solid as a rock"],
+      ["👀⬅️🦘", "Look before you leap", "Out of sight, out of mind", "Keep your eyes peeled", "Jump to conclusions"],
     ],
   },
 ];

@@ -1,4 +1,4 @@
-# Ideas for Family Brain Battle
+# Ideas for Crazy Trivia
 
 ## Next (he wants all of these as modes)
 
@@ -23,3 +23,4 @@
 - Surprise topics: just pick Easy, Medium or Hard
 - Pick your emoji character and name
 - Much harder Hard questions
+- Kid or grown-up: grown-ups get harder questions
