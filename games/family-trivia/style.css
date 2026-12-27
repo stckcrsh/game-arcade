@@ -52,7 +52,12 @@ button:disabled { cursor: default; }
 .row button:disabled { opacity: 0.4; }
 .row .picked { background: var(--gold); }
 .names { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
-.names label { display: flex; align-items: center; gap: 8px; font-size: 1.9rem; background: var(--panel); border-radius: 16px; padding: 6px 8px 6px 12px; }
+.seat { display: flex; align-items: center; gap: 8px; font-size: 1.9rem; background: var(--panel); border-radius: 16px; padding: 6px 8px 6px 12px; }
+.picked { background: var(--gold); }
+.face-button { flex: none; font-size: 1.7rem; padding: 2px; line-height: 1; border-radius: 12px; }
+.characters { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 10px; margin: 12px 0; }
+.characters button { font-size: 2rem; padding: 4px; min-height: 56px; }
+.characters button:disabled { opacity: 0.25; }
 input { font: inherit; font-size: 1.1rem; flex: 1; width: 100%; min-width: 0; padding: 10px; border: 0; border-radius: 10px; color: var(--ink); }
 
 .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 10px; margin: 10px 0; }
@@ -118,7 +123,7 @@ input { font: inherit; font-size: 1.1rem; flex: 1; width: 100%; min-width: 0; pa
 
 @media (max-width: 520px) {
   .names { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .names label { font-size: 1.5rem; padding: 5px 6px 5px 8px; gap: 5px; }
+  .seat { font-size: 1.5rem; padding: 5px 6px 5px 8px; gap: 5px; }
   .board { gap: 10px; }
   .answers { gap: 12px 10px; }
   .answers button { font-size: 1.1rem; gap: 8px; padding: 10px; }

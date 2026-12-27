@@ -7,9 +7,10 @@ The main rules are in the `CLAUDE.md` at the top of the workspace.
 - **How you win, score or lose:** On your turn pick a level and get a surprise topic (easy 1, medium 2, hard 3 points). If you miss, the first person to shout can steal for 1 point. Most points after all the rounds wins; ties share the win.
 - **What works now:** 3-10 players, nicknames (never saved), 2/3/5 rounds, 6 modes, 243 questions, timers, stealing, final scores, sounds, game show look with confetti.
 - **Two ways to play:** Share one screen (3-10 players, works offline, with stealing), or use our own devices with a room code (2-10 players, Trystero). Online, one player picks and everybody answers at the same time; everyone who is right gets the points. There is no stealing online.
-- **Online rules:** `online.js`. The host runs the game and sends the state; others send only `pick` and `answer` moves. Questions travel as numbers, so everyone needs the same `questions.js`. Players are animals; names are never sent. People can join late, and turns skip anyone who left. If the host leaves, the game stops.
+- **Online rules:** `online.js`. The host runs the game and sends the state; others send only `pick` and `answer` moves. Questions travel as numbers, so everyone needs the same `questions.js`. Typed names are never sent: online players pick a character and a silly word (like Turbo Dragon), which travel as numbers. People can join late, and turns skip anyone who left. If the host leaves, the game stops.
 - **Modes:** `modes.js` has the list of modes, their questions and special rules: Classic, True or False, Who Would Win?, Emoji Puzzles, Hot Streak (`streak`) and Double Finish (`doubleLast`). All work on one screen and online. Modes with two answers have no stealing, because a miss gives away the answer.
 - **Leaving a room** reloads the page on purpose: joining the same room twice from one page sometimes got stuck.
+- **Characters:** `characters.js` has 30 emoji characters and the silly words. Two players can't have the same one. On one screen, tap a face to change it and type any nickname. Online, the choice is saved in that browser with `localStorage`.
 - **Files:** `questions.js` has the questions (right answer first), `game.js` has the settings and rules, `style.css` has the looks.
 - **Known bugs:** None known.
 - **Coding ideas he has learned here:** None yet.

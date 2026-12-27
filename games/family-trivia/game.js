@@ -10,15 +10,11 @@ const fewestPlayers = 3;
 const mostPlayers = 10;
 const confettiPieces = 80; // how many fall when someone wins
 
-const animals = [
-  ["🦊", "Fox"], ["🐼", "Panda"], ["🐸", "Frog"], ["🦁", "Lion"], ["🐙", "Octopus"],
-  ["🦄", "Unicorn"], ["🐧", "Penguin"], ["🐢", "Turtle"], ["🦉", "Owl"], ["🐝", "Bee"],
-];
-
 // ===== SETUP =====
 const screen = document.getElementById("screen");
 // Typed names stay in this list only. They are never saved or sent anywhere.
-const typedNames = animals.map(() => "");
+const seats = []; // who sits where when you share one screen
+for (let i = 0; i < mostPlayers; i++) seats.push({ character: i, typedName: "" });
 let playerCount = 4;
 let rounds = 3;
 let players = [];
@@ -141,7 +137,8 @@ function showSetup() {
 
   refreshScreen("setup", () => showScreen(
     make("h1", "", "Pick a mode"), modePicker,
-    make("h2", "", "Who's playing?"), countRow, names, roundRow,
+    make("h2", "", "Who's playing?"), countRow,
+    make("p", "", "Tap a face to change it. Type a nickname next to it."), names, roundRow,
     makeButton("Play!", "big", startGame),
     makeButton("Back", "small", showMenu),
   ));
@@ -163,24 +160,42 @@ function changePlayerCount(change) {
 }
 
 function makeNameBox(i) {
-  const [emoji, animalName] = animals[i];
-  const label = make("label", "", emoji);
+  const seat = seats[i];
+  const [emoji, plainName] = characters[seat.character];
+  const holder = make("div", "seat");
+  const face = makeButton(emoji, "face-button", () => showCharacterPicker(i));
+  face.setAttribute("aria-label", "Change the character for player " + (i + 1) + ", now " + plainName);
   const box = make("input");
   box.maxLength = 12;
-  box.placeholder = animalName;
+  box.placeholder = plainName;
   box.autocomplete = "off";
-  box.value = typedNames[i];
-  box.setAttribute("aria-label", "Nickname for " + animalName);
-  box.addEventListener("input", () => { typedNames[i] = box.value; });
-  label.append(box);
-  return label;
+  box.value = seat.typedName;
+  box.setAttribute("aria-label", "Nickname for player " + (i + 1));
+  box.addEventListener("input", () => { seat.typedName = box.value; });
+  holder.append(face, box);
+  return holder;
+}
+
+function showCharacterPicker(i) {
+  const taken = seats.slice(0, playerCount).filter((_, n) => n !== i).map((seat) => seat.character);
+  showScreen(
+    make("h2", "", "Player " + (i + 1) + ", pick your character!"),
+    makeCharacterGrid(seats[i].character, taken, (character) => {
+      // Someone not playing might have this one, so trade with them.
+      const other = seats.find((seat) => seat.character === character);
+      if (other) other.character = seats[i].character;
+      seats[i].character = character;
+      showSetup();
+    }),
+    makeButton("Back", "small", showSetup),
+  );
 }
 
 function startGame() {
   players = [];
   for (let i = 0; i < playerCount; i++) {
-    const [emoji, animalName] = animals[i];
-    players.push({ name: emoji + " " + (typedNames[i].trim() || animalName), score: 0, streak: 0 });
+    const [emoji, plainName] = characters[seats[i].character];
+    players.push({ name: emoji + " " + (seats[i].typedName.trim() || plainName), score: 0, streak: 0 });
   }
   turn = 0;
   showBoard();

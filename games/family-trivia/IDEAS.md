@@ -10,7 +10,6 @@
 
 ## Someday
 
-- Pick your own animal online, with new ones like a dinosaur or dragon
 - Animal Battles: made-up matchups where everybody votes
 - Add your own questions
 - Christmas mode 🎄
@@ -22,3 +21,4 @@
 - Room codes, so everyone can play on their own device
 - Mode picker with Classic, True or False, Who Would Win?, Emoji Puzzles, Hot Streak and Double Finish
 - Surprise topics: just pick Easy, Medium or Hard
+- Pick your emoji character and name

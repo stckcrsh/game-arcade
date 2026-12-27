@@ -2,7 +2,7 @@
 // One player is the "host". Their device makes the room code and runs the rules.
 // Everyone else's device sends only its moves (a pick or an answer) to the host.
 // The host sends back the "state": a small list of everything happening right now.
-// No names or chat are ever sent. Everybody is an animal.
+// No typed names or chat are ever sent. A character and a silly word travel as numbers.
 
 // ===== ONLINE SETTINGS =====
 const fewestOnline = 2; // how many people you need before the host can start
@@ -13,6 +13,8 @@ const online = {
   myId: "", hostId: "", hostStart: 0,
   peers: [], // the other devices connected to us
   state: null, // what is happening in the game (the host's copy is the real one)
+  pickingLook: false, // true while you are choosing your character
+  sentLook: false, // true after we told the host our saved character
   shownQuestion: "", // which question is on my screen now
   hostDeadline: 0, soundFor: "",
   questionTimer: null, pingTimer: null, wakeLock: null,
@@ -27,7 +29,7 @@ function newState() {
     question: null, // { topic, level, index, order }
     left: 0, // milliseconds left to answer
     age: 0, // how long the host has been hosting
-    players: [], // { id, animal, score, streak, earned, here, answer }  answer: -1 = none yet, -2 = secret
+    players: [], // { id, animal, word, score, streak, earned, here, answer }  answer: -1 = none yet, -2 = secret
   };
 }
 
@@ -56,6 +58,7 @@ async function goOnline(asHost, code, password) {
   Object.assign(online, {
     room, code, isHost: asHost, locked: Boolean(password), myId: "", hostId: "",
     hostStart: performance.now(), peers: [], state: asHost ? newState() : null, shownQuestion: "",
+    pickingLook: false, sentLook: false,
   });
 
   const stateNews = room.makeAction("state");
@@ -125,9 +128,9 @@ function updatePlayers() {
 
   for (const id of [online.myId, ...online.peers]) {
     if (state.players.some((player) => player.id === id)) continue;
-    const newcomer = { id, animal: 0, score: 0, streak: 0, earned: 0, here: true, answer: -1 };
+    const newcomer = { id, animal: 0, word: 0, score: 0, streak: 0, earned: 0, here: true, answer: -1 };
     if (state.players.length < mostPlayers) {
-      newcomer.animal = animals.findIndex((_, i) => !state.players.some((player) => player.animal === i));
+      newcomer.animal = characters.findIndex((_, i) => !state.players.some((player) => player.animal === i));
       state.players.push(newcomer);
     } else {
       const empty = state.players.findIndex((player) => !player.here);
@@ -157,6 +160,12 @@ function handleMove(id, move) {
   if (!player) return;
   const [kind, first, second] = move;
 
+  if (kind === "look") {
+    const isTaken = state.players.some((one) => one !== player && one.animal === first);
+    if (characters[first] && !isTaken) player.animal = first;
+    if (sillyWords[second] !== undefined) player.word = second;
+    shareState();
+  }
   if (kind === "pick" && state.phase === "board" && state.players[state.picker] === player) {
     if (mode.topics[first] && levels[second]) askEveryone(first, second);
   }
@@ -247,7 +256,7 @@ function isGoodState(data) {
   if (!data || !modes[data.mode] || !["lobby", "board", "question", "result", "end"].includes(data.phase)) return false;
   if (![data.game, data.round, data.rounds, data.picker, data.left, data.age].every(Number.isFinite)) return false;
   if (!Array.isArray(data.players) || data.players.length > mostPlayers) return false;
-  if (!data.players.every((player) => player && animals[player.animal] && [player.score, player.streak, player.earned].every(Number.isFinite))) return false;
+  if (!data.players.every((player) => player && characters[player.animal] && sillyWords[player.word] !== undefined && [player.score, player.streak, player.earned].every(Number.isFinite))) return false;
   if (data.phase !== "lobby" && !data.players[data.picker]) return false;
   if (data.phase !== "question" && data.phase !== "result") return true;
   const asked = data.question;
@@ -265,7 +274,7 @@ function makeMove(move) {
 
 // ===== ONLINE SCREENS =====
 function animalName(player) {
-  return animals[player.animal].join(" ") + (player.id === online.myId ? " (you)" : "");
+  return characters[player.animal][0] + " " + characterName(player.animal, player.word) + (player.id === online.myId ? " (you)" : "");
 }
 function questionName(state) {
   return [state.game, state.round, state.picker].join("-");
@@ -367,18 +376,43 @@ function showState() {
   // The score list and winner screen are shared with one-screen games, so fill in their players.
   players = state.players.map((player) => ({ name: animalName(player) + (player.here ? "" : " 💤"), score: player.score, streak: player.streak }));
   if (state.phase !== "question") online.shownQuestion = "";
-  if (state.phase === "lobby") refreshScreen("lobby", () => showLobby(state));
+  if (state.phase !== "lobby") online.pickingLook = false;
+  const me = state.players.find((player) => player.id === online.myId);
+  if (me && !online.sentLook) { // use the character you picked last time
+    online.sentLook = true;
+    const saved = loadMyLook();
+    if (saved) makeMove(["look", saved.character, saved.word]);
+  }
+  if (me && online.pickingLook) refreshScreen("look", () => showLookPicker(state, me));
+  else if (state.phase === "lobby") refreshScreen("lobby", () => showLobby(state));
   if (state.phase === "board") showOnlineBoard(state);
   if (state.phase === "question") showOnlineQuestion(state);
   if (state.phase === "result") showOnlineResult(state);
   if (state.phase === "end") showOnlineEnd();
 }
 
+function showLookPicker(state, me) {
+  const taken = state.players.filter((player) => player !== me).map((player) => player.animal);
+  const change = (character, word) => {
+    saveMyLook(character, word);
+    makeMove(["look", character, word]);
+  };
+  showOnlineScreen(
+    make("div", "logo", characters[me.animal][0]),
+    make("h2", "", characterName(me.animal, me.word)),
+    makeCharacterGrid(me.animal, taken, (character) => change(character, me.word)),
+    make("p", "", "Pick a silly name:"),
+    makeWordPicker(me.animal, me.word, (word) => change(me.animal, word)),
+    makeButton("Done", "big", () => { online.pickingLook = false; showState(); }),
+  );
+}
+
 function showLobby(state) {
   const list = make("div", "lobby");
   for (const player of state.players) {
     const spot = make("div", player.id === online.myId ? "spot me" : "spot");
-    spot.append(make("div", "face", animals[player.animal][0]), make("div", "", player.id === online.myId ? "You!" : animals[player.animal][1]));
+    spot.append(make("div", "face", characters[player.animal][0]), make("div", "", characterName(player.animal, player.word)));
+    if (player.id === online.myId) spot.append(make("small", "", "You!"));
     list.append(spot);
   }
   const pieces = [make("p", "", "Room code"), make("div", "room-code", online.code)];
@@ -390,6 +424,7 @@ function showLobby(state) {
     pieces.push(copy);
   }
   pieces.push(make("p", "", state.players.length + " of " + mostPlayers + " players"), list);
+  pieces.push(makeButton("Change my character and name", "small", () => { online.pickingLook = true; showState(); }));
   if (online.isHost) {
     pieces.push(makeModePicker((choice) => { state.mode = modes.indexOf(choice); shareState(); }));
     pieces.push(makeRoundPicker(state.rounds, (choice) => { state.rounds = choice; shareState(); }));
@@ -414,7 +449,7 @@ function showOnlineBoard(state) {
       makeBoard((topic, level) => makeMove(["pick", mode.topics.indexOf(topic), levels.indexOf(level)])),
     );
   } else {
-    pieces.push(make("div", "logo", animals[picker.animal][0]), make("h2", "", animals[picker.animal][1] + " is picking a question..."));
+    pieces.push(make("div", "logo", characters[picker.animal][0]), make("h2", "", characterName(picker.animal, picker.word) + " is picking a question..."));
     if (online.isHost) pieces.push(makeButton("Skip their turn", "small", nextPicker));
   }
   showOnlineScreen(...pieces, makeScores(state.picker));
@@ -468,7 +503,7 @@ function showOnlineResult(state) {
     else if (me.answer > 0) message = "❌ Not " + question.choices[me.answer] + "!";
     else message = "⏰ No answer from you!";
   }
-  const winners = state.players.filter((player) => player.answer === 0).map((player) => animals[player.animal][0]);
+  const winners = state.players.filter((player) => player.answer === 0).map((player) => characters[player.animal][0]);
   const pieces = [
     make("h2", "", message),
     makeQuestionCard(question.text),
