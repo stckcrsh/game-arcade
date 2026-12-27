@@ -16,3 +16,5 @@
 - Hero in a black suit with gold stripes
 - He named the hero Midnight Swing
 - Made the whole city 3D
+- Four cities to pick from
+- 8 heroes you unlock by playing

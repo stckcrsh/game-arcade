@@ -1,5 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
-const heroName = "Midnight Swing"; // your hero's name (it's the title too)
+const gameName = "Midnight Swing"; // the big title
 const suitColor = "#17151f";       // black
 const stripeColor = "#ffc933";     // gold
 const playerSpeed = 11;    // how fast the hero runs
@@ -15,6 +15,8 @@ const startHearts = 5;
 const toasterHealth = 2;   // bonks needed to beat one toaster
 const toastSpeed = 12;     // how fast the toast flies
 
+// More to play with: cities.js has the cities, characters.js has the heroes.
+
 // ===== SETUP =====
 const canvas = document.getElementById("game");
 const pen = canvas.getContext("2d"); // we draw the words with this
@@ -27,11 +29,16 @@ const bonkTime = 0.35;
 let state = "title"; // title, play, won or lost
 let hero, toasters, toasts, crumbs;
 let hearts, playTime = 0;
+let endedAt = 0;     // when the last round finished
 let lookAngle = 0;   // which way the camera points
 
+let heroNumber = 0; // which hero from characters.js
+
 function startGame() {
+  const who = heroes[heroNumber];
   const roof = buildings[startBuilding];
   hero = {
+    who, // this hero's name, colors and powers
     x: roof.x, y: roof.top + heroHalf, z: roof.z, speedX: 0, speedY: 0, speedZ: 0,
     facing: 0, onGround: true, climbing: false, hook: null, rope: 0, hookWait: 0,
     bonkLeft: 0, bonkHits: [], bonkX: 0, bonkY: 0, bonkZ: 1, safeTime: 0,
@@ -41,10 +48,40 @@ function startGame() {
     health: toasterHealth, throwIn: 1.5 + (i % 3) * 0.5, hurtTime: 0,
   }));
   toasts = []; crumbs = [];
-  hearts = startHearts;
+  hearts = startHearts + (who.extraHearts || 0);
+  newHeroes = [];
   playTime = 0;
   lookAngle = 0;
   state = "play";
+}
+
+function chooseCity(number) {
+  loadCity(number);
+  showTitle();
+}
+function chooseHero(number) {
+  heroNumber = (number + heroes.length) % heroes.length;
+  if (isUnlocked(heroes[heroNumber])) {
+    progress.hero = heroes[heroNumber].name; // remember for next time
+    saveProgress();
+  }
+  showTitle();
+}
+function showTitle() {
+  startGame(); // put the hero and toasters in place, so they show behind the words
+  state = "title";
+}
+function goOn() { // Space or a tap: from the end to the title, from the title to playing
+  if (state !== "title") showTitle();
+  else if (isUnlocked(heroes[heroNumber])) startGame();
+}
+function endRound(how) {
+  state = how;
+  endedAt = performance.now();
+}
+// You might still be mashing keys when a round ends, so wait a moment.
+function justEnded() {
+  return performance.now() - endedAt < 700;
 }
 
 // ===== CONTROLS =====
@@ -62,12 +99,19 @@ function press(move) {
   if (holding[move]) return; // ignore a key repeating while it's held
   holding[move] = true;
   if (state !== "play") {
-    if (move === "swing") startGame();
+    if (justEnded()) return;
+    if (move === "swing") goOn();
+    if (state === "title") {
+      if (move === "left") chooseCity(cityNumber - 1);
+      if (move === "right") chooseCity(cityNumber + 1);
+      if (move === "ahead") chooseHero(heroNumber - 1);
+      if (move === "back") chooseHero(heroNumber + 1);
+    }
     return;
   }
   if (move === "swing") {
     if (hero.onGround) { // jump first. Keep holding, and he hooks a balloon in the air.
-      hero.speedY = jumpPower;
+      hero.speedY = jumpPower * (hero.who.jump || 1);
       hero.onGround = false;
       hero.hookWait = 0.25;
     } else {
@@ -81,7 +125,7 @@ function letGo(move) {
   holding[move] = false;
   if (move === "swing" && hero && hero.hook) {
     hero.hook = null;
-    if (!hero.onGround) hero.speedY += letGoBoost;
+    if (!hero.onGround) hero.speedY += letGoBoost * (hero.who.fly || 1);
   }
 }
 
@@ -110,7 +154,13 @@ document.querySelectorAll("#buttons button").forEach((button) => {
 });
 
 canvas.addEventListener("pointerdown", (event) => {
-  if (state !== "play") { startGame(); return; }
+  if (state !== "play") {
+    if (justEnded()) return;
+    const arrow = findArrow(event.clientX, event.clientY);
+    if (arrow) arrow.tap();
+    else goOn();
+    return;
+  }
   const spot = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY };
   if (event.pointerType === "touch" && event.clientX < innerWidth / 2) stick = spot;
   else look = spot;
@@ -182,19 +232,20 @@ function moveHero(seconds) {
   hero.hookWait -= seconds;
   if (holding.swing && !hero.hook && !hero.onGround && !hero.climbing && hero.hookWait <= 0) hookBalloon();
 
+  const runSpeed = playerSpeed * (hero.who.run || 1);
   if (hero.hook) {
     hero.speedX += push.x * swingPower * seconds;
     hero.speedZ += push.z * swingPower * seconds;
   } else if (hero.onGround) {
     const quick = Math.min(1, seconds * 12); // speed up and stop smoothly
-    hero.speedX += (push.x * playerSpeed - hero.speedX) * quick;
-    hero.speedZ += (push.z * playerSpeed - hero.speedZ) * quick;
-  } else if (push.size && hero.speedX * push.x + hero.speedZ * push.z < playerSpeed) {
+    hero.speedX += (push.x * runSpeed - hero.speedX) * quick;
+    hero.speedZ += (push.z * runSpeed - hero.speedZ) * quick;
+  } else if (push.size && hero.speedX * push.x + hero.speedZ * push.z < runSpeed) {
     // In the air you can steer, but a fast swing keeps its speed.
     hero.speedX += push.x * 22 * seconds;
     hero.speedZ += push.z * 22 * seconds;
   }
-  hero.speedY -= gravity * seconds;
+  hero.speedY -= gravity * city.gravity * seconds;
   const tooFast = heroSpeed() / topSpeed;
   if (tooFast > 1) { hero.speedX /= tooFast; hero.speedY /= tooFast; hero.speedZ /= tooFast; }
 
@@ -256,9 +307,10 @@ function hitCity(oldFeet, push) {
       hero.speedZ = 0;
       intoWall = -side * push.z;
     }
-    if (intoWall > 0.3 && !hero.hook) { // keep pushing toward a wall to climb it
+    if (intoWall > (hero.hook ? 0.6 : 0.3)) { // keep pushing toward a wall to climb it
+      hero.hook = null;
       hero.climbing = true;
-      hero.speedY = Math.max(hero.speedY, climbSpeed);
+      hero.speedY = Math.max(hero.speedY, climbSpeed * (hero.who.climb || 1));
     }
   }
   if (hero.y - heroHalf <= 0) landOn(0);
@@ -285,7 +337,7 @@ function hurtHero(from) {
   hero.speedY = 8;
   hero.safeTime = 1.5; // a moment when nothing can hurt him
   hearts--;
-  if (hearts <= 0) state = "lost";
+  if (hearts <= 0) endRound("lost");
 }
 
 // ===== FIGHTING =====
@@ -296,6 +348,7 @@ function closestToaster() {
   }
   return best;
 }
+function heroReach() { return bonkReach * (hero.who.reach || 1); }
 function startBonk() {
   hero.bonkLeft = bonkTime;
   hero.bonkHits = [];
@@ -303,14 +356,14 @@ function startBonk() {
   // Aiming in 3D is tricky, so the yo-yo helps by flying at a close toaster.
   const target = closestToaster();
   const far = target ? distance(target, hero) : Infinity;
-  if (far > bonkReach + 1.5) return;
+  if (far > heroReach() + 1.5) return;
   hero.bonkX = (target.x - hero.x) / far;
   hero.bonkY = (target.y - hero.y) / far;
   hero.bonkZ = (target.z - hero.z) / far;
   hero.facing = Math.atan2(hero.bonkX, hero.bonkZ);
 }
 function yoyoSpot() { // the yo-yo goes out, then comes back
-  const out = bonkReach * Math.sin((1 - hero.bonkLeft / bonkTime) * Math.PI);
+  const out = heroReach() * Math.sin((1 - hero.bonkLeft / bonkTime) * Math.PI);
   return { x: hero.x + hero.bonkX * out, y: hero.y + 0.3 + hero.bonkY * out, z: hero.z + hero.bonkZ * out };
 }
 
@@ -338,7 +391,7 @@ function moveToasters(seconds) {
     const isSwingKick = !hero.onGround && !hero.climbing && heroSpeed() > 14;
     if (isYoyoHit) {
       hero.bonkHits.push(toaster); // one bonk only counts once
-      hitToaster(toaster, 1);
+      hitToaster(toaster, hero.who.bonk || 1);
     } else if (far < 2.6 && isSwingKick) {
       hitToaster(toaster, toasterHealth);
     } else if (far < 1.8 && toaster.hurtTime <= 0) {
@@ -346,11 +399,15 @@ function moveToasters(seconds) {
     }
   }
   toasters = toasters.filter((toaster) => toaster.health > 0);
-  if (toasters.length === 0 && state === "play") state = "won";
+  if (toasters.length === 0 && state === "play") {
+    countCity();
+    endRound("won");
+  }
 }
 function hitToaster(toaster, power) {
   toaster.health -= power;
   toaster.hurtTime = 0.4;
+  if (toaster.health <= 0) countToaster();
   const count = toaster.health <= 0 ? 24 : 8;
   for (let i = 0; i < count; i++) {
     crumbs.push({

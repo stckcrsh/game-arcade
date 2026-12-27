@@ -5,10 +5,12 @@ const isTouchScreen = Boolean(window.matchMedia && window.matchMedia("(pointer: 
 let focus = null;     // the spot the camera looks at. It glides after the hero.
 
 function aimCamera(time, seconds) {
-  if (state === "title") { // fly slowly around the city
-    const a = time * 0.08 + 0.6;
-    const eye = [Math.sin(a) * 62, 38, Math.cos(a) * 62];
-    startFrame(eye, [0, 12, 0], horizonColor);
+  if (state === "title") { // float in front of the hero you picked
+    const a = Math.sin(time * 0.4) * 0.8;
+    const far = innerWidth < innerHeight ? 9.5 : 7.5;
+    const eye = [hero.x + Math.sin(a) * far, hero.y + 1.6, hero.z + Math.cos(a) * far];
+    startFrame(eye, [hero.x, hero.y + 0.1, hero.z], city.horizon);
+    focus = null;
     return eye;
   }
   if (!focus) focus = { x: hero.x, y: hero.y, z: hero.z };
@@ -25,7 +27,7 @@ function aimCamera(time, seconds) {
   while (room < want && !insideBuilding(eyeAt(room + 1.2))) room += 0.5;
   cameraNow = room < cameraNow ? room : cameraNow + (room - cameraNow) * Math.min(1, seconds * 4);
   const eye = eyeAt(cameraNow);
-  startFrame([eye.x, eye.y, eye.z], [focus.x, focus.y + 2, focus.z], horizonColor);
+  startFrame([eye.x, eye.y, eye.z], [focus.x, focus.y + 2, focus.z], city.horizon);
   return [eye.x, eye.y, eye.z];
 }
 
@@ -81,6 +83,7 @@ function drawMap() {
   write("▲", screenWide - size - 14, size + 57, 18, stripeColor);
 }
 
+let cheered = 0, cheerUntil = 0; // for the "new hero" message
 function drawWords(zoom) {
   if (state === "play") {
     write("❤️".repeat(Math.max(0, hearts)), 14, 34, 22, "white", "left");
@@ -88,6 +91,10 @@ function drawWords(zoom) {
     drawMap();
     if (playTime < 9) {
       write((isTouchScreen ? "Hold Swing" : "Hold Space") + " to jump and hook a balloon. Let go to fly!", screenWide / 2, screenTall - (isTouchScreen ? 150 : 28), 18, stripeColor);
+    }
+    if (newHeroes.length !== cheered) { cheered = newHeroes.length; cheerUntil = playTime + 4; }
+    if (cheered && playTime < cheerUntil) {
+      write("🎉 New hero: " + newHeroes[newHeroes.length - 1] + "!", screenWide / 2, 90, 24, "#7fe0c3");
     }
     if (stick) {
       pen.fillStyle = "rgba(255, 255, 255, 0.25)";
@@ -99,26 +106,63 @@ function drawWords(zoom) {
     }
     return;
   }
+  if (state === "title") drawTitle(zoom);
+  else drawEnding();
+}
+
+// ===== THE TITLE SCREEN =====
+let arrows = []; // where the picking arrows are, so you can tap them
+
+function drawPicker(words, y, size, zoom, back, next) {
+  const half = screenWide / 2;
+  write(words, half, y, size);
+  for (const [sign, side, tap] of [["◀", -1, back], ["▶", 1, next]]) {
+    const x = half + side * 190;
+    write(sign, x, y + 2, 34, stripeColor);
+    arrows.push({ x: x * zoom, y: (y - 10) * zoom, size: 40 * zoom, tap });
+  }
+}
+function findArrow(x, y) {
+  if (state !== "title") return null;
+  return arrows.find((arrow) => Math.abs(x - arrow.x) < arrow.size && Math.abs(y - arrow.y) < arrow.size);
+}
+function drawTitle(zoom) {
+  const half = screenWide / 2, low = screenTall, who = heroes[heroNumber];
+  arrows = [];
+  pen.fillStyle = "rgba(20, 16, 45, 0.5)";
+  pen.fillRect(0, 0, screenWide, 124);
+  pen.fillRect(0, low - 164, screenWide, 164);
+  write(gameName.toUpperCase(), half, 52, 42, stripeColor);
+  const star = progress.saved.includes(city.name) ? " ⭐" : "";
+  drawPicker(city.name + star, 100, 26, zoom, () => chooseCity(cityNumber - 1), () => chooseCity(cityNumber + 1));
+
+  const open = isUnlocked(who);
+  drawPicker((open ? "" : "🔒 ") + who.name, low - 130, 26, zoom, () => chooseHero(heroNumber - 1), () => chooseHero(heroNumber + 1));
+  write(open ? who.power : "To unlock: " + howToUnlock(who), half, low - 100, 18, open ? "#7fe0c3" : "#ffb0a0");
+  if (open) write(isTouchScreen ? "Tap to start" : "Press Space to start", half, low - 66, 22, stripeColor);
+  if (isTouchScreen) {
+    write("Drag on the left: run.  Drag on the right: look.", half, low - 38, 15);
+    write("Hold Swing to jump and swing. Push into walls to climb.", half, low - 16, 15);
+  } else {
+    write("← → city    ↑ ↓ hero", half, low - 40, 16);
+    write("Arrows: run   Hold Space: swing   X: bonk   Push into walls: climb   Drag: look", half, low - 16, 15);
+  }
+}
+function drawEnding() {
   const middle = screenTall / 2, half = screenWide / 2;
-  pen.fillStyle = "rgba(20, 16, 45, 0.45)";
+  pen.fillStyle = "rgba(20, 16, 45, 0.5)";
   pen.fillRect(0, 0, screenWide, screenTall);
-  const titles = { title: heroName.toUpperCase(), won: "CITY SAVED!", lost: "TOASTED!" };
-  const lines = {
-    title: "Bonk the 10 grumpy toasters!",
-    won: `You did it in ${Math.round(playTime)} seconds`,
-    lost: `${toasters.length} toasters are still out there`,
-  };
-  write(titles[state], half, middle - 70, 52, stripeColor);
-  write(lines[state], half, middle - 25, 22);
-  write(isTouchScreen ? "Drag on the left: run     Hold Swing: jump and swing" : "Arrow keys: run     Hold Space: jump and swing     X: bonk", half, middle + 25, 17);
-  write("Push into a wall to climb it. " + (isTouchScreen ? "Drag on the right to look." : "Drag to look around."), half, middle + 52, 17);
-  write(state === "title" ? "Press Space or tap to start" : "Press Space or tap to play again", half, middle + 100, 22, "#7fe0c3");
+  write(state === "won" ? "CITY SAVED!" : "TOASTED!", half, middle - 70, 52, stripeColor);
+  write(state === "won" ? `You saved ${city.name} in ${Math.round(playTime)} seconds`
+    : `${toasters.length} toasters are still out there`, half, middle - 25, 22);
+  if (newHeroes.length) write("🎉 New hero: " + newHeroes.join(", ") + "!", half, middle + 25, 24, "#7fe0c3");
+  write(isTouchScreen ? "Tap to go on" : "Press Space to go on", half, middle + 80, 22, stripeColor);
 }
 
 // ===== DRAW =====
 function draw(time, seconds) {
   const eye = aimCamera(time, seconds);
-  drawCity(eye);
+  drawCity(eye, time);
   for (const toaster of toasters) {
     if (Math.hypot(toaster.x - eye[0], toaster.z - eye[2]) < 115) drawToaster(toaster, time);
   }
@@ -139,14 +183,15 @@ function gameLoop(now) {
   requestAnimationFrame(gameLoop);
 }
 
-document.title = heroName;
+document.title = gameName;
 if (gl) {
   setUp3D();
   // Keep the 3D picture solid, or see-through things would show the page behind it.
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  buildCity();
-  startGame(); // set everything up so it shows behind the title
-  state = "title";
+  loadProgress();
+  heroNumber = heroes.findIndex((who) => who.name === progress.hero);
+  loadCity(0);
+  showTitle();
   requestAnimationFrame(gameLoop);
 } else {
   fitScreen();
