@@ -22,3 +22,4 @@
 - Mode picker with Classic, True or False, Who Would Win?, Emoji Puzzles, Hot Streak and Double Finish
 - Surprise topics: just pick Easy, Medium or Hard
 - Pick your emoji character and name
+- Much harder Hard questions
