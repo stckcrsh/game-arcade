@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1b1f3b">
+  <title>Wobble Arena</title>
+  <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- Playing: two thumbs, one stick and three buttons -->
+  <div id="playing" hidden>
+    <div id="stickZone"><div id="stick"><div id="knob"></div></div></div>
+    <button id="actionButton" class="round"><span id="actionLabel">HIT</span></button>
+    <button id="dashButton" class="round"><span>DASH</span></button>
+    <button id="powerButton" class="round"><span id="powerIcon"></span><span id="powerWord">POWER</span></button>
+    <div id="gearLine" hidden></div>
+    <div id="top">
+      <button id="quitButton" aria-label="Leave the match">✕</button>
+      <div id="scores"></div>
+      <div id="clock"></div>
+    </div>
+    <div id="banner"></div>
+    <div id="tip"></div>
+    <div id="warning" hidden></div>
+    <div id="numbers" hidden></div>
+    <div id="turnPhone">Turn your phone sideways for a bigger arena ↻</div>
+  </div>
+
+  <!-- Menus -->
+  <main id="menu">
+    <section id="titleScreen">
+      <h1>Wobble Arena</h1>
+      <p class="sub">Bonk your friends. Nobody gets hurt, everybody gets wobbly.</p>
+      <div class="columns">
+        <div class="card look">
+          <canvas id="lookPicture" width="240" height="240"></canvas>
+          <div class="pickers" id="pickers"></div>
+        </div>
+        <div class="card choices">
+          <button id="friendsButton" class="big">🌐 Play with friends</button>
+          <button id="robotsButton" class="big second">🤖 Play with robots</button>
+          <button id="learnButton" class="big third">🛝 Learn the moves</button>
+        </div>
+      </div>
+      <p class="note" id="titleNote"></p>
+    </section>
+
+    <section id="friendsScreen" hidden>
+      <h1>Play with friends</h1>
+      <div class="columns">
+        <div class="card">
+          <h2>Start a room</h2>
+          <p>You get a code. Friends type it on their own phones.</p>
+          <button id="createButton" class="big">Make a room</button>
+        </div>
+        <div class="card">
+          <h2>Join a room</h2>
+          <input id="codeBox" maxlength="4" placeholder="CODE" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button id="joinButton" class="big second">Join</button>
+        </div>
+      </div>
+      <details>
+        <summary>🔒 Use a secret word (optional)</summary>
+        <input id="secretBox" type="password" maxlength="30" placeholder="Same word for everyone" aria-label="Secret word" autocomplete="off">
+      </details>
+      <p class="note" id="friendsNote"></p>
+      <p class="small">Only play with people you know. Phones connect straight to each other, so they can see each other's internet address.</p>
+      <button id="friendsBack" class="plain">← Back</button>
+    </section>
+
+    <section id="findingScreen" hidden>
+      <h1 id="findingTitle">Connecting...</h1>
+      <div class="spinner"></div>
+      <p class="note" id="findingNote"></p>
+      <button id="retryButton" class="big" hidden>Try again</button>
+      <button id="findingBack" class="plain">← Leave</button>
+    </section>
+
+    <section id="lobbyScreen" hidden>
+      <div id="roomLine">
+        <span>Room code <b id="roomCode"></b></span>
+        <button id="shareButton" class="chip">Send a link</button>
+        <span id="lobbyStatus" class="small"></span>
+      </div>
+      <div class="columns">
+        <div class="card">
+          <h2>Players</h2>
+          <div id="roster"></div>
+          <div id="hostTools">
+            <span>Robots</span> <button id="fewerRobots" class="chip" aria-label="Fewer robots">−</button>
+            <b id="robotCount">0</b> <button id="moreRobots" class="chip" aria-label="More robots">+</button>
+            <button id="mixButton" class="chip">Mix teams</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Game</h2>
+          <div id="modeList"></div>
+          <p id="modeHow"></p>
+          <p class="note" id="lobbyNote"></p>
+          <button id="startButton" class="big">Start!</button>
+          <button id="lobbyLeave" class="plain">← Leave</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="resultScreen" hidden>
+      <h1 id="resultTitle"></h1>
+      <div class="columns">
+        <div id="resultScores" class="card"></div>
+        <div class="card">
+          <p class="note" id="resultNote"></p>
+          <button id="againButton" class="big">Play again</button>
+          <button id="lobbyButton" class="big third">Change the game</button>
+          <button id="resultLeave" class="plain">← Leave</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="settings.js?v=2"></script>
+  <script src="arenas.js?v=2"></script>
+  <script src="engine/world.js?v=2"></script>
+  <script src="engine/moving.js?v=2"></script>
+  <script src="engine/fighting.js?v=2"></script>
+  <script src="engine/items.js?v=2"></script>
+  <script src="engine/action.js?v=2"></script>
+  <script src="engine/paths.js?v=2"></script>
+  <script src="engine/gear.js?v=2"></script>
+  <script src="engine/powers.js?v=2"></script>
+  <script src="gear/weapons.js?v=2"></script>
+  <script src="gear/relics.js?v=2"></script>
+  <script src="modes/tools.js?v=2"></script>
+  <script src="modes/orb-rush.js?v=2"></script>
+  <script src="modes/goblin-rush.js?v=2"></script>
+  <script src="modes/playground.js?v=2"></script>
+  <script src="engine/robots.js?v=2"></script>
+  <script src="online/messages.js?v=2"></script>
+  <script src="online/transport.js?v=2"></script>
+  <script src="online/host.js?v=2"></script>
+  <script src="online/guest.js?v=2"></script>
+  <script src="screen/sounds.js?v=2"></script>
+  <script src="screen/effects.js?v=2"></script>
+  <script src="screen/draw-fighters.js?v=2"></script>
+  <script src="screen/draw-gear.js?v=2"></script>
+  <script src="screen/draw-arena.js?v=2"></script>
+  <script src="screen/controls.js?v=2"></script>
+  <script src="screen/menus.js?v=2"></script>
+  <script src="screen/main.js?v=2"></script>
+  <!-- Trystero connects players' browsers. The version number is pinned so an update can't break the game. -->
+  <script type="module">
+    try {
+      const trystero = await import("https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm");
+      window.joinRoom = trystero.joinRoom;
+      window.trysteroStatus = "ready";
+    } catch (error) {
+      console.error(error);
+      window.trysteroStatus = "failed";
+    }
+    window.dispatchEvent(new Event("trystero-loaded"));
+  </script>
+</body>
+</html>
