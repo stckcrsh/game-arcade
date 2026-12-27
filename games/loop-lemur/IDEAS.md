@@ -1,6 +1,7 @@
-# Ideas for Loop Lemur
+# Ideas for Gold Stripe
 
 ## Next
+- Pick the hero's real name (`heroName` in `game.js`)
 - He picks: a boss, new moves, or more cities
 
 ## Someday
@@ -13,3 +14,4 @@
 ## Done
 - Swing between buildings
 - Bonk toasters with the yo-yo
+- Hero in a black suit with gold stripes

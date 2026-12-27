@@ -1,5 +1,8 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
-const playerSpeed = 330;   // how fast Loop runs
+const heroName = "Gold Stripe"; // your hero's name (it's the title too)
+const suitColor = "#17151f";     // black
+const stripeColor = "#ffc933";   // gold
+const playerSpeed = 330;   // how fast the hero runs
 const jumpPower = 560;     // how high he jumps
 const gravity = 1100;      // how hard the world pulls him down
 const swingPower = 750;    // how hard the arrow keys push a swing
@@ -13,7 +16,9 @@ const toastSpeed = 260;    // how fast the toast flies
 // ===== SETUP =====
 const canvas = document.getElementById("game");
 const pen = canvas.getContext("2d"); // we draw with this
-const heroHalf = 20;     // half of Loop's height
+document.title = heroName;
+document.getElementById("title").textContent = heroName;
+const heroHalf = 20;     // half of the hero's height
 const swingRope = 190;   // the string winds in to this length, to lift him over roofs
 const climbSpeed = 260;
 
@@ -118,7 +123,7 @@ function distance(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-// Pick the closest balloon, but like the ones in front of Loop best.
+// Pick the closest balloon, but like the ones in front of the hero best.
 function findBalloon() {
   let best = null, bestScore = Infinity;
   for (const balloon of balloons) {
@@ -162,7 +167,7 @@ function moveHero(seconds) {
   if (hero.y > canvas.height + 60) fallDown();
 }
 
-// The string can't stretch. If Loop is too far away, pull him back
+// The string can't stretch. If the hero is too far away, pull him back
 // and remove only the part of his speed that points away from the balloon.
 function pullString(seconds) {
   if (hero.rope > swingRope) hero.rope = Math.max(swingRope, hero.rope - 300 * seconds);
@@ -191,7 +196,7 @@ function hitBuildings(old, push) {
       hero.speedY = Math.min(0, hero.speedY);
       hero.onRoof = true;
       hero.lastRoof = building;
-    } else { // hit the side: lemurs can climb!
+    } else { // hit the side: our hero can climb!
       const wallSide = old.x < building.x + building.width / 2 ? 1 : -1;
       hero.x = wallSide === 1 ? building.x - 14.5 : right + 14.5;
       hero.speedX = 0;
@@ -377,9 +382,23 @@ function drawToaster(toaster) {
   line([[x - 7, y + 8], [x, y + 5], [x + 7, y + 8]], 3, "#222");
 }
 
+// An arm or leg: black with a pale edge and a gold stripe down the middle.
+function drawLimb(from, to) {
+  line([from, to], 8, "#fff1c4");
+  line([from, to], 6, suitColor);
+  line([from, to], 1.5, stripeColor);
+}
+
 function drawHero() {
   if (hero.safeTime > 0 && Math.floor(hero.safeTime * 12) % 2) return; // blink when hurt
-  if (hero.hook) line([[hero.x, hero.y - 14], [hero.hook.x, hero.hook.y + 4]], 3, "#fff3a0");
+  if (hero.hook) { // his arm reaches along the string, toward the balloon
+    const far = distance(hero, hero.hook);
+    const handX = hero.x + (hero.hook.x - hero.x) / far * 34;
+    const handY = hero.y + (hero.hook.y - hero.y) / far * 34;
+    line([[handX, handY], [hero.hook.x, hero.hook.y + 4]], 3, "#fff3a0");
+    drawLimb([hero.x, hero.y - 3], [handX, handY]);
+    circle(handX, handY, 4, stripeColor);
+  }
   if (hero.bonkTime > 0) {
     const yoyo = yoyoSpot();
     line([[hero.x, hero.y], [yoyo.x, yoyo.y]], 2, "#fff3a0");
@@ -392,22 +411,27 @@ function drawHero() {
   if (hero.hook) pen.rotate(keepBetween(hero.speedX * hero.facing / 1200, -0.5, 0.5));
 
   const step = hero.onRoof && Math.abs(hero.speedX) > 10 ? Math.sin(playTime * 18) * 7 : 0;
-  for (let i = 0; i < 7; i++) { // stripy tail
-    circle(-12 - i * 5, 6 - i * i * 0.9, 5, i % 2 ? "#2b2438" : "#f3efe6");
+  const flap = Math.sin(playTime * 12) * 4;
+  line([[-4, -5], [-15, -6 + flap], [-27, -3 - flap]], 6, stripeColor); // scarf
+  drawLimb([-4, 9], [-6 + step, 18]); // legs
+  drawLimb([4, 9], [6 - step, 18]);
+  box(-10, -7, 20, 19, "#fff1c4"); // a pale edge, so black shows up on a dark sky
+  box(-9, -6, 18, 17, suitColor);
+  line([[-7, 0], [7, -4]], 3, stripeColor); // slanted stripes
+  line([[-7, 7], [7, 3]], 3, stripeColor);
+  if (!hero.hook) {
+    const hand = hero.bonkTime > 0 ? [18, 0] : [11, 7];
+    drawLimb([3, -3], hand);
+    circle(hand[0], hand[1], 3.5, stripeColor); // glove
   }
-  line([[-4, 10], [-5 + step, 19]], 6, "#6d6780");
-  line([[4, 10], [5 - step, 19]], 6, "#6d6780");
-  box(-9, -6, 18, 19, "#1fa08a"); // vest
-  const hand = hero.hook ? [2, -24] : hero.bonkTime > 0 ? [18, 0] : [10, 8];
-  line([[2, 0], hand], 5, "#6d6780");
-  circle(-7, -23, 6, "#6d6780"); // ears
-  circle(8, -23, 6, "#6d6780");
-  circle(1, -14, 12, "#8d86a3");
-  circle(5, -11, 7, "#f3efe6");
-  box(-10, -19, 23, 4, "#2b2438"); // goggle strap
-  circle(6, -16, 5, "#ffd45e");
-  circle(7, -16, 2, "#2b2438");
-  line([[-6, -4], [8, -4]], 5, "#ff8a3d"); // scarf
+  circle(1, -16, 10, "#c98d62"); // face
+  pen.fillStyle = "#4a2c1d"; // messy hair
+  pen.beginPath();
+  [[-10, -14], [-12, -24], [-6, -23], [-4, -31], [2, -26], [9, -30], [9, -23], [13, -21], [4, -19]]
+    .forEach(([x, y]) => pen.lineTo(x, y));
+  pen.fill();
+  box(-1, -19, 13, 5, stripeColor); // visor
+  line([[3, -11], [6, -9], [9, -11]], 1.5, "#5a2f22"); // smile
   pen.restore();
 }
 
@@ -452,7 +476,7 @@ function draw() {
   drawScore();
 
   const again = "Press Space or tap to play again";
-  if (state === "title") drawMessage("LOOP LEMUR", "Swing across the city and bonk the grumpy toasters!", "Press Space or tap to start");
+  if (state === "title") drawMessage(heroName.toUpperCase(), "Swing across the city and bonk the grumpy toasters!", "Press Space or tap to start");
   if (state === "won") drawMessage("CITY SAVED!", `You did it in ${Math.round(playTime)} seconds`, again);
   if (state === "lost") drawMessage("TOASTED!", `${toasters.length} toasters are still out there`, again);
 }
