@@ -15,3 +15,4 @@
 ## Done
 
 - Turns, topics, three levels, timers and stealing
+- Game show look: light beams, chunky buttons, colored answers, confetti

@@ -6,6 +6,7 @@ const stealPoints = 1;
 const roundChoices = [2, 3, 5]; // each round, everybody gets one turn
 const fewestPlayers = 3;
 const mostPlayers = 10;
+const confettiPieces = 80; // how many fall when someone wins
 
 const animals = [
   ["🦊", "Fox"], ["🐼", "Panda"], ["🐸", "Frog"], ["🦁", "Lion"], ["🐙", "Octopus"],
@@ -57,6 +58,18 @@ function pointWord(number) {
   return number === 1 ? "1 point" : number + " points";
 }
 
+function throwConfetti(howMany) {
+  const colors = ["#ffd23f", "#5fe08a", "#ff8fa8", "#6cc8ff", "#ffffff"];
+  for (let i = 0; i < howMany; i++) {
+    const piece = make("div", "confetti");
+    piece.style.left = Math.random() * 100 + "%";
+    piece.style.background = colors[i % colors.length];
+    piece.style.animationDelay = Math.random() + "s";
+    piece.addEventListener("animationend", () => piece.remove()); // tidy up
+    screen.append(piece);
+  }
+}
+
 let audio = null;
 function playNotes(notes) {
   try {
@@ -91,7 +104,7 @@ function showSetup() {
 
   const roundRow = make("div", "row");
   for (const choice of roundChoices) {
-    const button = makeButton(choice + " rounds", choice === rounds ? "medium" : "", () => {
+    const button = makeButton(choice + " rounds", choice === rounds ? "picked" : "", () => {
       rounds = choice;
       showSetup();
     });
@@ -100,7 +113,8 @@ function showSetup() {
   }
 
   showScreen(
-    make("h1", "", "🧠 Family Brain Battle"),
+    make("div", "logo", "🧠"),
+    make("h1", "", "Family Brain Battle"),
     make("p", "", "Everyone shares one screen. Pick a question, answer it, and steal when someone misses!"),
     countRow, names, roundRow,
     makeButton("Play!", "big", startGame),
@@ -146,16 +160,21 @@ function showBoard() {
   const round = Math.floor(turn / players.length) + 1;
   const board = make("div", "board");
   for (const topic of topics) {
-    board.append(make("div", "topic", topic.name));
+    // The emoji comes before the first space in the topic's name.
+    const space = topic.name.indexOf(" ");
+    const label = make("div", "topic");
+    label.append(make("span", "icon", topic.name.slice(0, space)), make("span", "", topic.name.slice(space + 1)));
+    board.append(label);
     for (const level of ["easy", "medium", "hard"]) {
-      const text = level[0].toUpperCase() + level.slice(1) + " " + points[level];
+      const text = level[0].toUpperCase() + level.slice(1);
       const button = makeButton(text, level, () => startQuestion(topic, level));
+      button.append(make("span", "stars", "★".repeat(points[level])));
       button.setAttribute("aria-label", topic.name + ", " + level + ", " + pointWord(points[level]));
       board.append(button);
     }
   }
   showScreen(
-    make("p", "", "Round " + round + " of " + rounds),
+    make("p", "", "Round " + round + " of " + rounds + " • each ★ is 1 point"),
     make("h2", "", currentPlayer().name + ", pick a question!"),
     board, makeScores(),
   );
@@ -219,7 +238,8 @@ function askQuestion(question, player, isSteal) {
 function makeAnswers(question, whenPicked) {
   const box = make("div", "answers");
   question.answers.forEach((answer, i) => {
-    const button = makeButton((i + 1) + ". " + answer, "", () => whenPicked(answer));
+    const button = makeButton("", "", () => whenPicked(answer));
+    button.append(make("span", "badge", i + 1), make("span", "words", answer));
     if (answer === question.missed) {
       button.disabled = true;
       button.className = "wrong";
@@ -234,6 +254,7 @@ function startTimer(seconds, barFill, whenDone) {
   timerId = setInterval(() => {
     const left = endTime - Date.now();
     barFill.style.width = Math.max(0, left / (seconds * 10)) + "%";
+    if (left < 5000) barFill.className = "hurry"; // turns red for the last 5 seconds
     if (left <= 0) whenDone();
   }, 100);
 }
@@ -256,11 +277,7 @@ function offerSteal(question, oops) {
 
 // ===== RESULTS =====
 function showResult(question, message) {
-  const answer = make("div", "answers");
-  answer.style.gridTemplateColumns = "1fr";
-  const right = make("button", "right", "✅ " + question.right);
-  right.disabled = true;
-  answer.append(right);
+  const answer = make("div", "right", "✅ " + question.right);
   const isLastTurn = turn + 1 >= players.length * rounds;
   const next = makeButton(isLastTurn ? "See who won!" : "Next player", "big", nextTurn);
   showScreen(make("h2", "", message), make("div", "question", question.text), answer, next, makeScores());
@@ -281,19 +298,20 @@ function showWinner() {
   for (const player of ranked) {
     // Your place is 1 plus how many people beat you, so ties share a place.
     const place = 1 + ranked.filter((other) => other.score > player.score).length;
-    const row = make("li");
+    const row = make("li", place === 1 ? "first" : "");
     row.append(make("span", "", (["🥇", "🥈", "🥉"][place - 1] || place + ".") + " " + player.name));
     row.append(make("span", "", player.score));
     list.append(row);
   }
   playNotes([523, 659, 784, 1047]);
+  const buttons = make("div");
+  buttons.append(makeButton("Play again", "big", startGame), makeButton("Change players", "big", showSetup));
   showScreen(
     make("h1", "", winners.length === 1 ? "🏆 " + winners[0] + " wins!" : "🏆 It's a tie!"),
     make("p", "", winners.length > 1 ? winners.join(", ") + " share the win!" : "What a brain!"),
-    list,
-    makeButton("Play again", "big", startGame),
-    makeButton("Change players", "big", showSetup),
+    list, buttons,
   );
+  throwConfetti(confettiPieces);
 }
 
 // ===== KEYBOARD: press 1, 2, 3 or 4 to answer =====
