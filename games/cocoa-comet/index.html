@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cocoa Comet</title>
+  <style>
+    body { margin: 0; background: #0b1030; color: white; font-family: system-ui, sans-serif; text-align: center; }
+    h1 { margin: 6px; font-size: 1.3rem; }
+    /* Two layers: the 3D world at the back, and words on top. */
+    #layers { position: relative; margin: 0 auto; width: min(100%, 124vh); aspect-ratio: 8 / 5; }
+    /* touch-action stops phones from scrolling while you play. */
+    canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+    #buildPanel { position: absolute; right: 0; top: 0; width: 38%; height: 100%; box-sizing: border-box;
+                  overflow-y: auto; padding: 8px 10px; background: rgba(16, 22, 60, 0.93); text-align: left; }
+    #buildPanel h2 { margin: 2px 0 6px; font-size: 1.1rem; }
+    .card { display: block; width: 100%; margin: 5px 0; padding: 8px; font: inherit; font-size: 0.95rem; text-align: left;
+            border: 0; border-radius: 10px; background: #e8f1fb; color: #14213d; cursor: pointer; }
+    .card.built { background: #c9f2d3; }
+    .card.tooMuch { opacity: 0.5; }
+    #buttons button { margin: 8px 4px; padding: 11px 16px; font: inherit; font-weight: bold; border: 0;
+                      border-radius: 12px; background: #ffd166; color: #14213d; cursor: pointer; touch-action: manipulation; }
+    /* On a phone turned sideways, make everything a bit smaller so the buttons fit. */
+    @media (max-height: 480px) {
+      h1 { display: none; }
+      #buttons button { margin: 5px 3px; padding: 9px 12px; font-size: 0.85rem; }
+    }
+  </style>
+</head>
+<body>
+  <h1>☕ Cocoa Comet ⭐</h1>
+  <div id="layers">
+    <canvas id="world"></canvas>
+    <canvas id="game" width="1600" height="1000"></canvas>
+    <div id="buildPanel" hidden></div>
+  </div>
+  <div id="buttons">
+    <button id="goButton">🚂 All aboard! (Space)</button>
+    <button id="buildButton">🔨 Build (B)</button>
+    <button id="paintButton">🎨 Paint (P)</button>
+    <button id="refillButton">☕ Refill (R)</button>
+    <button id="tootButton">📯 Toot (T)</button>
+  </div>
+  <script src="engine3d.js"></script>
+  <script src="train.js"></script>
+  <script src="station.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
