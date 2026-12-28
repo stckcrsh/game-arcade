@@ -100,10 +100,29 @@ input { font: inherit; font-size: 1.1rem; flex: 1; width: 100%; min-width: 0; pa
 .answers button:nth-child(4) { background: var(--pink); }
 .answers button.wrong { background: #8d82a6; opacity: 0.6; text-decoration: line-through; }
 .right { align-self: center; background: var(--green); color: var(--ink); font-size: 1.6rem; font-weight: bold; border-radius: 16px; padding: 14px 28px; }
-.timer { height: 20px; background: var(--panel); border-radius: 10px; padding: 4px; }
+.timer { position: relative; height: 20px; background: var(--panel); border-radius: 10px; padding: 4px; }
 .timer div { height: 100%; width: 100%; background: var(--gold); border-radius: 6px; }
 .timer .hurry { background: #ff5470; }
 .stealers { display: flex; flex-wrap: wrap; gap: 12px 10px; justify-content: center; margin: 12px 0; }
+
+/* Spin the Wheel */
+.wheel-holder { position: relative; display: flex; flex-direction: column; align-items: center; }
+.wheel { position: relative; width: min(82vw, 360px); aspect-ratio: 1; border-radius: 50%; border: 8px solid #fff; box-shadow: 0 8px 0 rgba(0, 0, 0, 0.4); transition: transform 3s cubic-bezier(0.15, 0.7, 0.2, 1); /* game.js sets the real time */ }
+.wheel-label { position: absolute; inset: 0; padding-top: 7%; color: var(--ink); font-weight: bold; pointer-events: none; }
+.wheel-label span, .wheel-label small { display: block; }
+.wheel-arrow { z-index: 1; font-size: 2.6rem; line-height: 0.8; margin-bottom: -10px; color: #ff5470; text-shadow: 0 2px 0 #fff; }
+.wheel-news { min-height: 1.6em; margin-top: 18px; font-size: 1.4rem; font-weight: bold; color: var(--gold); }
+.wheel-holder .big { margin-top: 0; }
+
+/* Power Cards */
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
+.card { display: flex; flex-direction: column; justify-content: center; gap: 2px; font-size: 1rem; line-height: 1.2; padding: 8px 4px; background: var(--panel); color: #fff; border: 2px solid var(--gold); }
+.card small { font-size: 0.8rem; font-weight: normal; }
+.card:disabled { opacity: 0.35; }
+.card.played { opacity: 1; background: var(--gold); color: var(--ink); }
+
+/* Speed Race */
+.speed-line { position: absolute; top: -4px; line-height: 28px; margin-left: -0.5em; font-size: 1.4rem; filter: drop-shadow(0 0 2px #000); }
 
 /* Scores */
 .scores { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 20px 0 0; padding: 0; list-style: none; }
@@ -144,4 +163,5 @@ input { font: inherit; font-size: 1.1rem; flex: 1; width: 100%; min-width: 0; pa
 @media (prefers-reduced-motion: reduce) {
   main > *, .boss-face { animation: none; }
   .confetti { display: none; }
+  .wheel { transition: none !important; }
 }

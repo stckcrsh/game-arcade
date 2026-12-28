@@ -292,6 +292,9 @@ const modes = [
   { icon: "🧩", name: "Emoji Puzzles", about: "Guess what the emojis mean", topics: emojiTopics },
   { icon: "🔥", name: "Hot Streak", about: "Bonus for right answers in a row", topics: topics, streak: true },
   { icon: "💥", name: "Double Finish", about: "Last round is worth double", topics: topics, doubleLast: true },
+  { icon: "⚡", name: "Speed Race", about: "Quick right answers get a bonus", topics: topics, speed: true },
+  { icon: "🎡", name: "Spin the Wheel", about: "The wheel picks for you", topics: topics, wheel: true },
+  { icon: "🃏", name: "Power Cards", about: "Three helpers to use once each", topics: topics, cards: true },
 ];
 let mode = modes[0]; // the one being played now
 
@@ -321,10 +324,12 @@ function worth(basePoints, isLastRound) {
   return mode.doubleLast && isLastRound ? basePoints * 2 : basePoints;
 }
 
-function givePoints(player, basePoints, isLastRound) {
+// "isQuick" is true when the answer came in fast enough for the Speed Race bonus.
+function givePoints(player, basePoints, isLastRound, isQuick) {
   let earned = worth(basePoints, isLastRound);
   player.streak++;
   if (mode.streak && player.streak >= streakLength) earned += streakBonus;
+  if (mode.speed && isQuick) earned += speedBonus;
   player.score += earned;
   return earned;
 }

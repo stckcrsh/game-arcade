@@ -9,6 +9,9 @@ const bossPenalty = 3; // points you lose if the boss wins
 const grownUpLevels = { easy: "medium", medium: "hard", hard: "expert" };
 const streakLength = 2; // Hot Streak mode: how many right in a row to catch fire
 const streakBonus = 2;  // extra points for each right answer while on fire
+const speedSeconds = 10; // Speed Race mode: answer this fast for a bonus
+const speedBonus = 2;    // how big that bonus is
+const spinSeconds = 3;   // Spin the Wheel mode: how long the wheel spins
 const roundChoices = [2, 3, 5]; // each round, everybody gets one turn
 const fewestPlayers = 3;
 const mostPlayers = 10;
@@ -226,7 +229,7 @@ function startGame() {
   players = [];
   for (let i = 0; i < playerCount; i++) {
     const [emoji, plainName] = characters[seats[i].character];
-    players.push({ name: emoji + " " + (seats[i].typedName.trim() || plainName), score: 0, streak: 0, isGrownUp: seats[i].isGrownUp });
+    players.push({ name: emoji + " " + (seats[i].typedName.trim() || plainName), score: 0, streak: 0, cardsUsed: newCards(), isGrownUp: seats[i].isGrownUp });
   }
   turn = 0;
   showBoard();
@@ -246,12 +249,19 @@ function showBoard() {
   const round = Math.floor(turn / players.length) + 1;
   showScreen(
     make("p", "", "Round " + round + " of " + rounds + " • " + starHint(isLastRound())),
-    make("h2", "", currentPlayer().name + ", how hard?"),
-    makeBoard(startQuestion), makeScores(turn % players.length),
+    make("h2", "", currentPlayer().name + (mode.wheel ? ", spin the wheel!" : ", how hard?")),
+    mode.wheel ? makeWheel(startWheelQuestion) : makeBoard(startQuestion),
+    makeScores(turn % players.length),
   );
 }
 
+function startWheelQuestion(landed) {
+  const space = wheelSpaces[landed];
+  startQuestion(shuffle(mode.topics)[0], space.level, space.times);
+}
+
 function starHint(lastRound) {
+  if (mode.wheel) return "where will it stop?";
   if (mode.doubleLast && lastRound) return "💥 DOUBLE POINTS! Each ★ is 2 points";
   return "each ★ is 1 point";
 }
@@ -288,19 +298,39 @@ function drawQuestion(pile) {
 }
 
 // ===== ASK A QUESTION =====
-function startQuestion(topic, level) {
+function startQuestion(topic, level, times = 1) {
   const { text, choices, fact } = readQuestion(drawQuestion(findPile(topic, level, currentPlayer().isGrownUp)));
   const answers = mixChoices(choices).map((n) => choices[n]);
-  const question = { text, right: choices[0], fact, level, topic: topic.name, answers, missed: null };
+  const question = { text, right: choices[0], fact, level, times, topic: topic.name, answers, gone: [] };
   askQuestion(question, currentPlayer(), false);
 }
 
 function askQuestion(question, player, isSteal) {
-  const basePoints = isSteal ? stealPoints : points[question.level];
+  let basePoints = isSteal ? stealPoints : points[question.level] * question.times;
   const prize = worth(basePoints, isLastRound());
+  const startTime = Date.now();
+  const cardId = String(turn); // remembers which turn a card was used on
+  let triedOnce = false;
   const bar = make("div", "timer");
   const barFill = make("div");
   bar.append(barFill);
+
+  const answerBox = makeAnswers(question, (answer) => {
+    // The Second Try card forgives one miss.
+    if (!isSteal && !triedOnce && answer !== question.right && isCardOn(player, SECOND_TRY, cardId)) {
+      triedOnce = true;
+      crossOut(answer, question, answerBox);
+      playNotes([330, 392]);
+      return;
+    }
+    finish(answer);
+  });
+
+  function playCard(card) {
+    player.cardsUsed[card] = cardId;
+    if (card === SNIP) snipAnswers(question, answerBox);
+    if (card === DOUBLE) basePoints *= 2;
+  }
 
   function finish(answer) {
     clearInterval(timerId);
@@ -308,30 +338,44 @@ function askQuestion(question, player, isSteal) {
       // A steal is only a small prize, so it doesn't count toward a hot streak.
       let earned = prize;
       if (isSteal) player.score += prize;
-      else earned = givePoints(player, basePoints, isLastRound());
+      else earned = givePoints(player, basePoints, isLastRound(), Date.now() - startTime <= speedSeconds * 1000);
       playNotes([523, 659, 784]);
-      showResult(question, (earned > prize ? "🔥 " : "🎉 ") + player.name + " gets " + pointWord(earned) + "!");
+      showResult(question, (earned > prize ? bonusIcon() : "🎉") + " " + player.name + " gets " + pointWord(earned) + "!");
     } else {
       playNotes([220, 165]);
       const oops = answer === null ? "⏰ Time's up!" : "❌ Not " + answer + "!";
       if (!isSteal) player.streak = 0;
-      // With only two answers, a miss gives away the right one. So no stealing.
-      if (isSteal || question.answers.length === 2) {
+      if (answer !== null) question.gone.push(answer);
+      // If only one answer is left, a miss gives it away. So no stealing.
+      const isGivenAway = question.answers.length === 2 || question.answers.length - question.gone.length < 2;
+      if (isSteal || isGivenAway) {
         showResult(question, oops + " No points this time.");
       } else {
-        question.missed = answer;
         offerSteal(question, oops);
       }
     }
   }
 
+  const extras = [];
+  if (mode.speed && !isSteal) {
+    addSpeedLine(bar);
+    extras.push(makeSpeedHint());
+  }
+  if (mode.cards && !isSteal) extras.push(makeCardRow(player, answerBox, playCard));
+
   showScreen(
     make("p", "", question.topic + " for " + pointWord(prize)),
     make("h2", "", player.name + (isSteal ? " is stealing!" : "'s question")),
     bar, makeQuestionCard(question.text),
-    makeAnswers(question, finish),
+    answerBox, ...extras,
   );
   startTimer(isSteal ? stealSeconds : answerSeconds, barFill, () => finish(null));
+}
+
+// The little picture that shows you earned something extra.
+function bonusIcon() {
+  if (mode.speed) return "⚡";
+  return mode.cards ? "✌️" : "🔥";
 }
 
 function makeQuestionCard(text) {
@@ -343,7 +387,7 @@ function makeAnswers(question, whenPicked) {
   question.answers.forEach((answer, i) => {
     const button = makeButton("", "", () => whenPicked(answer));
     button.append(make("span", "badge", i + 1), make("span", "words", answer));
-    if (answer === question.missed) {
+    if (question.gone.includes(answer)) {
       button.disabled = true;
       button.className = "wrong";
     }
