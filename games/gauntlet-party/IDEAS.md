@@ -1,7 +1,6 @@
 # Ideas for Gauntlet Party
 
 ## Next
-- A dungeon with rooms and a boss
 - Levels, treasure and gear that are saved
 
 ## Someday
@@ -19,3 +18,4 @@
 ## Done
 - Practice yard with a coach, three classes and six kinds of monsters
 - Play together with a room code, and help fallen friends up
+- Mudwhump's Keep: nine rooms and a boss

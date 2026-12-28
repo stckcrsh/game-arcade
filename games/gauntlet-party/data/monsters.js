@@ -31,7 +31,7 @@ const monsters = {
     attack: { shape: "circle", radius: 44, windup: 0.6, recover: 0.8, wait: 0.8, damage: 7, startAt: 24, hop: true },
   },
   mudwhump: {
-    name: "King Mudwhump", brain: "boss", radius: 62, health: 1150, speed: 62, xp: 120, coins: 40, heavy: 0, boss: true,
+    name: "King Mudwhump", brain: "boss", radius: 62, health: 1900, speed: 62, xp: 120, coins: 40, heavy: 0, boss: true,
     slam: { shape: "cone", reach: 300, angle: 0.55, windup: 1.25, recover: 2.1, damage: 30 },
     whump: { shape: "circle", radius: 215, windup: 1.55, recover: 2.3, damage: 28 },
     mud: { shape: "circle", radius: 82, windup: 1.35, recover: 1, damage: 18 },

@@ -281,9 +281,72 @@ test("cheating messages change nothing", async () => {
   host.start();
   ticking(net, all, 1);
   const before = host.world.heroes[1].x;
-  for (const bad of [{ say: "party", you: 0 }, { say: "hello", version: 1, person: { pid: "x" } }, { say: "person", person: { pid: "hosthero", cls: "ranger", level: 10 } }, null, 7]) guests[0].transport.send("lobby", bad, "host");
+  for (const bad of [{ say: "party", you: 0 }, { say: "hello", version: gameVersion, person: { pid: "x" } }, { say: "person", person: { pid: "hosthero", cls: "ranger", level: 10 } }, null, 7]) guests[0].transport.send("lobby", bad, "host");
   guests[0].transport.send("frame", { n: 1 }, "host");
   guests[0].transport.send("input", [1, 1e8, 1e9, 0, 0, 0, 0], "host");
   ticking(net, all, 1, () => { host.world.heroes.forEach((h) => { h.safe = 9; }); });
   check(host.seats[0].person.cls === "guardian" && Math.abs(host.world.heroes[1].x - before) < 40, "something changed");
+});
+
+// ----- The dungeon -----
+test("every room is well made: nothing blocks the doors, and every spot can be reached", () => {
+  for (const id of adventures) for (const room of dungeons[id].rooms) {
+    check(roomLooks_.includes(room.look), room.name + " has no look");
+    const far = flowFrom({ ...room, open: null }, { x: 90, y: room.h / 2 }), open = openSquares({ ...room, open: null }), copy = { ...room, open: null };
+    open.free.forEach((free, i) => check(!free || far[i] < Infinity, room.name + " has a spot nobody can reach"));
+    for (const spot of [{ x: room.w - 40, y: room.h / 2 }, ...(room.chest ? [{ x: room.chest[0], y: room.chest[1] }] : [])]) check(open.free[squareOf(copy, spot.x, spot.y)], room.name + " has something in the way");
+    for (const wave of room.waves) for (const [kind, count] of wave) check(monsters[kind] && count > 0, room.name + " has a strange wave");
+  }
+});
+const roomLooks_ = ["grass", "stone", "moss", "gold", "ember", "slime", "throne"];
+function robotRun(list, { dungeon = "keep", difficulty = 0, level = 1, seed = 1, style = "smart", most = 1800 } = {}) {
+  const world = createWorld({ dungeon, difficulty, seed });
+  list.forEach((cls, slot) => addHero(world, { ...somebody(cls, { level }), slot }));
+  enterRoom(world, 0);
+  const times = [];
+  let crowd = 0, room = 0, since = 0;
+  while (world.time < most && !["won", "lost"].includes(world.phase)) {
+    for (const hero of world.heroes) hero.input = robotInput(world, hero, style);
+    stepWorld(world);
+    world.news = [];
+    crowd = Math.max(crowd, world.foes.length);
+    if (world.roomIndex !== room) { times.push(Math.round(world.time - since)); since = world.time; room = world.roomIndex; }
+  }
+  times.push(Math.round(world.time - since));
+  return { world, won: world.phase === "won", seconds: world.time, times, crowd };
+}
+test("robots can finish the whole dungeon, alone and with five", () => {
+  const alone = robotRun(["guardian"], { level: 3 }), five = robotRun(["guardian", "ranger", "elementalist", "ranger", "guardian"], { level: 2, seed: 4 });
+  for (const run of [alone, five]) check(["won", "lost"].includes(run.world.phase), "got stuck in room " + run.world.roomIndex);
+  check(five.world.phase === "won", "five robots lost in room " + (five.world.roomIndex + 1));
+  check(five.crowd <= tune.party.mostAtOnce + 10, "too many monsters: " + five.crowd);
+  return `alone: ${alone.world.phase} after ${Math.round(alone.seconds)}s, five: ${Math.round(five.seconds)}s, crowd ${five.crowd}`;
+});
+test("bigger parties meet more monsters", () => {
+  const count = (size) => { const world = createWorld({ dungeon: "keep", seed: 1 }); for (let i = 0; i < size; i++) addHero(world, { ...somebody(), slot: i }); enterRoom(world, 0); return world.waves.flat().length; };
+  check(count(1) === 13 && count(5) === 39 && count(3) === 26, [1, 3, 5].map(count).join());
+});
+test("the party leaves a room together, after a warning everybody can see", () => {
+  const world = testWorld(["guardian", "ranger"]);
+  world.quiet = false; world.dungeon.rooms.push({ ...emptyRoom, waves: [[["goblin", 1]]] });
+  runFor(world, 1.2);
+  check(world.phase === "clear", world.phase);
+  Object.assign(world.heroes[0], { x: 1180, y: 400 });
+  runFor(world, 3);
+  check(world.roomIndex === 0 && world.door.count > 1, "left without a warning");
+  runFor(world, 3.2);
+  check(world.roomIndex === 1 && world.heroes.every((h) => h.x < 300), "somebody was left behind");
+});
+test("beating the king wins, and his helpers give up", () => {
+  const world = createWorld({ dungeon: "keep", seed: 2 });
+  addHero(world, { ...somebody(), slot: 0 });
+  enterRoom(world, 8);
+  runFor(world, 3);
+  const king = world.foes.find((f) => f.about.boss);
+  check(king, "no king");
+  addFoe(world, "goblin", 300, 300);
+  king.spawning = 0;
+  hurtFoe(world, king, 1e6, {});
+  runFor(world, 0.2);
+  check(world.phase === "won" && !world.foes.length, world.phase);
 });

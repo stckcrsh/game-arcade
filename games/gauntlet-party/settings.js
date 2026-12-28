@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 1;
+const gameVersion = 3;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules
@@ -29,7 +29,8 @@ const tune = {
   party: {
     monsters: [1, 1.5, 2, 2.5, 3], // for 1, 2, 3, 4 and 5 players
     health: [1, 1.1, 1.2, 1.3, 1.4],
-    bossHealth: [1, 1.75, 2.5, 3.2, 3.9],
+    bossHealth: [0.75, 1.6, 2.5, 3.2, 3.9],
+    hurt: [0.65, 0.9, 1, 1, 1], // alone, nobody can help you up, so monsters hit softer
     mostAtOnce: 16, // the rest wait their turn, so phones stay fast
     attackersEach: 2, // how many monsters may swing at one hero at the same time
     boost: 2, // smaller heroes fight as if they were at most this many levels below the biggest

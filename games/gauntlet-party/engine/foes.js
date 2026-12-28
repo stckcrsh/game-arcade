@@ -115,7 +115,7 @@ const brains = {
     foe.lastMove = move;
     if (move === "mud") {
       for (const target of heroesUp(world)) paintAttack(world, foe, about.mud, target.x, target.y, 0, true);
-      paintAttack(world, foe, about.mud, hero.x + (world.dice() - 0.5) * 300, hero.y + (world.dice() - 0.5) * 300, 0, true);
+      for (let i = 0; i < (foe.furious ? 3 : 1); i++) paintAttack(world, foe, about.mud, hero.x + (world.dice() - 0.5) * 380, hero.y + (world.dice() - 0.5) * 380, 0, true);
       startAct(foe, "recover", about.mud.recover);
       foe.wait = about.mud.recover + 0.7;
       tell(world, "throw", foe.x, foe.y);
@@ -137,7 +137,7 @@ function startFoeAttack(world, foe, attack, way) {
 function paintAttack(world, foe, attack, x, y, angle, thrown) {
   const zone = {
     id: world.nextId++, kind: thrown ? "bomb" : "swipe", shape: attack.shape, x, y, r: attack.radius || attack.reach + foe.radius, angle, half: attack.angle || 0,
-    time: 0, total: attack.windup, damage: attack.damage * world.difficulty.damage, foe, thrown, fromX: foe.x, fromY: foe.y,
+    time: 0, total: attack.windup, damage: attack.damage * world.difficulty.damage * tune.party.hurt[world.size - 1], foe, thrown, fromX: foe.x, fromY: foe.y,
   };
   world.zones.push(zone);
   return zone;
@@ -203,7 +203,8 @@ function hurtFoe(world, foe, amount, { hero, way = 0, push = 0, breaks = false, 
     foe.pushY += Math.sin(way) * push * heavy;
   }
   tell(world, blocked ? "block" : "hit", foe.x, foe.y - foe.radius, Math.max(1, amount), hero ? hero.slot : -1);
-  if (foe.hp <= 0) popFoe(world, foe, hero);
+  if (foe.hp <= 0) { popFoe(world, foe, hero); return; }
+  if (foe.about.boss && !foe.furious && foe.hp < foe.maxHp / 2) { foe.furious = true; foe.callWait = Math.min(foe.callWait, 2); tell(world, "bossHurt", foe.x, foe.y); }
 }
 function popFoe(world, foe, hero) {
   foe.gone = true;

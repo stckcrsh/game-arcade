@@ -58,6 +58,7 @@ function drawHud(view, seconds) {
 function goalText(view) {
   if (view.dungeon.yard) { const step = coachSteps[limit(view.coachStep, 0, coachSteps.length - 1)]; return (!onTouch && step.keys) || step.say; }
   if (view.phase === "clear") {
+    if (view.chest && !view.chest.open) return "All clear! Open the treasure chest ✨";
     if (!view.door.inside) return "All clear! Go to the glowing door ➜";
     return view.door.inside < view.door.need ? `${view.door.inside} of ${view.door.need} at the door. Leaving in ${Math.max(1, Math.ceil(view.door.count))}...` : "Here we go!";
   }

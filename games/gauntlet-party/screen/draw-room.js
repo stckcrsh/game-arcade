@@ -76,7 +76,7 @@ function paintFloor(room) {
   for (const [x, y, w, h, kind] of room.blocks) {
     if (kind !== "water") continue;
     c.fillStyle = look.crack; roundBox(c, x - 6, y - 6, w + 12, h + 12, 26); c.fill();
-    c.fillStyle = room.look === "slime" ? "#4fd0a5" : "#4aa3c7"; roundBox(c, x, y, w, h, 22); c.fill();
+    c.fillStyle = room.look === "slime" ? "#7a63c9" : "#4aa3c7"; roundBox(c, x, y, w, h, 22); c.fill();
     c.fillStyle = "rgba(255,255,255,.28)";
     for (let i = 0; i < (w * h) / 5200; i++) { roundBox(c, x + 14 + dice() * (w - 50), y + 12 + dice() * (h - 24), 18 + dice() * 18, 4, 2); c.fill(); }
   }

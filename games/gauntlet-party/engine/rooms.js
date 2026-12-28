@@ -8,6 +8,7 @@ function enterRoom(world, index) {
   Object.assign(world, { foes: [], shots: [], zones: [], drops: [], flows: {}, queue: [], phase: "fight", phaseTime: 0, spawnWait: 1.2, door: { count: 0, inside: 0, need: 0 } });
   world.size = limit(world.heroes.filter((h) => !h.away).length, 1, mostPlayers); // stays the same until the next room
   world.waves = plan.waves.map((wave) => wave.flatMap(([kind, count]) => Array(monsters[kind].boss ? 1 : Math.round(count * tune.party.monsters[world.size - 1])).fill(kind)));
+  world.chest = plan.chest ? { x: plan.chest[0], y: plan.chest[1], open: false } : null;
   world.heroes.forEach((hero, i) => {
     Object.assign(hero, { x: 90 + (i % 2) * 60, y: plan.h / 2 + (i - (world.heroes.length - 1) / 2) * 55, face: 0, pushX: 0, pushY: 0, act: "", helping: -1 });
     keepInRoom(world.room, hero, hero.radius);
@@ -30,7 +31,7 @@ function spawnSomewhere(world, kind) {
 }
 
 function onFoeGone(world, foe) {
-  if (foe.about.xp && world.dice() < 0.07) dropHeart(world, foe.x, foe.y);
+  if (foe.about.xp && world.dice() < (world.foes.some((f) => f.about.boss) ? 0.3 : 0.07)) dropHeart(world, foe.x, foe.y);
   if (foe.about.boss) for (const other of [...world.foes]) if (!other.gone) popFoe(world, other); // the rest give up too
 }
 
@@ -45,7 +46,7 @@ function stepRoom(world) {
     if (!world.heroes.some(stillStanding)) { changePhase(world, "lost"); return; }
     stepWaves(world);
     if (!world.foes.length && !world.queue.length && !world.waves.length && world.phaseTime > 1) roomCleared(world);
-  } else if (world.phase === "clear") stepDoor(world);
+  } else if (world.phase === "clear") { stepChest(world); stepDoor(world); }
 }
 function changePhase(world, phase) {
   Object.assign(world, { phase, phaseTime: 0, zones: [] });
@@ -66,6 +67,15 @@ function roomCleared(world) {
   const last = world.roomIndex === world.dungeon.rooms.length - 1;
   world.heroes.forEach((hero) => { getUp(world, hero); healHero(world, hero, hero.stats.health * tune.hero.clearHeal); });
   changePhase(world, last ? "won" : "clear");
+}
+
+// One friend opens the chest and everybody gets something, wherever they are.
+function stepChest(world) {
+  const { chest } = world;
+  if (!chest || chest.open || !heroesUp(world).some((h) => farApart(h, chest) < 75)) return;
+  chest.open = true;
+  tell(world, "chest", chest.x, chest.y);
+  for (const hero of heroesUp(world)) healHero(world, hero, hero.stats.health * 0.5);
 }
 
 // The whole party leaves together. One hero at the door starts a countdown that everybody can see.

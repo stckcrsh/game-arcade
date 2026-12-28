@@ -23,8 +23,8 @@ function moveCamera(view, seconds) {
   if (!target) return;
   const halfW = camera.wide / 2 / camera.scale, halfH = camera.tall / 2 / camera.scale, { room } = view;
   // Stop at the walls, unless the room is smaller than the screen.
-  const x = room.w + 160 < halfW * 2 ? room.w / 2 : limit(target.x + Math.cos(target.face) * 26, halfW - 80, room.w + 80 - halfW);
-  const y = room.h + 190 < halfH * 2 ? room.h / 2 - 20 : limit(target.y + Math.sin(target.face) * 16, halfH - 130, room.h + 60 - halfH);
+  const x = room.w + 160 < halfW * 2 ? room.w / 2 : limit(target.x + 45 + Math.cos(target.face) * 26, halfW - 80, room.w + 80 - halfW);
+  const y = room.h + 190 < halfH * 2 ? room.h / 2 - 20 : limit(target.y + 14 + Math.sin(target.face) * 16, halfH - 130, room.h + 60 - halfH);
   const jump = !camera.ready || Math.hypot(x - camera.x, y - camera.y) > 500, part = jump ? 1 : 1 - Math.exp(-7 * seconds);
   camera.x += (x - camera.x) * part;
   camera.y += (y - camera.y) * part;
@@ -133,7 +133,7 @@ function drawScene(view, time, seconds) {
   ].sort((a, b) => a.y - b.y);
   things.forEach((thing) => thing.draw());
   view.shots.forEach((s) => drawShot(c, s, time));
-  view.zones.forEach((z) => { if (z.flying) bombShape(c, z.flying[0], z.flying[1], z.r > 85 ? 13 : 15, time); });
+  view.zones.forEach((z) => { if (!z.flying) return; if (room.look === "throne") blob(c, z.flying[0], z.flying[1], 19, 16, "#8a6248", 3.5); else bombShape(c, z.flying[0], z.flying[1], 13, time); });
   view.heroes.forEach((h) => drawAboveHero(c, view, h, time));
   drawHighEffects(c);
   c.restore();
@@ -153,5 +153,6 @@ function drawPointers(c, view, time) {
     blob(c, 0, 0, size, size, color, 3); c.fillStyle = ink; c.font = `900 ${size * 1.1}px ${letters}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(mark, 0, 1); c.restore();
   };
   for (const h of view.heroes) if (h.id !== view.mySlot && !h.away) point(h.x, h.y, h.down ? "#ff5f6e" : slotColors[h.id], h.down ? "✚" : slotShapes[h.id], h.down);
-  if (view.phase === "clear" && !view.dungeon.yard) point(view.room.w + 10, view.room.h / 2, "#ffe48a", "➜", true);
+  if (view.chest && !view.chest.open && view.phase === "clear") point(view.chest.x, view.chest.y, "#ffd24a", "✨", true);
+  else if (view.phase === "clear" && !view.dungeon.yard) point(view.room.w + 10, view.room.h / 2, "#ffe48a", "➜", true);
 }
