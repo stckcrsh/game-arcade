@@ -103,3 +103,9 @@ h2 { margin: 0 0 8px; font-size: 18px; } .sub { margin: -4px 0 10px; color: var(
 .itemTop { display: flex; justify-content: space-between; gap: 8px; } .stats { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; color: var(--soft); } .stats u { text-decoration: none; } .better { color: #8ff0a0; } .worse { color: #ff9c8a; }
 .earned { font-size: 21px; margin: 6px 0; } .earned b { color: var(--gold); margin-left: 12px; } .earned .up { display: inline-block; padding: 2px 12px; border-radius: 12px; background: var(--gold); color: var(--ink); }
 .finds { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .chip { padding: 6px 12px; border-radius: 13px; border: 2px solid; background: var(--plum2); font-size: 14px; } .chip small { display: block; font-size: 11px; }
+
+/* Phones held sideways are very short, so squeeze the menus a little */
+@media (max-height: 430px) {
+  h1 { font-size: 25px; margin-bottom: 6px; } .panel { padding: 9px; } .big { min-height: 46px; margin-bottom: 8px; font-size: 18px; }
+  #campTop { margin-bottom: 5px; } #adventureList .pick { padding: 4px 8px; margin-bottom: 5px; } #adventureList .pick small { font-size: 11px; } #levelList .pick { padding: 4px 2px; margin-bottom: 6px; } #campScreen .note { margin: 4px 0; } #roster .heroCard { min-height: 74px; }
+}
