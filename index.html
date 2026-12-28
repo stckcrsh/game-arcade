@@ -5,44 +5,943 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Game Arcade</title>
   <style>
-    body { margin: 0; padding: 40px 20px; background: #14213d; color: white; font-family: system-ui, sans-serif; text-align: center; }
+    /* COLORS WORTH PLAYING WITH */
+    :root {
+      --carpet: #14213d;   /* the floor of the arcade */
+      --lights: #ffd76a;   /* the bulbs around the sign */
+      --glow: #fca311;     /* the glow when you pick a machine */
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0; padding: 76px 14px 60px; color: white; text-align: center;
+      font-family: system-ui, sans-serif;
+      background-color: var(--carpet); background-image: var(--shapes, none); transition: background-color .3s;
+    }
+
+    /* The big sign. The dotted border makes the light bulbs. */
+    h1 {
+      display: inline-block; margin: 0 0 36px; padding: 18px 30px 24px;
+      border: 9px dotted var(--lights); border-radius: 22px; background: #b3202c;
+      font: 900 clamp(2rem, 9vw, 4.6rem)/1 "Arial Black", Impact, system-ui, sans-serif;
+      text-transform: uppercase;
+      /* Lots of shadows, each a bit lower, make the letters look thick. */
+      text-shadow: 0 2px 0 #fca311, 0 4px 0 #fca311, 0 6px 0 #c46f00, 0 8px 0 #7a1019;
+      animation: bulbs 1.6s ease-in-out infinite alternate;
+    }
+    @keyframes bulbs { to { border-color: #c98a1c; } }
+
+    /* Each letter of the sign is its own piece, so they can hop in a wave. */
+    h1 { user-select: none; -webkit-user-select: none; }
+    h1 span { display: inline-block; white-space: nowrap; }
+    h1 b { display: inline-block; font-weight: inherit; cursor: pointer; animation: hop 5s calc(var(--n) * .09s) infinite; }
+    @keyframes hop { 0%, 9%, 100% { transform: none; } 3% { transform: translateY(-16px) rotate(-5deg); } 6% { transform: translateY(3px) scaleY(.92); } }
+
+    /* The living background. It sits behind everything and ignores clicks. */
+    #sky { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+
+    /* The blast-off screen when you start a game. */
+    #launch { position: fixed; inset: 0; z-index: 99; display: grid; grid-template-columns: 92vw; place-content: center; justify-items: center; gap: 24px; overflow: hidden; color: white; font: 900 clamp(1.8rem, 8vw, 4.5rem)/1.05 "Arial Black", Impact, system-ui, sans-serif; text-transform: uppercase; text-shadow: 0 5px 0 #0008;
+      background: radial-gradient(circle, #fffa, #0000 55%), repeating-conic-gradient(from var(--spin), #0003 0 12deg, #0000 12deg 24deg), var(--c, #e85d04); animation: launch-spin 5s linear infinite; }
+    #launch i { font-style: normal; font-size: min(46vw, 40vh); line-height: 1; text-shadow: none; }
+    @keyframes launch-spin { to { --spin: 360deg; } }
+
+    /* Every look uses these. The picture comes from data-pic, or it's a controller if there isn't one. */
+    ul { list-style: none; padding: 0; margin: 0 auto; }
+    li a { text-decoration: none; }
+    li a::before { content: "🎮"; line-height: 1; }
+    li a[data-pic]::before { content: attr(data-pic); }
+
+    /* Games pop in one after another. --n is the game's place in line (0, 1, 2...). */
+    @keyframes pop-in { from { opacity: 0; scale: .3; translate: 0 40px; } 70% { scale: 1.08; } }
+    /* These tell the browser that --spin is an angle and --joy is a percent, so it can animate them. */
+    @property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+    @property --joy { syntax: "<percentage>"; inherits: false; initial-value: 27%; }
+
+    /* The bar of recommended games. The script at the bottom fills it in. */
+    #recommended { max-width: 1108px; margin: 0 auto 36px; padding: 14px 16px 16px; background: #0b1020e6; border: 3px solid var(--lights); border-radius: 18px; }
+    #recommended h2 { margin: 0 0 12px; color: var(--lights); font-size: 1.25rem; }
+    #recommended div { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+    #recommended a { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px 12px; border-radius: 12px; background: #fff3cf; border-left: 10px solid var(--c, #e85d04); color: #1b1530; font-weight: 800; line-height: 1.1; text-align: left; text-decoration: none; transition: transform .15s; }
+    #recommended a::before { content: attr(data-pic); font-size: 2rem; line-height: 1; }
+    #recommended a:hover { transform: translateY(-4px); }
+
+    /* The settings button and the box it opens. */
+    button { font: inherit; font-weight: 700; color: white; cursor: pointer; background: #2a3350; border: 3px solid #56618a; border-radius: 12px; min-height: 48px; padding: 8px 14px; }
+    button:hover { border-color: white; }
+    button[aria-pressed="true"] { border-color: var(--lights); box-shadow: 0 0 0 2px var(--lights); }
+    #open-settings { position: absolute; top: 14px; right: 14px; }
+    #walk-button { position: absolute; top: 14px; left: 14px; z-index: 2; background: #b3202c; border-color: var(--lights); }
+    .room, #walk-help { display: none; } /* only the 3D arcade shows these */
+    dialog { width: min(400px, calc(100vw - 28px)); padding: 20px; color: white; background: #171d33; border: 3px solid var(--lights); border-radius: 18px; }
+    dialog::backdrop { background: #000a; }
+    dialog h2 { margin: 0; }
+    dialog h3 { margin: 20px 0 10px; font-size: 1rem; }
+    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .choices i { display: inline-block; width: 20px; height: 20px; margin-right: 8px; vertical-align: -4px; border: 2px solid white; border-radius: 50%; }
+    #shape-choices { grid-template-columns: 1fr 1fr 1fr; }
+    #shape-choices button { padding: 8px 2px; font-size: .85rem; }
+    #shape-choices svg { display: block; width: 34px; height: 34px; margin: 0 auto 4px; }
+    /* sticky keeps Done in view when the box is taller than a small phone. */
+    #close-settings { position: sticky; bottom: 0; box-shadow: 0 10px 0 12px #171d33; width: 100%; margin-top: 22px; background: var(--glow); border-color: var(--glow); color: #14213d; }
+    #recommended a:focus-visible, button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+
+    /* This message hides itself once there is a game in the list. */
+    ul:has(li) + p { display: none; }
+
+    /* Some people feel sick when things move, so their device can ask for less. */
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  </style>
+
+  <!-- LOOK 1: arcade machines -->
+  <style id="machines-look">
+    ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 26px 20px; list-style: none; padding: 0; max-width: 1120px; margin: 0 auto; }
+    li { width: 168px; filter: drop-shadow(0 8px 5px #0009); transition: transform .15s, filter .15s; animation: pop-in .45s calc(var(--n, 0) * 35ms) backwards; }
+
+    /* One arcade machine. clip-path cuts the box into a machine shape. */
+    li a {
+      display: flex; flex-direction: column; height: 100%; padding-bottom: 34px;
+      background:
+        linear-gradient(#ffd23f, #ffd23f) 43% calc(100% - 9px) / 5px 15px no-repeat, /* two coin slots */
+        linear-gradient(#ffd23f, #ffd23f) 57% calc(100% - 9px) / 5px 15px no-repeat,
+        linear-gradient(#0000 72%, #0006), linear-gradient(90deg, #fff5, #0000 12% 88%, #0004), var(--c, #e85d04);
+      color: #1b1530; font-size: 1.02rem; font-weight: 800; line-height: 1.1; text-decoration: none;
+      clip-path: polygon(0 0, 100% 0, 100% 54px, 94% 62px, 94% calc(100% - 92px), 100% calc(100% - 76px), 100% calc(100% - 38px), 94% calc(100% - 30px), 94% 100%, 6% 100%, 6% calc(100% - 30px), 0 calc(100% - 38px), 0 calc(100% - 76px), 6% calc(100% - 92px), 6% 62px, 0 54px);
+    }
+    /* The lit-up name. order: -1 puts it above the screen. */
+    li a span { order: -1; display: grid; place-items: center; height: 46px; margin: 4px 4px 14px; padding: 0 6px; background: radial-gradient(#fffdf2, #ffe08a); border-radius: 5px; }
+    /* The screen. */
+    li a::before {
+      display: grid; place-items: center; height: 112px; margin: 0 20px;
+      border: 6px solid #15121f; border-radius: 12px; font-size: 3.5rem; line-height: 1;
+      /* TV lines on top, then a glow, then sunburst stripes that spin when --spin changes. */
+      background: repeating-linear-gradient(#0000 0 3px, #0002 3px 5px), radial-gradient(circle, #fffb, #0000 70%), repeating-conic-gradient(from var(--spin), #0003 0 15deg, #0000 15deg 30deg), var(--c, #e85d04);
+      /* Now and then each machine shows off by itself. They take turns because of --n. */
+      animation: show-off 9s calc(var(--n, 0) * -2.3s) infinite;
+    }
+    /* The joystick and three buttons, drawn with circles. */
+    li a::after {
+      content: ""; height: 38px; margin-top: 18px;
+      background:
+        radial-gradient(circle at var(--joy) 38%, #e63946 0 8px, #0000 9px),
+        linear-gradient(#ddd, #ddd) 27% 90% / 4px 20px no-repeat,
+        radial-gradient(circle at 57% 55%, #ffd23f 0 6px, #0000 7px),
+        radial-gradient(circle at 70% 45%, #2ec4b6 0 6px, #0000 7px),
+        radial-gradient(circle at 83% 55%, #ff5d8f 0 6px, #0000 7px),
+        #221d33;
+    }
+
+    /* Point at a machine (or press Tab) and it hops up and glows. */
+    /* --rx and --ry come from the script, so the machine leans toward your mouse. */
+    li:hover, li:focus-within { transform: perspective(600px) translateY(-10px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.06); filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 14px var(--glow)); }
+    li:active { transform: scale(.95); }
+    li a:focus { outline: none; } /* the white glow above shows which one is picked */
+    li:hover a::before, li:focus-within a::before { animation: wiggle .5s steps(4) infinite alternate, spin 6s linear infinite; }
+    li:hover a::after, li:focus-within a::after { animation: joystick .35s ease-in-out infinite alternate; }
+
+    @keyframes spin { to { --spin: 360deg; } }
+    @keyframes joystick { from { --joy: 21%; } to { --joy: 33%; } }
+    @keyframes show-off { 0%, 82%, 100% { font-size: 3.5rem; } 87%, 95% { font-size: 4.4rem; } 91% { font-size: 3.7rem; } }
+    @keyframes wiggle { from { font-size: 3.5rem; } to { font-size: 4.3rem; } }
+
+    /* Two machines side by side on phones. */
+    @media (max-width: 420px) { ul { gap: 20px 12px; } li { width: calc(50% - 6px); } }
+  </style>
+
+  <!-- LOOK 2: the first arcade page, a stack of orange buttons.
+       media="not all" means "switched off" until someone picks it in settings. -->
+  <style id="stack-look" media="not all">
+    h1 { display: block; margin: 21px 0; padding: 0; border: 0; background: none; font: bold 2rem system-ui, sans-serif; text-transform: none; text-shadow: none; animation: none; }
+    h1 b { animation: none; }
+    #walk-button { display: none; }
+    li a::before, li a[data-pic]::before { content: none; }
     ul { list-style: none; padding: 0; max-width: 480px; margin: 30px auto; }
     li a { display: block; margin: 14px 0; padding: 18px; border-radius: 12px; background: #fca311; color: #14213d; font-size: 1.3rem; font-weight: bold; text-decoration: none; }
     li a:hover, li a:focus { background: #ffc34d; }
-    /* This message hides itself once there is a game in the list. */
-    ul:has(li) + p { display: none; }
+  </style>
+
+  <!-- LOOK 3: icons inside a giant phone. -->
+  <style id="icons-look" media="not all">
+    /* The list is the phone: a thick black border with round corners. */
+    ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 22px 6px; max-width: 580px; padding: 14px 14px 12px; border: 12px solid #08090f; border-radius: 52px; outline: 3px solid #7d86a8; box-shadow: 0 18px 40px #000a;
+      background: radial-gradient(circle at 85% 12%, #ffd76a 0 9%, #ffd76a44 9.5% 14%, #0000 15%), linear-gradient(165deg, #0f8a96, #1c3f7a 50%, #c2405a); }
+    /* The camera at the top and the bar at the bottom. */
+    ul::before, ul::after { content: ""; grid-column: 1 / -1; justify-self: center; width: 110px; height: 26px; border-radius: 13px; background: #08090f; }
+    ul::after { width: 140px; height: 6px; background: #fffc; }
+    li { animation: pop-in .4s calc(var(--n, 0) * 30ms) backwards; }
+    li a { display: block; border-radius: 14px; color: white; font-size: .82rem; font-weight: 700; line-height: 1.15; text-shadow: 0 0 4px #000, 0 1px 3px #000; }
+    li a::before { display: grid; place-items: center; width: 74px; height: 74px; margin: 0 auto 7px; border-radius: 20px; background: linear-gradient(170deg, #fff9, #0000 48%, #0003), var(--c, #e85d04); box-shadow: inset 0 0 0 2px #fff5, 0 5px 10px #0008; font-size: 2.7rem; text-shadow: none; }
+    li a:hover::before, li a:focus-visible::before { animation: jiggle .22s linear infinite alternate; }
+    li a:active::before { scale: .85; }
+    li a:focus-visible { outline: 3px solid white; outline-offset: 5px; }
+    @keyframes jiggle { from { rotate: -5deg; scale: 1.15; } to { rotate: 5deg; scale: 1.15; } }
+  </style>
+
+  <!-- LOOK 4: shiny 3D cards that turn as you slide them sideways. -->
+  <style id="slide-look" media="not all">
+    /* scroll-snap makes a card stop neatly in place when you let go. */
+    ul { --card: min(250px, 56vw); display: flex; gap: 6px; margin: 0 -14px; padding: 34px calc(50vw - var(--card) / 2) 44px; overflow-x: auto; scroll-snap-type: x proximity; }
+    ul::-webkit-scrollbar { height: 16px; }
+    ul::-webkit-scrollbar-track { background: #0007; }
+    ul::-webkit-scrollbar-thumb { background: var(--lights); border: 4px solid #0b1020; border-radius: 9px; }
+    li { flex: 0 0 var(--card); scroll-snap-align: center; }
+    /* This animation is run by sliding, not by a clock. The middle card faces you. */
+    @supports (animation-timeline: view()) {
+      li { animation: turn linear both; animation-timeline: view(inline); }
+    }
+    @keyframes turn {
+      from { transform: perspective(900px) rotateY(-65deg) scale(.7); }
+      35% { transform: perspective(900px) rotateY(-32deg) scale(.86); }
+      50% { transform: perspective(900px) rotateY(0deg) scale(1.1); }
+      65% { transform: perspective(900px) rotateY(32deg) scale(.86); }
+      to { transform: perspective(900px) rotateY(65deg) scale(.7); }
+    }
+    li a { position: relative; overflow: hidden; display: flex; flex-direction: column; height: 340px; padding: 12px; border: 5px solid #ffe9a8; border-radius: 24px; background: linear-gradient(160deg, #fff6, #0000 40%, #0005), var(--c, #e85d04); color: #1b1530; font-size: 1.35rem; font-weight: 800; line-height: 1.1; box-shadow: 0 12px 18px #0009; animation: pop-in .45s calc(var(--n, 0) * 60ms) backwards; }
+    li a::before { flex: 1; display: grid; place-items: center; margin-bottom: 12px; border-radius: 14px; font-size: 7.5rem; background: radial-gradient(circle, #fffc, #0000 62%), repeating-conic-gradient(#0002 0 10deg, #0000 10deg 20deg); }
+    li a span { display: grid; place-items: center; min-height: 62px; padding: 6px; background: #fff3cf; border-radius: 14px; }
+    /* The rainbow shine that sweeps across. */
+    li a::after { content: ""; position: absolute; inset: -20%; pointer-events: none; background: linear-gradient(115deg, #0000 40%, #ff5d8f77 45%, #ffe98a99 49%, #7dffd977 53%, #7db0ff77 57%, #0000 62%); translate: -90% 0; animation: shine 5s calc(var(--n, 0) * .35s) infinite; }
+    li a:hover { transform: translateY(-8px); }
+    li a:focus-visible { outline: 4px solid white; outline-offset: 3px; }
+    @keyframes shine { 0%, 55% { translate: -90% 0; } 100% { translate: 90% 0; } }
+  </style>
+
+  <!-- LOOK 5: see-through soap bubbles that float around and pop. -->
+  <style id="bubbles-look" media="not all">
+    ul { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; max-width: 920px; }
+    li { width: 146px; animation: pop-in .5s calc(var(--n, 0) * 40ms) backwards, float 3s calc(var(--n, 0) * -.7s) ease-in-out infinite alternate; }
+    /* Every 2nd and 3rd bubble is different, so they don't all match. */
+    li:nth-child(3n) { width: 172px; animation-duration: .5s, 3.8s; }
+    li:nth-child(2n) { animation-duration: .5s, 2.5s; }
+    li a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 1; padding: 16px; border-radius: 50%; color: white; font-size: 1rem; font-weight: 800; line-height: 1.1; text-shadow: 0 1px 3px #000, 0 0 6px #000;
+      background: radial-gradient(circle at 30% 20%, #fff 0 4%, #fff7 9%, #0000 24%), radial-gradient(circle at 72% 82%, #fff8 0 3%, #0000 12%), radial-gradient(circle at 50% 38%, #fffc, #0000 38%), radial-gradient(circle, #0b102066 25%, var(--c, #e85d04) 78%);
+      box-shadow: 0 0 22px -4px var(--c, #e85d04); transition: transform .2s, opacity .2s; }
+    /* The rainbow edge. The mask cuts out the middle so only a ring is left. */
+    li a::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from var(--spin), #ff5d8f, #ffe98a, #7dffd9, #7db0ff, #d69bff, #ff5d8f); -webkit-mask: radial-gradient(closest-side, #0000 91%, #000 93%); mask: radial-gradient(closest-side, #0000 91%, #000 93%); animation: spin 7s linear infinite; }
+    li a::before { font-size: 3.2rem; text-shadow: none; }
+    li a:hover { transform: scale(1.13); }
+    li a:active { transform: scale(1.5); opacity: 0; } /* pop! */
+    li a:focus-visible { outline: 4px solid white; outline-offset: 3px; }
+    @keyframes float { from { transform: translate(-4px, -8px) rotate(-3deg); } to { transform: translate(4px, 9px) rotate(3deg); } }
+    @keyframes spin { to { --spin: 360deg; } }
+    @media (max-width: 420px) { li, li:nth-child(3n) { width: calc(50% - 10px); } }
+  </style>
+
+  <!-- LOOK 6: a level map with a moving path and a trophy at the end. -->
+  <style id="map-look" media="not all">
+    ul { counter-reset: stop; max-width: 340px; padding: 12px 0 90px; }
+    li { counter-increment: stop; position: relative; width: 130px; height: 160px; margin: 0 auto; animation: pop-in .4s calc(var(--n, 0) * 45ms) backwards; }
+    /* The path goes left, middle, right, middle, then repeats: a pattern of 4. */
+    li:nth-child(4n + 1) { left: -100px; }
+    li:nth-child(4n + 3) { left: 100px; }
+    /* The dots to the next stop. Sliding them along makes them march. */
+    li::after { content: ""; position: absolute; left: 50%; top: 35px; width: 189px; height: 12px; background: radial-gradient(circle, var(--lights) 0 4.5px, #0000 5.5px) 0 0 / 18px 12px; animation: march .7s linear infinite; transform-origin: 0 50%; transform: rotate(58deg); }
+    li:nth-child(4n + 3)::after, li:nth-child(4n)::after { transform: rotate(122deg); }
+    li a { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; color: #1b1530; font-size: .92rem; font-weight: 800; line-height: 1.1; }
+    li a::before { display: grid; place-items: center; width: 80px; height: 80px; border: 5px solid white; border-radius: 50%; background: radial-gradient(circle at 35% 22%, #fffc, #0000 45%), var(--c, #e85d04); box-shadow: 0 8px 0 #aeb6d0, 0 14px 10px #0008; font-size: 2.6rem; transition: transform .15s; }
+    li a::after { content: counter(stop); position: absolute; top: -6px; left: 14px; min-width: 30px; padding: 5px 6px; border-radius: 15px; background: #b3202c; border: 2px solid white; color: white; }
+    li a span { margin-top: -1px; padding: 5px 9px; border-radius: 10px; background: #fff3cf; z-index: 1; }
+    /* Press a stop and it squashes down like a real button. */
+    li a:active::before { transform: translateY(7px); box-shadow: 0 1px 0 #aeb6d0; }
+    /* A pointing hand shows which level you're on. */
+    li::before { position: absolute; z-index: 2; top: -34px; left: 0; right: 0; font-size: 2rem; line-height: 1; pointer-events: none; }
+    li:hover::before, li:focus-within::before { content: "👇"; animation: point .35s ease-in-out infinite alternate; }
+    @keyframes point { to { translate: 0 10px; } }
+    @keyframes march { to { background-position-x: 18px; } }
+    li a:focus-visible { outline: 4px solid white; outline-offset: 4px; border-radius: 16px; }
+    /* Big screens have room for a wider, windier path. */
+    @media (min-width: 640px) {
+      li { height: 136px; }
+      li:nth-child(4n + 1) { left: -200px; }
+      li:nth-child(4n + 3) { left: 200px; }
+      li::after { width: 242px; transform: rotate(34.2deg); }
+      li:nth-child(4n + 3)::after, li:nth-child(4n)::after { transform: rotate(145.8deg); }
+    }
+    /* The last game has no next stop, so it gets the trophy. */
+    li:last-child::after { content: "🏆"; left: 0; top: 142px; width: 100%; height: auto; background: none; transform: none; font-size: 4rem; line-height: 1; filter: drop-shadow(0 0 14px var(--lights)); animation: none; }
+  </style>
+
+  <!-- LOOK 7: a 3D room you can walk around in. It borrows the machines from LOOK 1.
+       Every flat piece gets a spot in the room, and the script moves the whole room around you. -->
+  <style id="walk-look" media="not all">
+    body { display: flex; flex-direction: column; padding-top: 72px; }
+    h1 { align-self: center; margin: 0 0 14px; padding: 8px 20px 14px; border-width: 7px; font-size: clamp(1.3rem, 5vw, 2.4rem); }
+    #stage { order: 1; position: relative; height: calc(100svh - 170px); min-height: 400px; margin: 0 0 24px; overflow: hidden; border: 4px solid var(--lights); border-radius: 18px; background: #05070f; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+    #recommended { order: 2; width: 100%; }
+    @media (min-width: 900px) { body { padding-top: 12px; } #stage { height: calc(100svh - 130px); } }
+
+    #world, #world ul, #world li { transform-style: preserve-3d; }
+    #world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+    #world ul { display: block; position: absolute; margin: 0; }
+
+    /* A machine is a box: the front is the link, and ::before and ::after are its sides. */
+    #world li { position: absolute; left: -168px; top: -556px; width: 336px; height: 556px; filter: none; animation: none; transition: none; transform: translate3d(var(--x), var(--floor), var(--z)) rotateY(var(--face)); }
+    #world li a { zoom: 2; height: 278px; transform: translateZ(50px); }
+    #world li.near a { filter: brightness(1.15); }
+    #world li::before, #world li::after { content: ""; position: absolute; left: 68px; top: 0; width: 200px; height: 556px; background: linear-gradient(#0000, #000a), linear-gradient(115deg, #0000 42%, #fff5 43% 50%, #0000 51% 55%, #fff5 56% 59%, #0000 60%), var(--c, #e85d04); }
+    #world li::before { transform: rotateY(-90deg) translateZ(148px); }
+    #world li::after { transform: rotateY(90deg) translateZ(148px); }
+
+    /* The floor, ceiling, walls, lights and coins. */
+    .room { display: block; position: absolute; pointer-events: none; }
+    .floor { background: linear-gradient(90deg, #0008, #0000 30% 70%, #0008), var(--tile, none), var(--carpet); }
+    .ceiling { background: repeating-linear-gradient(#0000 0 60px, #fff3cf 60px 84px, #0000 84px 240px) 50% 0 / 34% 100% no-repeat, linear-gradient(#0009, #0009), var(--carpet); }
+    .wall { background: linear-gradient(#0000 27%, #ff5d8f 27.5% 29.5%, #0000 30% 33%, #2ec4b6 33.5% 35.5%, #0000 36%), linear-gradient(#0000 18%, #ff5d8f66 28%, #2ec4b655 35%, #0000 50%), linear-gradient(#0007, #0003), var(--carpet); }
+    .end { white-space: pre-line; display: grid; place-content: center; gap: 12px; text-align: center; color: #fff; font: 900 120px/1.1 "Arial Black", Impact, system-ui, sans-serif; text-shadow: 0 0 12px #ff5d8f, 0 0 44px #ff5d8f; padding-bottom: 60px; background: radial-gradient(#ff5d8f55, #0000 65%), linear-gradient(#0008, #0004), var(--carpet); }
+    .glow { background: radial-gradient(closest-side, var(--c), #0000); opacity: .75; }
+    .coin { display: grid; place-items: center; width: 80px; height: 80px; border: 8px solid #c98a1c; border-radius: 50%; background: #ffd23f; color: #a86400; font-size: 44px; line-height: 1; }
+
+    #walk-help { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; pointer-events: none; padding: 12px; font-weight: 800; text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+    #coin-count { font-size: 1.3rem; }
+    #walk-tip { margin-top: 6px; transition: opacity .5s; }
+    #play-near { pointer-events: auto; margin-top: auto; font-size: 1.15rem; background: var(--glow); border-color: white; color: #14213d; text-shadow: none; }
+    #stick { position: absolute; width: 90px; height: 90px; margin: -45px 0 0 -45px; border: 4px solid #fffa; border-radius: 50%; background: #fff3; pointer-events: none; }
+    /* Find every coin and the lights change color. They fade slowly, with no flashing. */
+    .disco .floor, .disco .wall, .disco .ceiling, .disco .end { animation: disco 12s steps(8) infinite; } /* 8 small color changes at a time, so phones keep up */
+    @keyframes disco { 0%, 100% { background-color: #7a1fa0; } 25% { background-color: #1f5fc4; } 50% { background-color: #0d8a5a; } 75% { background-color: #b3206a; } }
   </style>
 </head>
 <body>
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <button id="walk-button">🚶 Walk inside!</button>
+  <button id="open-settings">⚙️ Settings</button>
   <h1>Game Arcade</h1>
+
+  <section id="recommended" hidden>
+    <h2>⭐ Recommended</h2>
+    <div></div>
+  </section>
+
+  <div id="stage"><div id="world">
   <ul>
-    <li><a href="games/goofy-golf/">Goofy Golf</a></li>
-    <li><a href="games/dragon-simulator-ex/">Dragon Simulator EX</a></li>
-    <li><a href="games/wild-monster-world/">Monster Bash</a></li>
-    <li><a href="games/make-a-snowman/">Make a Snowman</a></li>
-    <li><a href="games/snowy-races/">Snowy Races</a></li>
-    <li><a href="games/beast-legends/">Beast Legends</a></li>
-    <li><a href="games/dance-battle-studio/">Dance Battle Studio</a></li>
-    <li><a href="games/periscope-putt/">Periscope Putt</a></li>
-    <li><a href="games/mushroom-links/">Mushroom Links</a></li>
-    <li><a href="games/sandbox-game/">Sandbox Game</a></li>
-    <li><a href="games/unicorn-dash/">Unicorn Dash</a></li>
-    <li><a href="games/make-a-game/">Make a Game</a></li>
-    <li><a href="games/cant-die/">Can't Die</a></li>
-    <li><a href="games/windup-clash/">Wind-Up Clash</a></li>
-    <li><a href="games/shadow-fights/">Shadow Fights</a></li>
-    <li><a href="games/jingle-bakery/">Jingle Bakery</a></li>
-    <li><a href="games/party-dash/">Party Dash</a></li>
-    <li><a href="games/home-run-hero/">Lil Tank Hitter</a></li>
-    <li><a href="games/full-court/">Full Court</a></li>
-    <li><a href="games/one-move-duel/">Monster Fights</a></li>
-    <li><a href="games/family-trivia/">Crazy Trivia</a></li>
-    <li><a href="games/loop-lemur/">Midnight Swing</a></li>
-    <li><a href="games/wobble-arena/">Wobble Arena</a></li>
-    <!-- SHARED GAMES: one line per game, like this:
-    <li><a href="games/space-blaster/">Space Blaster</a></li>
+    <li><a href="games/goofy-golf/" data-pic="⛳" style="--c: #38b26b"><span>Goofy Golf</span></a></li>
+    <li><a href="games/dragon-simulator-ex/" data-pic="🐉" style="--c: #e2502f"><span>Dragon Simulator EX</span></a></li>
+    <li><a href="games/wild-monster-world/" data-pic="👾" style="--c: #7a9e2e"><span>Monster Bash</span></a></li>
+    <li><a href="games/make-a-snowman/" data-pic="⛄" style="--c: #4aa8dc"><span>Make a Snowman</span></a></li>
+    <li><a href="games/snowy-races/" data-pic="🏂" style="--c: #3f7fe0"><span>Snowy Races</span></a></li>
+    <li><a href="games/beast-legends/" data-pic="🐾" style="--c: #c98a2b"><span>Beast Legends</span></a></li>
+    <li><a href="games/dance-battle-studio/" data-pic="🕺" style="--c: #e0559a"><span>Dance Battle Studio</span></a></li>
+    <li><a href="games/periscope-putt/" data-pic="🔭" style="--c: #1f9c94"><span>Periscope Putt</span></a></li>
+    <li><a href="games/mushroom-links/" data-pic="🍄" style="--c: #cf3f3f"><span>Mushroom Links</span></a></li>
+    <li><a href="games/sandbox-game/" data-pic="🚗" style="--c: #eba21d"><span>Sandbox Game</span></a></li>
+    <li><a href="games/unicorn-dash/" data-pic="🦄" style="--c: #d977c4"><span>Unicorn Dash</span></a></li>
+    <li><a href="games/make-a-game/" data-pic="🛠️" style="--c: #5c8f9e"><span>Make a Game</span></a></li>
+    <li><a href="games/cant-die/" data-pic="🌋" style="--c: #d9541e"><span>Can't Die</span></a></li>
+    <li><a href="games/windup-clash/" data-pic="🤖" style="--c: #b98d3c"><span>Wind-Up Clash</span></a></li>
+    <li><a href="games/shadow-fights/" data-pic="🥷" style="--c: #6a6f86"><span>Shadow Fights</span></a></li>
+    <li><a href="games/jingle-bakery/" data-pic="🍪" style="--c: #c23b4e"><span>Jingle Bakery</span></a></li>
+    <li><a href="games/party-dash/" data-pic="🎲" style="--c: #2fa866"><span>Party Dash</span></a></li>
+    <li><a href="games/home-run-hero/" data-pic="⚾" style="--c: #3b78c9"><span>Lil Tank Hitter</span></a></li>
+    <li><a href="games/full-court/" data-pic="🏀" style="--c: #e07b26"><span>Full Court</span></a></li>
+    <li><a href="games/one-move-duel/" data-pic="⚔️" style="--c: #8b62c9"><span>Monster Fights</span></a></li>
+    <li><a href="games/family-trivia/" data-pic="❓" style="--c: #e8b020"><span>Crazy Trivia</span></a></li>
+    <li><a href="games/loop-lemur/" data-pic="🪀" style="--c: #4457b8"><span>Midnight Swing</span></a></li>
+    <li><a href="games/wobble-arena/" data-pic="🥊" style="--c: #d8434f"><span>Wobble Arena</span></a></li>
+    <!-- SHARED GAMES: one line per game, like this.
+         data-pic is the emoji on the screen, and --c is the color of the machine:
+    <li><a href="games/space-blaster/" data-pic="🚀" style="--c: #3b78c9"><span>Space Blaster</span></a></li>
     -->
   </ul>
   <p>New games coming soon!</p>
+  </div>
+    <div id="walk-help">
+      <b id="coin-count"></b>
+      <span id="walk-tip">⬆️⬇️ walk, ⬅️➡️ turn. Or hold and drag!</span>
+      <button id="play-near" hidden></button>
+    </div>
+    <div id="stick" hidden></div>
+  </div>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <h2 id="settings-title">Settings</h2>
+    <h3>How the games are arranged</h3>
+    <div class="choices" id="look-choices"></div>
+    <h3>Background color</h3>
+    <div class="choices" id="color-choices"></div>
+    <h3>Background shapes</h3>
+    <div class="choices" id="shape-choices"></div>
+    <h3>Sounds</h3>
+    <div class="choices" id="sound-choices"></div>
+    <button id="close-settings">Done</button>
+  </dialog>
+
+  <script>
+    // ----- THINGS TO CHANGE -----
+    // Folder names of the games in the recommended bar.
+    const RECOMMENDED = ["wobble-arena", "sandbox-game", "family-trivia", "loop-lemur"];
+
+    // Background colors. Add a line to add a color!
+    const COLORS = {
+      "Dark blue": "#14213d",
+      "Black": "#000000",
+      "Blue": "#1f4fc4",
+      "Purple": "#43217a",
+      "Green": "#0d4a30",
+      "Dark red": "#5a1220",
+    };
+
+    // Background shapes, drawn like connect-the-dots. 0,0 is the middle,
+    // M means "start here", L means "draw a line to here", Z means "go back to the start".
+    const SHAPES = {
+      "Mix": "",   // a bit of everything
+      "Squiggles": "M-18 5 Q-12 -13 -6 0 T6 0 T18 -5",
+      "Squares": "M-12 -12 L12 -12 L12 12 L-12 12 Z",
+      "Triangles": "M0 -14 L14 11 L-14 11 Z",
+      "Circles": "M-13 0 A13 13 0 1 1 13 0 A13 13 0 1 1 -13 0 Z",
+      "Stars": "M0 -16 L4 -5 L16 -5 L6 2 L10 14 L0 7 L-10 14 L-6 2 L-16 -5 L-4 -5 Z",
+      "Hearts": "M0 14 C-28 -4 -10 -22 0 -7 C10 -22 28 -4 0 14 Z",
+      "Lightning": "M4 -17 L-10 3 L-1 3 L-4 17 L10 -4 L1 -4 Z",
+      "None": "",
+    };
+    const SOUNDS = { "🔊 On": true, "🔇 Off": false };
+
+    const HOW_MANY_SHAPES = 70;    // floating in the background
+    const PUSH = 1;                // how hard your mouse pushes them. Try 5!
+    const WALK_SPEED = 13;         // in the 3D arcade. Try 30!
+    const HOW_MANY_COINS = 10;     // hidden in the 3D arcade
+    const LAUNCH_TIME = 950;       // blast-off time in milliseconds (1000 is one second)
+
+    // Ways to arrange the games. Each one matches a <style> block near the top.
+    const LOOKS = {
+      "🕹️ Machines": "machines-look",
+      "📚 Stack": "stack-look",
+      "📱 Icons": "icons-look",
+      "➡️ Slide": "slide-look",
+      "🔵 Bubbles": "bubbles-look",
+      "🗺️ Map": "map-look",
+      "🚶 Walk inside": "walk-look",
+    };
+    // ----------------------------
+
+    // Remember choices in this browser. If the browser says no, just carry on.
+    function save(name, value) { try { localStorage.setItem(name, value); } catch (e) {} }
+    function load(name) { try { return localStorage.getItem(name); } catch (e) { return null; } }
+
+    // Copy each recommended game's link from the big list, so it is only written once.
+    const bar = document.getElementById("recommended");
+    for (const folder of RECOMMENDED) {
+      const link = document.querySelector(`li a[href="games/${folder}/"]`);
+      if (!link) continue; // that game isn't in the arcade
+      bar.querySelector("div").append(link.cloneNode(true));
+      bar.hidden = false;
+    }
+
+    // Give each game its place in line, so the animations can take turns.
+    const list = document.querySelector("ul");
+    [...list.children].forEach((game, n) => game.style.setProperty("--n", n));
+
+    function useLook(name) {
+      for (const id of Object.values(LOOKS)) {
+        // The 3D arcade uses the machines look too, so both get switched on.
+        const on = id === LOOKS[name] || (id === "machines-look" && LOOKS[name] === "walk-look");
+        document.getElementById(id).media = on ? "all" : "not all";
+      }
+      if (LOOKS[name] === "walk-look") startWalking();
+      else stopWalking(name);
+      // On big screens, start a few cards in so there are cards on both sides.
+      list.scrollLeft = innerWidth > 700 ? list.children[0].offsetWidth * 3 : 0;
+    }
+    function useColor(name) {
+      document.documentElement.style.setProperty("--carpet", COLORS[name]);
+    }
+
+
+    // Where the shapes go on one square of carpet: across, down, turn, color.
+    const SPOTS = [
+      [35, 35, 10, "#ff5d8f"], [112, 28, -15, "#2ec4b6"], [185, 48, 20, "#fca311"],
+      [70, 105, -20, "#7db0ff"], [150, 112, 12, "#ff5d8f"], [28, 170, 15, "#fca311"],
+      [105, 185, -10, "#2ec4b6"], [188, 180, -18, "#7db0ff"],
+    ];
+    const DRAWINGS = Object.values(SHAPES).filter((d) => d);
+
+    function drawShape(d, x, y, turn, color) {
+      return `<path d="${d}" transform="translate(${x} ${y}) rotate(${turn})" stroke="${color}"/>`;
+    }
+    // Some people's devices ask for less movement. They get a still picture instead.
+    const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function useShapes(name) {
+      // The browser repeats this one picture over and over to fill the floor.
+      const paths = SPOTS.map(([x, y, turn, color], i) =>
+        drawShape(name === "Mix" ? DRAWINGS[i % DRAWINGS.length] : SHAPES[name], x, y, turn, color));
+      const picture = `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".45">${paths.join("")}</svg>`;
+      const tile = name === "None" ? "none" : `url("data:image/svg+xml,${encodeURIComponent(picture)}")`;
+      document.documentElement.style.setProperty("--tile", tile);
+      if (CALM) document.documentElement.style.setProperty("--shapes", tile);
+      else fillSky(name);
+    }
+
+    // ----- THE LIVING BACKGROUND -----
+    const sky = document.getElementById("sky");
+    const pen = sky.getContext("2d");
+    const mouse = { x: -999, y: -999 };
+    let floaters = [];
+    let rings = [];
+
+    function sizeSky() {
+      const sharp = Math.min(devicePixelRatio || 1, 2);
+      sky.width = innerWidth * sharp;
+      sky.height = innerHeight * sharp;
+      pen.setTransform(sharp, 0, 0, sharp, 0, 0);
+      pen.lineCap = pen.lineJoin = "round";
+    }
+
+    function fillSky(name) {
+      const drawings = name === "Mix" ? DRAWINGS : [SHAPES[name]];
+      const count = name === "None" ? 0 : Math.min(HOW_MANY_SHAPES, Math.ceil(innerWidth * innerHeight / 9000));
+      floaters = Array.from({ length: count }, (_, i) => ({
+        path: new Path2D(drawings[i % drawings.length]),
+        color: SPOTS[i % SPOTS.length][3],
+        x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+        vx: 0, vy: 0,                                   // speed from being pushed
+        driftX: Math.random() * 0.5 - 0.25, driftY: -0.1 - Math.random() * 0.3,
+        turn: Math.random() * 6, spin: Math.random() * 0.016 - 0.008,
+        size: 0.5 + (i / count) * 1.1,                  // big ones look closer
+      }));
+    }
+
+    // Push shapes away from a spot. Closer shapes get a bigger push.
+    function push(x, y, reach, power) {
+      for (const f of floaters) {
+        const dx = f.x - x, dy = f.y - y;
+        const far = Math.hypot(dx, dy) || 1;
+        if (far > reach) continue;
+        const force = (1 - far / reach) * power * PUSH;
+        f.vx += dx / far * force;
+        f.vy += dy / far * force;
+      }
+    }
+
+    // Two spotlights that sweep from the bottom corners.
+    function drawSpotlight(x, angle) {
+      const long = Math.hypot(innerWidth, innerHeight);
+      pen.save();
+      pen.translate(x, innerHeight + 30);
+      pen.rotate(angle);
+      const light = pen.createLinearGradient(0, 0, 0, -long);
+      light.addColorStop(0, "rgba(255, 215, 106, .22)");
+      light.addColorStop(1, "rgba(255, 215, 106, 0)");
+      pen.fillStyle = light;
+      pen.beginPath();
+      pen.moveTo(-12, 0); pen.lineTo(-long * 0.13, -long); pen.lineTo(long * 0.13, -long); pen.lineTo(12, 0);
+      pen.fill();
+      pen.restore();
+    }
+
+    // Keep a number between two edges by jumping to the other side.
+    function wrap(n, max) { return ((n + 40) % (max + 80) + max + 80) % (max + 80) - 40; }
+
+    let lastScroll = scrollY;
+    let lastTime = 0;
+    function drawSky(time) {
+      // "steps" keeps the speed the same on slow and fast screens.
+      const steps = Math.min((time - lastTime) / 16.7, 3);
+      lastTime = time;
+      const scrolled = scrollY - lastScroll;
+      lastScroll = scrollY;
+      pen.clearRect(0, 0, innerWidth, innerHeight);
+      if (floaters.length) {
+        drawSpotlight(0, 0.5 + Math.sin(time / 2600) * 0.35);
+        drawSpotlight(innerWidth, -0.5 + Math.sin(time / 3100) * 0.35);
+      }
+      push(mouse.x, mouse.y, 150, 0.9 * steps);
+      for (const f of floaters) {
+        f.vx *= 0.95 ** steps;
+        f.vy *= 0.95 ** steps;
+        f.x = wrap(f.x + (f.driftX + f.vx) * steps, innerWidth);
+        f.y = wrap(f.y + (f.driftY + f.vy) * steps - scrolled * f.size * 0.4, innerHeight);
+        const speed = Math.hypot(f.vx, f.vy);
+        f.turn += (f.spin + speed * 0.015) * steps;
+        pen.save();
+        pen.translate(f.x, f.y);
+        pen.rotate(f.turn);
+        pen.scale(f.size, f.size);
+        pen.globalAlpha = Math.min(0.3 + f.size * 0.15 + speed * 0.1, 1); // fast ones light up
+        pen.strokeStyle = f.color;
+        pen.lineWidth = 4.5;
+        pen.stroke(f.path);
+        pen.restore();
+      }
+      rings = rings.filter((ring) => ring.size < 320);
+      for (const ring of rings) {
+        ring.size += 11 * steps;
+        pen.globalAlpha = Math.max(1 - ring.size / 320, 0);
+        pen.strokeStyle = "#ffd76a";
+        pen.lineWidth = 6;
+        pen.beginPath();
+        pen.arc(ring.x, ring.y, ring.size, 0, Math.PI * 2);
+        pen.stroke();
+      }
+      pen.globalAlpha = 1;
+      requestAnimationFrame(drawSky);
+    }
+
+    if (!CALM) {
+      sizeSky();
+      addEventListener("resize", sizeSky);
+      addEventListener("pointermove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
+      document.documentElement.addEventListener("pointerleave", () => { mouse.x = mouse.y = -999; });
+      addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") mouse.x = mouse.y = -999; });
+      // Click or tap anywhere for a shockwave.
+      addEventListener("click", (e) => {
+        if (!e.detail || e.target.closest("dialog")) return;
+        rings.push({ x: e.clientX, y: e.clientY, size: 10 });
+        push(e.clientX, e.clientY, 420, 22);
+      });
+      requestAnimationFrame(drawSky);
+    }
+
+    // ----- SOUNDS -----
+    // The computer makes these itself, so there are no sound files.
+    let soundOn = true;
+    let audio = null;
+    function useSound(name) { soundOn = SOUNDS[name]; }
+    function beep(pitch, wait = 0, length = 0.12, kind = "square") {
+      if (!soundOn) return;
+      try {
+        audio = audio || new AudioContext();
+        audio.resume();
+        const start = audio.currentTime + wait;
+        const tone = audio.createOscillator();
+        const volume = audio.createGain();
+        tone.type = kind;
+        tone.frequency.value = pitch;
+        volume.gain.setValueAtTime(0.07, start);
+        volume.gain.exponentialRampToValueAtTime(0.0001, start + length);
+        tone.connect(volume).connect(audio.destination);
+        tone.start(start);
+        tone.stop(start + length);
+      } catch (e) {} // no sound here? The arcade still works.
+    }
+
+    // ----- THE SIGN -----
+    // Cut the title into letters. Each one hops, and plays a note when you press it.
+    const NOTES = [262, 294, 330, 392, 440, 523, 587, 659, 784, 880];
+    const sign = document.querySelector("h1");
+    const title = sign.textContent;
+    let letterCount = 0;
+    sign.setAttribute("aria-label", title);
+    sign.textContent = "";
+    for (const word of title.split(" ")) {
+      const wordBox = document.createElement("span");
+      wordBox.setAttribute("aria-hidden", "true");
+      for (const letter of word) {
+        const n = letterCount++;
+        const piece = document.createElement("b");
+        piece.textContent = letter;
+        piece.style.setProperty("--n", n);
+        piece.onpointerdown = () => {
+          beep(NOTES[n % NOTES.length], 0, 0.5, "triangle");
+          if (!CALM) piece.animate([{ translate: "0 0" }, { translate: "0 -34px", rotate: "14deg", color: "#ffd76a" }, { translate: "0 0" }], { duration: 380, easing: "ease-out" });
+        };
+        wordBox.append(piece);
+      }
+      sign.append(wordBox, " ");
+    }
+
+    // ----- BLAST OFF -----
+    function launch(link, x, y) {
+      const screen = document.createElement("div");
+      screen.id = "launch";
+      screen.style.setProperty("--c", link.style.getPropertyValue("--c"));
+      const pic = document.createElement("i");
+      pic.textContent = link.dataset.pic || "🎮";
+      const name = document.createElement("div");
+      name.textContent = link.textContent;
+      screen.append(pic, name);
+      document.body.append(screen);
+      // The color grows out of the exact spot you clicked.
+      screen.animate([{ clipPath: `circle(0 at ${x}px ${y}px)` }, { clipPath: `circle(150vmax at ${x}px ${y}px)` }], { duration: 480, easing: "ease-in" });
+      pic.animate([{ transform: "scale(0) rotate(-300deg)" }, { transform: "scale(1.25) rotate(12deg)", offset: 0.75 }, { transform: "none" }], { duration: 700, easing: "ease-out" });
+      name.animate([{ transform: "translateY(60vh)" }, { transform: "none" }], { duration: 600, easing: "cubic-bezier(.2, 1.5, .5, 1)" });
+      [523, 659, 784, 1047].forEach((note, i) => beep(note, i * 0.09, 0.2));
+    }
+
+    for (const link of document.querySelectorAll("li a, #recommended a")) {
+      // Opened by double-clicking the file? Then the link needs the full file name.
+      if (location.protocol === "file:") link.href += "index.html";
+      link.addEventListener("click", (e) => {
+        // Leave "open in a new tab" clicks alone.
+        if (CALM || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (document.getElementById("launch")) return;
+        const box = link.getBoundingClientRect();
+        launch(link, e.detail ? e.clientX : box.x + box.width / 2, e.detail ? e.clientY : box.y + box.height / 2);
+        setTimeout(() => { location.href = link.href; }, LAUNCH_TIME);
+      });
+    }
+    // Coming back with the Back button? Put the blast-off screen away.
+    addEventListener("pageshow", () => document.getElementById("launch")?.remove());
+
+    // Make things lean toward the mouse.
+    for (const game of document.querySelectorAll("li")) {
+      game.addEventListener("pointermove", (e) => {
+        const box = game.getBoundingClientRect();
+        game.style.setProperty("--ry", ((e.clientX - box.x) / box.width - 0.5) * 34 + "deg");
+        game.style.setProperty("--rx", (0.5 - (e.clientY - box.y) / box.height) * 24 + "deg");
+      });
+    }
+
+    // ----- WALK INSIDE: THE 3D ARCADE -----
+    // x is left and right, z is forward and back. Forward is minus, because the web counts z toward you.
+    const FLOOR = 330, CEILING = -520, WALL = 760, GAP = 480;
+    const stage = document.getElementById("stage");
+    const world = document.getElementById("world");
+    const walkButton = document.getElementById("walk-button");
+    const playNear = document.getElementById("play-near");
+    const stick = document.getElementById("stick");
+    const tip = document.getElementById("walk-tip");
+    const games = [...list.children];
+    const START = 700;
+    const END = -Math.ceil(games.length / 2) * GAP - 500;
+    const me = { x: 0, z: START, turn: 0, speed: 0, turning: 0, steps: 0 };
+    const keys = {};
+    let coins = [];
+    let coinsFound = 0;
+    let drag = null;       // where your finger or mouse started
+    let near = null;       // the machine right in front of you
+    let walking = false;
+    let lookBefore = Object.keys(LOOKS)[0];
+    let walkTime = 0;
+
+    // Add one flat piece to the room. The transform says where it goes and which way it faces.
+    function addPiece(kind, width, height, transform, text = "") {
+      const piece = document.createElement("div");
+      piece.className = "room " + kind;
+      piece.style.cssText = `width:${width}px; height:${height}px; left:${-width / 2}px; top:${-height / 2}px; transform:${transform}`;
+      piece.setAttribute("aria-hidden", "true");
+      piece.textContent = text;
+      world.append(piece);
+      return piece;
+    }
+
+    function buildRoom() {
+      const long = START + 300 - END;
+      const tall = FLOOR - CEILING;
+      const up = (FLOOR + CEILING) / 2;
+      // The hall is built from short pieces, because phones have trouble drawing one giant piece.
+      // Each piece is made half size and stretched, so there is less to paint.
+      const count = Math.ceil(long / 880);
+      const size = long / count;
+      for (let n = 0; n < count; n++) {
+        const z = START + 300 - size * (n + 0.5);
+        const half = size / 2 + 1; // the extra 1 hides the cracks
+        addPiece("floor", WALL, half, `translate3d(0, ${FLOOR}px, ${z}px) rotateX(90deg) scale(2)`);
+        addPiece("ceiling", WALL, half, `translate3d(0, ${CEILING}px, ${z}px) rotateX(90deg) scale(2)`);
+        addPiece("wall", half, tall / 2, `translate3d(${-WALL}px, ${up}px, ${z}px) rotateY(90deg) scale(2)`);
+        addPiece("wall", half, tall / 2, `translate3d(${WALL}px, ${up}px, ${z}px) rotateY(-90deg) scale(2)`);
+      }
+      addPiece("end", WALL * 2, tall, `translate3d(0, ${up}px, ${END}px)`, "🏆\n" + title.replaceAll(" ", "\n"));
+      addPiece("end", WALL * 2, tall, `translate3d(0, ${up}px, ${START + 300}px) rotateY(180deg)`, "👋 BYE!");
+
+      games.forEach((game, n) => {
+        const side = n % 2 ? 1 : -1;
+        const spot = { x: side * 530, z: -Math.floor(n / 2) * GAP - 200 };
+        const color = game.querySelector("a").style.getPropertyValue("--c") || "#e85d04";
+        game.spot = spot;
+        game.style.setProperty("--c", color);
+        game.style.setProperty("--floor", FLOOR + "px");
+        game.style.setProperty("--x", spot.x + "px");
+        game.style.setProperty("--z", spot.z + "px");
+        game.style.setProperty("--face", side * -52 + "deg"); // turned a bit toward the door
+        const glow = addPiece("glow", 620, 620, `translate3d(${side * 380}px, ${FLOOR - 3}px, ${spot.z + 130}px) rotateX(90deg)`);
+        glow.style.setProperty("--c", color);
+      });
+
+      for (let n = 0; n < HOW_MANY_COINS; n++) {
+        const x = Math.random() * 480 - 240;
+        const z = 100 + (END + 350 - 100) * (n + 0.5) / HOW_MANY_COINS;
+        coins.push({ x, z, piece: addPiece("coin", 80, 80, "", "★") });
+      }
+      showCoins();
+    }
+
+    function showCoins() {
+      document.getElementById("coin-count").textContent = coinsFound < HOW_MANY_COINS
+        ? `⭐ Coins: ${coinsFound} of ${HOW_MANY_COINS}` : "🪩 DISCO TIME! You found them all!";
+    }
+
+    function startWalking() {
+      if (!world.querySelector(".room")) buildRoom();
+      walkButton.textContent = "🚪 Go back out";
+      if (walking) return;
+      walking = true;
+      walkTime = performance.now();
+      requestAnimationFrame(walk);
+    }
+    function stopWalking(name) {
+      walking = false;
+      lookBefore = name;
+      walkButton.textContent = "🚶 Walk inside!";
+      // Put the page back to flat for the other looks.
+      stage.style.perspective = world.style.transform = "";
+    }
+
+    // A number from -1 to 1 for each direction, from the keys or from dragging.
+    function push1(n) { return Math.max(-1, Math.min(1, n)); }
+    function getControls() {
+      const forward = (keys.arrowup || keys.w ? 1 : 0) - (keys.arrowdown || keys.s ? 1 : 0);
+      const right = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0);
+      if (!drag || !drag.moved) return { forward, right };
+      return { forward: push1((drag.y - drag.nowY) / 70), right: push1((drag.nowX - drag.x) / 90) };
+    }
+
+    function walk(time) {
+      if (!walking) return;
+      const steps = Math.max(0, Math.min((time - walkTime) / 16.7, 3));
+      walkTime = time;
+      const { forward, right } = getControls();
+      // Ease toward the speed you want, so starting and stopping feel smooth.
+      me.speed += (forward * WALK_SPEED - me.speed) * 0.14 * steps;
+      me.turning += (right * 0.034 - me.turning) * 0.18 * steps;
+      me.turn += me.turning * steps;
+      me.x = Math.max(-250, Math.min(250, me.x + Math.sin(me.turn) * me.speed * steps));
+      me.z = Math.max(END + 330, Math.min(START, me.z - Math.cos(me.turn) * me.speed * steps));
+      me.steps += Math.abs(me.speed) * steps * 0.013;
+      const bob = CALM ? 0 : Math.sin(me.steps) * 7;
+
+      // You never really move. The whole room moves the other way!
+      const eye = Math.max(300, Math.min(stage.clientWidth, stage.clientHeight * 1.4) * 0.72);
+      stage.style.perspective = eye + "px";
+      world.style.transform = `translateZ(${eye}px) rotateY(${me.turn}rad) translate3d(${-me.x}px, ${bob}px, ${-me.z}px)`;
+
+      for (const coin of coins) {
+        if (coin.found) continue;
+        if (Math.hypot(coin.x - me.x, coin.z - me.z) < 150) findCoin(coin);
+        coin.piece.style.transform = `translate3d(${coin.x}px, ${FLOOR - 130 + Math.sin(time / 400 + coin.z) * 12}px, ${coin.z}px) rotateY(${CALM ? 0 : time / 500}rad)`;
+      }
+      findNear();
+      requestAnimationFrame(walk);
+    }
+
+    function findCoin(coin) {
+      coin.found = true;
+      coin.piece.remove();
+      coinsFound++;
+      beep(988); beep(1319, 0.08, 0.3);
+      showCoins();
+      if (coinsFound < HOW_MANY_COINS) return;
+      stage.classList.add("disco");
+      [523, 659, 784, 1047, 784, 1047, 1319].forEach((note, i) => beep(note, 0.3 + i * 0.12, 0.25));
+    }
+
+    // Find the closest machine that you are looking at.
+    function findNear() {
+      let best = null, bestFar = 760;
+      for (const game of games) {
+        const dx = game.spot.x - me.x, dz = game.spot.z - me.z;
+        const far = Math.hypot(dx, dz);
+        const facing = (dx * Math.sin(me.turn) - dz * Math.cos(me.turn)) / far; // 1 means straight ahead
+        if (far < bestFar && facing > 0.75) { best = game; bestFar = far; }
+      }
+      if (best === near) return;
+      near?.classList.remove("near");
+      near = best;
+      near?.classList.add("near");
+      playNear.hidden = !near;
+      if (near) playNear.textContent = "▶ Play " + near.textContent.trim();
+    }
+
+    playNear.onclick = () => near?.querySelector("a").click();
+    walkButton.onclick = () => {
+      const goTo = walking ? lookBefore : Object.keys(LOOKS).find((name) => LOOKS[name] === "walk-look");
+      [...document.querySelectorAll("#look-choices button")].find((b) => b.dataset.name === goTo).click();
+    };
+
+    addEventListener("keydown", (e) => {
+      if (!walking || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+      const key = e.key.toLowerCase();
+      if (key.startsWith("arrow")) e.preventDefault(); // don't scroll the page
+      if (key === "enter" && near && !document.activeElement.closest("a, button")) near.querySelector("a").click();
+      keys[key] = true;
+      if (/^(arrow.*|[wasd])$/.test(key)) tip.style.opacity = 0;
+    });
+    addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+    addEventListener("blur", () => { for (const key in keys) keys[key] = false; drag = null; stick.hidden = true; });
+
+    // Hold and drag works like a joystick, for a mouse or a finger.
+    stage.addEventListener("pointerdown", (e) => {
+      if (!walking || drag || e.button || e.target === playNear) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, nowX: e.clientX, nowY: e.clientY, moved: false };
+    });
+    addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag.nowX = e.clientX;
+      drag.nowY = e.clientY;
+      if (drag.moved || Math.hypot(drag.nowX - drag.x, drag.nowY - drag.y) < 10) return;
+      drag.moved = true;
+      const box = stage.getBoundingClientRect();
+      stick.style.left = drag.x - box.x + "px";
+      stick.style.top = drag.y - box.y + "px";
+      stick.hidden = false;
+      tip.style.opacity = 0;
+    });
+    let justDragged = false;
+    function endDrag(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      justDragged = drag.moved;
+      setTimeout(() => { justDragged = false; }, 50);
+      drag = null;
+      stick.hidden = true;
+    }
+    addEventListener("pointerup", endDrag);
+    addEventListener("pointercancel", endDrag);
+    // Letting go after a drag shouldn't start a game by accident.
+    stage.addEventListener("click", (e) => {
+      if (justDragged) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    stage.addEventListener("dragstart", (e) => { if (walking) e.preventDefault(); });
+    // Using Tab? Step in front of the machine it picked.
+    stage.addEventListener("focusin", (e) => {
+      stage.scrollTop = stage.scrollLeft = 0;
+      const game = e.target.closest("li");
+      if (!walking || !game || !e.target.matches(":focus-visible")) return;
+      me.x = -Math.sign(game.spot.x) * 60;
+      me.z = game.spot.z + 420;
+      me.turn = Math.atan2(game.spot.x - me.x, me.z - game.spot.z);
+    });
+
+    // The little pictures on the buttons.
+    function colorIcon(name) { return `<i style="background: ${COLORS[name]}"></i>`; }
+    function shapeIcon(name) {
+      let inside = drawShape(SHAPES[name], 0, 0, 0, "#ffd76a");
+      if (name === "Mix") inside = `<g transform="scale(.55)">${drawShape(SHAPES.Stars, -17, -15, 0, "#fca311")}${drawShape(SHAPES.Circles, 18, -15, 0, "#7db0ff")}${drawShape(SHAPES.Triangles, 0, 19, 0, "#ff5d8f")}</g>`;
+      if (name === "None") inside = drawShape("M-11 -11 L11 11 M11 -11 L-11 11", 0, 0, 0, "#98a2c4");
+      return `<svg viewBox="-21 -21 42 42" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inside}</svg>`;
+    }
+
+    // Make one button per choice. Clicking it uses the choice and remembers it.
+    function makeChoices(boxId, choices, use, saveName, icon) {
+      const box = document.getElementById(boxId);
+      function pick(name) {
+        use(name);
+        for (const b of box.children) b.setAttribute("aria-pressed", b.dataset.name === name);
+      }
+      for (const name of Object.keys(choices)) {
+        const button = document.createElement("button");
+        button.dataset.name = name;
+        button.innerHTML = (icon ? icon(name) : "") + name;
+        button.onclick = () => { pick(name); save(saveName, name); beep(660, 0, 0.08); beep(880, 0.07, 0.1); };
+        box.append(button);
+      }
+      const saved = load(saveName);
+      pick(Object.hasOwn(choices, saved) ? saved : Object.keys(choices)[0]);
+    }
+    makeChoices("look-choices", LOOKS, useLook, "arcade-look");
+    makeChoices("color-choices", COLORS, useColor, "arcade-color", colorIcon);
+    makeChoices("shape-choices", SHAPES, useShapes, "arcade-shapes", shapeIcon);
+    makeChoices("sound-choices", SOUNDS, useSound, "arcade-sound");
+
+    const settings = document.getElementById("settings");
+    document.getElementById("open-settings").onclick = () => settings.showModal();
+    document.getElementById("close-settings").onclick = () => settings.close();
+    // Tapping the dark part outside the box closes it too.
+    settings.onclick = (event) => {
+      const box = settings.getBoundingClientRect();
+      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+      if (event.detail && !inside) settings.close();
+    };
+  </script>
 </body>
 </html>
