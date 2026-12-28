@@ -14,28 +14,34 @@ function drawPlayer3D(i, now) {
   const hopping = player.hop < 1 && player.from !== undefined;
 
   // While hopping, turn to face the way you're going. Otherwise face the camera.
-  let facing = 0;
+  let facing = lookToward(i);
   if (hopping) {
     const from = spaces[player.from], to = spaces[player.space];
     facing = Math.atan2(to.x - from.x, to.y - from.y);
   }
-  // Squish when you land, and bounce while it's your turn to roll.
+  // playerPose (animate.js) says how to bounce, lean, flip and spin right now.
+  const pose = playerPose(i, now, hopping, facing);
+  // Squish when you land.
   squish[i] = Math.max(0, squish[i] - 0.05);
-  let squash = squish[i];
-  if (i === turn && state === "rolling") squash += Math.sin(now * 8) * 0.06;
+  const squash = squish[i], wide = 1 / Math.sqrt(pose.tall); // taller means thinner, like jelly
 
   shape3D("disc", x, 0.27, z, 0.5 - up * 0.1, 1, 0.35, "#000000", 0, 0.3); // shadow on the ground
   save3D();
-  move3D(x, 0.26 + up, z);
-  turnY(facing);
-  stretch3D(1 + squash * 0.3, 1 - squash * 0.35, 1 + squash * 0.3);
+  move3D(x, 0.26 + up + pose.up, z);
+  turnY(faceNow[i] + pose.spin);
+  move3D(0, 0.7, 0); // somersault around your middle, not your feet
+  turnX(pose.flip);
+  move3D(0, -0.7, 0);
+  turnX(pose.tip);
+  turnZ(pose.lean);
+  stretch3D((1 + squash * 0.3) * wide, (1 - squash * 0.35) * pose.tall, (1 + squash * 0.3) * wide);
   const blink = (now + i * 1.3) % 3.5 < 0.12; // everyone blinks now and then
   const walk = hopping ? Math.sin(player.hop * Math.PI) : 0;
   const model = characterModels[characters[player.character].name];
   model.draw(playerColors[i], blink, walk, now);
   if (isLeader(i)) drawCrown(model.crown, now);
   restore3D();
-  label3D(x, 2.3 + up, z, emojiOf(i), 22, "white", false);
+  label3D(x, 2.3 + up + pose.up, z, emojiOf(i), 22, "white", false);
 }
 
 // The leader is whoever has the most stars (and at least one).

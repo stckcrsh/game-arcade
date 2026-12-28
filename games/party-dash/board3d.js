@@ -61,19 +61,23 @@ function drawBoard3D() {
   const now = performance.now() / 1000;
   labels.length = 0;
   const lookX = to3D(camera.x), lookZ = to3D(camera.y + 10);
-  startFrame([lookX, cameraHeight, lookZ + cameraBack], [lookX, 0, lookZ], skyColor);
+  const move = cameraMove(now); // animate.js: zooming, drifting and shaking
+  startFrame([lookX + move.x, cameraHeight * move.zoom, lookZ + cameraBack * move.zoom + move.z], [lookX, 0, lookZ], skyColor);
 
   watchForEffects(now);   // effects3d.js: notices coins, stars and landings
   drawLand3D(now);
   drawRoad3D();
   drawSpaces3D(now);
-  scenery.forEach((thing) => { if (onCamera(thing.x, thing.y, 200)) drawThing3D(thing, now); });
+  drawThumps3D(now);
+  drawTrail3D(now);
+  drawClouds3D(now);
+  scenery.forEach((thing) => { if (onCamera(thing.x, thing.y, 200)) drawMovingThing3D(thing, now); });
   drawLiveScenery3D(now); // scenery3d.js: things that move around
   drawSigns3D();
   starSpaces.forEach((s) => drawStarBlock3D(spaces[s], now));
   if (state === "choosing") drawArrows3D(now);
   players.forEach((_, i) => drawPlayer3D(i, now)); // characters3d.js
-  if (["rolling", "showRoll", "moving", "choosing"].includes(state)) drawDice3D(now);
+  if (["rolling", "showRoll", "moving", "choosing", "buying"].includes(state)) drawDice3D(now);
   drawEffects3D(now);     // effects3d.js
   finishFrame();
   drawLabels();
@@ -213,9 +217,11 @@ function drawRoad3D() {
 function drawSpaces3D(now) {
   const colors = { blue: "#2f7bff", red: "#ff3b3b", start: "#ffffff", fork: "#9b59ff", lucky: "#22b866" };
   const darker = { blue: "#1f56c2", red: "#c42626", start: "#cccccc", fork: "#6e3bc4", lucky: "#178a4b" };
-  spaces.forEach((space) => {
+  spaces.forEach((space, index) => {
     if (!onCamera(space.x, space.y)) return;
     const x = to3D(space.x), z = to3D(space.y);
+    save3D();
+    move3D(0, tileLift(index, now), 0); // tiles ripple, and dip when you land
     shape3D("disc", x + 0.1, 0.09, z + 0.14, 0.85, 1, 0.8, "#000000", 0, 0.25); // shadow
     shape3D("ball", x, 0.12, z, 0.8, 0.13, 0.8, darker[space.type]); // a rounded puck
     shape3D("disc", x, 0.248, z, 0.74, 1, 0.74, "#ffffff");
@@ -243,6 +249,7 @@ function drawSpaces3D(now) {
       shape3D("box", x - 1.15, 1.1, z - 0.3, 0.6, 0.18, 0.05, "#a0703f");
       label3D(x, 0.28, z, "🪧", 26, "white", false);
     }
+    restore3D();
   });
 }
 
@@ -282,14 +289,14 @@ function drawStarBlock3D(space, now) {
   label3D(x, y, z + 0.6, "⭐", 34, "white", false);
 }
 
-// Big 3D arrows at a fork. The picked one is gold and bounces.
+// Big 3D arrows at a fork, the same colors as the cards. The picked one glows and bounces.
 function drawArrows3D(now) {
   const here = spaces[players[turn].space];
   here.next.forEach((option, i) => {
     const spot = arrowSpot(option);
     const angle = Math.atan2(spaces[option].y - here.y, spaces[option].x - here.x);
     const picked = i === choice;
-    const color = picked ? "#ffd700" : "#ffffff";
+    const color = choiceColors[i];
     save3D();
     move3D(to3D(spot.x), 0.6, to3D(spot.y));
     turnY(-angle);
@@ -298,7 +305,7 @@ function drawArrows3D(now) {
     turnZ(-Math.PI / 2); // tip the cone over so it points forward
     shape3D("cone", 0, 0.1, 0, 0.2, 0.7, 0.55, color, picked ? 0.4 : 0);
     restore3D();
-    if (picked) label3D(to3D(spot.x), 1.4, to3D(spot.y), spaces[option].route, 16);
+    label3D(to3D(spot.x), 1.4, to3D(spot.y), String(i + 1), picked ? 34 : 24);
   });
 }
 
@@ -318,9 +325,14 @@ const diceDots = {
 function drawDice3D(now) {
   const spot = playerSpot(turn);
   const x = to3D(spot.x), z = to3D(spot.y + 10 + spot.height), y = 3.3 + spot.height / 30;
-  const number = state === "moving" || state === "choosing" ? stepsLeft : diceNumber;
+  const number = state === "rolling" ? diceNumber : stepsLeft;
   save3D();
-  move3D(x, y + Math.sin(now * 3) * 0.08, z);
+  // When you roll, the dice drops, bounces and spins until it settles.
+  const settle = state === "showRoll" && !message ? clamp01(stateAge(now) / 0.6) : 1;
+  move3D(x, y + Math.sin(now * 3) * 0.08 + Math.abs(Math.cos(settle * Math.PI * 2.5)) * (1 - settle) * 1.6, z);
+  const pop = 1 + Math.sin(settle * Math.PI) * 0.45 * animationPower;
+  stretch3D(pop, pop, pop);
+  turnY((1 - easeOut(settle)) * 9);
   if (state === "rolling") {
     turnX(now * 7); turnY(now * 5); // tumbling
   } else {

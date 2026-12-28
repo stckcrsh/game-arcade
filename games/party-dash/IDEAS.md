@@ -2,7 +2,6 @@
 
 ## Next
 
-- Ask "buy a star? A = yes, B = no" at the star block
 - Even more mini-games (team games? 2 vs 2?)
 - An item shop space
 
@@ -15,7 +14,10 @@
 
 - Roll a dice and move that many spaces on a huge map
 - Each player on their own controller
-- Coins buy stars only when you land on the star block
+- Land on a star block and it's free; pass it and you can buy it with a yes or no card
+- Big cards for picking paths (with a peek at the spaces ahead) and characters
+- Way more animation: somersaults, star dances, bouncing dice, rippling tiles, flying coins, moving camera, rising podium
+- 6 more mini-games: 🚦 Red Light, 🧱 Tower Stack, 🥁 Drum Beat, 🐤 Flappy Dash, 🎯 Bullseye, 🔨 Bonk the Mole
 - Forks: Spooky Shortcut, Treasure Beach and Lava Cave
 - More detail: mountains, lake, village, forest, beach, signs, shadows, mini-map
 - 8 star blocks at once so stars actually get bought
