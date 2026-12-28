@@ -119,7 +119,28 @@ function showResult(won) {
   letGoOfEverything();
   $("resultTitle").textContent = won ? "🏆 Victory!" : "Good try!";
   $("resultWords").textContent = won ? "Your party did it together." : "Everybody was down. Nothing is lost, so try again!";
+  drawTally();
   showScreen("resultScreen");
+}
+// What this hero earned since the adventure began. The last rewards may arrive while you look.
+let tally = { xp: 0, coins: 0, items: [], from: 1 };
+function startTally() { tally = { xp: 0, coins: 0, items: [], from: myHero().level }; }
+function drawTally() {
+  const hero = myHero();
+  $("resultLoot").innerHTML = `<p class="earned"><b>+${tally.xp}</b> XP <b>+${tally.coins}</b> coins ${hero.level > tally.from ? `<b class="up">Level ${hero.level}!</b>` : ""}</p>` +
+    `<div class="finds">${tally.items.map((i) => itemChip(i)).join("") || "<span>No treasure this time.</span>"}</div>` + (hero.level >= tune.talentLevel && hero.talent < 0 ? "<p class='note'>You can pick a talent in 🎒 Gear!</p>" : "");
+}
+function hearReward(reward) {
+  const hero = saved.heroes.find((h) => h.id === reward.pid), got = hero && takeReward(hero, reward);
+  if (!got) return;
+  saveHero(hero);
+  tally.xp += got.xp;
+  tally.coins += got.coins;
+  tally.items.push(...got.items);
+  for (const item of got.items) toast(`${items[item.b].icon} ${items[item.b].name} <small>${rarities[item.r].mark} ${rarities[item.r].name}</small>`, rarities[item.r].color);
+  if (got.sold.length) toast(`Bag full! Sold ${got.sold.map((i) => items[i.b].name).join(", ")}`);
+  if (got.leveled) { session.setPerson(personOf(hero)); if (nowShowing) playTune([523, 659, 784, 1046], 0.09); else if (got.leveled === tune.talentLevel) showBanner(`Level ${got.leveled}!`, "Pick a talent when you're back at camp", 3); }
+  if (nowShowing === "resultScreen") drawTally();
 }
 press("resultDone", showCamp);
 function showLost(why) {

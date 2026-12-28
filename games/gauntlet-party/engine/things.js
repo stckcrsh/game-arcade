@@ -19,7 +19,10 @@ function stepShots(world) {
       if (!foe) continue;
       shot.already.add(foe.id);
       hurtFoe(world, foe, shot.damage, { hero: shot.hero, way: shot.angle, push: shot.push, basic: shot.basic });
-      if (!shot.pierce) shotEnds(world, shot, foe);
+      if (shot.basic) basicLanded(world, shot.hero, foe);
+      if (shot.pierce) continue;
+      if (shot.through-- > 0) continue;
+      shotEnds(world, shot, foe);
     }
     shot.left -= tickSeconds;
   }
@@ -43,12 +46,16 @@ function insideZone(zone, thing, radius) {
 }
 function stepZones(world) {
   for (const zone of [...world.zones]) {
+    if (zone.kind === "ember") { stepEmber(world, zone); continue; }
     if (zone.foe.freeze > 0 && !zone.thrown) continue;
     zone.time += tickSeconds;
     if (zone.time < zone.total) continue;
     zone.done = true;
     if (zone.thrown || zone.foe.about.boss) tell(world, "boom", zone.x, zone.y, zone.r);
-    for (const hero of world.heroes) if (insideZone(zone, hero, hero.radius)) hurtHero(world, hero, zone.damage, Math.atan2(hero.y - zone.y, hero.x - zone.x));
+    for (const hero of world.heroes) if (insideZone(zone, hero, hero.radius)) {
+      const hurt = hurtHero(world, hero, zone.damage, Math.atan2(hero.y - zone.y, hero.x - zone.x));
+      if (hurt && !zone.thrown) pokeBack(world, hero, zone.foe);
+    }
   }
   world.zones = world.zones.filter((z) => !z.done);
 }
@@ -57,6 +64,11 @@ function stepDrops(world) {
   for (const drop of world.drops) {
     drop.age += tickSeconds;
     if (drop.age < 0.35) continue;
+    if (drop.kind === "item") { // only its owner can see it or take it
+      const owner = world.heroes.find((h) => h.slot === drop.owner);
+      if (owner && !owner.away && (owner.input.easy || farApart(owner, drop) < 58)) takeItem(world, drop);
+      continue;
+    }
     // A heart helps the whole party, so nobody has to race for it.
     const hero = heroesUp(world).find((h) => farApart(h, drop) < 46);
     if (!hero) continue;

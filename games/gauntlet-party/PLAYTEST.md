@@ -13,25 +13,25 @@ Run `node games/gauntlet-party/tests/run.js`.
 - A phone that drops out keeps its hero for 20 seconds and can come back. One that never comes back can't stop the party from losing.
 - Broken, old and cheating messages change nothing.
 
-## Robots playing Mudwhump's Keep (checkpoint 3, before levels and gear)
+- The same reward is never paid twice, even when 35% of messages repeat or a phone drops out and comes back. What each hero saved is exactly what the host paid.
+- Every item effect and talent does something. Broken saves and strange gear are cleaned up.
+
+## Robots playing Mudwhump's Keep
 
 "Family" robots dodge slowly and miss 4 out of 10 warnings. "Mashers" walk up and hold attack.
 
-| Who | Difficulty | Wins | Minutes |
-|---|---|---|---|
-| 1 family Guardian / Ranger / Elementalist, level 1 | Cozy | 16, 11 and 11 of 16 | 5.4 to 7.4 |
-| 3 family, level 1 | Cozy | 8 of 8 | 5.9 |
-| 5 family, level 1 | Cozy | 6 of 6 | 6.2 |
-| 3 family, level 4 | Brave | 7 of 8 | 6.5 |
-| 3 mashers, level 1 | Cozy | 0 of 8 | |
+New level 1 heroes on Cozy, before levels and gear were added: alone, Guardians won 16 of 16, Rangers and Elementalists 11 of 16. Parties of 3 and 5 won every time. Three mashers won 0 of 8, so moving matters.
 
-Robots never stop to look around, so real people should take longer. The plan asks for 10 to 15 minutes. **Time a real run before making it longer.**
+Keeping levels and gear, family robots reached level 4 after one adventure, 5 or 6 after two, and 10 after five or six. They won all Cozy and Brave runs. On Heroic, parties won, and lone Rangers and Elementalists lost 3 of 4.
+
+Runs took 4 to 9 minutes. Robots never stop to look around, so real people should take longer. The plan asks for 10 to 15 minutes. **Time a real run before making it longer.**
 
 ## Checked in real browsers (Chromium, phone size, one Mac)
 
 - 2 and 5 separate browsers joined one room through real Trystero in 2-4 seconds: 60 pictures a second, 15 updates a second, everybody in the same place on every screen.
 - Refreshing a friend's page in the middle of a fight and joining again gives the same hero back.
 - When the host's page closes, everybody else is told, and can start over.
+- 3 browsers beat the king together. Each one saved the same XP and coins and its own treasure, and still had them after a refresh.
 - Walking and attacking with two thumbs at once. Nothing stays stuck after letting go.
 
 ## Not checked
@@ -40,3 +40,11 @@ Robots never stop to look around, so real people should take longer. The plan as
 - Real Wi-Fi, a car hotspot, mobile data, or two different networks. Some networks block phone-to-phone connections, and there is no backup (TURN) server.
 - A connection that drops for a moment and heals by itself, like in a tunnel.
 - Whether it is fun!
+
+## What to try with real phones
+
+1. Before the car: open the game on every phone at home, on the same Wi-Fi. One person taps Adventure, then Invite friends. The others tap Join a friend.
+2. In the car: put every phone on one phone's hotspot, and let that same phone be the host if you can. It needs a little internet to find each other.
+3. Watch for: thumbs covering monsters, red floor that is hard to see in sunlight, and whether the youngest player likes "Attack by itself".
+4. Lock a friend's phone for 10 seconds in a fight, then come back.
+5. Write down how long a Cozy run takes, and where people fall down.

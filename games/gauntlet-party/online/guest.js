@@ -12,7 +12,7 @@ const noReasons = {
 
 function createGuest({ code, person }) {
   const guest = {
-    isHost: false, code, transport: null, id: "", hostId: "", problem: "", person: cleanPerson(person),
+    isHost: false, code, transport: null, id: "", hostId: "", problem: "", person: cleanPerson(sendable(person)),
     phase: "finding", // finding, camp, run or lost
     run: 0, last: null, dungeon: "ambush", difficulty: 0, seats: [], mySlot: -1, wasIn: false,
     frames: [], waitingNews: [], clockGap: null, now: 0, sinceHost: 0, findingFor: 0, helloWait: 0, leftover: 0,
@@ -20,7 +20,7 @@ function createGuest({ code, person }) {
   };
   const shout = (item) => guest.listeners.forEach((listen) => listen(item));
   const lose = (why) => { if (guest.phase === "lost") return; guest.phase = "lost"; guest.problem = why; shout({ type: "lost", why }); };
-  const sayHello = (peer) => guest.transport.send("lobby", { say: "hello", version: gameVersion, person: guest.person }, peer);
+  const sayHello = (peer) => guest.transport.send("lobby", { say: "hello", version: gameVersion, person: sendPerson(guest.person) }, peer);
 
   guest.join = async (open = openTrystero) => {
     guest.transport = await open(code, {
@@ -43,6 +43,12 @@ function createGuest({ code, person }) {
     }
     if (peer !== guest.hostId) return;
     guest.sinceHost = 0;
+    if (channel === "reward") { // answer every time, even for one we already have, so the host stops sending it
+      const reward = readReward(data);
+      if (!reward || reward.pid !== guest.person.pid) return;
+      shout({ type: "reward", reward });
+      guest.transport.send("reward", { got: reward.id }, peer);
+    }
     if (channel === "frame") guest.hearFrame(data);
     if (channel === "event" && data.n === guest.run) for (const n of readNews(data.l)) guest.waitingNews.push({ ...n, tick: data.t });
   };
@@ -150,7 +156,7 @@ function createGuest({ code, person }) {
   };
 
   guest.setReady = (ready) => guest.transport.send("lobby", { say: "ready", ready }, guest.hostId);
-  guest.setPerson = (next) => { guest.person = cleanPerson(next); if (guest.hostId) guest.transport.send("lobby", { say: "person", person: guest.person }, guest.hostId); };
+  guest.setPerson = (next) => { guest.person = cleanPerson(sendable(next)); if (guest.hostId) guest.transport.send("lobby", { say: "person", person: sendPerson(guest.person) }, guest.hostId); };
   guest.leave = async () => {
     if (!guest.transport) return;
     if (guest.hostId) guest.transport.send("lobby", { say: "bye" }, guest.hostId);

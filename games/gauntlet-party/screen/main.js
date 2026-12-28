@@ -25,7 +25,8 @@ function hearSession(item) {
     soundNews(item, session.mySlot);
     return;
   }
-  if (item.type === "start") enterMatch();
+  if (item.type === "reward") hearReward(item.reward);
+  if (item.type === "start") { startTally(); enterMatch(); }
   if (item.type === "party") drawCamp();
   if (item.type === "joined") playTune([523, 784], 0.08);
   if (item.type === "left") campNews = `${item.name} left.`;
@@ -35,6 +36,7 @@ function hearSession(item) {
 // Leaving a real room loads the page again on purpose. Joining the same room twice from one page can get stuck.
 async function leaveSession() {
   const old = session, online = old && old.transport;
+  if (old && old.isHost) old.sendRewards();
   session = null;
   letScreenSleep();
   try { sessionStorage.removeItem("gauntlet-room"); } catch (error) { /* fine */ }
@@ -74,6 +76,7 @@ function loop(now) {
 press("practiceButton", playPractice);
 press("leaveButton", () => { if (session.practice || window.confirm(session.isHost && session.seats.length > 1 ? "You are the host. If you leave, the adventure ends for everybody. Leave?" : "Leave this adventure?")) leaveSession(); });
 window.addEventListener("pointerdown", wakeSpeaker);
+window.addEventListener("pagehide", () => { if (session && session.isHost) session.sendRewards(); });
 
 for (let slot = 0; slot < mostPlayers; slot++) {
   const card = document.createElement("div");

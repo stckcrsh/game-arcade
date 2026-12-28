@@ -1,5 +1,6 @@
 // ===== ROOMS: waves of monsters, and what happens when they are gone =====
 function enterRoom(world, index) {
+  for (const drop of world.drops) if (drop.kind === "item" && !drop.taken) takeItem(world, drop); // left behind? It's still yours.
   world.roomIndex = index;
   const plan = world.dungeon.rooms[index];
   world.room = { ...plan, open: null };
@@ -32,6 +33,7 @@ function spawnSomewhere(world, kind) {
 
 function onFoeGone(world, foe) {
   if (foe.about.xp && world.dice() < (world.foes.some((f) => f.about.boss) ? 0.3 : 0.07)) dropHeart(world, foe.x, foe.y);
+  shareReward(world, foe);
   if (foe.about.boss) for (const other of [...world.foes]) if (!other.gone) popFoe(world, other); // the rest give up too
 }
 
@@ -50,6 +52,7 @@ function stepRoom(world) {
 }
 function changePhase(world, phase) {
   Object.assign(world, { phase, phaseTime: 0, zones: [] });
+  for (const drop of world.drops) if (drop.kind === "item" && !drop.taken) takeItem(world, drop); // nothing gets forgotten
   tell(world, phase, world.room.w / 2, world.room.h / 2, world.roomIndex);
 }
 
@@ -67,6 +70,7 @@ function roomCleared(world) {
   const last = world.roomIndex === world.dungeon.rooms.length - 1;
   world.heroes.forEach((hero) => { getUp(world, hero); healHero(world, hero, hero.stats.health * tune.hero.clearHeal); });
   changePhase(world, last ? "won" : "clear");
+  if (last) givePrize(world);
 }
 
 // One friend opens the chest and everybody gets something, wherever they are.
@@ -76,6 +80,7 @@ function stepChest(world) {
   chest.open = true;
   tell(world, "chest", chest.x, chest.y);
   for (const hero of heroesUp(world)) healHero(world, hero, hero.stats.health * 0.5);
+  for (const hero of world.heroes) dropItem(world, hero, chest.x + (world.dice() - 0.5) * 150, chest.y + 60 + world.dice() * 30, { luck: 1.2 });
 }
 
 // The whole party leaves together. One hero at the door starts a countdown that everybody can see.
@@ -98,7 +103,7 @@ const coachSteps = [
   { say: "Oh no, your friend fell down! Stand close and hold HELP.", keys: "Oh no, your friend fell down! Stand close and hold E to help." },
   { say: "You're ready! Practice as long as you like." },
 ];
-const coachPal = { pid: "coachpal", slot: 4, name: 8, color: 1, face: 5, cls: "elementalist", level: 1 };
+const coachPal = { pid: "coachpal", slot: 4, name: 8, color: 1, face: 5, cls: "elementalist", level: 1, worn: [], talent: -1 };
 const coachSpot = { x: 420, y: 380, r: 60 };
 function nextLesson(world) {
   world.coachStep++;

@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 3;
+const gameVersion = 4;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules
@@ -36,20 +36,33 @@ const tune = {
     boost: 2, // smaller heroes fight as if they were at most this many levels below the biggest
   },
 
+  // How much XP each level needs: "first" to reach level 2, then "more" extra every time.
+  levels: { first: 120, more: 200 },
+  loot: {
+    chance: 0.042, // how often a monster drops something for each hero
+    prize: { keep: { xp: 160, coins: 40, luck: 2.5, least: 1 }, ambush: { xp: 45, coins: 12, luck: 0.5, least: 0 } }, // for finishing
+  },
+  talentLevel: 5,
+
   door: { reach: 120, wait: 6 }, // when one hero stands at the door, everyone else has this long
 
   away: { grace: 20 }, // seconds a hero waits for a phone that lost its connection
 };
 
+const topLevel = 10;
 const tickSeconds = 1 / tune.ticksPerSecond;
 
 const difficulties = [
   { id: "cozy", name: "Cozy", icon: "🕯️", about: "For new heroes", health: 1, damage: 0.7, reward: 1, itemLevel: 1 },
-  { id: "brave", name: "Brave", icon: "🔥", about: "Good around level 4", health: 1.5, damage: 1, reward: 1.5, itemLevel: 4 },
-  { id: "heroic", name: "Heroic", icon: "⭐", about: "Good around level 8", health: 2.3, damage: 1.45, reward: 2.1, itemLevel: 8 },
+  { id: "brave", name: "Brave", icon: "🔥", about: "Good around level 4", health: 2, damage: 1.2, reward: 1.5, itemLevel: 4 },
+  { id: "heroic", name: "Heroic", icon: "⭐", about: "Good around level 8", health: 4, damage: 2.1, reward: 2.1, itemLevel: 8 },
 ];
 
 // Every player gets a color AND a shape, so nobody has to rely on color.
 const slotColors = ["#ffd24a", "#5ecbff", "#ff8ac2", "#8fe36b", "#c79bff"];
 const slotShapes = ["★", "●", "▲", "■", "◆"];
 const mostPlayers = 5;
+
+// ----- Levels -----
+function xpForLevel(level) { let total = 0; for (let l = 1; l < level; l++) total += tune.levels.first + tune.levels.more * (l - 1); return total; }
+function levelOf(xp) { let level = 1; while (level < topLevel && xp >= xpForLevel(level + 1)) level++; return level; }

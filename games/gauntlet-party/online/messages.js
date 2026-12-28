@@ -2,14 +2,32 @@
 // Never trust a message. It could be old, broken or from somebody cheating.
 const isWhole = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
 const isNumber = (value, low, high) => typeof value === "number" && Number.isFinite(value) && value >= low && value <= high;
-const topLevel = 10;
 
 function cleanPerson(p) {
   if (!p || typeof p !== "object" || typeof p.pid !== "string" || !/^[a-z0-9]{6,20}$/.test(p.pid) || !Object.hasOwn(classes, p.cls)) return null;
+  // At most one good item in each place, and nothing another class wears.
+  const worn = [], used = new Set();
+  for (const [b, r, l] of Array.isArray(p.worn) ? p.worn.filter(Array.isArray).slice(0, 5).map(([b, r, l]) => [itemOrder[b], r, l]) : []) {
+    if (!goodItem({ b, r, l }, p.cls) || used.has(items[b].slot)) continue;
+    used.add(items[b].slot);
+    worn.push({ b, r, l });
+  }
   return {
+    worn, talent: isWhole(p.talent, 0, 2) ? p.talent : -1,
     pid: p.pid, cls: p.cls, name: isWhole(p.name, 0, heroNames.length - 1) ? p.name : 0, color: isWhole(p.color, 0, heroColors.length - 1) ? p.color : 0,
     face: isWhole(p.face, 0, heroFaces.length - 1) ? p.face : 0, level: isWhole(p.level, 1, topLevel) ? p.level : 1,
   };
+}
+
+// The other way: turn a cleaned person back into something small to send.
+const sendPerson = (p) => ({ ...p, worn: p.worn.map((i) => [itemOrder.indexOf(i.b), i.r, i.l]) });
+
+// ----- Rewards: { id, pid, xp, coins, items: [[which, rarity, level]] } -----
+function readReward(data) {
+  if (!data || typeof data !== "object" || typeof data.id !== "string" || !/^[a-z0-9-]{3,30}$/.test(data.id) || typeof data.pid !== "string") return null;
+  if (!isWhole(data.xp, 0, 5000) || !isWhole(data.coins, 0, 5000) || !Array.isArray(data.items) || data.items.length > 12) return null;
+  const list = data.items.map((i) => Array.isArray(i) && { b: itemOrder[i[0]], r: i[1], l: i[2] });
+  return list.every((i) => goodItem(i)) ? { id: data.id, pid: data.pid, xp: data.xp, coins: data.coins, items: list } : null;
 }
 
 // ----- Buttons and joystick: [run, order, x, y, switches, attack presses, special presses] -----
@@ -27,7 +45,7 @@ function readInput(data) {
 
 // ----- Frames: one picture of the match, squashed into lists of whole numbers -----
 const acts = ["", "swing", "special", "windup", "recover", "cast", "dizzy"];
-const shotKinds = ["arrow", "volley", "spark"], zoneKinds = ["swipe", "bomb"], zoneShapes = ["circle", "cone"], dropKinds = ["heart", "item"], phases = ["fight", "clear", "won", "lost"];
+const shotKinds = ["arrow", "volley", "spark"], zoneKinds = ["swipe", "bomb", "ember"], zoneShapes = ["circle", "cone"], dropKinds = ["heart", "item"], phases = ["fight", "clear", "won", "lost"];
 const whole = Math.round, times100 = (n) => Math.round(n * 100), by100 = (n) => n / 100, times10 = (n) => Math.ceil(n * 10), by10 = (n) => n / 10, same = (n) => n;
 
 // [name, get the number from the world, turn it back]. Both sides use the same lists.
@@ -112,7 +130,7 @@ function blendFrames(frames, tick) {
 function packParty(host) {
   return {
     say: "party", phase: host.phase, run: host.run, dungeon: host.dungeon, difficulty: host.difficulty, last: host.last,
-    seats: host.seats.map((s) => ({ slot: s.slot, person: s.person, ready: s.ready, here: s.here })),
+    seats: host.seats.map((s) => ({ slot: s.slot, person: sendPerson(s.person), ready: s.ready, here: s.here })),
   };
 }
 function readParty(data) {

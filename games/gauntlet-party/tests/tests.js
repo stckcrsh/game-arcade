@@ -299,15 +299,23 @@ test("every room is well made: nothing blocks the doors, and every spot can be r
   }
 });
 const roomLooks_ = ["grass", "stone", "moss", "gold", "ember", "slime", "throne"];
-function robotRun(list, { dungeon = "keep", difficulty = 0, level = 1, seed = 1, style = "smart", most = 1800 } = {}) {
+function robotRun(list, { dungeon = "keep", difficulty = 0, level = 1, seed = 1, style = "smart", most = 1800, heroes = null } = {}) {
   const world = createWorld({ dungeon, difficulty, seed });
-  list.forEach((cls, slot) => addHero(world, { ...somebody(cls, { level }), slot }));
+  list.forEach((cls, slot) => addHero(world, { ...(heroes ? personOf(heroes[slot]) : somebody(cls, { level })), slot }));
   enterRoom(world, 0);
   const times = [];
   let crowd = 0, room = 0, since = 0;
   while (world.time < most && !["won", "lost"].includes(world.phase)) {
     for (const hero of world.heroes) hero.input = robotInput(world, hero, style);
     stepWorld(world);
+    if (heroes) for (const g of world.grants.splice(0)) { // level up on the way, like real players
+      const slot = heroes.findIndex((h) => h.id === g.pid), hero = heroes[slot];
+      hero.part = (hero.part || 0) + (g.xp || 0);
+      const xp = Math.floor(hero.part);
+      hero.part -= xp;
+      const got = takeReward(hero, { id: "r" + Math.random(), pid: hero.id, xp, coins: Math.round(g.coins || 0), items: g.item ? [g.item] : [] });
+      if (got.leveled) { world.heroes[slot].person.level = hero.level; world.heroes.forEach((h) => freshenStats(world, h)); }
+    }
     world.news = [];
     crowd = Math.max(crowd, world.foes.length);
     if (world.roomIndex !== room) { times.push(Math.round(world.time - since)); since = world.time; room = world.roomIndex; }
@@ -349,4 +357,126 @@ test("beating the king wins, and his helpers give up", () => {
   hurtFoe(world, king, 1e6, {});
   runFor(world, 0.2);
   check(world.phase === "won" && !world.foes.length, world.phase);
+});
+
+// ----- Levels, treasure and gear -----
+const savedHero = (more = {}) => tidyHero({ id: "savedhero", cls: "guardian", ...more });
+test("the same reward is never paid twice", () => {
+  const hero = savedHero(), reward = { id: "room-1", pid: "savedhero", xp: 130, coins: 5, items: [{ b: "trustySword", r: 0, l: 1 }] };
+  check(takeReward(hero, reward) && !takeReward(hero, reward), "took it twice");
+  const again = tidyHero(JSON.parse(JSON.stringify(hero)));
+  check(!takeReward(again, reward), "forgot after saving");
+  check(again.xp === 130 && again.level === 2 && again.coins === 5 && again.bag.length === 1, JSON.stringify(again));
+  check(!takeReward(savedHero({ id: "somebodyelse" }), reward), "took somebody else's");
+});
+test("levels go from 1 to 10 and stop", () => {
+  check(levelOf(0) === 1 && levelOf(xpForLevel(5)) === 5 && levelOf(xpForLevel(5) - 1) === 4 && levelOf(1e9) === 10, "wrong level");
+  return "XP for each level: " + Array.from({ length: 10 }, (_, i) => xpForLevel(i + 1)).join(" ");
+});
+test("treasure always fits the class, and gear changes the numbers", () => {
+  const dice = makeDice(9), seen = new Set(), rare = [0, 0, 0, 0, 0];
+  for (let i = 0; i < 6000; i++) { const cls = classOrder[i % 3], item = rollItem(dice, { cls, level: 1 }); check(goodItem(item, cls), "bad item " + JSON.stringify(item)); seen.add(item.b); rare[item.r]++; }
+  check(seen.size === itemOrder.length, "never found " + itemOrder.filter((b) => !seen.has(b)));
+  const plain = heroStats(somebody(), 1), dressed = heroStats(somebody("guardian", { worn: [{ b: "stormblade", r: 4, l: 5 }, { b: "tinVest", r: 2, l: 5 }] }), 1);
+  check(dressed.damage > plain.damage && dressed.guard < 1 && dressed.effects.storm > 1, JSON.stringify(dressed));
+  return "of 6000: " + rare.join(", ");
+});
+test("strange gear from a friend's phone is thrown out", () => {
+  const p = cleanPerson({ pid: "sneaky123", cls: "guardian", level: 10, talent: 7, worn: [[0, 0, 1], [1, 0, 1], [3, 0, 1], [2, 0, 1], [99, 0, 1], [9, 0, 500], "x"] });
+  check(p.worn.length === 1 && p.worn[0].b === "trustySword" && p.talent === -1, JSON.stringify(p));
+});
+test("every gear effect and talent does something, and nothing breaks", () => {
+  const run = (cls, worn, talent = -1, level = 1) => { const world = testWorld([cls, "ranger"]); world.heroes[0].person = { ...somebody(cls, { worn, talent, level }), slot: 0 }; freshenStats(world, world.heroes[0]); return world; };
+  for (const b of itemOrder.filter((k) => items[k].effect)) {
+    const cls = items[b].cls || "guardian", kinds = {}, world = run(cls, [{ b, r: 4, l: 3 }]), [hero, friend] = world.heroes;
+    runFor(world, 26, (i) => {
+      if (i % 90 === 0) for (let n = 0; n < 4; n++) put_(world, "goblin", hero.x + 60 + n * 22, hero.y + n * 14);
+      if (i === 300) { friend.x = hero.x + 30; friend.y = hero.y; fallDown(world, friend); }
+      hero.hp = Math.max(hero.hp, 40); hero.input.attack = i < 300 || i > 420; hero.input.help = i >= 300 && i < 420; hero.input.x = i < 300 ? Math.sin(i / 20) * 0.6 : 0;
+      if (i % 40 === 0) hero.input.specials++;
+      world.news.forEach((n) => { kinds[n.type] = (kinds[n.type] || 0) + 1; }); world.news = [];
+      if (world.zones.some((z) => z.kind === "ember")) kinds.embers = 1;
+      if (world.foes.some((f) => f.slow > 0)) kinds.slowed = 1;
+      if (hero.brave > 0) kinds.brave = 1;
+      check(readFrame(JSON.parse(JSON.stringify(packFrame(world)))), "broke the pictures");
+    });
+    const sign = { storm: "zap", winter: "slowed", boom: "boom", thorns: "hit", ember: "embers", echo: "echo", stoneheart: "brave", lifebinder: "wave", mend: "heal" }[items[b].effect];
+    check(kinds[sign], `${b} never did ${sign}`);
+  }
+  for (const cls of classOrder) for (let t = 0; t < 3; t++) { const world = run(cls, [], t, 5); check(world.heroes[0].stats.talent === talents[cls][t].id, "no talent"); for (let n = 0; n < 4; n++) put_(world, "dummy", 250 + n * 40, 400); runFor(world, 8, () => { world.heroes[0].input.attack = true; world.heroes[0].input.specials++; }); }
+});
+test("everybody earns the same XP and their own treasure, over shaky internet, with nothing doubled", async () => {
+  const party = await friends(3, { delay: 0.08, shake: 0.06, repeat: 0.35 }, "ambush"), { net, host, guests, all } = party, heroes = {};
+  let messages = 0;
+  for (const s of all) { const person = s.isHost ? s.seats[0].person : s.person; heroes[person.pid] = tidyHero({ id: person.pid, cls: person.cls }); s.listeners.push((item) => { if (item.type === "reward") { messages++; if (takeReward(heroes[person.pid], item.reward) && heroes[person.pid].level > (s.told || 1)) { s.told = heroes[person.pid].level; s.setPerson(personOf(heroes[person.pid])); } } }); }
+  const paid = {}, collect = host.collect;
+  host.collect = (grants) => { for (const g of grants) { const p = (paid[g.pid] = paid[g.pid] || { xp: 0, items: 0 }); p.xp += g.xp || 0; p.items += g.item ? 1 : 0; } collect(grants); };
+  host.start();
+  for (let i = 0; i < 200 && host.phase === "run"; i++) ticking(net, all, 2, () => { robotsPlay(party); if (host.world.phase === "fight") host.world.heroes.forEach((h) => { h.hp = Math.max(h.hp, 60); }); });
+  ticking(net, all, 6);
+  check(host.last && host.last.won, "robots didn't finish");
+  const list = Object.values(heroes);
+  check(list.every((h) => h.xp === list[0].xp && h.xp > 50), "XP " + list.map((h) => h.xp));
+  for (const h of list) check(Math.floor(paid[h.id].xp + 1e-6) === h.xp && paid[h.id].items === h.bag.length && h.bag.every((i) => goodItem(i, h.cls)), `${h.id} was paid ${JSON.stringify(paid[h.id])} but has ${h.xp} XP and ${h.bag.length} items`);
+  check(!host.pending.length, "still waiting for answers");
+  check(guests.every((g) => host.seats.find((s) => s.slot === g.mySlot).person.level === heroes[g.person.pid].level), "the host doesn't know the new level");
+  return `${list[0].xp} XP each, ${list.map((h) => h.bag.length)} items, ${messages} reward messages`;
+});
+test("a reward waits for a phone that dropped out", async () => {
+  const { net, host, guests, all } = await friends(2);
+  host.start();
+  ticking(net, all, 1);
+  net.unplug("guest1");
+  host.collect([{ pid: "guesthero1", xp: 33, item: { b: "paddedCoat", r: 0, l: 1 } }]);
+  ticking(net, [host], 3);
+  const back = createGuest({ code: "BCDFG", person: guests[0].person }), hero = tidyHero({ id: "guesthero1", cls: "ranger" });
+  back.listeners.push((item) => { if (item.type === "reward") takeReward(hero, item.reward); });
+  back.join(net.open("guest1b")); await rest();
+  ticking(net, [host, back], 4);
+  check(hero.xp === 33 && hero.bag.length === 1 && !host.pending.length, `${hero.xp} XP, ${host.pending.length} waiting`);
+});
+test("losing keeps everything you earned", () => {
+  const world = createWorld({ dungeon: "keep", seed: 3 });
+  addHero(world, { ...somebody(), slot: 0 }); enterRoom(world, 0);
+  const foe = put_(world, "goblin", 600, 300);
+  hurtFoe(world, foe, 999, { hero: world.heroes[0] });
+  dropItem(world, world.heroes[0], 900, 300);
+  fallDown(world, world.heroes[0]);
+  runFor(world, 0.2);
+  check(world.phase === "lost" && world.grants.some((g) => g.xp > 0) && world.grants.some((g) => g.item), "lost something");
+});
+test("smaller heroes get a boost next to bigger ones", () => {
+  const world = testWorld(["guardian", "guardian"]);
+  world.heroes[1].person.level = 9;
+  world.heroes.forEach((h) => freshenStats(world, h));
+  check(world.heroes[0].stats.health === heroStats(world.heroes[0].person, 7).health, "no boost");
+});
+test("wearing, upgrading and selling", () => {
+  const hero = savedHero({ coins: 500, bag: [{ u: 1, b: "trustySword", r: 0, l: 1 }, { u: 2, b: "stormblade", r: 3, l: 1 }, { u: 3, b: "willowBow", r: 2, l: 9 }], worn: { weapon: 3 } });
+  check(!hero.worn.weapon, "a Guardian wore a bow");
+  wearBest(hero);
+  check(hero.worn.weapon === 2 && !sellItem(hero, hero.bag[1]), "should wear the Stormblade and not sell it");
+  check(upgradeItem(hero, hero.bag[1]) && hero.bag[1].l === 2 && hero.coins < 500, "upgrade");
+  check(sellItem(hero, hero.bag[0]) && hero.bag.length === 2, "sell");
+});
+test("a full bag sells the weakest thing, never the new Legendary or what you wear", () => {
+  const hero = savedHero({ bag: Array.from({ length: bagSize }, (_, i) => ({ u: i + 1, b: "paddedCoat", r: 0, l: 1 })), worn: { armor: 1 } });
+  takeReward(hero, { id: "full-1", pid: "savedhero", xp: 0, coins: 0, items: [{ b: "stormblade", r: 4, l: 5 }] });
+  check(hero.bag.length === bagSize && hero.bag.some((i) => i.b === "stormblade") && hero.bag.some((i) => i.u === 1) && hero.coins > 0, "sold the wrong thing");
+});
+test("the practice yard goes through every lesson, and nobody can lose there", async () => {
+  const host = createHost({ person: somebody(), dungeon: "yard" }), seen = new Set();
+  host.start();
+  for (let i = 0; i < 60 * 90 && host.world.coachStep < 5; i++) {
+    const { world } = host, me = world.heroes[0], step = world.coachStep, foe = world.foes[0];
+    seen.add(step);
+    if (i === 30) fallDown(world, me);
+    if (step === 0) Object.assign(me, { x: coachSpot.x, y: coachSpot.y });
+    if (foe && (step === 1 || step === 3)) Object.assign(me, { x: foe.x - 60, y: foe.y, safe: 9 });
+    if (step === 2) host.input.specials++;
+    if (step === 4 && world.heroes[1]) Object.assign(me, { x: world.heroes[1].x - 40, y: world.heroes[1].y });
+    host.input.attack = step === 1 || step === 3; host.input.help = step === 4;
+    host.update(1 / 60);
+  }
+  check(host.world.coachStep === 5 && seen.size === 5 && host.getView().seats.length === 2, "stopped at lesson " + host.world.coachStep);
 });

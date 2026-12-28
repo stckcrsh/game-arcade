@@ -43,7 +43,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 #bossBar .bar { height: 17px; border: 3px solid var(--ink); } #bossBar u { background: #ff6b5a; }
 #corner { position: absolute; right: calc(10px + var(--r)); top: calc(8px + var(--t)); display: flex; gap: 8px; }
 #corner button { width: 44px; height: 44px; border-radius: 13px; background: rgba(28,18,48,.78); font-size: 19px; }
-#banner { position: absolute; left: 0; right: 0; top: 27%; text-align: center; pointer-events: none; opacity: 0; transform: scale(.85); transition: .25s; text-shadow: 0 3px 0 var(--ink), 0 0 16px var(--ink); }
+#banner { position: absolute; left: 0; right: 0; top: 19%; text-align: center; pointer-events: none; opacity: 0; transform: scale(.85); transition: .25s; text-shadow: 0 3px 0 var(--ink), 0 0 16px var(--ink); }
 #banner.show { opacity: 1; transform: none; }
 #banner b { display: block; font-size: clamp(26px, 5vw, 46px); color: var(--gold); } #banner span { font-size: 18px; }
 #fallenNote { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); padding: 9px 20px; border-radius: 16px; background: rgba(150,30,50,.9); font-size: 18px; pointer-events: none; white-space: nowrap; }
@@ -91,3 +91,15 @@ h2 { margin: 0 0 8px; font-size: 18px; } .sub { margin: -4px 0 10px; color: var(
 .spinner { width: 58px; height: 58px; margin: 26px auto; border-radius: 50%; border: 7px solid var(--plum2); border-top-color: var(--gold); animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(1turn); } }
 #signal, #waitNote { position: absolute; left: 50%; top: 46%; transform: translateX(-50%); padding: 10px 20px; border-radius: 16px; background: rgba(28,18,48,.92); font-size: 18px; pointer-events: none; white-space: nowrap; }
 @media (max-width: 640px) { #campTop { flex-wrap: wrap; } }
+
+/* ----- Gear, treasure and levels ----- */
+.xp { position: relative; height: 5px; margin-top: 3px; border-radius: 3px; background: #140c22; overflow: hidden; } .xp u { position: absolute; inset: 0 auto 0 0; width: var(--xp); background: var(--gold); }
+#toasts { position: absolute; right: calc(12px + var(--r)); top: calc(62px + var(--t)); display: grid; gap: 5px; justify-items: end; pointer-events: none; } #toasts div { padding: 5px 12px; border-radius: 12px; background: rgba(28,18,48,.88); border: 2px solid; font-size: 14px; animation: slip .25s; } #toasts small { color: var(--soft); } @keyframes slip { from { transform: translateX(40px); opacity: 0; } }
+.full { width: 100%; margin-bottom: 8px; } .pair { margin-bottom: 8px; } .pair .plain { flex: 1; }
+#gearTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; } #gearHero b { color: var(--gold); font-size: 19px; } #gearHero small { color: var(--soft); }
+#talentRow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } #talentRow p { grid-column: 1 / -1; margin: 0 0 8px; }
+.gear { align-items: flex-start; } .slot { position: relative; text-align: left; margin-bottom: 6px; padding: 6px 10px; } .slot i, .item i { font-style: normal; font-size: 10px; padding: 2px 6px; border-radius: 7px; background: #e4572e; } .slot i { position: absolute; right: 6px; top: 6px; }
+.item { padding: 8px 12px; margin-bottom: 7px; border-radius: 14px; border: 2px solid; background: var(--plum2); text-align: left; cursor: pointer; } .item.worn { background: #4d3a79; box-shadow: inset 5px 0 0 var(--gold); } .item p { margin: 5px 0 0; font-size: 13px; color: #ffe9b8; } .item .row { justify-content: flex-start; flex-wrap: wrap; margin-top: 8px; } .item .plain { background: #1c1430; } .item .plain:disabled { opacity: .45; }
+.itemTop { display: flex; justify-content: space-between; gap: 8px; } .stats { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; color: var(--soft); } .stats u { text-decoration: none; } .better { color: #8ff0a0; } .worse { color: #ff9c8a; }
+.earned { font-size: 21px; margin: 6px 0; } .earned b { color: var(--gold); margin-left: 12px; } .earned .up { display: inline-block; padding: 2px 12px; border-radius: 12px; background: var(--gold); color: var(--ink); }
+.finds { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .chip { padding: 6px 12px; border-radius: 13px; border: 2px solid; background: var(--plum2); font-size: 14px; } .chip small { display: block; font-size: 11px; }

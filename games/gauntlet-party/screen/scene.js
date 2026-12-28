@@ -23,7 +23,7 @@ function moveCamera(view, seconds) {
   if (!target) return;
   const halfW = camera.wide / 2 / camera.scale, halfH = camera.tall / 2 / camera.scale, { room } = view;
   // Stop at the walls, unless the room is smaller than the screen.
-  const x = room.w + 160 < halfW * 2 ? room.w / 2 : limit(target.x + 45 + Math.cos(target.face) * 26, halfW - 80, room.w + 80 - halfW);
+  const x = room.w + 340 < halfW * 2 ? room.w / 2 : limit(target.x + 45 + Math.cos(target.face) * 26, halfW - 190, room.w + 150 - halfW);
   const y = room.h + 190 < halfH * 2 ? room.h / 2 - 20 : limit(target.y + 14 + Math.sin(target.face) * 16, halfH - 130, room.h + 60 - halfH);
   const jump = !camera.ready || Math.hypot(x - camera.x, y - camera.y) > 500, part = jump ? 1 : 1 - Math.exp(-7 * seconds);
   camera.x += (x - camera.x) * part;
@@ -32,6 +32,12 @@ function moveCamera(view, seconds) {
 }
 
 function drawZone(c, zone, time) {
+  if (zone.kind === "ember") { // friendly flames
+    c.globalAlpha = 1 - zone.part * 0.7;
+    for (let i = 0; i < 3; i++) { const x = zone.x + (i - 1) * 13, tall = 15 + Math.sin(time * 14 + i * 2 + zone.id) * 5; path(c, [[x - 7, zone.y + 3], [x, zone.y - tall], [x + 7, zone.y + 3]], i === 1 ? "#ffe14a" : "#ff9f3a", 0); }
+    c.globalAlpha = 1;
+    return;
+  }
   c.save();
   if (zone.kind === "bomb" && zone.part < 0.85) { // the thing flying through the air
     const p = zone.part / 0.85, x = zone.fromX + (zone.x - zone.fromX) * p, y = zone.fromY + (zone.y - zone.fromY) * p - Math.sin(p * Math.PI) * 150;
@@ -65,6 +71,14 @@ function drawShot(c, shot, time) {
 function drawDrop(c, drop, time) {
   const y = drop.y - 14 + Math.sin(time * 4 + drop.id) * 4;
   c.save(); c.translate(drop.x, drop.y); shadow(c, 13); c.restore();
+  if (drop.kind === "item") { // a bag with a beam of light in its rarity's color
+    const { color, mark } = rarities[drop.rarity], light = c.createLinearGradient(0, y - 90, 0, y + 10);
+    light.addColorStop(0, "rgba(255,255,255,0)"); light.addColorStop(1, color);
+    c.globalAlpha = 0.55; c.fillStyle = light; c.fillRect(drop.x - 12, y - 90, 24, 100); c.globalAlpha = 1;
+    blob(c, drop.x, y, 14, 13, "#a8713f"); path(c, [[drop.x - 7, y - 11], [drop.x + 7, y - 11], [drop.x + 10, y - 20], [drop.x - 10, y - 20]], "#c08a52", 2.5);
+    c.fillStyle = color; c.font = `900 17px ${letters}`; c.textAlign = "center"; c.fillText(mark, drop.x, y + 6);
+    return;
+  }
   if (drop.kind === "heart") { heartShape(c, drop.x, y, 15 + Math.sin(time * 6) * 1.5); return; }
 }
 function heartShape(c, x, y, s) {
@@ -153,6 +167,7 @@ function drawPointers(c, view, time) {
     blob(c, 0, 0, size, size, color, 3); c.fillStyle = ink; c.font = `900 ${size * 1.1}px ${letters}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(mark, 0, 1); c.restore();
   };
   for (const h of view.heroes) if (h.id !== view.mySlot && !h.away) point(h.x, h.y, h.down ? "#ff5f6e" : slotColors[h.id], h.down ? "✚" : slotShapes[h.id], h.down);
+  for (const d of view.drops) if (d.kind === "item" && d.owner === view.mySlot) point(d.x, d.y, rarities[d.rarity].color, "🎁");
   if (view.chest && !view.chest.open && view.phase === "clear") point(view.chest.x, view.chest.y, "#ffd24a", "✨", true);
   else if (view.phase === "clear" && !view.dungeon.yard) point(view.room.w + 10, view.room.h / 2, "#ffe48a", "➜", true);
 }

@@ -1,7 +1,7 @@
 # Ideas for Gauntlet Party
 
 ## Next
-- Levels, treasure and gear that are saved
+- Play it for real on phones, then change the numbers that feel wrong (see PLAYTEST.md)
 
 ## Someday
 - More classes: Trickster (daggers and traps), Spiritkeeper (healing and animal friends), Tinkerer (robots and barricades)
@@ -19,3 +19,4 @@
 - Practice yard with a coach, three classes and six kinds of monsters
 - Play together with a room code, and help fallen friends up
 - Mudwhump's Keep: nine rooms and a boss
+- Levels, talents, treasure and gear that are saved

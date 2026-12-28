@@ -25,3 +25,22 @@ const classes = {
   },
 };
 const classOrder = Object.keys(classes);
+
+// At level 5 you pick one. You can switch for free at camp.
+const talents = {
+  guardian: [
+    { id: "protector", name: "Protector", icon: "💛", about: "Shield Charge also protects friends near you." },
+    { id: "cleave", name: "Cleave", icon: "🌀", about: "Your sword swings almost all the way around." },
+    { id: "vanguard", name: "Vanguard", icon: "🤝", about: "Helping a friend up heals you too." },
+  ],
+  ranger: [
+    { id: "longshot", name: "Long Shot", icon: "🔭", about: "Arrows fly farther and go through one monster." },
+    { id: "triple", name: "Triple Arrow", icon: "🔱", about: "Every fourth shot is three arrows." },
+    { id: "fleet", name: "Fleet Foot", icon: "💨", about: "Run much faster after your special." },
+  ],
+  elementalist: [
+    { id: "deepFreeze", name: "Deep Freeze", icon: "🧊", about: "Frost Burst freezes for longer." },
+    { id: "bigBurst", name: "Big Burst", icon: "🌟", about: "Frost Burst covers much more floor." },
+    { id: "kindFrost", name: "Kind Frost", icon: "🌼", about: "Frost Burst heals friends near you." },
+  ],
+};

@@ -1,5 +1,5 @@
 // ===== MENUS: picking and making heroes, and settings =====
-const screens = ["homeScreen", "makeScreen", "optionsScreen", "joinScreen", "findingScreen", "campScreen", "resultScreen", "lostScreen"];
+const screens = ["homeScreen", "makeScreen", "optionsScreen", "joinScreen", "findingScreen", "campScreen", "resultScreen", "lostScreen", "gearScreen"];
 let nowShowing = "";
 function showScreen(name) {
   nowShowing = name;
@@ -34,7 +34,7 @@ function showHome(note = "") {
     const card = document.createElement("button"), picture = document.createElement("canvas"), words = document.createElement("span");
     card.className = "heroCard" + (h.id === hero.id ? " chosen" : "");
     heroPicture(picture, personOf(h), 84);
-    words.innerHTML = `<b>${heroNames[h.name]}</b><small>${classes[h.cls].icon} ${classes[h.cls].name}<br>Level ${h.level}</small>`;
+    words.innerHTML = `<b>${heroNames[h.name]}</b><small>${classes[h.cls].icon} ${classes[h.cls].name}<br>Level ${h.level} · ${h.coins} coins</small>`;
     card.append(picture, words);
     card.addEventListener("click", () => { wakeSpeaker(); saveHero(h); showHome(); });
     list.append(card);

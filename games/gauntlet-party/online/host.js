@@ -7,8 +7,10 @@ function createHost({ person, dungeon = "ambush" }) {
     phase: "camp", // camp or run
     run: 0, last: null, dungeon, difficulty: 0, world: null, frames: [], leftover: 0, now: 0, input: noInput(), mySlot: 0,
     // One seat for each player. A seat remembers its hero, so a phone that drops out can come back to it.
-    seats: [{ slot: 0, person: cleanPerson(person), peer: "me", here: true, ready: true, heard: 0, gone: 0 }],
-    sendWait: 0, partyWait: 0, outNews: [], busy: new Set(), sent: 0,
+    seats: [{ slot: 0, person: cleanPerson(sendable(person)), peer: "me", here: true, ready: true, heard: 0, gone: 0 }],
+    sendWait: 0, partyWait: 0,
+    // Rewards wait here until the phone says "got it". The room's own letters make every reward's id one of a kind.
+    purses: {}, pending: [], rewardCount: 0, roomId: Math.random().toString(36).slice(2, 10), purseWait: 0, outNews: [], busy: new Set(), sent: 0,
     listeners: [], // main.js listens for { type, ... }
   };
   const shout = (item) => host.listeners.forEach((listen) => listen(item));
@@ -46,6 +48,7 @@ function createHost({ person, dungeon = "ambush" }) {
       if (hero && input.order > hero.input.order) hero.input = input;
       return;
     }
+    if (channel === "reward") { if (seat && data && typeof data.got === "string") host.pending = host.pending.filter((r) => r.id !== data.got || r.pid !== seat.person.pid); return; }
     if (channel !== "lobby" || !data || typeof data !== "object") return;
     if (data.say === "hello") host.onHello(data, peer);
     if (!seat) return;
@@ -80,12 +83,15 @@ function createHost({ person, dungeon = "ambush" }) {
     const person = cleanPerson(next);
     if (!person || person.pid !== seat.person.pid) return;
     // In a dungeon you can level up, but you can't switch class or gear.
-    if (host.phase === "run") seat.person = { ...seat.person, level: Math.max(seat.person.level, person.level) };
+    const grew = person.level > seat.person.level;
+    if (host.phase === "run") seat.person = { ...seat.person, level: Math.max(seat.person.level, person.level), talent: seat.person.talent < 0 ? person.talent : seat.person.talent };
     else seat.person = person;
     host.updateHero(seat);
+    const hero = host.phase === "run" && host.world.heroes.find((h) => h.slot === seat.slot);
+    if (grew && hero) { healHero(host.world, hero, hero.stats.health * 0.3); tell(host.world, "levelUp", hero.x, hero.y, person.level, hero.slot); }
     host.sendParty();
   };
-  host.setPerson = (person) => host.changePerson(host.seats[0], person);
+  host.setPerson = (person) => host.changePerson(host.seats[0], sendable(person));
   host.updateHero = (seat) => {
     const hero = host.world && host.world.heroes.find((h) => h.slot === seat.slot);
     if (!hero) return;
@@ -104,6 +110,40 @@ function createHost({ person, dungeon = "ambush" }) {
   host.kick = (slot) => { const seat = guests().find((s) => s.slot === slot); if (seat) { send("lobby", { say: "no", why: "closed" }, seat.peer); host.removeSeat(seat); } };
   host.choose = (dungeon, difficulty) => { if (host.phase !== "camp") return; host.dungeon = dungeon; host.difficulty = difficulty; host.sendParty(); };
 
+  // ----- Rewards -----
+  // Little bits of XP add up in a purse, and go out together every second or so.
+  host.collect = (grants) => {
+    for (const g of grants) {
+      const purse = (host.purses[g.pid] = host.purses[g.pid] || { xp: 0, coins: 0, items: [] });
+      purse.xp += g.xp || 0;
+      purse.coins += g.coins || 0;
+      if (g.item) { purse.items.push(g.item); host.purseWait = 0; }
+    }
+  };
+  host.sendRewards = () => {
+    host.purseWait = 1.2;
+    for (const [pid, purse] of Object.entries(host.purses)) {
+      const xp = Math.floor(purse.xp), coins = Math.floor(purse.coins), list = purse.items.splice(0, 12);
+      if (!xp && !coins && !list.length) continue;
+      purse.xp -= xp;
+      purse.coins -= coins;
+      host.pending.push({ id: `${host.roomId}-${++host.rewardCount}`, pid, xp, coins, items: list.map((i) => [itemOrder.indexOf(i.b), i.r, i.l]), wait: 0 });
+    }
+    host.pushPending(0);
+  };
+  // Send again every 2 seconds until the phone answers. Phones ignore a reward they already have.
+  host.pushPending = (seconds) => {
+    for (const reward of [...host.pending]) {
+      const seat = host.seats.find((s) => s.person.pid === reward.pid);
+      reward.wait -= seconds;
+      if (!seat || !seat.here || reward.wait > 0) continue;
+      reward.wait = 2;
+      const { id, pid, xp, coins, items: list } = reward;
+      if (seat.peer === "me") { host.pending = host.pending.filter((r) => r !== reward); shout({ type: "reward", reward: readReward({ id, pid, xp, coins, items: list }) }); }
+      else send("reward", { id, pid, xp, coins, items: list }, seat.peer);
+    }
+  };
+
   // ----- Starting and ending an adventure -----
   host.start = () => {
     if (host.phase === "run") return;
@@ -120,6 +160,7 @@ function createHost({ person, dungeon = "ambush" }) {
     shout({ type: "start" });
   };
   host.endRun = (won) => {
+    host.sendRewards();
     host.phase = "camp";
     host.last = { run: host.run, won };
     for (const seat of guests()) seat.ready = false;
@@ -139,6 +180,9 @@ function createHost({ person, dungeon = "ambush" }) {
       if (hero) { hero.away = seat.gone > 0; hero.awayFor = seat.gone; }
       if (seat.gone > tune.away.grace) host.removeSeat(seat);
     }
+    host.purseWait -= seconds;
+    if (host.purseWait <= 0) host.sendRewards();
+    host.pushPending(seconds);
     if (host.phase !== "run") return;
     host.leftover = Math.min(host.leftover + seconds, 6 * tickSeconds); // after a pause, don't rush to catch up
     while (host.leftover >= tickSeconds && host.phase === "run") {
@@ -151,6 +195,7 @@ function createHost({ person, dungeon = "ambush" }) {
     host.input.order++;
     if (me) me.input = { ...host.input };
     stepWorld(world);
+    if (world.grants.length) host.collect(world.grants.splice(0));
     const packed = packFrame(world);
     host.frames.push(readFrame(packed));
     if (host.frames.length > 4) host.frames.shift();
@@ -182,11 +227,15 @@ function createHost({ person, dungeon = "ambush" }) {
     return decorate(host, blendFrames(host.frames, latest.tick - 1 + host.leftover / tickSeconds));
   };
   host.leave = async () => {
+    host.sendRewards(); // don't lose the last few bits of XP
     for (const seat of guests()) send("lobby", { say: "no", why: "closed" }, seat.peer);
     if (host.transport) { await new Promise((done) => setTimeout(done, 150)); await host.transport.leave(); }
   };
   return host;
 }
+
+// People arrive either already checked (items as objects) or ready to send (items as lists).
+const sendable = (p) => (p && Array.isArray(p.worn) && p.worn.some((i) => i && i.b) ? sendPerson(p) : p);
 
 // Add the things that never change during a room, so they don't have to be sent.
 function decorate(session, frame) {

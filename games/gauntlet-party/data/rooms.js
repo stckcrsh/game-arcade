@@ -8,7 +8,7 @@ const dungeons = {
     rooms: [{ name: "Training Yard", look: "grass", w: 1200, h: 760, blocks: [[540, 130, 90, 70, "crate"], [560, 560, 130, 60, "crate"], [860, 330, 70, 110, "wall"]], waves: [] }],
   },
   ambush: {
-    name: "Goblin Ambush", icon: "⚔️", about: "One big fight. About 3 minutes.",
+    name: "Goblin Ambush", icon: "⚔️", about: "One big fight. Good when time is short.",
     rooms: [
       {
         name: "The Clearing", look: "grass", w: 1400, h: 860, blocks: [[420, 210, 110, 70, "crate"], [420, 580, 110, 70, "crate"], [850, 370, 80, 130, "wall"], [1080, 170, 90, 70, "crate"], [1080, 630, 90, 70, "crate"]],
@@ -18,7 +18,7 @@ const dungeons = {
   },
 };
 dungeons.keep = {
-  name: "Mudwhump's Keep", icon: "🏰", about: "Nine rooms and a grumpy king. 10 to 15 minutes.",
+  name: "Mudwhump's Keep", icon: "🏰", about: "Nine rooms, treasure, and a grumpy king.",
   rooms: [
     {
       name: "Front Gate", look: "stone", w: 1250, h: 760, blocks: [[480, 150, 80, 90, "wall"], [480, 520, 80, 90, "wall"], [840, 330, 100, 70, "crate"]],

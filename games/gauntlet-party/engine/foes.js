@@ -219,6 +219,7 @@ function popFoe(world, foe, hero) {
       small.pushY = Math.sin(way) * 260;
     }
   }
+  if (hero) poppedOne(world, hero, foe);
   onFoeGone(world, foe);
 }
 

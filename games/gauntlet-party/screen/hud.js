@@ -27,7 +27,8 @@ function drawHud(view, seconds) {
     const hero = view.heroes.find((h) => h.id === seat.slot), id = "card" + seat.slot;
     if (!hero) return;
     const part = Math.round((hero.hp / hero.maxHp) * 100), state = hero.away ? "📶 Lost signal" : hero.down ? "✚ Needs help!" : `${hero.hp} / ${hero.maxHp}`;
-    put(id, "html", `<i>${slotShapes[seat.slot]}</i><div><b>${heroNames[seat.person.name]} <small>Lv ${hero.level}</small></b><div class="bar"><u></u><em></em></div></div>`);
+    put(id, "html", `<i>${slotShapes[seat.slot]}</i><div><b>${heroNames[seat.person.name]} <small>Lv ${hero.level}</small></b><div class="bar"><u></u><em></em></div>${seat.slot === view.mySlot ? '<div class="xp"><u></u></div>' : ""}</div>`);
+    if (seat.slot === view.mySlot && myHero()) { const h = myHero(), from = xpForLevel(h.level); put(id, "--xp", (h.level >= topLevel ? 100 : Math.round(((h.xp - from) / (xpForLevel(h.level + 1) - from)) * 100)) + "%"); }
     put(id, "--part", part + "%");
     put(id, "friend", seat.slot !== view.mySlot);
     put(id, "low", part <= 30 && !hero.down);
@@ -54,6 +55,15 @@ function drawHud(view, seconds) {
   put("bossBar", "hidden", !boss);
   if (boss) { put("bossName", "text", monsters[boss.kind].name); put("bossBar", "--part", Math.round(boss.hp * 100) + "%"); }
   put("goal", "text", goalText(view));
+}
+// Little notes for treasure, a few at a time
+function toast(html, color = "#ffd24a") {
+  const note = document.createElement("div");
+  note.innerHTML = html;
+  note.style.borderColor = color;
+  $("toasts").append(note);
+  while ($("toasts").children.length > 3) $("toasts").firstChild.remove();
+  setTimeout(() => note.remove(), 3800);
 }
 function goalText(view) {
   if (view.dungeon.yard) { const step = coachSteps[limit(view.coachStep, 0, coachSteps.length - 1)]; return (!onTouch && step.keys) || step.say; }

@@ -1,6 +1,6 @@
 // ===== SPARKLES, NUMBERS AND SHAKES =====
 const letters = `"Arial Rounded MT Bold", ui-rounded, "Trebuchet MS", system-ui, sans-serif`;
-let bits = [], numbers = [], rings = [], slashes = [], shake = 0;
+let zaps = [], bits = [], numbers = [], rings = [], slashes = [], shake = 0;
 const flashes = new Map(); // who just got hit, so they can blink
 
 function burst(x, y, count, colors, fast = 160, size = 5, up = 60) {
@@ -33,9 +33,14 @@ const newsLooks = {
   charge: (n) => ring(n.x, n.y, 70, "255,210,74", 0.3),
   clink: (n) => burst(n.x, n.y, 4, n.who ? ["#aeeaff", "#fff"] : ["#fff3d6", "#caa06a"], 110, 4, 20),
   bossHere: (n) => { shake = 14; ring(n.x, n.y, 260, "255,107,90", 0.8); },
+  zap: (n) => { const v = n.v, x = n.x + Math.floor(v / 1000) - 500, y = n.y + (v % 1000) - 500; zaps.push({ x1: n.x, y1: n.y - 20, x2: x, y2: y - 20, age: 0 }); burst(x, y - 20, 6, ["#fff", "#9fe3ff"], 190, 4); },
+  echo: (n, mine) => { if (mine) floatText(n.x, n.y - 90, "Echo!", "#d99bff", 24); ring(n.x, n.y, 90, "217,155,255"); },
+  wave: (n) => { ring(n.x, n.y, n.v, "156,255,176", 0.8); burst(n.x, n.y - 20, 24, ["#9cffb0", "#fff"], 260, 7, 60); },
+  levelUp: (n, mine) => { ring(n.x, n.y, 150, "255,226,120", 0.9); burst(n.x, n.y - 30, 34, ["#ffd24a", "#fff", "#ff8ac2"], 280, 7, 180); floatText(n.x, n.y - 100, `Level ${n.v}!`, "#ffd24a", mine ? 30 : 20); },
+  loot: (n, mine) => { if (mine) burst(n.x, n.y - 16, 16, [rarities[n.v].color, "#fff"], 210, 6, 120); },
   bossHurt: (n) => showBanner("The king is furious!", "Watch the floor!", 2),
   roar: (n) => { shake = Math.max(shake, 9); ring(n.x, n.y, 220, "255,170,120", 0.6); },
-  room: (n, mine, view) => { if (view && !view.dungeon.yard) showBanner(view.dungeon.rooms[n.v].name, view.dungeon.rooms.length > 1 ? `Room ${n.v + 1} of ${view.dungeon.rooms.length}` : "Stop them all!"); },
+  room: (n, mine, view) => { if (view && !view.dungeon.yard) showBanner(view.dungeon.rooms[n.v].name, view.dungeon.rooms.length > 1 ? `Room ${n.v + 1} of ${view.dungeon.rooms.length}` : "Stop them all!", 1.5); },
   clear: (n, mine, view) => { const chest = view && view.dungeon.rooms[n.v].chest; showBanner("All clear!", chest ? "Open the chest!" : "Everybody to the door ➜"); },
   chest: (n) => { ring(n.x, n.y - 20, 170, "255,226,120", 0.7); burst(n.x, n.y - 30, 34, ["#ffd24a", "#fff6d0", "#ff8ac2", "#5ecbff"], 300, 8, 160); },
   won: (n) => { showBanner("You did it!", "The whole party wins!", 5); for (let i = 0; i < 8; i++) setTimeout(() => burst(camera.x + (Math.random() - 0.5) * 500, camera.y - 80 + (Math.random() - 0.5) * 160, 20, slotColors, 300, 8, 140), i * 260); },
@@ -51,14 +56,15 @@ function showNews(n, view) {
   }
   if (n.type === "ouch") flashes.set("h" + n.who, 1);
 }
-function clearEffects() { bits = []; numbers = []; rings = []; slashes = []; shake = 0; flashes.clear(); strides.clear(); }
+function clearEffects() { zaps = []; bits = []; numbers = []; rings = []; slashes = []; shake = 0; flashes.clear(); strides.clear(); }
 
 function moveEffects(seconds) {
   for (const b of bits) { b.age += seconds; b.x += b.vx * seconds; b.y += b.vy * seconds; b.vy += 420 * seconds; b.vx *= 0.97; }
-  for (const list of [numbers, rings, slashes]) for (const thing of list) thing.age += seconds;
+  for (const list of [numbers, rings, slashes, zaps]) for (const thing of list) thing.age += seconds;
   bits = bits.filter((b) => b.age < b.life);
   numbers = numbers.filter((n) => n.age < 0.8);
   rings = rings.filter((r) => r.age < r.life);
+  zaps = zaps.filter((z) => z.age < 0.2);
   slashes = slashes.filter((s) => s.age < 0.16);
   shake = Math.max(0, shake - seconds * 40);
   for (const [id, left] of flashes) if (left <= 0) flashes.delete(id); else flashes.set(id, left - seconds * 7);
@@ -71,6 +77,11 @@ function drawLowEffects(c) {
   }
 }
 function drawHighEffects(c) {
+  for (const z of zaps) {
+    c.strokeStyle = `rgba(190,240,255,${1 - z.age / 0.2})`; c.lineWidth = 5; c.lineJoin = "round"; c.beginPath(); c.moveTo(z.x1, z.y1);
+    for (let i = 1; i < 5; i++) c.lineTo(z.x1 + ((z.x2 - z.x1) * i) / 5 + (Math.random() - 0.5) * 26, z.y1 + ((z.y2 - z.y1) * i) / 5 + (Math.random() - 0.5) * 26);
+    c.lineTo(z.x2, z.y2); c.stroke();
+  }
   for (const s of slashes) {
     const part = s.age / 0.16;
     c.strokeStyle = `rgba(255,255,255,${0.85 * (1 - part)})`; c.lineWidth = 20 * (1 - part) + 3; c.lineCap = "round";
