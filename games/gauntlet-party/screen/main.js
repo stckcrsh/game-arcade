@@ -1,11 +1,15 @@
 // ===== MAIN: the loop that ties everything together =====
 let session = null, clock = 0, lastFrame = 0, screenLock = null;
 
-function playPractice() {
-  session = createHost({ person: personOf(myHero()), dungeon: "yard" });
+// "note" is where we were. "online" means a real room with other phones.
+function useSession(next) {
+  session = next;
   session.listeners.push(hearSession);
+}
+function playPractice() {
+  useSession(createHost({ person: personOf(myHero()), dungeon: "yard" }));
+  session.practice = true;
   session.start();
-  enterMatch();
 }
 function enterMatch() {
   clearEffects();
@@ -15,16 +19,29 @@ function enterMatch() {
   keepScreenOn();
 }
 function hearSession(item) {
-  if (!item.news) return;
-  const view = session.getView();
-  showNews(item, view);
-  soundNews(item, session.mySlot);
+  if (item.news) {
+    const view = session.getView();
+    showNews(item, view);
+    soundNews(item, session.mySlot);
+    return;
+  }
+  if (item.type === "start") enterMatch();
+  if (item.type === "party") drawCamp();
+  if (item.type === "joined") playTune([523, 784], 0.08);
+  if (item.type === "left") campNews = `${item.name} left.`;
+  if (item.type === "over") showResult(item.won);
+  if (item.type === "lost") showLost(item.why);
 }
-function leaveMatch() {
-  if (session) session.leave();
+// Leaving a real room loads the page again on purpose. Joining the same room twice from one page can get stuck.
+async function leaveSession() {
+  const old = session, online = old && old.transport;
   session = null;
   letScreenSleep();
+  try { sessionStorage.removeItem("gauntlet-room"); } catch (error) { /* fine */ }
   showHome();
+  if (!online) return;
+  await Promise.race([old.leave().catch(() => {}), new Promise((done) => setTimeout(done, 900))]);
+  location.href = location.pathname;
 }
 
 // Phones shouldn't fall asleep in the middle of a fight.
@@ -39,17 +56,23 @@ function loop(now) {
   if (!session) return;
   clock += seconds;
   readControls(session.input);
-  if (nowShowing) Object.assign(session.input, { x: 0, y: 0, attack: false, help: false }); // a menu is open
+  if (nowShowing || !session.input) Object.assign(session.input, { x: 0, y: 0, attack: false, help: false }); // a menu is open
   session.update(seconds);
   moveEffects(seconds);
-  const view = session && session.getView();
-  if (!view || nowShowing) return;
+  if (!session) return;
+  if (nowShowing === "findingScreen") drawFinding();
+  const quiet = !session.isHost && session.phase !== "finding" && session.sinceHost > guestTune.worry;
+  put("signal", "hidden", !quiet);
+  if (quiet) put("signal", "text", `📶 Waiting for the host's phone... ${Math.max(0, Math.ceil(guestTune.giveUp - session.sinceHost))}`);
+  if (nowShowing) return;
+  const view = session.getView();
+  if (!view) return;
   drawScene(view, clock, seconds);
   drawHud(view, seconds);
 }
 
 press("practiceButton", playPractice);
-press("leaveButton", leaveMatch);
+press("leaveButton", () => { if (session.practice || window.confirm(session.isHost && session.seats.length > 1 ? "You are the host. If you leave, the adventure ends for everybody. Leave?" : "Leave this adventure?")) leaveSession(); });
 window.addEventListener("pointerdown", wakeSpeaker);
 
 for (let slot = 0; slot < mostPlayers; slot++) {
@@ -64,4 +87,5 @@ saved = readSave();
 useOptions();
 fitScreen();
 showHome();
+startFromLink();
 requestAnimationFrame(loop);

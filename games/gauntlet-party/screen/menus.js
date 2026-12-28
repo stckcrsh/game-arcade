@@ -1,5 +1,5 @@
 // ===== MENUS: picking and making heroes, and settings =====
-const screens = ["homeScreen", "makeScreen", "optionsScreen"];
+const screens = ["homeScreen", "makeScreen", "optionsScreen", "joinScreen", "findingScreen", "campScreen", "resultScreen", "lostScreen"];
 let nowShowing = "";
 function showScreen(name) {
   nowShowing = name;
@@ -81,7 +81,7 @@ function drawMaking() {
 }
 press("nameBack", () => { making.name = (making.name + heroNames.length - 1) % heroNames.length; drawMaking(); });
 press("nameNext", () => { making.name = (making.name + 1) % heroNames.length; drawMaking(); });
-press("makeDone", () => { showHome(saveHero(newHero(making)) ? "" : "This browser can't save, so this hero will be gone when you close the page."); });
+press("makeDone", () => { if (linkCode) { saveHero(newHero(making)); showJoin(linkCode); linkCode = ""; return; } showHome(saveHero(newHero(making)) ? "" : "This browser can't save, so this hero will be gone when you close the page."); });
 press("makeBack", () => showHome());
 press("removeButton", () => {
   const hero = myHero();

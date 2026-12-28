@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#1c1430">
   <title>Gauntlet Party</title>
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <canvas id="game"></canvas>
@@ -18,6 +18,8 @@
     <div id="bossBar" hidden><b id="bossName"></b><div class="bar"><u></u></div></div>
     <div id="corner"><button id="gameOptions" class="tap" aria-label="Settings">⚙</button><button id="leaveButton" class="tap" aria-label="Leave">✕</button></div>
     <div id="banner"></div>
+    <div id="signal" hidden></div>
+    <div id="waitNote" hidden>You'll jump in at the next room!</div>
     <div id="fallenNote" hidden>You're down! Crawl to a friend.</div>
     <button id="helpButton" class="round" hidden><span>✚</span><small id="helpWord">Help</small></button>
     <button id="specialButton" class="round"><span id="specialIcon"></span><b id="specialWait"></b></button>
@@ -31,7 +33,9 @@
       <div class="columns">
         <div class="panel wide"><h2>Who's playing?</h2><div id="heroList"></div></div>
         <div class="panel">
-          <button id="practiceButton" class="big">🎯 Practice yard</button>
+          <button id="goButton" class="big">⚔️ Adventure</button>
+          <button id="joinButton" class="big second">📱 Join a friend</button>
+          <button id="practiceButton" class="big third">🎯 Practice yard</button>
           <div class="row"><button id="optionsButton" class="plain">⚙ Settings</button><button id="removeButton" class="plain">Remove hero</button></div>
           <p class="note" id="homeNote"></p>
         </div>
@@ -54,6 +58,55 @@
       </div>
     </section>
 
+    <section id="joinScreen" hidden>
+      <h1>Join a friend</h1>
+      <p class="sub">Type the 5 letters from your friend's screen.</p>
+      <div class="panel join">
+        <input id="codeBox" maxlength="5" placeholder="CODE" aria-label="Room code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
+        <button id="joinGo" class="big second">Join</button>
+        <p class="note" id="joinNote"></p>
+        <p class="small">In the car, put every phone on the same hotspot. Only play with people you know: phones connect straight to each other, so they can see each other's internet address.</p>
+        <button id="joinBack" class="plain">← Back</button>
+      </div>
+    </section>
+
+    <section id="findingScreen" hidden>
+      <h1 id="findingTitle">Looking for the room...</h1>
+      <div class="spinner"></div>
+      <p class="note" id="findingNote"></p>
+      <button id="findingBack" class="plain">← Leave</button>
+    </section>
+
+    <section id="campScreen" hidden>
+      <div id="campTop">
+        <button id="campLeave" class="plain">← Leave</button>
+        <h1>Camp</h1>
+        <div id="roomLine"><button id="inviteButton" class="plain">📡 Invite friends</button><span id="codeLine" hidden>Code <b id="roomCode"></b> <button id="shareButton" class="plain">Send link</button></span></div>
+      </div>
+      <div class="columns">
+        <div class="panel wide"><div id="roster"></div><p class="note" id="campNote"></p></div>
+        <div class="panel">
+          <div id="adventureList"></div>
+          <div id="levelList"></div>
+          <button id="startButton" class="big">Go!</button>
+          <button id="readyButton" class="big third" hidden>I'm ready!</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="resultScreen" hidden>
+      <h1 id="resultTitle"></h1>
+      <p class="sub" id="resultWords"></p>
+      <button id="resultDone" class="big narrow">Back to camp</button>
+    </section>
+
+    <section id="lostScreen" hidden>
+      <h1>Not connected</h1>
+      <p class="sub" id="lostWords"></p>
+      <button id="lostAgain" class="big narrow">Try again</button>
+      <button id="lostHome" class="plain">← Home</button>
+    </section>
+
     <section id="optionsScreen" hidden>
       <h1>Settings</h1>
       <p class="sub">Only for this phone. Everybody gets the same rewards.</p>
@@ -62,27 +115,42 @@
     </section>
   </main>
 
-  <script src="settings.js?v=1"></script>
-  <script src="data/heroes.js?v=1"></script>
-  <script src="data/monsters.js?v=1"></script>
-  <script src="data/rooms.js?v=1"></script>
-  <script src="engine/moving.js?v=1"></script>
-  <script src="engine/world.js?v=1"></script>
-  <script src="engine/heroes.js?v=1"></script>
-  <script src="engine/foes.js?v=1"></script>
-  <script src="engine/things.js?v=1"></script>
-  <script src="engine/rooms.js?v=1"></script>
-  <script src="save.js?v=1"></script>
-  <script src="online/messages.js?v=1"></script>
-  <script src="online/host.js?v=1"></script>
-  <script src="screen/controls.js?v=1"></script>
-  <script src="screen/draw-room.js?v=1"></script>
-  <script src="screen/draw-people.js?v=1"></script>
-  <script src="screen/effects.js?v=1"></script>
-  <script src="screen/sounds.js?v=1"></script>
-  <script src="screen/scene.js?v=1"></script>
-  <script src="screen/hud.js?v=1"></script>
-  <script src="screen/menus.js?v=1"></script>
-  <script src="screen/main.js?v=1"></script>
+  <script src="settings.js?v=2"></script>
+  <script src="data/heroes.js?v=2"></script>
+  <script src="data/monsters.js?v=2"></script>
+  <script src="data/rooms.js?v=2"></script>
+  <script src="engine/moving.js?v=2"></script>
+  <script src="engine/world.js?v=2"></script>
+  <script src="engine/heroes.js?v=2"></script>
+  <script src="engine/foes.js?v=2"></script>
+  <script src="engine/things.js?v=2"></script>
+  <script src="engine/rooms.js?v=2"></script>
+  <script src="save.js?v=2"></script>
+  <script src="online/messages.js?v=2"></script>
+  <script src="online/transport.js?v=2"></script>
+  <script src="online/host.js?v=2"></script>
+  <script src="online/guest.js?v=2"></script>
+  <script src="screen/controls.js?v=2"></script>
+  <script src="screen/draw-room.js?v=2"></script>
+  <script src="screen/draw-people.js?v=2"></script>
+  <script src="screen/effects.js?v=2"></script>
+  <script src="screen/sounds.js?v=2"></script>
+  <script src="screen/scene.js?v=2"></script>
+  <script src="screen/hud.js?v=2"></script>
+  <script src="screen/menus.js?v=2"></script>
+  <script src="screen/camp.js?v=2"></script>
+  <script src="screen/main.js?v=2"></script>
+  <!-- Trystero connects players' browsers. The version number is pinned so an update can't break the game. -->
+  <script type="module">
+    try {
+      const trystero = await import("https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm");
+      window.joinRoom = trystero.joinRoom;
+      window.trysteroStatus = "ready";
+    } catch (error) {
+      console.error(error);
+      window.trysteroStatus = "failed";
+    }
+    window.dispatchEvent(new Event("trystero-loaded"));
+  </script>
 </body>
 </html>

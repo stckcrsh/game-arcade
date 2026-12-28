@@ -29,6 +29,7 @@ function drawHud(view, seconds) {
     const part = Math.round((hero.hp / hero.maxHp) * 100), state = hero.away ? "📶 Lost signal" : hero.down ? "✚ Needs help!" : `${hero.hp} / ${hero.maxHp}`;
     put(id, "html", `<i>${slotShapes[seat.slot]}</i><div><b>${heroNames[seat.person.name]} <small>Lv ${hero.level}</small></b><div class="bar"><u></u><em></em></div></div>`);
     put(id, "--part", part + "%");
+    put(id, "friend", seat.slot !== view.mySlot);
     put(id, "low", part <= 30 && !hero.down);
     put(id, "fallen", !!hero.down);
     const label = $(id).querySelector("em");
@@ -36,6 +37,7 @@ function drawHud(view, seconds) {
   });
   for (let slot = 0; slot < mostPlayers; slot++) put("card" + slot, "hidden", !view.heroes.some((h) => h.id === slot));
 
+  put("waitNote", "hidden", !!view.me);
   const { me } = view;
   if (me) {
     const { special } = classes[personAt(view, me.id).cls], wait = me.specialWait;
@@ -55,5 +57,12 @@ function drawHud(view, seconds) {
 }
 function goalText(view) {
   if (view.dungeon.yard) { const step = coachSteps[limit(view.coachStep, 0, coachSteps.length - 1)]; return (!onTouch && step.keys) || step.say; }
-  return "";
+  if (view.phase === "clear") {
+    if (!view.door.inside) return "All clear! Go to the glowing door ➜";
+    return view.door.inside < view.door.need ? `${view.door.inside} of ${view.door.need} at the door. Leaving in ${Math.max(1, Math.ceil(view.door.count))}...` : "Here we go!";
+  }
+  if (view.phase !== "fight") return "";
+  if (view.heroes.some((h) => h.down && h.id !== view.mySlot && !h.away)) return "✚ A friend needs help!";
+  const left = view.foes.length + view.waiting;
+  return `${view.room.name}${view.dungeon.rooms.length > 1 ? ` · room ${view.roomIndex + 1} of ${view.dungeon.rooms.length}` : ""}${left ? "" : " ✓"}`;
 }

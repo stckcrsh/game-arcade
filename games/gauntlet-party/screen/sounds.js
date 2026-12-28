@@ -46,6 +46,10 @@ const newsSounds = {
   ice: () => playTune([1568, 1318, 1760, 2093], 0.045, 0.07),
   bossHere: () => { playSound(70, 45, 1, "sawtooth", 0.14); playSound(110, 60, 0.8, "square", 0.06, 0.2); },
   roar: () => playSound(150, 55, 0.6, "sawtooth", 0.1),
+  room: () => playTune([262, 330, 392], 0.12, 0.09),
+  clear: () => playTune([523, 659, 784, 1046], 0.1),
+  won: () => playTune([523, 523, 523, 659, 784, 659, 784, 1046], 0.14, 0.13),
+  lost: () => playTune([392, 349, 311, 262], 0.22, 0.12),
   lesson: () => playTune([523, 659, 784], 0.08),
 };
 function soundNews(n, mySlot) { if (newsSounds[n.type]) newsSounds[n.type](n.who === mySlot); }

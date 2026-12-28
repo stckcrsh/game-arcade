@@ -2,11 +2,11 @@
 const tests = [];
 const test = (name, run) => tests.push([name, run]);
 function check(ok, words) { if (!ok) throw new Error(words); }
-function runTests(say, only) {
+async function runTests(say, only) {
   let failed = 0;
   for (const [name, run] of tests) {
     if (only && !name.includes(only)) continue;
-    try { const more = run(); say(`ok    ${name}${more ? "  (" + more + ")" : ""}`); } catch (error) { failed++; say(`FAIL  ${name}: ${error.message}`); }
+    try { const more = await run(); say(`ok    ${name}${more ? "  (" + more + ")" : ""}`); } catch (error) { failed++; say(`FAIL  ${name}: ${error.message}`); }
   }
   say(failed ? `${failed} failed` : "All good!");
   return failed;
@@ -138,4 +138,152 @@ test("broken messages are ignored", () => {
   for (const bad of [null, 5, "x", [], {}, [1, 2, 3], [1, 1, NaN, 0, 0, 0, 0], [1, 1, 0, 0, 99, 0, 0], [1, 1, 0, 0, 0, -1, 0]]) check(readInput(bad) === null, "took input " + JSON.stringify(bad));
   for (const bad of [null, 5, [], {}, { n: 1, t: 1, r: 0, p: 0, d: [], h: [[1]], f: [], s: [], z: [], i: [] }]) check(readFrame(bad) === null, "took frame " + JSON.stringify(bad));
   check(Math.hypot(readInput([1, 1, 200, 200, 0, 0, 0]).x, readInput([1, 1, 200, 200, 0, 0, 0]).y) < 1.001, "ran too fast");
+});
+
+// ----- Friends -----
+const ticking = (net, sessions, seconds, before = () => {}) => { for (let i = 0; i < seconds * 60; i++) { before(i); net.move(1 / 60); sessions.forEach((s) => s.update(1 / 60)); } };
+const rest = () => new Promise((done) => setTimeout(done, 0));
+async function friends(count, options = {}, dungeon = "ambush") {
+  const net = pretendInternet(options), kinds = ["guardian", "ranger", "elementalist", "ranger", "guardian", "ranger"];
+  const host = createHost({ person: somebody(kinds[0], { pid: "hosthero" }), dungeon });
+  await host.openRoom("BCDFG", net.open("host"));
+  const guests = [];
+  for (let i = 1; i < count; i++) { const g = createGuest({ code: "BCDFG", person: somebody(kinds[i], { pid: "guesthero" + i }) }); g.join(net.open("guest" + i)); guests.push(g); await rest(); }
+  ticking(net, [host, ...guests], 3);
+  return { net, host, guests, all: [host, ...guests] };
+}
+// Robots use only what the host knows, then press buttons on their own phone.
+function robotsPlay({ host, all }, style = "smart") {
+  if (host.phase !== "run") return;
+  for (const s of all) {
+    const hero = host.world.heroes.find((h) => h.slot === s.mySlot);
+    if (!hero) continue;
+    const { x, y, attack, help, specials } = robotInput(host.world, hero, style);
+    Object.assign(s.input, { x, y, attack, help });
+    if (specials > hero.input.specials && s.input.specials === hero.input.specials) s.input.specials++;
+  }
+}
+test("five friends join, and a sixth is told the room is full", async () => {
+  const { host, guests } = await friends(6);
+  check(host.seats.length === 5 && new Set(host.seats.map((s) => s.slot)).size === 5, "seats " + host.seats.length);
+  check(guests.filter((g) => g.phase === "camp").length === 4, "joined " + guests.filter((g) => g.phase === "camp").length);
+  const out = guests.filter((g) => g.phase === "lost");
+  check(out.length === 1 && out[0].problem.includes("5 heroes"), "the sixth heard: " + out.map((g) => g.problem));
+});
+test("five phones see the same fight over slow, shaky, repeating internet", async () => {
+  const party = await friends(5, { delay: 0.08, shake: 0.06, repeat: 0.2 }), { net, host, guests, all } = party;
+  host.start();
+  let worst = 0;
+  ticking(net, all, 25, (i) => { robotsPlay(party); if (i % 30 === 0 && i > 200 && host.phase === "run") for (const g of guests) { const v = g.getView(); if (v && v.me) { const real = host.world.heroes.find((h) => h.slot === g.mySlot); worst = Math.max(worst, farApart(v.me, real)); } } });
+  const latest = guests.map((g) => g.frames[g.frames.length - 1]);
+  check(latest.every((f) => f && f.heroes.length === 5 && host.world.tick - f.tick < 15), "a phone fell behind");
+  check(worst < 130, "a guess was " + Math.round(worst) + " away");
+  return `${Math.round(net.bytes / 25 / 1024)} KB a second from the host, worst guess ${Math.round(worst)}`;
+});
+test("a fallen friend gets up after 3 seconds of help, again and again", () => {
+  const world = testWorld(["guardian", "ranger"]), [helper, friend] = world.heroes;
+  friend.x = helper.x + 50; friend.y = helper.y;
+  for (let round = 0; round < 3; round++) {
+    friend.safe = 0; friend.sinceHurt = 9; friend.x = helper.x + 20; friend.pushX = 0;
+    hurtHero(world, friend, 9999, 0);
+    check(friend.state === "down", "should be down");
+    helper.input.help = true;
+    runFor(world, 2.8);
+    check(friend.state === "down", "got up too soon");
+    runFor(world, 0.4);
+    check(friend.state === "up" && Math.abs(friend.hp / friend.stats.health - 0.35) < 0.02 && friend.safe > 1.5, "health " + friend.hp);
+    helper.input.help = false;
+  }
+});
+test("letting go or walking away stops the help, and helpers can't attack", () => {
+  const world = testWorld(["guardian", "ranger"]), [helper, friend] = world.heroes;
+  friend.x = helper.x + 50; friend.y = helper.y;
+  fallDown(world, friend);
+  helper.input.help = helper.input.attack = true;
+  world.news = [];
+  runFor(world, 2);
+  check(!world.news.some((n) => n.type === "swing"), "attacked while helping");
+  helper.input.help = helper.input.attack = false;
+  runFor(world, 2);
+  check(friend.revive === 0 && friend.state === "down", "progress stayed");
+  check(hurtHero(world, friend, 50, 0) === false, "a fallen hero got hurt");
+});
+test("the party loses only when everybody is down", () => {
+  const world = testWorld(["guardian", "ranger", "ranger"]);
+  world.quiet = false;
+  world.waves = [["goblin"]];
+  fallDown(world, world.heroes[0]); fallDown(world, world.heroes[1]);
+  runFor(world, 1);
+  check(world.phase === "fight", "lost too early");
+  world.heroes[2].safe = 0;
+  fallDown(world, world.heroes[2]);
+  runFor(world, 0.1);
+  check(world.phase === "lost", "never lost");
+});
+test("losing alone ends the adventure and goes back to camp", async () => {
+  const { net, host, all } = await friends(1);
+  let over = null;
+  host.listeners.push((item) => { if (item.type === "over") over = item; });
+  host.start();
+  ticking(net, all, 1);
+  fallDown(host.world, host.world.heroes[0]);
+  ticking(net, all, 5);
+  check(host.phase === "camp" && over && !over.won, "still " + host.phase);
+});
+test("a phone that drops out keeps its hero for a while, and can come back", async () => {
+  const party = await friends(3), { net, host, guests, all } = party;
+  host.start();
+  ticking(net, all, 2);
+  host.world.heroes[1].hp = 50;
+  net.unplug("guest1");
+  ticking(net, [host, guests[1]], 5, () => { host.world.heroes.forEach((h) => { h.safe = 9; }); });
+  check(host.world.heroes.find((h) => h.slot === 1).away, "should be waiting for them");
+  const back = createGuest({ code: "BCDFG", person: guests[0].person });
+  back.join(net.open("guest1b")); await rest();
+  ticking(net, [host, back, guests[1]], 2, () => { host.world.heroes.forEach((h) => { h.safe = 9; }); });
+  check(back.phase === "run" && back.mySlot === 1 && host.seats.length === 3, `phase ${back.phase}, slot ${back.mySlot}, seats ${host.seats.length}`);
+  check(!host.world.heroes.find((h) => h.slot === 1).away && host.world.heroes.find((h) => h.slot === 1).hp <= 65, "hero should carry on");
+});
+test("a phone that never comes back can't stop the party from losing", async () => {
+  const { net, host, guests, all } = await friends(2);
+  host.start();
+  ticking(net, all, 1);
+  net.unplug("guest1");
+  fallDown(host.world, host.world.heroes[0]);
+  ticking(net, [host], 10);
+  check(host.phase === "run" && host.world.phase === "fight", "gave up too soon");
+  ticking(net, [host], 20);
+  check(host.phase === "camp" && host.seats.length === 1, `stuck in ${host.phase} ${host.seats.length} ${JSON.stringify(host.world.heroes.map((h) => [h.slot, h.state, h.hp, h.away, h.awayFor]))} ${host.world.phase}`);
+  check(guests.length === 1, "");
+});
+test("friends notice when the host leaves or disappears", async () => {
+  const { net, host, guests, all } = await friends(3);
+  host.start();
+  ticking(net, all, 2);
+  net.unplug("host");
+  ticking(net, guests, guestTune.giveUp + 3);
+  check(guests.every((g) => g.phase === "lost"), "still waiting");
+});
+test("a friend who joins in the middle starts at the next room", async () => {
+  const { net, host, all } = await friends(1);
+  host.start();
+  ticking(net, all, 1);
+  const late = createGuest({ code: "BCDFG", person: somebody("ranger", { pid: "latehero" }) });
+  late.join(net.open("late")); await rest();
+  ticking(net, [host, late], 2, () => { host.world.heroes[0].safe = 9; });
+  check(late.phase === "run" && host.world.heroes.length === 1 && host.world.joiners.length === 1, "joiners " + host.world.joiners.length);
+  enterRoom(host.world, 0);
+  ticking(net, [host, late], 1);
+  check(host.world.heroes.length === 2 && late.getView().me, "never appeared");
+});
+test("cheating messages change nothing", async () => {
+  const { net, host, guests, all } = await friends(2);
+  host.start();
+  ticking(net, all, 1);
+  const before = host.world.heroes[1].x;
+  for (const bad of [{ say: "party", you: 0 }, { say: "hello", version: 1, person: { pid: "x" } }, { say: "person", person: { pid: "hosthero", cls: "ranger", level: 10 } }, null, 7]) guests[0].transport.send("lobby", bad, "host");
+  guests[0].transport.send("frame", { n: 1 }, "host");
+  guests[0].transport.send("input", [1, 1e8, 1e9, 0, 0, 0, 0], "host");
+  ticking(net, all, 1, () => { host.world.heroes.forEach((h) => { h.safe = 9; }); });
+  check(host.seats[0].person.cls === "guardian" && Math.abs(host.world.heroes[1].x - before) < 40, "something changed");
 });

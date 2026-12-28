@@ -34,11 +34,15 @@ const newsLooks = {
   clink: (n) => burst(n.x, n.y, 4, n.who ? ["#aeeaff", "#fff"] : ["#fff3d6", "#caa06a"], 110, 4, 20),
   bossHere: (n) => { shake = 14; ring(n.x, n.y, 260, "255,107,90", 0.8); },
   roar: (n) => { shake = Math.max(shake, 9); ring(n.x, n.y, 220, "255,170,120", 0.6); },
+  room: (n, mine, view) => { if (view && !view.dungeon.yard) showBanner(view.dungeon.rooms[n.v].name, view.dungeon.rooms.length > 1 ? `Room ${n.v + 1} of ${view.dungeon.rooms.length}` : "Stop them all!"); },
+  clear: () => showBanner("All clear!", "Everybody to the door ➜"),
+  won: (n) => { showBanner("You did it!", "The whole party wins!", 5); for (let i = 0; i < 8; i++) setTimeout(() => burst(camera.x + (Math.random() - 0.5) * 500, camera.y - 80 + (Math.random() - 0.5) * 160, 20, slotColors, 300, 8, 140), i * 260); },
+  lost: () => showBanner("Everybody is down!", "Back to camp. You keep everything you earned.", 4),
   lesson: (n) => ring(n.x, n.y, 120, "156,255,176", 0.6),
 };
 function showNews(n, view) {
   const look = newsLooks[n.type];
-  if (look) look(n, view && n.who === view.mySlot);
+  if (look) look(n, view && n.who === view.mySlot, view);
   if (n.type === "hit" || n.type === "block") {
     const foe = view && view.foes.reduce((best, f) => (Math.hypot(f.x - n.x, f.y - n.y) < Math.hypot((best || { x: 1e9 }).x - n.x, (best || { y: 1e9 }).y - n.y) ? f : best), null);
     if (foe) flashes.set("f" + foe.id, 1);

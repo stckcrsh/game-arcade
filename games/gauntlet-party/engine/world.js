@@ -21,6 +21,7 @@ function createWorld({ dungeon = "yard", difficulty = 0, seed = 1, run = 1 }) {
     roomIndex: 0, room: null, phase: "fight", // fight, clear, won or lost
     phaseTime: 0, queue: [], waves: [], spawnWait: 0, size: 1,
     door: { count: 0, inside: 0 }, flows: {}, chest: null, coachStep: 0, coachTime: 0,
+    joiners: [], // friends who arrived in the middle, and start at the next room
     stats: { hits: 0, downs: 0, revives: 0 },
   };
   return world;

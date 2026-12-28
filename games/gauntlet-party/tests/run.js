@@ -6,4 +6,4 @@ for (const [, file] of page.matchAll(/<script src="([^"]+)"/g)) {
   const full = path.join(__dirname, file);
   vm.runInThisContext(fs.readFileSync(full, "utf8"), { filename: full });
 }
-process.exit(vm.runInThisContext("runTests")((line) => console.log(line), process.argv[2]) ? 1 : 0);
+vm.runInThisContext("runTests")((line) => console.log(line), process.argv[2]).then((failed) => process.exit(failed ? 1 : 0));

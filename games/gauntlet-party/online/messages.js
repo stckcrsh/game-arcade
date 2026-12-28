@@ -101,7 +101,24 @@ function blendFrames(frames, tick) {
   const blend = (list, olds) => list.map((thing) => {
     const old = olds.find((o) => o.id === thing.id);
     if (!old || Math.hypot(old.x - thing.x, old.y - thing.y) > 250) return { ...thing };
-    return { ...thing, x: old.x + (thing.x - old.x) * part, y: old.y + (thing.y - old.y) * part };
+    const moved = { ...thing, x: old.x + (thing.x - old.x) * part, y: old.y + (thing.y - old.y) * part };
+    if (old.act === thing.act && old.part < thing.part) moved.part = old.part + (thing.part - old.part) * part;
+    return moved;
   });
   return { ...b, heroes: blend(b.heroes, a.heroes), foes: blend(b.foes, a.foes), shots: blend(b.shots, a.shots), showing: tick };
+}
+
+// ----- The party list, from the host -----
+function packParty(host) {
+  return {
+    say: "party", phase: host.phase, run: host.run, dungeon: host.dungeon, difficulty: host.difficulty, last: host.last,
+    seats: host.seats.map((s) => ({ slot: s.slot, person: s.person, ready: s.ready, here: s.here })),
+  };
+}
+function readParty(data) {
+  if (!["camp", "run"].includes(data.phase) || !isWhole(data.run, 0, 1e9) || !Object.hasOwn(dungeons, data.dungeon) || !isWhole(data.difficulty, 0, difficulties.length - 1) || !Array.isArray(data.seats) || data.seats.length > mostPlayers) return null;
+  const seats = data.seats.map((s) => s && isWhole(s.slot, 0, mostPlayers - 1) && { slot: s.slot, person: cleanPerson(s.person), ready: !!s.ready, here: !!s.here });
+  if (!seats.every((s) => s && s.person)) return null;
+  const last = data.last && isWhole(data.last.run, 0, 1e9) ? { run: data.last.run, won: !!data.last.won } : null;
+  return { phase: data.phase, run: data.run, dungeon: data.dungeon, difficulty: data.difficulty, seats, last };
 }
