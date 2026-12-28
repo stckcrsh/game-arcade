@@ -66,6 +66,10 @@ input { font: inherit; font-size: 1.1rem; flex: 1; width: 100%; min-width: 0; pa
 .mode.picked { background: var(--gold); color: var(--ink); }
 .still > * { animation: none !important; }
 
+/* The boss */
+.boss-face { font-size: 7rem; animation: wobble 0.8s ease-in-out infinite alternate; }
+@keyframes wobble { from { transform: rotate(-8deg) translateY(6px); } to { transform: rotate(8deg) translateY(-6px); } }
+
 /* Kid or grown-up */
 .who { display: grid; gap: 10px; width: 100%; max-width: 560px; margin: 10px auto; }
 .who-row { display: flex; align-items: center; gap: 8px; background: var(--panel); border-radius: 16px; padding: 6px 8px 10px 12px; }
@@ -138,6 +142,6 @@ input { font: inherit; font-size: 1.1rem; flex: 1; width: 100%; min-width: 0; pa
 }
 /* Some people feel sick from moving things, so listen to their computer's setting. */
 @media (prefers-reduced-motion: reduce) {
-  main > * { animation: none; }
+  main > *, .boss-face { animation: none; }
   .confetti { display: none; }
 }

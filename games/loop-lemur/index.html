@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Midnight Swing</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #1d2150; color: white; font-family: system-ui, sans-serif; }
+    /* Two layers: the 3D city, and a clear one on top for the words. */
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+    /* touch-action stops phones from scrolling while you play. */
+    #game { touch-action: none; }
+    #buttons { position: fixed; right: 16px; bottom: 24px; display: none; gap: 12px; }
+    #buttons button {
+      width: 92px; height: 92px; border: 0; border-radius: 50%; background: rgba(255, 201, 51, 0.85);
+      color: #17151f; font: bold 1.1rem system-ui, sans-serif;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    @media (pointer: coarse) { #buttons { display: flex; } } /* only on touch screens */
+  </style>
+</head>
+<body>
+  <canvas id="world"></canvas>
+  <canvas id="game"></canvas>
+  <div id="buttons">
+    <button tabindex="-1" data-move="bonk">Bonk</button>
+    <button tabindex="-1" data-move="swing">Swing</button>
+  </div>
+  <script src="engine3d.js"></script>
+  <script src="cities.js?v=2"></script>
+  <script src="game.js?v=4"></script>
+  <script src="characters.js"></script>
+  <script src="city3d.js?v=2"></script>
+  <script src="people3d.js?v=3"></script>
+  <script src="screen.js?v=3"></script>
+</body>
+</html>

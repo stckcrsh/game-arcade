@@ -3,6 +3,8 @@ const answerSeconds = 30; // how long you get to answer
 const stealSeconds = 10;  // how long a stealer gets
 const points = { easy: 1, medium: 2, hard: 3 };
 const stealPoints = 1;
+const bossPrize = 5;   // points for beating the boss at the end
+const bossPenalty = 3; // points you lose if the boss wins
 // Which questions a grown-up really gets when they pick a level. Kids get just what they pick.
 const grownUpLevels = { easy: "medium", medium: "hard", hard: "expert" };
 const streakLength = 2; // Hot Streak mode: how many right in a row to catch fire
@@ -381,17 +383,22 @@ function offerSteal(question, oops) {
 }
 
 // ===== RESULTS =====
-function showResult(question, message) {
+// The boss fight brings its own button, and says whose score to light up.
+function showResult(question, message, next = makeNextButton(), whoseTurn = turn % players.length) {
   const answer = make("div", "right", "✅ " + question.right);
-  const isLastTurn = turn + 1 >= players.length * rounds;
-  const next = makeButton(isLastTurn ? "See who won!" : "Next player", "big", nextTurn);
-  showScreen(make("h2", "", message), makeQuestionCard(question.text), answer, make("p", "fact", question.fact), next, makeScores(turn % players.length));
+  showScreen(make("h2", "", message), makeQuestionCard(question.text), answer, make("p", "fact", question.fact), next, makeScores(whoseTurn));
   next.focus(); // so the Enter key works
+}
+
+function makeNextButton() {
+  let text = "Next player";
+  if (turn + 1 >= players.length * rounds) text = findLeaders(players).length ? "👾 Boss time!" : "See who won!";
+  return makeButton(text, "big", nextTurn);
 }
 
 function nextTurn() {
   turn++;
-  if (turn >= players.length * rounds) showLocalWinner();
+  if (turn >= players.length * rounds) showBossFight(findLeaders(players));
   else showBoard();
 }
 

@@ -24,3 +24,4 @@
 - Pick your emoji character and name
 - Much harder Hard questions
 - Kid or grown-up: grown-ups get harder questions
+- Boss question for whoever is winning at the end
