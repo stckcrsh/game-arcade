@@ -1,5 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
-const christmas = true; // 🎄 Santa hat, a Christmas tree, lights and snow! Set to false after Christmas
+const christmas = false; // 🎄 true = Santa hat, a Christmas tree, lights and snow!
 const playerSpeed = 300; // how far the creature moves in one second
 const playerSize = 50;
 const playerColor = "#9370db"; // purple. 3D colors must be # codes
