@@ -1,5 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
-const christmas = true;      // 🎄 Santa hats, tree lights, candy canes and presents! Set to false after Christmas
+const christmas = false;     // 🎄 true = Santa hats, tree lights, candy canes and presents!
 const playerSpeed = 300;     // how fast you steer left and right
 const startSpeed = 200;      // how fast everyone goes at the start
 const topSpeed = 600;        // the fastest you can go without a boost
@@ -15,6 +15,9 @@ const boostTime = 2;         // how many seconds a boost lasts
 const jumpPower = 7;         // how high a bump throws you (going faster throws you higher!)
 const gravity = 16;          // how fast you fall back down
 const flipTime = 0.6;        // seconds to do one flip
+const spinTime = 0.45;       // seconds to do one spin
+const flipPoints = 100;      // points for each flip
+const spinPoints = 50;       // points for each spin
 const wipeoutTime = 1;       // seconds you stay down after a crash
 const snowflakeCount = 80;   // falling snowflakes
 const playerSize = 40;
@@ -37,6 +40,7 @@ const myNumber = 1;          // the number on your race bib (0 to 9)
 const canvas = document.getElementById("game");
 const pen = canvas.getContext("2d"); // we draw words with this
 const collectButton = document.getElementById("collect");
+const spinButton = document.getElementById("spin");
 setUp3D();
 
 // The game keeps track of things in flat "pixel" spots, like a map. 10 pixels is 1 meter.
@@ -58,10 +62,11 @@ function makeRider(look, x) {
   return {
     x: x, dist: 0, speed: startSpeed, lean: 0,
     height: 0, upSpeed: 0, airTime: 0,    // jumping
-    flipping: false, flipAngle: 0,        // flips
+    flipping: false, flipAngle: 0,        // flips (head over heels)
+    spinning: false, spinAngle: 0,        // spins (round and round, like a top)
     wipeoutLeft: 0, boostLeft: 0,
     lastBump: null, finished: false, look: look,
-    wipeouts: 0, boosts: 0, flips: 0, air: 0, // for the points at the end
+    wipeouts: 0, boosts: 0, flips: 0, spins: 0, air: 0, // for the points at the end
   };
 }
 
@@ -115,6 +120,7 @@ function startRace() {
   popups = [];
   results = null;
   collectButton.hidden = true;
+  spinButton.hidden = false;
   mode = "countdown";
   countdownLeft = 3;
   raceTime = 0;
@@ -136,6 +142,7 @@ window.addEventListener("keydown", (event) => {
   keysDown[event.key] = true;
   if (event.key.startsWith("Arrow") || event.key === " ") event.preventDefault(); // don't scroll the page
   if ((event.key === " " || event.key === "ArrowUp") && mode === "racing") startFlip(player);
+  if (event.key === "ArrowDown" && mode === "racing") startSpin(player);
   if ((event.key === "Enter" || event.key === " ") && mode === "finished" && resultsTime > 1) collectPoints();
 });
 window.addEventListener("keyup", (event) => {
@@ -164,6 +171,11 @@ window.addEventListener("pointerup", () => { touchSpot = null; });
 window.addEventListener("pointercancel", () => { touchSpot = null; });
 collectButton.addEventListener("click", collectPoints);
 
+// The spin button is for phones. You can steer with one finger and tap it with another.
+spinButton.addEventListener("pointerdown", () => { if (mode === "racing") startSpin(player); });
+spinButton.addEventListener("pointerup", (event) => event.stopPropagation()); // so your steering finger keeps working
+spinButton.addEventListener("mousedown", (event) => event.preventDefault());  // so Space still means flip
+
 // ===== UPDATE: move things =====
 function keepBetween(number, smallest, biggest) {
   return Math.max(smallest, Math.min(biggest, number));
@@ -189,11 +201,26 @@ function inTheAir(rider) {
   return rider.height > 0 || rider.upSpeed > 0;
 }
 
+// You can only do one trick at a time, so finish one before you start the next.
+function canDoTrick(rider) {
+  return inTheAir(rider) && !rider.flipping && !rider.spinning && rider.wipeoutLeft <= 0;
+}
+
 function startFlip(rider) {
-  if (inTheAir(rider) && !rider.flipping && rider.wipeoutLeft <= 0) {
-    rider.flipping = true;
-    rider.flipAngle = 0;
-  }
+  if (!canDoTrick(rider)) return;
+  rider.flipping = true;
+  rider.flipAngle = 0;
+}
+
+function startSpin(rider) {
+  if (!canDoTrick(rider)) return;
+  rider.spinning = true;
+  rider.spinAngle = 0;
+}
+
+// Is a trick stuck in the middle? A little bit off is okay.
+function isHalfway(angle) {
+  return angle > 0.7 && angle < Math.PI * 2 - 0.7;
 }
 
 function wipeout(rider, words) {
@@ -202,6 +229,7 @@ function wipeout(rider, words) {
   rider.height = 0;
   rider.upSpeed = 0;
   rider.flipping = false;
+  rider.spinning = false;
   rider.boostLeft = 0;
   rider.wipeouts += 1;
   spray(rider, 25, 2.5);
@@ -216,11 +244,13 @@ function land(rider) {
   rider.upSpeed = 0;
   rider.air += rider.airTime;
   // Landing in the middle of a flip means landing on your head!
-  if (rider.flipping && rider.flipAngle > 0.7 && rider.flipAngle < Math.PI * 2 - 0.7) {
+  // Landing in the middle of a spin means your board is sideways!
+  if ((rider.flipping && isHalfway(rider.flipAngle)) || (rider.spinning && isHalfway(rider.spinAngle))) {
     wipeout(rider, "BAD LANDING!");
     return;
   }
   rider.flipping = false;
+  rider.spinning = false;
   spray(rider, 12, 1.5);
   if (rider === player) {
     shake = 0.15;
@@ -238,7 +268,16 @@ function fly(rider, seconds) {
       rider.flipping = false;
       rider.flips += 1;
       rider.boostLeft = Math.max(rider.boostLeft, 0.8); // flips give you a little boost
-      if (rider === player) popup("FLIP! +100", "#9b5de5");
+      if (rider === player) popup("FLIP! +" + flipPoints, "#9b5de5");
+    }
+  }
+  if (rider.spinning) {
+    rider.spinAngle += (Math.PI * 2 / spinTime) * seconds; // Math.PI * 2 is one whole turn
+    if (rider.spinAngle >= Math.PI * 2) { // all the way around!
+      rider.spinning = false;
+      rider.spins += 1;
+      rider.boostLeft = Math.max(rider.boostLeft, 0.4); // half the boost of a flip
+      if (rider === player) popup("SPIN! +" + spinPoints, "#00a8a8");
     }
   }
   rider.upSpeed -= gravity * seconds;
@@ -288,7 +327,7 @@ function checkThings(rider) {
       rider.lastBump = thing; // so the same bump can't throw you twice
       rider.airTime = 0;
       rider.upSpeed = jumpPower * Math.sqrt(rider.speed / startSpeed); // faster = higher
-      if (rider !== player) maybeFlip(rider);
+      if (rider !== player) maybeTrick(rider);
     }
     if (thing.kind === "boost" && rider.height < 1.5 && isTouching(thing, rider, 45)) {
       rider.boostLeft = boostTime;
@@ -340,12 +379,14 @@ function finishRace() {
     ["Speed: average " + Math.round(averageSpeed), Math.round(averageSpeed) * 5],
     ["Stability: " + player.wipeouts + " crashes", Math.max(0, 300 - 100 * player.wipeouts)],
     ["Boosts: " + player.boosts, 50 * player.boosts],
-    ["Air " + player.air.toFixed(1) + " s, flips " + player.flips, Math.round(player.air * 40) + 100 * player.flips],
+    ["Air " + player.air.toFixed(1) + " s, flips " + player.flips + ", spins " + player.spins,
+      Math.round(player.air * 40) + flipPoints * player.flips + spinPoints * player.spins],
   ];
   let total = 0;
   for (const line of lines) total += line[1];
   results = { place: place, lines: lines, total: total };
   collectButton.hidden = false;
+  spinButton.hidden = true;
 }
 
 function collectPoints() {
@@ -616,10 +657,10 @@ function drawPopups() {
     pen.fillText(p.text, canvas.width / 2, 190 - (1.2 - p.life) * 50 - i * 50);
   });
   pen.globalAlpha = 1;
-  if (player.flipping) {
-    pen.fillStyle = "#9b5de5";
+  if (player.flipping || player.spinning) {
+    pen.fillStyle = player.flipping ? "#9b5de5" : "#00a8a8";
     pen.font = "bold 30px sans-serif";
-    pen.fillText("Flipping...", canvas.width / 2, 250);
+    pen.fillText(player.flipping ? "Flipping..." : "Spinning...", canvas.width / 2, 250);
   }
 }
 

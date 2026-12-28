@@ -47,10 +47,12 @@ function steerRival(rival, seconds) {
   rival.lean = move / step || 0;
 }
 
-// When a computer rider jumps high enough, sometimes they show off with a flip.
-function maybeFlip(rival) {
+// When a computer rider jumps high enough, sometimes they show off with a flip or a spin.
+function maybeTrick(rival) {
   const timeInAir = 2 * rival.upSpeed / gravity;
-  if (timeInAir > flipTime + 0.2 && Math.random() < 0.5) startFlip(rival);
+  const luck = Math.random(); // a surprise number from 0 to 1
+  if (luck < 0.4 && timeInAir > flipTime + 0.2) startFlip(rival);
+  else if (luck > 0.6 && timeInAir > spinTime + 0.2) startSpin(rival);
 }
 
 // Trees are only placed near you. So a computer rider who is far ahead or behind

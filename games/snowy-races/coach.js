@@ -78,6 +78,9 @@ startCoach([
   { words: "In the air, press ↑ or Space (or tap) to do a flip! Finish it before you land.",
     when: () => mode === "racing",
     done: () => player.flips > 0 },
+  { words: "Now try a spin! In the air, press ↓ (or tap the 🌀 button).",
+    when: () => mode === "racing",
+    done: () => player.spins > 0 },
   { words: "Dodge the trees and beat the computer riders to the finish line! 🏁",
     done: () => mode === "finished" },
 ], "snowyRacesPractice", "bottom: 12px;");
