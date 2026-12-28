@@ -102,6 +102,7 @@ el("lobbyButton").addEventListener("click", () => session.backToLobby());
 el("fewerRobots").addEventListener("click", () => session.setRobots(session.seats.filter((s) => s.robot).length - 1 - (modes[session.modeId].teams ? 1 : 0)));
 el("moreRobots").addEventListener("click", () => session.setRobots(session.seats.filter((s) => s.robot).length + 1));
 el("mixButton").addEventListener("click", () => session.mixTeams());
+el("holdButton").addEventListener("click", () => session.setCharging(!session.charging));
 for (const id of ["lobbyLeave", "resultLeave", "findingBack"]) el(id).addEventListener("click", () => leave());
 el("retryButton").addEventListener("click", () => leave("", true));
 el("clock").addEventListener("click", () => { el("numbers").hidden = !el("numbers").hidden; }); // tap the clock to see the speed numbers
@@ -126,6 +127,13 @@ onPress = (what) => {
   if (what === "action" && view) session.myInput.saw = [Math.max(0, actionLabels.indexOf(view.label)), view.target];
   session.myInput[what]++;
   if (!session.isHost) session.pressed();
+};
+
+onLetGo = (byAccident) => {
+  if (!session) return;
+  const { myInput } = session;
+  if (byAccident) myInput.canceled = myInput.action; else myInput.letGo = myInput.action;
+  if (!session.isHost && session.phase === "playing") session.pressed();
 };
 
 // ----- Which screen should we see? -----
@@ -195,11 +203,16 @@ function drawTitleScene(seconds) {
   show.extra = Math.min(show.extra + seconds, 0.05);
   while (show.extra >= tickSeconds && !show.result) { show.extra -= tickSeconds; runRobots(show, show.brains); stepWorld(show); show.news = []; }
   drawMatch({
-    arena: show.arena, mode: show.mode, time: show.time, walls: show.walls, seats: show.seats, mySeat: -1,
+    arena: show.arena, mode: show.mode, charging: true, time: show.time, walls: show.walls, seats: show.seats, mySeat: -1,
     fighters: show.fighters, items: show.items, ...movesView(show), modeInfo: show.mode.getPublicState(show.api), target: 0,
   }, seconds);
 }
 
+// How the fighting is going, for tuning the game. Only the host's phone knows this.
+function matchStats() {
+  const { world, stats, seats } = session;
+  return world ? "\n" + describeStats(stats, world, (f) => fighterNames[seats[f.seat].look.name]) : "";
+}
 setInterval(async () => {
   const now = performance.now();
   Object.assign(speed, { fps: Math.round(speed.frames * 1000 / (now - speed.since)), frames: 0, since: now });
@@ -210,7 +223,7 @@ setInterval(async () => {
   }
   if (session && !el("numbers").hidden) {
     setText("numbers", `${speed.fps} frames a second (slowest ${Math.round(speed.slowest)} ms)\nping ${roomInfo.ping === null ? "-" : roomInfo.ping + " ms"}` +
-      (session.isHost ? "\nyou are the host" : `\n${speed.snapshotRate} updates a second\nguess was off by ${Math.round(Math.hypot(session.fixX, session.fixY))}`));
+      (session.isHost ? "\nyou are the host" + matchStats() : `\n${speed.snapshotRate} updates a second\nguess was off by ${Math.round(Math.hypot(session.fixX, session.fixY))}`));
   }
   speed.slowest = 0;
 }, 1000);

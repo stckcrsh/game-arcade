@@ -3,11 +3,22 @@
 // The gear itself is described in gear/weapons.js and gear/relics.js. This file
 // only knows how to find it, take it, swap it and add up what it does.
 const weapons = {}, relics = {};
+const chargedMoves = {}; // what holding ACTION can do. A weapon picks one of these by its id.
 const weaponOrder = [], relicOrder = []; // phones send gear as a place in these lists
 
 // A spelling mistake in a gear file should shout right away, not in the middle of a match.
+function addCharged(move) {
+  if (chargedMoves[move.id]) throw new Error("Two hold moves are called " + move.id);
+  checkMove(move.id, move);
+  if (!(move.hold > chargeRules.tapSeconds + chargeRules.letGoGrace && move.hold < chargeRules.longestHold)) throw new Error(move.id + " has a hold time that can't work");
+  chargedMoves[move.id] = move;
+}
 function addWeapon(weapon) {
   if (gearInfo(weapon.id)) throw new Error("Two pieces of gear are called " + weapon.id);
+  if (weapon.charged && !chargedMoves[weapon.charged]) throw new Error(weapon.id + " has an unknown hold move: " + weapon.charged);
+  // changes lets a weapon use a hold move with a few of its own numbers.
+  weapon.charge = weapon.charged ? { ...chargedMoves[weapon.charged], ...weapon.changes } : null;
+  if (weapon.charge) checkMove(weapon.id, weapon.charge);
   checkMove(weapon.id, weapon.hit);
   if (weapon.power) checkMove(weapon.id, weapon.power);
   weapons[weapon.id] = weapon;
@@ -65,7 +76,7 @@ function addGear(world, id, x, y, fades = 0) {
   item.fades = fades; // dropped gear goes away after this many seconds (0 = it stays)
   return item;
 }
-function canEquip(f, item) { return item.kind === "gear" && !f.casting && f.recover <= 0 && canGrab(f, item); }
+function canEquip(f, item) { return item.kind === "gear" && !isBusy(f) && canGrab(f, item); }
 
 // The host does this one press at a time, so a weapon can never go to two people.
 // Cooldowns belong to the player, not the weapon, so swapping never resets them.

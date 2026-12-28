@@ -18,18 +18,20 @@ function cleanLook(look) {
 }
 
 // Phones can only play together if their gear is exactly the same too, so the room's
-// version is the game's version plus a number made from every weapon and relic.
-const roomVersion = gameVersion + "-" + [...JSON.stringify([weapons, relics])].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7);
+// version is the game's version plus a number made from every weapon, relic and fighting rule.
+const roomVersion = gameVersion + "-" + [...JSON.stringify([weapons, relics, combat, chargeRules, movement])].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7);
 
-// [match, order, x, y, actionPresses, dashPresses, powerPresses, label seen, target seen]
+// [match, order, x, y, actionPresses, dashPresses, powerPresses, label seen, target seen, last ACTION let go, last ACTION canceled]
+// Letting go says WHICH press ended. It never says for how long, because the host times that itself.
 function readInput(data) {
-  if (!Array.isArray(data) || data.length !== 9) return null;
-  const [match, order, x, y, action, dash, power, label, target] = data;
+  if (!Array.isArray(data) || data.length !== 11) return null;
+  const [match, order, x, y, action, dash, power, label, target, letGo, canceled] = data;
   if (!isWhole(match, 0, 1e9) || !isWhole(order, 0, 1e9) || !isWhole(action, 0, 1e6) || !isWhole(dash, 0, 1e6) || !isWhole(power, 0, 1e6)) return null;
   if (!isWhole(label, 0, actionLabels.length - 1) || !isWhole(target, 0, 1e9)) return null;
+  if (!isWhole(letGo, 0, action) || !isWhole(canceled, 0, action)) return null; // you can't let go of a press that hasn't happened
   if (!isNumber(x, -10, 10) || !isNumber(y, -10, 10)) return null;
   const size = Math.max(1, Math.hypot(x, y)); // nobody can push the joystick past its edge
-  return { match, order, x: x / size, y: y / size, action, dash, power, saw: [label, target] };
+  return { match, order, x: x / size, y: y / size, action, dash, power, letGo, canceled, saw: [label, target] };
 }
 
 // ----- Snapshots: the whole match squashed into lists of numbers -----
@@ -50,6 +52,7 @@ const fighterParts = [
   ["holding", round0], ["out", round2], ["modeSpeed", round2],
   ["weapon", ...asPlace(weaponOrder)], ["relic", ...asPlace(relicOrder)], ["casting", ...asPlace(castNames)],
   ["recover", round2], ["powerWait", round2], ["dashSpeed", round0], ["speedBoost", round2],
+  ["pace", round2], ["hold", round2], ["chargeWait", round2], ["aimAt", round0], ["warps", round0],
 ];
 
 function makeSnapshot(world, match, order, seen) {
@@ -66,7 +69,7 @@ function makeSnapshot(world, match, order, seen) {
       return [...list, actionLabels.indexOf(action.label), action.target, input.order, input.age];
     }),
     i: world.items.map((i) => [i.id, itemNames.indexOf(i.kind), round0(i.x), round0(i.y), round0(i.z), i.holder, i.away > 0 ? 1 : 0, gearOrder.indexOf(i.gear)]),
-    // shots: id, weapon, hit or power, where, direction. zones: id, weapon, hit or power, where, time left, who it follows
+    // shots: id, weapon, which move, where, direction. zones: id, weapon, which move, where, time left, who it follows
     h: world.shots.map((s) => [s.id, weaponOrder.indexOf(s.cast.weapon), castNames.indexOf(s.cast.what), round0(s.x), round0(s.y), round2(Math.atan2(s.cast.dirY, s.cast.dirX)), s.cast.owner.id]),
     z: world.zones.map((z) => [z.id, weaponOrder.indexOf(z.cast.weapon), castNames.indexOf(z.cast.what), round0(z.x), round0(z.y), round2(z.left), z.effect.follows ? z.cast.owner.id : 0]),
     g: world.mode.getPublicState(world.api),

@@ -1,0 +1,68 @@
+// ===== SETTINGS: numbers worth playing with =====
+// Change one, save, and refresh the page. Everybody in a room needs the same numbers,
+// so raise gameVersion whenever you share a change.
+const gameVersion = 5;
+
+const tune = {
+  ticksPerSecond: 30, // how many times a second the host works out the rules
+  framesPerSecond: 15, // how many pictures of the game the host sends to friends
+
+  hero: {
+    radius: 20,
+    speed: 215,
+    hurtBreak: 0.45, // seconds after a hit when nothing else can hurt you
+    levelHealth: 0.08, // each level adds this much more health
+    levelDamage: 0.07, // ...and this much more damage
+    clearHeal: 0.3, // part of your health you get back when a room is finished
+  },
+
+  revive: {
+    seconds: 3, // how long a friend holds HELP
+    health: 0.35, // how much health you get up with
+    safe: 2, // seconds nothing can hurt you after getting up
+    crawl: 0.25, // how fast you crawl, compared to walking
+    reach: 85, // how close the helper must be
+    easyReach: 120, // the same, with easy mode on
+  },
+
+  // Bigger parties meet more monsters, not much tougher ones.
+  party: {
+    monsters: [1, 1.5, 2, 2.5, 3], // for 1, 2, 3, 4 and 5 players
+    health: [1, 1.1, 1.2, 1.3, 1.4],
+    bossHealth: [0.75, 1.6, 2.5, 3.2, 3.9],
+    hurt: [0.65, 0.9, 1, 1, 1], // alone, nobody can help you up, so monsters hit softer
+    mostAtOnce: 16, // the rest wait their turn, so phones stay fast
+    attackersEach: 2, // how many monsters may swing at one hero at the same time
+    boost: 2, // smaller heroes fight as if they were at most this many levels below the biggest
+  },
+
+  // How much XP each level needs: "first" to reach level 2, then "more" extra every time.
+  levels: { first: 120, more: 200 },
+  loot: {
+    chance: 0.042, // how often a monster drops something for each hero
+    prize: { keep: { xp: 160, coins: 40, luck: 2.5, least: 1 }, ambush: { xp: 45, coins: 12, luck: 0.5, least: 0 } }, // for finishing
+  },
+  talentLevel: 5,
+
+  door: { reach: 120, wait: 6 }, // when one hero stands at the door, everyone else has this long
+
+  away: { grace: 20 }, // seconds a hero waits for a phone that lost its connection
+};
+
+const topLevel = 10;
+const tickSeconds = 1 / tune.ticksPerSecond;
+
+const difficulties = [
+  { id: "cozy", name: "Cozy", icon: "🕯️", about: "For new heroes", health: 1, damage: 0.7, reward: 1, itemLevel: 1 },
+  { id: "brave", name: "Brave", icon: "🔥", about: "Good around level 4", health: 2, damage: 1.2, reward: 1.5, itemLevel: 4 },
+  { id: "heroic", name: "Heroic", icon: "⭐", about: "Good around level 8", health: 4, damage: 2.1, reward: 2.1, itemLevel: 8 },
+];
+
+// Every player gets a color AND a shape, so nobody has to rely on color.
+const slotColors = ["#ffd24a", "#5ecbff", "#ff8ac2", "#8fe36b", "#c79bff"];
+const slotShapes = ["★", "●", "▲", "■", "◆"];
+const mostPlayers = 5;
+
+// ----- Levels -----
+function xpForLevel(level) { let total = 0; for (let l = 1; l < level; l++) total += tune.levels.first + tune.levels.more * (l - 1); return total; }
+function levelOf(xp) { let level = 1; while (level < topLevel && xp >= xpForLevel(level + 1)) level++; return level; }

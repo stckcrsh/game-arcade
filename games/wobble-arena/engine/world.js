@@ -5,10 +5,10 @@ const tickSeconds = 1 / online.ticksPerSecond;
 const noTeam = -1; // everybody against everybody
 const neutralTeam = -2; // belongs to nobody yet
 
-function createWorld({ mode, seats, seed = 1 }) {
+function createWorld({ mode, seats, seed = 1, charging = chargeRules.on }) {
   const arena = arenas[mode.arena];
   const world = {
-    mode, arena, tick: 0, time: 0, seed, nextId: 1,
+    mode, arena, charging, tick: 0, time: 0, seed, nextId: 1,
     countdown: countdownSeconds,
     fighters: [], items: [], walls: [],
     shots: [], zones: [], castCount: 0, // flying shots, and places like whirlwinds
@@ -45,9 +45,12 @@ function addFighter(world, kind, x, y, team) {
     walkX: 0, walkY: 0, // moving on purpose
     knockX: 0, knockY: 0, liftSpeed: 0, // being knocked around
     face: x < world.arena.width / 2 ? 0 : Math.PI,
-    wobble: 0, sinceHit: 9, stun: 0, stunGuard: 0, down: 0, safe: 0,
+    wobble: 0, sinceHit: 9, stun: 0, stunGuard: 0, down: 0, safe: 0, toppleGuard: 0,
     weapon: emptySlot.weapon, relic: emptySlot.relic, boosts: [], speedBoost: 1,
-    casting: "", cast: null, windup: 0, swing: 0, recover: 0, hitWait: 0, powerWait: 0, alreadyHit: [],
+    casting: "", cast: null, windup: 0, swing: 0, recover: 0, hitWait: 0, powerWait: 0, alreadyHit: [], landed: false,
+    pace: 1, // how fast you can walk while busy with a move
+    press: 0, hold: 0, chargeWait: 0, aimAt: 0, // holding ACTION. See charging.js.
+    warps: 0, // goes up when they pop to a new place, so screens don't draw them sliding there
     dash: 0, dashSpeed: movement.dashSpeed, dashX: 1, dashY: 0, dashWait: 0, dodge: 0,
     holding: 0, out: 0, gone: false, bumpWait: 0,
     modeSpeed: 1, modeWobble: 1, // a game mode may change how fast or how wobbly someone is
@@ -57,9 +60,10 @@ function addFighter(world, kind, x, y, team) {
   return fighter;
 }
 
-// What a player is pressing. The buttons count presses. saw is what the ACTION button
-// said when it was pressed: [label number, target].
-function noInput() { return { x: 0, y: 0, action: 0, dash: 0, power: 0, saw: null }; }
+// What a player is pressing. The buttons count presses. letGo is the last ACTION press
+// that ended, and canceled is the last one that ended by accident (like a phone call).
+// saw is what the ACTION button said when it was pressed: [label number, target].
+function noInput() { return { x: 0, y: 0, action: 0, dash: 0, power: 0, letGo: 0, canceled: 0, saw: null }; }
 
 // The world's own dice. The same seed always rolls the same numbers, so tests can repeat a match.
 function roll(world) {
@@ -100,7 +104,9 @@ function stepWorld(world) {
     if (world.countdown === 0) tell(world, "Go");
     return;
   }
-  for (const fighter of world.fighters) {
+  // Take turns going first, so nobody always wins when two hits land together.
+  const order = world.tick % 2 ? [...world.fighters] : [...world.fighters].reverse();
+  for (const fighter of order) {
     if (fighter.gone) continue;
     updateTimers(world, fighter, tickSeconds);
     if (fighter.out > 0) { skipButtons(fighter); continue; }
@@ -133,6 +139,7 @@ function useButtons(world, fighter) {
   if (pressedDash) startDash(world, fighter);
   if (pressedPower) startMove(world, fighter, "power");
   if (pressedAction) doAction(world, fighter);
+  if (fighter.press) holdPress(world, fighter, tickSeconds);
 }
 
 function removeFighter(world, fighter) {
@@ -146,6 +153,7 @@ function playerLeft(world, fighter) {
   dropItem(world, fighter);
   dropAllGear(world, fighter);
   stopMove(fighter);
+  dropPress(fighter);
   fighter.gone = true;
   tell(world, "Left", { who: fighter.id, x: fighter.x, y: fighter.y });
 }

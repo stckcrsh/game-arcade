@@ -5,7 +5,7 @@ function createGuest({ look }) {
   const guest = {
     isHost: false, offline: false, id: "", transport: null, hostId: "",
     phase: "finding", // finding, lobby, starting, playing, over or lost
-    session: 0, match: 0, modeId: modeOrder[0], people: [], seats: [], mySeat: -1,
+    session: 0, match: 0, modeId: modeOrder[0], charging: chargeRules.on, people: [], seats: [], mySeat: -1,
     look: cleanLook(look), result: null, scores: [], problem: "",
     connected: false, helloWait: 0, findingFor: 0, sinceHost: 0,
     now: 0, clockGap: null, snapshots: [], lastOrder: 0,
@@ -45,6 +45,8 @@ function createGuest({ look }) {
     if (!isWhole(data.match, guest.match, 1e9)) return; // from an older match
     guest.people = data.people;
     guest.modeId = data.mode;
+    guest.charging = Boolean(data.charging);
+    if (guest.guess) guest.guess.charging = guest.charging;
     guest.seats = data.seats;
     guest.scores = Array.isArray(data.scores) ? data.scores : [];
     guest.mySeat = data.seats.findIndex((s) => s.id === guest.id);
@@ -62,7 +64,7 @@ function createGuest({ look }) {
       match, snapshots: [], lastOrder: 0, clockGap: null, history: [], inputOrder: 0, fixX: 0, fixY: 0,
       waitingNews: [], lastNews: 0, myInput: noInput(),
       // A tiny world with no fighters, just for guessing our own moves
-      guess: { arena: arenas[modes[guest.modeId].arena], quiet: true, time: 0, tick: 0, walls: [], fighters: [], me: null },
+      guess: { arena: arenas[modes[guest.modeId].arena], quiet: true, charging: guest.charging, time: 0, tick: 0, walls: [], fighters: [], me: null },
     });
   };
 
@@ -113,7 +115,7 @@ function createGuest({ look }) {
     if (before) {
       // Don't jump to the new spot. Remember the difference and slide it away.
       const x = before.x + guest.fixX - me.x, y = before.y + guest.fixY - me.y;
-      const jumped = Math.hypot(x, y) > 160;
+      const jumped = Math.hypot(x, y) > 160 || before.warps !== me.warps;
       guest.fixX = jumped ? 0 : x;
       guest.fixY = jumped ? 0 : y;
     }
@@ -121,12 +123,38 @@ function createGuest({ look }) {
   guest.guessTick = (me, input) => {
     guest.guess.time += tickSeconds;
     updateWalls(guest.guess);
-    for (const name of ["stun", "down", "safe", "windup", "swing", "recover", "hitWait", "powerWait", "dashWait", "dodge"]) me[name] = Math.max(0, me[name] - tickSeconds);
+    for (const name of ["stun", "down", "safe", "hitWait", "powerWait", "chargeWait", "dashWait", "dodge"]) me[name] = Math.max(0, me[name] - tickSeconds);
     if (me.out > 0) return;
     me.input.x = input.x;
     me.input.y = input.y;
     if (input.dashed) startDash(guest.guess, me);
+    guest.guessPress(me, input);
     moveFighter(guest.guess, me, tickSeconds);
+    if (stepMove(me, tickSeconds) === "end") {
+      const { recover, pace } = moveOf(me);
+      stopMove(me);
+      tire(me, recover, pace);
+    }
+  };
+  // The same steps as charging.js, but only for how we look and walk. The host decides what
+  // really happens, and its next snapshot replaces this guess. We never guess a hit.
+  guest.guessPress = (me, input) => {
+    const move = chargeOf(me), { tapSeconds, letGoGrace, longestHold } = chargeRules;
+    if (input.pressed && canCommit(me) && me.hitWait <= 0) {
+      if (!guest.guess.charging || !move) { commitMove(me, "hit"); return; }
+      me.hold = tickSeconds / 2; // just started
+      if (input.held) return;
+    }
+    if (me.hold <= 0) return;
+    if (input.held) {
+      me.hold += tickSeconds;
+      if (me.hold >= longestHold || (me.chargeWait > 0 && me.hold > tapSeconds + letGoGrace)) me.hold = 0;
+      return;
+    }
+    const what = me.hold <= tapSeconds + letGoGrace ? "hit" : me.hold >= move.hold - letGoGrace && me.chargeWait <= 0 ? "charge" : "";
+    me.hold = 0;
+    if (!what) { if (me.chargeWait <= 0) tire(me, chargeRules.cancelRecover, move.pace); return; }
+    if (canCommit(me)) commitMove(me, what);
   };
 
   // ----- Every frame -----
@@ -154,13 +182,19 @@ function createGuest({ look }) {
     guest.playNews();
   };
 
-  let sentDash = 0;
+  let sentDash = 0, sentAction = 0;
   guest.tick = () => {
     const { myInput } = guest;
     const order = ++guest.inputOrder;
     if (myInput.dash < sentDash) sentDash = 0; // a new match started counting again
-    const move = { order, x: myInput.x, y: myInput.y, dashed: myInput.dash > sentDash };
+    if (myInput.action < sentAction) sentAction = 0;
+    const forFighting = !myInput.saw || actionLabels[myInput.saw[0]] === "HIT";
+    const move = {
+      order, x: myInput.x, y: myInput.y, dashed: myInput.dash > sentDash,
+      pressed: forFighting && myInput.action > sentAction, held: myInput.action > Math.max(myInput.letGo, myInput.canceled),
+    };
     sentDash = myInput.dash;
+    sentAction = myInput.action;
     const latest = guest.snapshots[guest.snapshots.length - 1];
     const frozen = guest.isWarning() || !latest || latest.countdown > 0;
     if (guest.guess.me && !frozen) {
@@ -175,10 +209,10 @@ function createGuest({ look }) {
   guest.sendInput = () => {
     if (guest.phase !== "playing" || guest.mySeat < 0) return;
     guest.sendWait = 1 / online.inputsPerSecond;
-    const { x, y, action, dash, power, saw } = guest.myInput;
-    guest.transport.send("input", [guest.match, guest.inputOrder, round2(x), round2(y), action, dash, power, ...(saw || [0, 0])], guest.hostId);
+    const { x, y, action, dash, power, saw, letGo, canceled } = guest.myInput;
+    guest.transport.send("input", [guest.match, guest.inputOrder, round2(x), round2(y), action, dash, power, ...(saw || [0, 0]), letGo, canceled], guest.hostId);
   };
-  guest.pressed = () => { guest.sendWait = 0; }; // a button press goes out on the very next tick
+  guest.pressed = () => { guest.sendWait = 0; }; // pressing or letting go goes out on the very next tick
 
   guest.isWarning = () => guest.phase === "playing" && guest.sinceHost > online.warnAfter;
 
@@ -208,7 +242,7 @@ function createGuest({ look }) {
     const part = size > 0 ? keepBetween((time - a.tick * tickSeconds) / size, 0, 1) : 1;
     const between = (thing, olds) => {
       const old = olds.find((o) => o.id === thing.id);
-      if (!old || Math.hypot(old.x - thing.x, old.y - thing.y) > 220) return { ...thing }; // it popped to a new place
+      if (!old || old.warps !== thing.warps || Math.hypot(old.x - thing.x, old.y - thing.y) > 220) return { ...thing }; // it popped to a new place
       return { ...thing, x: old.x + (thing.x - old.x) * part, y: old.y + (thing.y - old.y) * part, z: old.z + (thing.z - old.z) * part };
     };
     const fighters = b.fighters.map((f) => between(f, a.fighters));
@@ -224,7 +258,7 @@ function createGuest({ look }) {
     const wallWorld = { arena: guest.guess.arena, time, walls: [] };
     updateWalls(wallWorld);
     return {
-      arena: guest.guess.arena, mode: modes[guest.modeId], time, countdown: latest.countdown, clock: latest.clock,
+      arena: guest.guess.arena, mode: modes[guest.modeId], charging: guest.charging, time, countdown: latest.countdown, clock: latest.clock,
       scores: latest.scores, walls: wallWorld.walls, seats: guest.seats, mySeat: guest.mySeat, fighters, items,
       shots: b.shots.map((s) => between(s, a.shots)), zones: b.zones,
       modeInfo: latest.modeInfo, label: real ? actionLabels[real.label] || "HIT" : "", target: real ? real.target : 0,

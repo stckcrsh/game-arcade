@@ -1,0 +1,120 @@
+// ===== SAVE: heroes live in this browser only =====
+// Each hero is { id, name, color, face, cls, level, xp, coins, bag, worn, talent, got }.
+// Clearing the browser's data erases them, and they don't travel to other phones.
+const saveKey = "gauntlet-party-save", saveVersion = 1, mostHeroes = 6, bagSize = 60, rememberRewards = 400;
+
+function newSave() { return { version: saveVersion, heroes: [], current: "", options: { auto: false, easy: false, big: false, sound: true } }; }
+function newHero({ name = 0, color = 0, face = 0, cls = "guardian" }) {
+  const id = Array.from({ length: 12 }, () => "abcdefghjkmnpqrstuvwxyz23456789"[Math.floor(Math.random() * 31)]).join("");
+  return tidyHero({ id, name, color, face, cls });
+}
+const wholeOr = (value, low, high, other) => (Number.isInteger(value) && value >= low && value <= high ? value : other);
+
+// Fix anything missing or strange, so an old or broken save can't crash the game.
+function tidyHero(h) {
+  if (!h || typeof h !== "object" || typeof h.id !== "string" || !/^[a-z0-9]{6,20}$/.test(h.id)) return null;
+  const xp = Number.isFinite(h.xp) && h.xp > 0 ? Math.floor(h.xp) : 0, cls = Object.hasOwn(classes, h.cls) ? h.cls : "guardian";
+  // bag items are { u: its own number, b, r, l, fresh }. "worn" says which number is in each place.
+  const bag = (Array.isArray(h.bag) ? h.bag : []).filter((i) => goodItem(i) && Number.isInteger(i.u)).slice(0, bagSize).map(({ u, b, r, l, fresh }) => ({ u, b, r, l, fresh: !!fresh })), worn = {};
+  for (const slot of slotOrder) { const item = h.worn && bag.find((i) => i.u === h.worn[slot]); if (item && items[item.b].slot === slot && goodItem(item, cls)) worn[slot] = item.u; }
+  return {
+    id: h.id, name: wholeOr(h.name, 0, heroNames.length - 1, 0), color: wholeOr(h.color, 0, heroColors.length - 1, 0), face: wholeOr(h.face, 0, heroFaces.length - 1, 0),
+    cls: Object.hasOwn(classes, h.cls) ? h.cls : "guardian", xp, level: levelOf(xp), coins: wholeOr(h.coins, 0, 1e9, 0), talent: wholeOr(h.talent, 0, 2, -1),
+    bag, worn, got: Array.isArray(h.got) ? h.got.filter((id) => typeof id === "string").slice(-rememberRewards) : [],
+  };
+}
+function tidySave(raw) {
+  const save = newSave();
+  if (!raw || typeof raw !== "object") return save;
+  if (Array.isArray(raw.heroes)) save.heroes = raw.heroes.map(tidyHero).filter(Boolean).slice(0, mostHeroes);
+  save.current = save.heroes.some((h) => h.id === raw.current) ? raw.current : save.heroes[0] ? save.heroes[0].id : "";
+  for (const name of Object.keys(save.options)) if (raw.options && typeof raw.options[name] === "boolean") save.options[name] = raw.options[name];
+  return save;
+}
+function readSave() {
+  let text = null;
+  try {
+    text = localStorage.getItem(saveKey);
+    return tidySave(text ? JSON.parse(text) : null);
+  } catch (error) {
+    // Keep the broken one to look at later, and start fresh.
+    try { if (text) localStorage.setItem(saveKey + "-broken", text); } catch (e) { /* storage is off */ }
+    return newSave();
+  }
+}
+let saved = newSave();
+const myHero = () => saved.heroes.find((h) => h.id === saved.current) || null;
+
+function writeSave(save) {
+  try { localStorage.setItem(saveKey, JSON.stringify(save)); return true; } catch (error) { return false; }
+}
+// Two tabs share one save. So read it again and change only this one hero.
+function saveHero(hero) {
+  const fresh = readSave(), at = fresh.heroes.findIndex((h) => h.id === hero.id);
+  if (at >= 0) fresh.heroes[at] = hero; else if (fresh.heroes.length < mostHeroes) fresh.heroes.push(hero);
+  fresh.current = hero.id;
+  saved.heroes = fresh.heroes;
+  saved.current = hero.id;
+  return writeSave(fresh);
+}
+function removeHero(id) {
+  const fresh = readSave();
+  fresh.heroes = fresh.heroes.filter((h) => h.id !== id);
+  fresh.current = fresh.heroes[0] ? fresh.heroes[0].id : "";
+  saved.heroes = fresh.heroes;
+  saved.current = fresh.current;
+  writeSave(fresh);
+}
+function saveOptions() {
+  const fresh = readSave();
+  fresh.options = { ...saved.options };
+  writeSave(fresh);
+}
+// What friends need to know about a hero. Only numbers and words from our own lists.
+const wornItems = (hero) => slotOrder.map((slot) => hero.bag.find((i) => i.u === hero.worn[slot])).filter(Boolean);
+function personOf(hero) {
+  return cleanPerson({ pid: hero.id, name: hero.name, color: hero.color, face: hero.face, cls: hero.cls, level: hero.level, talent: hero.talent, worn: wornItems(hero).map((i) => [itemOrder.indexOf(i.b), i.r, i.l]) });
+}
+
+// ----- Getting stronger -----
+// Every reward has its own id. If we've seen it before, it changes nothing, so nothing is ever paid twice.
+function takeReward(hero, reward) {
+  if (reward.pid !== hero.id || hero.got.includes(reward.id)) return null;
+  hero.got.push(reward.id);
+  if (hero.got.length > rememberRewards) hero.got.shift();
+  const before = hero.level, sold = [];
+  hero.xp += reward.xp;
+  hero.level = levelOf(hero.xp);
+  hero.coins += reward.coins;
+  for (const item of reward.items) {
+    hero.bag.push({ u: 1 + Math.max(0, ...hero.bag.map((i) => i.u)), ...item, fresh: true });
+    if (hero.bag.length <= bagSize) continue;
+    // No room! The least useful thing you aren't wearing turns into coins.
+    const spare = hero.bag.filter((i) => !Object.values(hero.worn).includes(i.u)).sort((a, b) => itemScore(a) - itemScore(b))[0];
+    sellItem(hero, spare);
+    sold.push(spare);
+  }
+  return { ...reward, sold, leveled: hero.level > before ? hero.level : 0 };
+}
+function wearItem(hero, item) { if (goodItem(item, hero.cls)) { hero.worn[items[item.b].slot] = item.u; item.fresh = false; } }
+function sellItem(hero, item) {
+  if (Object.values(hero.worn).includes(item.u)) return false; // take it off first
+  hero.coins += sellPrice(item);
+  hero.bag = hero.bag.filter((i) => i !== item);
+  return true;
+}
+function upgradeItem(hero, item) {
+  const price = upgradePrice(item);
+  if (hero.coins < price || item.l >= topLevel) return false;
+  hero.coins -= price;
+  item.l++;
+  return true;
+}
+// A rough guess of how useful an item is, for the "Wear the best" button.
+const itemScore = (item) => { const s = itemStats(item), worth = { power: 1.2, health: 1, speed: 1.4, haste: 1.1, cool: 0.8, guard: 1.3 }; return Object.keys(s).reduce((sum, k) => sum + s[k] * worth[k], 0) + (rarities[item.r].effect || 0) * 15; };
+function wearBest(hero) {
+  for (const slot of slotOrder) {
+    const best = hero.bag.filter((i) => items[i.b].slot === slot && goodItem(i, hero.cls)).sort((a, b) => itemScore(b) - itemScore(a))[0];
+    if (best) wearItem(hero, best);
+  }
+}

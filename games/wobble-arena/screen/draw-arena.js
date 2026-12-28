@@ -132,7 +132,7 @@ function drawMatch(view, seconds) {
   const fighters = view.fighters.filter((f) => f.out <= 0), items = view.items.filter((i) => !i.away);
   for (const thing of [...fighters, ...items]) if (!thing.holder) oval(pen, thing.x, thing.y * tilt, thing.radius, thing.radius * 0.5, "rgba(20,24,50,.25)");
   for (const zone of view.zones) drawZone(pen, zone, view, time);
-  for (const f of fighters) { drawWarning(pen, f, time); drawFeetRing(pen, f, view); }
+  for (const f of fighters) { drawWarning(pen, f, view, time); drawFeetRing(pen, f, view); }
 
   // Draw far things first, so near things cover them.
   const queue = view.walls.map((wall) => ({ y: wall.y + wall.h, draw: () => drawWall(pen, wall, view.arena, time) }));
@@ -167,7 +167,7 @@ function drawFeetRing(pen, f, view) {
     pen.beginPath(); pen.ellipse(f.x, y, wide, tall, 0, 0, Math.PI * 2); pen.stroke();
   }
   if (f.wobble > 2) {
-    pen.strokeStyle = f.wobble >= combat.tippy ? "#ff3b4a" : f.wobble >= combat.unsteady ? "#ff8a2b" : "#ffe45c";
+    pen.strokeStyle = f.wobble >= 75 ? "#ff3b4a" : f.wobble >= 50 ? "#ff8a2b" : "#ffe45c";
     pen.beginPath(); pen.ellipse(f.x, y, wide + 6, tall + 5, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f.wobble / 100); pen.stroke();
   }
   const info = view.modeInfo.goblins && view.modeInfo.goblins.find((g) => g[0] === f.id);
@@ -190,8 +190,10 @@ function placeFighter(pen, f, view, time) {
   const swung = f.swing > 0 && weapons[f.weapon][f.casting || "hit"];
   if (swung && swung.aim.shape === "cone") { // whoosh!
     pen.strokeStyle = "rgba(255,255,255,.85)"; pen.lineWidth = 9; pen.lineCap = "round";
-    const angle = Math.atan2(Math.sin(f.face) * tilt, Math.cos(f.face));
-    pen.beginPath(); pen.arc(0, -20, (f.radius + 36) * swung.aim.reach, angle - swung.aim.angle * 0.76, angle + swung.aim.angle * 0.76); pen.stroke();
+    // The same shape as the real hit, so you can see why it touched you or didn't.
+    pen.save(); pen.scale(1, tilt);
+    pen.beginPath(); pen.arc(0, 0, swung.aim.reach * punchReach - movement.radius, f.face - swung.aim.angle, f.face + swung.aim.angle); pen.stroke();
+    pen.restore();
   }
   const flash = effects.flash.has(f.id);
   if (f.kind === "goblin") drawGoblin(pen, f, time, flash);
@@ -200,6 +202,7 @@ function placeFighter(pen, f, view, time) {
   if (f.speedBoost < 0.95) oval(pen, 0, -4, 30, 11, "rgba(170,230,255,.7)"); // chilly feet
   if (held) { pen.translate(0, f.kind === "goblin" ? -44 : -52); drawItem[held.kind](pen, time); }
   if (view.target === f.id) drawTarget(pen, -24, time);
+  if (isCharging(f)) drawChargeRing(pen, f, time);
   pen.restore();
 }
 function placeItem(pen, item, view, time) {

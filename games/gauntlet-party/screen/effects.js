@@ -1,0 +1,97 @@
+// ===== SPARKLES, NUMBERS AND SHAKES =====
+const letters = `"Arial Rounded MT Bold", ui-rounded, "Trebuchet MS", system-ui, sans-serif`;
+let zaps = [], bits = [], numbers = [], rings = [], slashes = [], shake = 0;
+const flashes = new Map(); // who just got hit, so they can blink
+
+function burst(x, y, count, colors, fast = 160, size = 5, up = 60) {
+  if (bits.length > 260) return; // phones like it when we stop somewhere
+  for (let i = 0; i < count; i++) {
+    const way = Math.random() * 6.28, speed = fast * (0.3 + Math.random() * 0.9);
+    bits.push({ x, y, vx: Math.cos(way) * speed, vy: Math.sin(way) * speed * 0.7 - up, size: size * (0.5 + Math.random()), color: colors[i % colors.length], age: 0, life: 0.35 + Math.random() * 0.35 });
+  }
+}
+function floatText(x, y, text, color, size = 20) { if (numbers.length < 40) numbers.push({ x: x + (Math.random() - 0.5) * 22, y, text, color, size, age: 0 }); }
+function ring(x, y, r, color, life = 0.4) { rings.push({ x, y, r, color, age: 0, life }); }
+
+// What each piece of news looks like. "mine" means it was about my own hero.
+const newsLooks = {
+  hit: (n, mine) => { burst(n.x, n.y + 14, 5, ["#fff", "#ffe48a"], 170, 4); floatText(n.x, n.y - 14, n.v, mine ? "#ffffff" : "#cfc6e6", mine ? 22 : 15); },
+  block: (n) => { burst(n.x, n.y + 14, 4, ["#ffd24a", "#fff"], 200, 3); floatText(n.x, n.y - 14, "clank!", "#c9d2dd", 15); },
+  swing: (n) => slashes.push({ x: n.x, y: n.y, angle: n.v / 100, age: 0 }),
+  pop: (n) => { burst(n.x, n.y - 14, 13, ["#fff6d0", "#d8cdf0", "#ffd24a"], 210, 9); ring(n.x, n.y - 10, n.v * 2.2, "255,246,208"); },
+  bossPop: (n) => { for (let i = 0; i < 6; i++) setTimeout(() => burst(n.x + (Math.random() - 0.5) * 130, n.y - Math.random() * 110, 22, ["#8a6248", "#ffd24a", "#fff6d0", "#79a857"], 320, 11), i * 160); shake = 16; ring(n.x, n.y, 320, "255,210,74", 0.9); },
+  ouch: (n, mine) => { burst(n.x, n.y - 24, 7, ["#ff6b5a", "#ffc2b0"], 190, 5); floatText(n.x, n.y - 66, "-" + n.v, "#ff8a7a", mine ? 26 : 17); if (mine) shake = Math.max(shake, 7); },
+  heal: (n) => { burst(n.x, n.y - 24, 6, ["#9cffb0", "#fff"], 70, 5, 110); floatText(n.x, n.y - 66, "+" + n.v, "#9cffb0", 18); },
+  foeHeal: (n) => burst(n.x, n.y - 20, 6, ["#e3a6ff"], 60, 5, 110),
+  down: (n) => { ring(n.x, n.y, 130, "255,107,90", 0.7); shake = Math.max(shake, 8); },
+  up: (n) => { ring(n.x, n.y, 170, "156,255,176", 0.7); burst(n.x, n.y - 20, 24, ["#9cffb0", "#fff", "#ffd24a"], 220, 7, 120); },
+  heart: (n) => burst(n.x, n.y - 14, 12, ["#ff8ac2", "#fff"], 150, 6, 90),
+  poof: (n) => burst(n.x, n.y - 10, 8, ["#bcb0d8", "#e8e0f8"], 110, 9, 30),
+  boom: (n) => { ring(n.x, n.y, n.v * 1.15, "255,150,80"); burst(n.x, n.y, 16, ["#ff9f5a", "#ffe14a", "#6d5a6a"], 280, 8); shake = Math.max(shake, 5); },
+  plop: (n) => { ring(n.x, n.y, 62, "143,227,107", 0.3); burst(n.x, n.y, 6, ["#8fe36b"], 130, 5); },
+  ice: (n) => { ring(n.x, n.y, n.v, "170,230,255", 0.6); burst(n.x, n.y, 28, ["#dff6ff", "#8fd8ff", "#fff"], 330, 7, 30); },
+  charge: (n) => ring(n.x, n.y, 70, "255,210,74", 0.3),
+  clink: (n) => burst(n.x, n.y, 4, n.who ? ["#aeeaff", "#fff"] : ["#fff3d6", "#caa06a"], 110, 4, 20),
+  bossHere: (n) => { shake = 14; ring(n.x, n.y, 260, "255,107,90", 0.8); },
+  zap: (n) => { const v = n.v, x = n.x + Math.floor(v / 1000) - 500, y = n.y + (v % 1000) - 500; zaps.push({ x1: n.x, y1: n.y - 20, x2: x, y2: y - 20, age: 0 }); burst(x, y - 20, 6, ["#fff", "#9fe3ff"], 190, 4); },
+  echo: (n, mine) => { if (mine) floatText(n.x, n.y - 90, "Echo!", "#d99bff", 24); ring(n.x, n.y, 90, "217,155,255"); },
+  wave: (n) => { ring(n.x, n.y, n.v, "156,255,176", 0.8); burst(n.x, n.y - 20, 24, ["#9cffb0", "#fff"], 260, 7, 60); },
+  levelUp: (n, mine) => { ring(n.x, n.y, 150, "255,226,120", 0.9); burst(n.x, n.y - 30, 34, ["#ffd24a", "#fff", "#ff8ac2"], 280, 7, 180); floatText(n.x, n.y - 100, `Level ${n.v}!`, "#ffd24a", mine ? 30 : 20); },
+  loot: (n, mine) => { if (mine) burst(n.x, n.y - 16, 16, [rarities[n.v].color, "#fff"], 210, 6, 120); },
+  bossHurt: (n) => showBanner("The king is furious!", "Watch the floor!", 2),
+  roar: (n) => { shake = Math.max(shake, 9); ring(n.x, n.y, 220, "255,170,120", 0.6); },
+  room: (n, mine, view) => { if (view && !view.dungeon.yard) showBanner(view.dungeon.rooms[n.v].name, view.dungeon.rooms.length > 1 ? `Room ${n.v + 1} of ${view.dungeon.rooms.length}` : "Stop them all!", 1.5); },
+  clear: (n, mine, view) => { const chest = view && view.dungeon.rooms[n.v].chest; showBanner("All clear!", chest ? "Open the chest!" : "Everybody to the door ➜"); },
+  chest: (n) => { ring(n.x, n.y - 20, 170, "255,226,120", 0.7); burst(n.x, n.y - 30, 34, ["#ffd24a", "#fff6d0", "#ff8ac2", "#5ecbff"], 300, 8, 160); },
+  won: (n) => { showBanner("You did it!", "The whole party wins!", 5); for (let i = 0; i < 8; i++) setTimeout(() => burst(camera.x + (Math.random() - 0.5) * 500, camera.y - 80 + (Math.random() - 0.5) * 160, 20, slotColors, 300, 8, 140), i * 260); },
+  lost: () => showBanner("Everybody is down!", "Back to camp. You keep everything you earned.", 4),
+  lesson: (n) => ring(n.x, n.y, 120, "156,255,176", 0.6),
+};
+function showNews(n, view) {
+  const look = newsLooks[n.type];
+  if (look) look(n, view && n.who === view.mySlot, view);
+  if (n.type === "hit" || n.type === "block") {
+    const foe = view && view.foes.reduce((best, f) => (Math.hypot(f.x - n.x, f.y - n.y) < Math.hypot((best || { x: 1e9 }).x - n.x, (best || { y: 1e9 }).y - n.y) ? f : best), null);
+    if (foe) flashes.set("f" + foe.id, 1);
+  }
+  if (n.type === "ouch") flashes.set("h" + n.who, 1);
+}
+function clearEffects() { zaps = []; bits = []; numbers = []; rings = []; slashes = []; shake = 0; flashes.clear(); strides.clear(); }
+
+function moveEffects(seconds) {
+  for (const b of bits) { b.age += seconds; b.x += b.vx * seconds; b.y += b.vy * seconds; b.vy += 420 * seconds; b.vx *= 0.97; }
+  for (const list of [numbers, rings, slashes, zaps]) for (const thing of list) thing.age += seconds;
+  bits = bits.filter((b) => b.age < b.life);
+  numbers = numbers.filter((n) => n.age < 0.8);
+  rings = rings.filter((r) => r.age < r.life);
+  zaps = zaps.filter((z) => z.age < 0.2);
+  slashes = slashes.filter((s) => s.age < 0.16);
+  shake = Math.max(0, shake - seconds * 40);
+  for (const [id, left] of flashes) if (left <= 0) flashes.delete(id); else flashes.set(id, left - seconds * 7);
+}
+function drawLowEffects(c) {
+  for (const r of rings) {
+    const part = r.age / r.life;
+    c.strokeStyle = `rgba(${r.color},${1 - part})`; c.lineWidth = 9 * (1 - part) + 2;
+    c.beginPath(); c.arc(r.x, r.y, r.r * (0.3 + 0.7 * Math.sqrt(part)), 0, 7); c.stroke();
+  }
+}
+function drawHighEffects(c) {
+  for (const z of zaps) {
+    c.strokeStyle = `rgba(190,240,255,${1 - z.age / 0.2})`; c.lineWidth = 5; c.lineJoin = "round"; c.beginPath(); c.moveTo(z.x1, z.y1);
+    for (let i = 1; i < 5; i++) c.lineTo(z.x1 + ((z.x2 - z.x1) * i) / 5 + (Math.random() - 0.5) * 26, z.y1 + ((z.y2 - z.y1) * i) / 5 + (Math.random() - 0.5) * 26);
+    c.lineTo(z.x2, z.y2); c.stroke();
+  }
+  for (const s of slashes) {
+    const part = s.age / 0.16;
+    c.strokeStyle = `rgba(255,255,255,${0.85 * (1 - part)})`; c.lineWidth = 20 * (1 - part) + 3; c.lineCap = "round";
+    c.beginPath(); c.arc(s.x, s.y - 16, 76, s.angle - 1.2, s.angle - 1.2 + 2.4 * Math.min(1, part * 1.6)); c.stroke();
+  }
+  for (const b of bits) { c.globalAlpha = 1 - b.age / b.life; c.fillStyle = b.color; c.beginPath(); c.arc(b.x, b.y, b.size * (1 - (b.age / b.life) * 0.5), 0, 7); c.fill(); }
+  c.textAlign = "center"; c.lineJoin = "round";
+  for (const n of numbers) {
+    c.globalAlpha = Math.min(1, (0.8 - n.age) * 4); c.font = `900 ${n.size}px ${letters}`; c.lineWidth = 5; c.strokeStyle = ink; c.fillStyle = n.color;
+    const y = n.y - n.age * 55; c.strokeText(n.text, n.x, y); c.fillText(n.text, n.x, y);
+  }
+  c.globalAlpha = 1;
+}
