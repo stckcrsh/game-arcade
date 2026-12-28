@@ -128,9 +128,9 @@ const stationDrawings = {
 function drawAurora(time) {
   const ribbonColors = ["#5dffb0", "#6bd5ff", "#c58bff"];
   for (let ribbon = 0; ribbon < 3; ribbon++) {
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 60; i++) {
       const wave = Math.sin(i * 0.3 + time * 0.6 + ribbon * 2);
-      shape3D("box", -39 + i * 2, 14 + ribbon * 2.2 + wave * 1.3, -44 - ribbon, 2, 4 + wave, 0.1, ribbonColors[ribbon], 1, 0.28);
+      shape3D("box", -62 + i * 2, 14 + ribbon * 2.2 + wave * 1.3, -44 - ribbon, 2, 4 + wave, 0.1, ribbonColors[ribbon], 1, 0.28);
     }
   }
 }

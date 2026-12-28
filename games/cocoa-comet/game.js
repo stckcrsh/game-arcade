@@ -3,9 +3,11 @@ const trainSpeed = 14;      // how fast the snowy world zooms by
 const rideSeconds = 45;     // how long one ride is
 const mugsOnTray = 4;       // how many hot chocolates you can carry
 const refillSeconds = 1.2;  // how long it takes to fill the tray again
-const coolSeconds = 11;     // how long before a waiting rider gets chilly
+const coolSeconds = 14;     // how long before a waiting rider gets chilly
 const smallestTip = 2;      // coins from a chilly rider
 const fastTip = 4;          // extra coins if you are super quick
+const toppingTip = 3;       // extra coins for the right topping
+const carPrices = [50, 90]; // what each extra train car costs
 const soundOn = true;
 const stationName = "MARSHMALLOW STOP";
 const skyColor = "#1b2358";
@@ -27,8 +29,19 @@ setUp3D();
 addShape("drum", drumCorners(18));
 
 const engineSpot = 7.4;
-const carSpots = [2.3, -2.7, -7.7];
-const seatSpots = carSpots.flatMap((x) => [x + 1.05, x - 1.05]).sort((a, b) => a - b);
+const firstCarSpot = 2.3;
+const carGap = 5; // from the middle of one car to the middle of the next
+
+// Your train starts with 3 cars, and you can buy more.
+function carSpots() {
+  const spots = [];
+  for (let i = 0; i < 3 + saved.extraCars; i++) spots.push(firstCarSpot - i * carGap);
+  return spots;
+}
+// Every car has two seats, listed from left to right.
+function seatSpots() {
+  return carSpots().flatMap((x) => [x + 1.05, x - 1.05]).sort((a, b) => a - b);
+}
 
 // mode is "station", "leaving", "riding" or "arriving"
 let mode = "station";
@@ -36,7 +49,11 @@ let time = 0;
 let traveled = 0;       // how far the train has gone
 let speed = 0;
 let stationSpot = 0;    // where the station is; 0 means the train is parked at it
+let rideStart = 0;      // how far the train had gone when this ride began
 let rideLeft = 0;
+let placeNow = null;    // the place we are riding through
+let placeWordsLeft = 0; // seconds left to show its name
+let picked = 0;         // which topping you are holding
 let riders = [];
 let chosen = 0;         // which rider the arrow is over
 let mugs = mugsOnTray;
@@ -52,10 +69,11 @@ let buildOpen = false;
 let newest = null;      // the thing you just built
 let popping = 1;
 let cameraSide = 0;
+let cameraBack = 21;
 
 // ===== SAVING: coins, station and paint stay in this browser =====
 const saveName = "cocoa-comet-save";
-const saved = { coins: 0, built: [], paint: 0 };
+const saved = { coins: 0, built: [], paint: 0, extraCars: 0 };
 try { Object.assign(saved, JSON.parse(localStorage.getItem(saveName))); } catch (error) { /* start fresh */ }
 function saveGame() {
   try { localStorage.setItem(saveName, JSON.stringify(saved)); } catch (error) { /* playing still works */ }
@@ -84,14 +102,17 @@ function beep(pitch, length, loudness = 0.08, wait = 0, shape = "triangle") {
 function pickOne(list) { return list[Math.floor(Math.random() * list.length)]; }
 
 function newRiders() {
-  riders = seatSpots.map((x, seat) => ({
+  riders = seatSpots().map((x, seat) => ({
     x, seat,
     kind: Math.floor(Math.random() * riderKinds.length),
     scarf: pickOne(["#ff4f6d", "#ffd23f", "#4fc3ff", "#8dff9a", "#ff9a3c"]),
     mood: "resting",                 // resting, wants, served or happy
     wait: 2 + Math.random() * 9,     // seconds until the next mood
     warmth: 1,                       // 1 is toasty, 0 is chilly
+    order: 0,                        // the topping they want
+    given: "marshmallow",            // the topping they got
   }));
+  chosen = Math.min(chosen, riders.length - 1);
 }
 newRiders();
 
@@ -108,6 +129,7 @@ function updateRiders(seconds) {
       } else if (mode === "riding") {
         rider.mood = "wants";
         rider.warmth = 1;
+        rider.order = Math.floor(Math.random() * toppings.length);
       }
     }
   }
@@ -122,18 +144,27 @@ function giveCocoa(seat) {
   if (mugs === 0) { message = "Your tray is empty! Refill it."; return; }
   mugs--;
   rider.mood = "served";
-  flyingMugs.push({ rider, part: 0 });
+  rider.given = toppings[picked].id;
+  flyingMugs.push({ rider, part: 0, rightTopping: picked === rider.order });
   beep(500, 0.12);
 }
 
-function mugLands(rider) {
+function pickTopping(number) {
+  picked = number;
+  beep(420 + number * 90, 0.08);
+  showButtons();
+}
+
+function mugLands(rider, rightTopping) {
   // Being quick is worth more, and so is every amazing thing at your station.
-  const tip = smallestTip + Math.round(fastTip * rider.warmth) + saved.built.length;
+  // The wrong topping still warms them up, but you only get the smallest tip.
+  let tip = smallestTip;
+  if (rightTopping) tip += Math.round(fastTip * rider.warmth) + toppingTip + saved.built.length;
   rider.mood = "happy";
   rider.wait = 4 + Math.random() * 3;
   saved.coins += tip;
   coinsThisRide += tip;
-  popWords.push({ x: rider.x, words: "+" + tip + " 🟡", age: 0 });
+  popWords.push({ x: rider.x, words: (rightTopping ? "Yum! +" : "Oops! +") + tip, age: 0 });
   beep(784, 0.15); beep(1175, 0.25, 0.08, 0.09);
   saveGame();
 }
@@ -159,6 +190,8 @@ function startRide() {
   mugs = mugsOnTray;
   coinsThisRide = 0;
   rideLeft = rideSeconds;
+  rideStart = traveled;
+  placeNow = placeAt(0);
   message = "";
   toot();
   showButtons();
@@ -182,6 +215,18 @@ function build(thing) {
   fillBuildPanel();
 }
 
+function buyCar() {
+  const price = carPrices[saved.extraCars];
+  if (mode !== "station" || price === undefined || saved.coins < price) return;
+  saved.coins -= price;
+  saved.extraCars++;
+  newRiders(); // someone needs to sit in it!
+  message = "Your train is longer! Two more riders hopped on.";
+  toot();
+  saveGame();
+  fillBuildPanel();
+}
+
 function changePaint() {
   if (mode !== "station") return;
   saved.paint = (saved.paint + 1) % paints.length;
@@ -195,6 +240,12 @@ const panel = document.getElementById("buildPanel");
 function fillBuildPanel() {
   panel.hidden = !buildOpen;
   panel.innerHTML = "<h2>🔨 Build your station</h2>";
+  const carPrice = carPrices[saved.extraCars]; // undefined when you own them all
+  const carCard = document.createElement("button");
+  carCard.className = "card" + (carPrice === undefined ? " built" : saved.coins < carPrice ? " tooMuch" : "");
+  carCard.textContent = "🚃 " + (carPrice === undefined ? "Longest train ✓" : "New train car — " + carPrice + " 🟡");
+  carCard.addEventListener("click", buyCar);
+  panel.append(carCard);
   for (const thing of thingsToBuild) {
     const isBuilt = saved.built.includes(thing.id);
     const card = document.createElement("button");
@@ -205,7 +256,8 @@ function fillBuildPanel() {
   }
 }
 
-const buttonJobs = { goButton: startRide, buildButton: toggleBuild, paintButton: changePaint, refillButton: refill, tootButton: toot };
+const buttonJobs = { goButton: startRide, buildButton: toggleBuild, paintButton: changePaint, refillButton: refill, tootButton: toot,
+  topping0: () => pickTopping(0), topping1: () => pickTopping(1), topping2: () => pickTopping(2) };
 for (const id in buttonJobs) {
   const button = document.getElementById(id);
   button.addEventListener("click", () => {
@@ -213,7 +265,20 @@ for (const id in buttonJobs) {
     button.blur(); // so Space plays the game instead of pressing the button again
   });
 }
+// Put a picture and a name on each topping button.
+toppings.forEach((topping, i) => {
+  const picture = document.createElement("canvas");
+  picture.width = picture.height = 56;
+  drawToppingPicture(picture.getContext("2d"), topping.id, 28, 28, 44);
+  document.getElementById("topping" + i).append(picture, topping.name + " (" + (i + 1) + ")");
+});
+
 function showButtons() {
+  toppings.forEach((topping, i) => {
+    const button = document.getElementById("topping" + i);
+    button.hidden = mode === "station";
+    button.classList.toggle("picked", i === picked);
+  });
   for (const id of ["goButton", "buildButton", "paintButton"]) document.getElementById(id).hidden = mode !== "station";
   document.getElementById("refillButton").hidden = mode === "station";
 }
@@ -228,6 +293,7 @@ window.addEventListener("keydown", (event) => {
   if (key === "arrowleft") chosen = Math.max(0, chosen - 1);
   if (key === "arrowright") chosen = Math.min(riders.length - 1, chosen + 1);
   if (key === " ") mode === "station" ? startRide() : giveCocoa(chosen);
+  if (["1", "2", "3"].includes(key)) pickTopping(Number(key) - 1);
   if (key === "r") refill();
   if (key === "t") toot();
   if (key === "b") toggleBuild();
@@ -244,7 +310,7 @@ canvas.addEventListener("pointerdown", (event) => {
   if (x > flatSpot(engineSpot - 2.3, 2, 0).x) { refill(); return; }
   const gaps = riders.map((rider) => Math.abs(flatSpot(rider.x, 3, 0).x - x));
   const closest = gaps.indexOf(Math.min(...gaps));
-  if (gaps[closest] < 45) giveCocoa(closest);
+  if (gaps[closest] < 40) giveCocoa(closest);
 });
 
 // ===== UPDATE: move things =====
@@ -262,6 +328,14 @@ function updateTrain(seconds) {
   stationSpot -= speed * seconds;
 
   if (mode === "leaving" && stationSpot < -12) mode = "riding";
+  // When a new place reaches the middle of the screen, show its name.
+  if (mode === "riding" && placeAt(0) !== placeNow) {
+    placeNow = placeAt(0);
+    placeWordsLeft = 2.5;
+    [660, 880, 990].forEach((pitch, i) => beep(pitch, 0.4, 0.05, i * 0.12, "sine"));
+  }
+  placeWordsLeft = Math.max(0, placeWordsLeft - seconds);
+
   if (mode === "riding") {
     rideLeft -= seconds;
     if (rideLeft <= 0) {
@@ -293,7 +367,7 @@ function update(seconds) {
   }
   for (const mug of flyingMugs) {
     mug.part += seconds * 2.2;
-    if (mug.part >= 1) mugLands(mug.rider);
+    if (mug.part >= 1) mugLands(mug.rider, mug.rightTopping);
   }
   flyingMugs = flyingMugs.filter((mug) => mug.part < 1);
 
@@ -316,21 +390,19 @@ function loopAround(spot, width) {
 }
 
 function drawWorld() {
-  shape3D("box", 0, -0.5, -20, 160, 1, 90, "#dfe9ff");
-  for (let i = 0; i < 9; i++) { // far mountains slide slowly, which makes them feel far away
-    const x = loopAround(i * 14 - traveled * 0.08, 126);
+  drawPlaces();
+  for (let i = 0; i < 10; i++) { // far mountains slide slowly, which makes them feel far away
+    const x = loopAround(i * 14 - traveled * 0.08, 140);
     const high = 8 + (i * 7 % 5);
     shape3D("cone", x, -0.5, -46, 10, high, 6, "#5666a8");
     shape3D("cone", x, high * 0.6 - 0.5, -46, 4.1, high * 0.41, 2.5, "#e8f0ff");
   }
-  for (let i = 0; i < 40; i++) { // stars in the sky
-    shape3D("ball", (i * 37 % 90) - 45, 11 + (i * 23 % 13), -50, 0.12, 0.12, 0.12, "#ffffff", 1);
+  for (let i = 0; i < 50; i++) { // stars in the sky
+    shape3D("ball", (i * 47.3 % 120) - 60, 11 + (i * i * 3.7 % 15), -50, 0.12, 0.12, 0.12, "#ffffff", 1);
   }
-  for (let i = 0; i < 26; i++) drawPine(loopAround(i * 3.7 - traveled, 96), -16 - (i * 11 % 17), 1.1 + (i % 4) * 0.25);
-  for (let i = 0; i < 5; i++) drawHouse(loopAround(i * 22 + 9 - traveled, 110), -15 - (i % 2) * 4, i);
   // The track.
-  for (let i = 0; i < 34; i++) shape3D("box", loopAround(i * 1.2 - traveled, 40.8), 0.03, 0, 0.45, 0.08, 2.6, "#6b4a3a");
-  for (const z of [-0.85, 0.85]) shape3D("box", 0, 0.1, z, 60, 0.1, 0.12, "#aab4d4");
+  for (let i = 0; i < 50; i++) shape3D("box", loopAround(i * 1.2 - traveled, 60), 0.06, 0, 0.45, 0.08, 2.6, "#6b4a3a");
+  for (const z of [-0.85, 0.85]) shape3D("box", 0, 0.14, z, 90, 0.1, 0.12, "#aab4d4");
 }
 
 function drawHouse(x, z, number) {
@@ -346,20 +418,23 @@ function drawHouse(x, z, number) {
 
 function draw3D() {
   // Slide the camera over when the build panel is open, so you can see your station.
-  cameraSide += ((buildOpen ? 5 : 0) - cameraSide) * 0.08;
-  const back = 21 + cameraSide;
-  startFrame([cameraSide + Math.sin(time * 0.3) * 0.4, 8, back], [cameraSide, 4.4, 0], skyColor);
+  // A longer train needs the camera further left and further back.
+  // While you build, it looks at the station instead.
+  const extra = saved.extraCars;
+  cameraSide += ((buildOpen ? 5 : -extra * 2.4) - cameraSide) * 0.08;
+  cameraBack += ((buildOpen ? 26 : 21 + extra * 3) - cameraBack) * 0.08;
+  startFrame([cameraSide + Math.sin(time * 0.3) * 0.4, 8, cameraBack], [cameraSide, 4.4, 0], skyColor);
   drawWorld();
   if (saved.built.includes("aurora")) drawAurora(time);
   if (Math.abs(stationSpot) < 45) drawStation(stationSpot, saved.built, newest, popping, time);
 
   const paint = paints[saved.paint] || paints[0];
   drawEngine(engineSpot, paint, traveled, time);
-  for (const x of carSpots) drawCar(x, paint, traveled, time);
+  for (const x of carSpots()) drawCar(x, paint, traveled, time);
   for (const rider of riders) drawRider(rider, rider.x, time);
   for (const mug of flyingMugs) {
     const x = engineSpot + (mug.rider.x - engineSpot) * mug.part;
-    drawMug(x, 4 - mug.part * 2 + Math.sin(mug.part * Math.PI) * 2.5, 1.4, 0.7, "#ff6b6b");
+    drawMug(x, 4 - mug.part * 2 + Math.sin(mug.part * Math.PI) * 2.5, 1.4, 0.7, "#ff6b6b", mug.rider.given);
   }
   for (const puff of puffs) {
     const size = puff.size * (1 + puff.age);
@@ -405,7 +480,9 @@ function drawSnowfall() {
 
 function drawBubble(rider) {
   const spot = flatSpot(rider.x, 5.2, 0.5);
-  const y = spot.y + Math.sin(time * 5 + rider.seat) * 3;
+  // On a long train every other bubble floats higher, so they never bump.
+  const lift = saved.extraCars > 0 && rider.seat % 2 ? 30 : 0;
+  const y = spot.y - lift + Math.sin(time * 5 + rider.seat) * 3;
   pen.beginPath();
   pen.arc(spot.x, y, 22, 0, Math.PI * 2);
   pen.fillStyle = "white";
@@ -416,11 +493,8 @@ function drawBubble(rider) {
   pen.lineWidth = 5;
   pen.strokeStyle = rider.warmth > 0.5 ? "#35c46a" : rider.warmth > 0 ? "#ff9a3c" : "#5fb8ff";
   pen.stroke();
-  pen.font = "24px system-ui, sans-serif";
-  pen.textAlign = "center";
-  pen.textBaseline = "middle";
-  pen.fillStyle = "#14213d";
-  pen.fillText(rider.warmth > 0 ? "☕" : "🥶", spot.x, y + 1);
+  drawToppingPicture(pen, toppings[rider.order].id, spot.x, y, 26);
+  if (rider.warmth <= 0) write("🥶", spot.x + 16, y - 16, 16);
 }
 
 function drawRideWords() {
@@ -436,6 +510,8 @@ function drawRideWords() {
   pen.fillStyle = "rgba(255, 255, 255, 0.35)";
   pen.fillRect(250, 24, 260, 5);
   write("🏠", 524, 24, 20);
+  write("🧊", 250 + 250 * (places[0].from + places[0].to) / 2, 24, 15);
+  write("🍭", 250 + 250 * (places[1].from + places[1].to) / 2, 24, 15);
   write("⭐", 250 + part * 250, 26, 20);
 
   for (const rider of riders) if (rider.mood === "wants") drawBubble(rider);
@@ -462,7 +538,8 @@ function drawWords() {
     const spot = flatSpot(word.x, 5 + word.age * 1.5, 0);
     write(word.words, spot.x, spot.y, 22, "#ffd166");
   }
-  const hint = mode === "riding" ? "Tap a rider with a ☕ bubble, or use ← → and Space. Refill with R." : "";
+  if (placeWordsLeft > 0 && placeNow) write(placeNow.name, wide / 2, 90, 34, "#ffffff");
+  const hint = mode === "riding" ? "Pick the topping in the bubble (1, 2, 3), then tap the rider (or ← → and Space)." : "";
   write(message || hint, buildOpen ? 250 : wide / 2, tall - 24, buildOpen ? 15 : 18);
 }
 

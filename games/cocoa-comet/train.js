@@ -30,15 +30,16 @@ function drawStar(x, y, z, size, turn = 0) {
   restore3D();
 }
 
-function drawMug(x, y, z, size, color) {
+function drawMug(x, y, z, size, color, topping = "marshmallow") {
   save3D();
   move3D(x, y, z);
   stretch3D(size, size, size);
   shape3D("drum", 0, 0, 0, 0.5, 1, 0.5, color);
   shape3D("drum", 0, 0.96, 0, 0.42, 0.06, 0.42, "#6b3a1e");                      // the cocoa
-  for (const [mx, mz] of [[0.15, 0.1], [-0.15, 0.12], [0, -0.18]]) {
-    shape3D("ball", mx, 1.06, mz, 0.14, 0.1, 0.14, "#ffffff", 0.3);              // marshmallows
-  }
+  save3D();
+  move3D(0, 1, 0);
+  drawTopping3D(topping);
+  restore3D();
   shape3D("box", 0.68, 0.75, 0, 0.4, 0.14, 0.16, color);                         // the handle
   shape3D("box", 0.68, 0.25, 0, 0.4, 0.14, 0.16, color);
   shape3D("box", 0.82, 0.5, 0, 0.14, 0.6, 0.16, color);
@@ -133,6 +134,6 @@ function drawRider(rider, x, time) {
     if (kind.ears === "long") shape3D("ball", side * 0.18, 1.6, 0, 0.11, 0.38, 0.09, fur);
   }
   shape3D("ball", 0, 0.9, 0.5, 0.075, 0.055, 0.06, kind.ears === "none" ? "#ffa930" : "#40283a");
-  if (rider.mood === "happy") drawMug(-0.25, 0.05, 0.5, 0.42, "#ff6b6b");
+  if (rider.mood === "happy") drawMug(-0.25, 0.05, 0.5, 0.42, "#ff6b6b", rider.given);
   restore3D();
 }
