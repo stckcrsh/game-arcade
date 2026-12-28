@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1c1430">
+  <title>Gauntlet Party</title>
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- Playing: left thumb walks, right thumb fights -->
+  <div id="playing" hidden>
+    <div id="stickZone"><div id="stick"><div id="knob"></div></div></div>
+    <div id="party"></div>
+    <div id="goal"></div>
+    <div id="bossBar" hidden><b id="bossName"></b><div class="bar"><u></u></div></div>
+    <div id="corner"><button id="gameOptions" class="tap" aria-label="Settings">⚙</button><button id="leaveButton" class="tap" aria-label="Leave">✕</button></div>
+    <div id="banner"></div>
+    <div id="fallenNote" hidden>You're down! Crawl to a friend.</div>
+    <button id="helpButton" class="round" hidden><span>✚</span><small id="helpWord">Help</small></button>
+    <button id="specialButton" class="round"><span id="specialIcon"></span><b id="specialWait"></b></button>
+    <button id="attackButton" class="round"><span>⚔️</span></button>
+    <div id="turnPhone">Turn your phone sideways to see more ↻</div>
+  </div>
+
+  <main id="menu">
+    <section id="homeScreen" hidden>
+      <h1>Gauntlet Party</h1>
+      <div class="columns">
+        <div class="panel wide"><h2>Who's playing?</h2><div id="heroList"></div></div>
+        <div class="panel">
+          <button id="practiceButton" class="big">🎯 Practice yard</button>
+          <div class="row"><button id="optionsButton" class="plain">⚙ Settings</button><button id="removeButton" class="plain">Remove hero</button></div>
+          <p class="note" id="homeNote"></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="makeScreen" hidden>
+      <h1>Make a hero</h1>
+      <div class="columns">
+        <div class="panel make">
+          <canvas id="makePicture"></canvas>
+          <div class="row"><button id="nameBack" class="arrow" aria-label="Name before">◀</button><b id="makeName"></b><button id="nameNext" class="arrow" aria-label="Next name">▶</button></div>
+          <div id="colorList" class="dots"></div>
+          <div id="faceList" class="dots"></div>
+        </div>
+        <div class="panel wide">
+          <div id="classList"></div>
+          <div class="row"><button id="makeBack" class="plain">← Back</button><button id="makeDone" class="big">That's me!</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="optionsScreen" hidden>
+      <h1>Settings</h1>
+      <p class="sub">Only for this phone. Everybody gets the same rewards.</p>
+      <div id="optionList"></div>
+      <button id="optionsBack" class="big">Done</button>
+    </section>
+  </main>
+
+  <script src="settings.js?v=1"></script>
+  <script src="data/heroes.js?v=1"></script>
+  <script src="data/monsters.js?v=1"></script>
+  <script src="data/rooms.js?v=1"></script>
+  <script src="engine/moving.js?v=1"></script>
+  <script src="engine/world.js?v=1"></script>
+  <script src="engine/heroes.js?v=1"></script>
+  <script src="engine/foes.js?v=1"></script>
+  <script src="engine/things.js?v=1"></script>
+  <script src="engine/rooms.js?v=1"></script>
+  <script src="save.js?v=1"></script>
+  <script src="online/messages.js?v=1"></script>
+  <script src="online/host.js?v=1"></script>
+  <script src="screen/controls.js?v=1"></script>
+  <script src="screen/draw-room.js?v=1"></script>
+  <script src="screen/draw-people.js?v=1"></script>
+  <script src="screen/effects.js?v=1"></script>
+  <script src="screen/sounds.js?v=1"></script>
+  <script src="screen/scene.js?v=1"></script>
+  <script src="screen/hud.js?v=1"></script>
+  <script src="screen/menus.js?v=1"></script>
+  <script src="screen/main.js?v=1"></script>
+</body>
+</html>

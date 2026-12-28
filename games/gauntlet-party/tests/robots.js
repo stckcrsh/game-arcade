@@ -1,0 +1,31 @@
+// ===== ROBOT PLAYERS, only for testing =====
+// "smart" steps out of red paint and helps friends. "masher" walks up and holds attack.
+function robotInput(world, hero, style = "smart") {
+  const input = { ...hero.input, x: 0, y: 0, attack: false, help: false, order: hero.input.order + 1 };
+  const go = (x, y, speed = 1) => { const far = Math.hypot(x, y) || 1; input.x = (x / far) * speed; input.y = (y / far) * speed; };
+  const walkTo = (spot) => { const way = wayTo(world, hero, { ...spot, slot: "robot" + hero.slot }); go(Math.cos(way), Math.sin(way)); };
+  delete world.flows["robot" + hero.slot];
+  if (hero.state === "down") return input;
+  if (world.phase === "clear") {
+    if (world.chest && !world.chest.open) walkTo(world.chest);
+    else walkTo({ x: world.room.w - 30, y: world.room.h / 2 });
+    return input;
+  }
+  const foes = world.foes.filter((f) => !f.gone && f.spawning <= 0).sort((a, b) => farApart(hero, a) - farApart(hero, b)), foe = foes[0];
+  const kind = classes[hero.person.cls], range = kind.attack.range;
+  input.attack = !!foe && farApart(hero, foe) - foe.radius < range;
+  if (foe && hero.specialWait <= 0 && farApart(hero, foe) < 260) input.specials = hero.input.specials + 1;
+  if (style === "smart") {
+    const danger = world.zones.find((z) => z.time > 0.22 && insideZone({ ...z, r: z.r + 22, half: z.half + 0.15 }, hero, hero.radius)); // about how quickly a person reacts
+    if (danger) { const x = hero.x - danger.x, y = hero.y - danger.y; if (danger.shape === "cone") { const side = Math.sin(Math.atan2(y, x) - danger.angle) >= 0 ? 1 : -1; go(Math.cos(danger.angle + side * 1.57), Math.sin(danger.angle + side * 1.57)); } else go(x || 1, y); return input; }
+    const friend = world.heroes.filter((h) => h.state === "down").sort((a, b) => farApart(hero, a) - farApart(hero, b))[0];
+    if (friend) { if (farApart(hero, friend) < 70) { input.help = true; input.attack = false; } else walkTo(friend); return input; }
+    const heart = world.drops.find((d) => d.kind === "heart");
+    if (heart && hero.hp < hero.stats.health * 0.6) { walkTo(heart); return input; }
+  }
+  if (!foe) { go(world.room.w * 0.4 - hero.x, world.room.h / 2 - hero.y, 0.6); return input; }
+  const far = farApart(hero, foe) - foe.radius, keep = kind.attack.kind === "arc" ? 60 : 230;
+  if (far > Math.min(range * 0.85, keep + 60) || lineBlocked(world.room, hero.x, hero.y, foe.x, foe.y)) walkTo(foe);
+  else if (style === "smart" && far < keep * 0.6) go(hero.x - foe.x + (world.room.w / 2 - hero.x) * 0.4, hero.y - foe.y + (world.room.h / 2 - hero.y) * 0.4, 0.8);
+  return input;
+}

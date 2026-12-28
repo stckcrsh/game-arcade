@@ -1,0 +1,141 @@
+// ===== TESTS =====
+const tests = [];
+const test = (name, run) => tests.push([name, run]);
+function check(ok, words) { if (!ok) throw new Error(words); }
+function runTests(say, only) {
+  let failed = 0;
+  for (const [name, run] of tests) {
+    if (only && !name.includes(only)) continue;
+    try { const more = run(); say(`ok    ${name}${more ? "  (" + more + ")" : ""}`); } catch (error) { failed++; say(`FAIL  ${name}: ${error.message}`); }
+  }
+  say(failed ? `${failed} failed` : "All good!");
+  return failed;
+}
+const somebody = (cls = "guardian", more = {}) => ({ pid: "tester" + Math.floor(Math.random() * 1e6), name: 0, color: 0, face: 0, cls, level: 1, ...more });
+const emptyRoom = { name: "Test", look: "stone", w: 1200, h: 800, blocks: [], waves: [] };
+// A quiet world to try one thing in
+function testWorld(list = ["guardian"], blocks = []) {
+  const world = createWorld({ dungeon: "yard", seed: 5 });
+  world.dungeon = { name: "Test", yard: false, rooms: [{ ...emptyRoom, blocks }] };
+  list.forEach((cls, slot) => addHero(world, { ...somebody(cls), slot }));
+  enterRoom(world, 0);
+  world.quiet = true; // the room never finishes by itself
+  world.heroes.forEach((h) => { h.usedAttacks = 0; });
+  return world;
+}
+function runFor(world, seconds, before = () => {}) { for (let i = 0; i < seconds * tune.ticksPerSecond; i++) { before(i); stepWorld(world); } }
+function put_(world, kind, x, y) { const foe = addFoe(world, kind, x, y); foe.spawning = 0; return foe; }
+
+// ----- Walking -----
+test("nobody walks through walls, even when pushed very hard", () => {
+  const world = testWorld(["ranger"], [[500, 0, 60, 800, "wall"]]), hero = world.heroes[0];
+  hero.x = 440; hero.y = 400; hero.pushX = 3000;
+  runFor(world, 1, () => { hero.input.x = 1; });
+  check(hero.x < 500, "went through to " + hero.x);
+});
+test("monsters find their way around a wall", () => {
+  const world = testWorld(["ranger"], [[560, 150, 60, 500, "wall"]]), hero = world.heroes[0], foe = put_(world, "goblin", 900, 400);
+  hero.x = 300; hero.y = 400;
+  runFor(world, 9, () => { hero.hp = 100; });
+  check(farApart(hero, foe) < 200, "still " + Math.round(farApart(hero, foe)) + " away");
+});
+// ----- Fighting -----
+test("a quick tap makes exactly one attack, and holding repeats", () => {
+  const world = testWorld(["guardian"]), hero = world.heroes[0];
+  let swings = 0;
+  const count = () => { swings += world.news.filter((n) => n.type === "swing").length; world.news = []; };
+  hero.input.attacks = 1;
+  runFor(world, 2, count);
+  count();
+  check(swings === 1, "tap made " + swings);
+  hero.input.attack = true;
+  runFor(world, 2.2, count);
+  check(swings >= 4 && swings <= 6, "holding made " + (swings - 1));
+});
+test("attacks aim by themselves, and arrows don't go through walls", () => {
+  const world = testWorld(["ranger"]), hero = world.heroes[0], foe = put_(world, "dummy", hero.x, hero.y - 200);
+  hero.input.attack = true;
+  runFor(world, 1);
+  check(foe.hp < foe.maxHp, "missed");
+  const walled = testWorld(["ranger"], [[300, 0, 40, 800, "wall"]]), safe = put_(walled, "dummy", 450, walled.heroes[0].y);
+  walled.heroes[0].input.attack = true;
+  runFor(walled, 2);
+  check(safe.hp === safe.maxHp, "shot through the wall");
+});
+test("easy attacking swings only when a monster is close", () => {
+  const world = testWorld(["guardian"]), hero = world.heroes[0];
+  hero.input.auto = true;
+  runFor(world, 1);
+  check(!world.news.some((n) => n.type === "swing"), "swung at nothing");
+  put_(world, "dummy", hero.x + 60, hero.y);
+  runFor(world, 1);
+  check(world.news.some((n) => n.type === "swing"), "never swung");
+});
+test("every monster attack warns first and can be dodged", () => {
+  for (const kind of ["goblin", "shieldbearer", "bomber", "slime", "blob", "imp"]) {
+    const world = testWorld(["guardian"]), hero = world.heroes[0], foe = put_(world, kind, 600, 400);
+    hero.x = 540; hero.y = 400;
+    let painted = 0, hurt = 0, still = 0;
+    runFor(world, 14, () => {
+      const zone = world.zones[0];
+      if (zone && zone.time === 0) painted++;
+      const away = zone && zone.time > 0.2 ? Math.atan2(hero.y - zone.y || 0.1, hero.x - zone.x || -1) : null;
+      const x = away === null ? 0 : Math.cos(away), y = away === null ? 0 : Math.sin(away);
+      hero.input.x = x; hero.input.y = y;
+      if (hero.x < 60 || hero.x > 1140 || hero.y < 60 || hero.y > 740) { hero.x = 600; hero.y = 400; }
+      hurt += world.news.filter((n) => n.type === "ouch").length; world.news = [];
+    });
+    check(foe, "");
+    check(hurt <= 1, `${kind} hit a dodging hero ${hurt} times`);
+    const lazy = testWorld(["guardian"]), sitter = lazy.heroes[0];
+    put_(lazy, kind, 600, 400); sitter.x = 540; sitter.y = 400;
+    runFor(lazy, 6, () => { sitter.hp = 140; still += lazy.news.filter((n) => n.type === "ouch").length; lazy.news = []; });
+    check(still > 0, kind + " never hits somebody standing still");
+  }
+});
+test("a shield stops hits from the front but not from behind", () => {
+  const hit = (way) => { const world = testWorld(), foe = put_(world, "shieldbearer", 600, 400); foe.face = Math.PI; hurtFoe(world, foe, 10, { way }); return foe.maxHp - foe.hp; };
+  check(hit(0) === 2 && hit(Math.PI) === 10, `front ${hit(0)}, back ${hit(Math.PI)}`);
+});
+test("each special does its own thing", () => {
+  const cast = (cls) => { const world = testWorld([cls]), hero = world.heroes[0]; const foes = [1, 2, 3].map((i) => put_(world, "dummy", hero.x + 40 + i * 50, hero.y)); hero.input.specials = 1; const x = hero.x; runFor(world, 1); return { world, hero, foes, moved: hero.x - x }; };
+  const g = cast("guardian"), r = cast("ranger"), e = cast("elementalist");
+  check(g.moved > 100 && g.foes.some((f) => f.hp < f.maxHp), "charge moved " + g.moved);
+  check(r.foes.every((f) => f.hp < f.maxHp), "volley should go through everybody");
+  check(e.foes.every((f) => f.freeze > 0), "frost should freeze everybody close");
+});
+test("a slime splits in two", () => {
+  const world = testWorld(), foe = put_(world, "slime", 600, 400);
+  hurtFoe(world, foe, 999, {});
+  runFor(world, 0.1);
+  check(world.foes.filter((f) => f.kind === "blob").length === 2, "blobs: " + world.foes.length);
+});
+test("only two monsters swing at one hero at the same time", () => {
+  const world = testWorld(["guardian"]), hero = world.heroes[0];
+  hero.x = 600; hero.y = 400;
+  for (let i = 0; i < 8; i++) put_(world, "goblin", 600 + Math.cos(i) * 90, 400 + Math.sin(i) * 90);
+  let most = 0;
+  runFor(world, 10, () => { hero.hp = 140; most = Math.max(most, world.foes.filter((f) => f.act === "windup").length); });
+  check(most === tune.party.attackersEach, "saw " + most);
+});
+// ----- Saving -----
+test("broken and strange saves become safe ones", () => {
+  for (const raw of [null, 5, [], {}, { heroes: "no" }, { heroes: [null, { id: 5 }, { id: "<b>bad</b>" }] }, { version: 99, heroes: [{ id: "abcdefgh", level: 1e9, xp: -4, cls: "constructor", name: 1.5 }] }]) {
+    const save = tidySave(raw);
+    check(save.heroes.every((h) => classes[h.cls] && h.xp >= 0 && Number.isInteger(h.name)), "bad hero from " + JSON.stringify(raw));
+  }
+});
+// ----- Messages -----
+test("a frame survives being packed and sent", () => {
+  const world = testWorld(["guardian", "ranger"]);
+  for (const kind of monsterOrder) put_(world, kind, 600 + monsterOrder.indexOf(kind) * 20, 400);
+  runFor(world, 2, () => { world.heroes.forEach((h) => { h.input.attack = true; }); });
+  const frame = readFrame(JSON.parse(JSON.stringify(packFrame(world))));
+  check(frame && frame.heroes.length === 2 && frame.foes.length === world.foes.length, "lost something");
+  check(Math.abs(frame.heroes[0].x - world.heroes[0].x) < 0.1, "wrong place");
+});
+test("broken messages are ignored", () => {
+  for (const bad of [null, 5, "x", [], {}, [1, 2, 3], [1, 1, NaN, 0, 0, 0, 0], [1, 1, 0, 0, 99, 0, 0], [1, 1, 0, 0, 0, -1, 0]]) check(readInput(bad) === null, "took input " + JSON.stringify(bad));
+  for (const bad of [null, 5, [], {}, { n: 1, t: 1, r: 0, p: 0, d: [], h: [[1]], f: [], s: [], z: [], i: [] }]) check(readFrame(bad) === null, "took frame " + JSON.stringify(bad));
+  check(Math.hypot(readInput([1, 1, 200, 200, 0, 0, 0]).x, readInput([1, 1, 200, 200, 0, 0, 0]).y) < 1.001, "ran too fast");
+});

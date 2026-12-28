@@ -1,0 +1,27 @@
+// ===== HEROES: the classes, and how heroes can look =====
+// Names are picked from lists, never typed, because they travel to friends' phones.
+const heroNames = ["Pip", "Bramble", "Juno", "Moss", "Tango", "Wren", "Biscuit", "Nova", "Fig", "Clover", "Ziggy", "Maple", "Comet", "Pebble", "Olive", "Rocket", "Sunny", "Echo", "Waffle", "Sprout"];
+const heroColors = ["#e4572e", "#f3a712", "#4caf6d", "#2a9d8f", "#3d7dd8", "#7b5cd6", "#d64f8c", "#8a6f5a"];
+const heroFaces = ["#ffdfc4", "#f0c08f", "#c98d5e", "#8d5a3a", "#5c3a26", "#9ad68b", "#8ec9f0"];
+
+const classes = {
+  guardian: {
+    name: "Guardian", icon: "🛡️", about: "Tough, with a big sword swing. A great first hero.",
+    health: 140, speed: 1,
+    attack: { kind: "arc", damage: 15, range: 98, angle: 1.25, every: 0.55, windup: 0.1, push: 190 },
+    special: { name: "Shield Charge", icon: "🛡️", about: "Zoom forward, knock monsters away, and be safe for a moment.", cooldown: 6, windup: 0, length: 0.38, kind: "charge", damage: 24, push: 560, dash: 980, stun: 1, safe: 1 },
+  },
+  ranger: {
+    name: "Ranger", icon: "🏹", about: "Quick, and shoots from far away.",
+    health: 100, speed: 1.08,
+    attack: { kind: "shot", shot: "arrow", damage: 11.5, range: 390, every: 0.5, windup: 0.1, speed: 720, push: 70 },
+    special: { name: "Piercing Volley", icon: "🏹", about: "One giant arrow that goes through everybody in its way.", cooldown: 6, windup: 0.22, length: 0.4, kind: "pierce", shot: "volley", damage: 38, range: 720, speed: 950, push: 260 },
+  },
+  elementalist: {
+    name: "Elementalist", icon: "❄️", about: "Magic that chases monsters, and a burst of ice.",
+    health: 92, speed: 1,
+    attack: { kind: "shot", shot: "spark", damage: 12, range: 345, every: 0.6, windup: 0.12, speed: 440, homing: 6, splash: 55, push: 50 },
+    special: { name: "Frost Burst", icon: "❄️", about: "Freeze a whole group of monsters.", cooldown: 8, windup: 0.25, length: 0.45, kind: "frost", damage: 20, range: 360, radius: 135, freeze: 1.7, slow: 3.5 },
+  },
+};
+const classOrder = Object.keys(classes);

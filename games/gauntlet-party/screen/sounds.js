@@ -1,0 +1,51 @@
+// ===== SOUNDS (made by the computer, no sound files) =====
+let speaker = null, soundsNow = 0;
+function wakeSpeaker() { // phones only allow sound after a tap
+  try {
+    speaker = speaker || new (window.AudioContext || window.webkitAudioContext)();
+    if (speaker.state !== "running") speaker.resume();
+  } catch (error) { /* no sound is okay */ }
+}
+function playSound(from, to, seconds, shape = "sine", loud = 0.1, wait = 0) {
+  if (!saved.options.sound || !speaker || speaker.state !== "running" || soundsNow > 14) return;
+  const start = speaker.currentTime + wait, note = speaker.createOscillator(), volume = speaker.createGain();
+  soundsNow++;
+  note.onended = () => { soundsNow--; };
+  note.type = shape;
+  note.frequency.setValueAtTime(from, start);
+  note.frequency.exponentialRampToValueAtTime(to, start + seconds);
+  volume.gain.setValueAtTime(loud, start);
+  volume.gain.exponentialRampToValueAtTime(0.001, start + seconds);
+  note.connect(volume).connect(speaker.destination);
+  note.start(start);
+  note.stop(start + seconds);
+}
+const playTune = (notes, gap = 0.1, loud = 0.11) => notes.forEach((pitch, i) => playSound(pitch, pitch, 0.24, "triangle", loud, i * gap));
+const buzz = (pattern) => { if (navigator.vibrate && saved.options.sound) try { navigator.vibrate(pattern); } catch (error) { /* fine */ } };
+
+// "mine" sounds are louder than friends' sounds.
+const newsSounds = {
+  hit: (m) => { playSound(260, 80, 0.1, "square", m ? 0.07 : 0.025); playSound(900, 260, 0.05, "triangle", m ? 0.08 : 0.03); },
+  block: () => { playSound(1500, 900, 0.12, "triangle", 0.07); playSound(2100, 1500, 0.09, "sine", 0.05); },
+  swing: (m) => playSound(520, 200, 0.09, "sine", m ? 0.05 : 0.02),
+  arrow: (m) => playSound(1100, 420, 0.08, "triangle", m ? 0.06 : 0.02),
+  spark: (m) => playSound(620, 1150, 0.12, "sine", m ? 0.055 : 0.02),
+  pop: () => { playSound(420, 1100, 0.1, "sine", 0.09); playSound(180, 60, 0.14, "square", 0.04); },
+  bossPop: () => { playSound(200, 35, 1.1, "sawtooth", 0.12); playTune([523, 659, 784, 1046, 1318], 0.13); },
+  ouch: (m) => { playSound(300, 110, 0.18, "sawtooth", m ? 0.09 : 0.03); if (m) buzz(40); },
+  heal: (m) => m && playTune([660, 880], 0.07, 0.07),
+  down: (m) => { playTune([392, 330, 262, 196], 0.13, 0.12); if (m) buzz([80, 60, 160]); },
+  up: () => playTune([392, 523, 659, 784], 0.08, 0.12),
+  heart: () => playTune([784, 1046], 0.07),
+  throw: () => playSound(300, 760, 0.25, "sine", 0.05),
+  boom: () => { playSound(130, 35, 0.4, "square", 0.11); playSound(420, 60, 0.2, "sawtooth", 0.05); },
+  plop: () => playSound(240, 90, 0.14, "sine", 0.09),
+  chant: () => playTune([300, 360, 300, 400], 0.16, 0.05),
+  charge: () => { playSound(160, 520, 0.28, "sawtooth", 0.07); playSound(700, 1200, 0.16, "triangle", 0.05); },
+  pierce: () => { playSound(1400, 240, 0.32, "sawtooth", 0.06); playSound(500, 1300, 0.16, "sine", 0.07); },
+  ice: () => playTune([1568, 1318, 1760, 2093], 0.045, 0.07),
+  bossHere: () => { playSound(70, 45, 1, "sawtooth", 0.14); playSound(110, 60, 0.8, "square", 0.06, 0.2); },
+  roar: () => playSound(150, 55, 0.6, "sawtooth", 0.1),
+  lesson: () => playTune([523, 659, 784], 0.08),
+};
+function soundNews(n, mySlot) { if (newsSounds[n.type]) newsSounds[n.type](n.who === mySlot); }

@@ -1,0 +1,107 @@
+// ===== MESSAGES: what phones say to each other, and checking it =====
+// Never trust a message. It could be old, broken or from somebody cheating.
+const isWhole = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
+const isNumber = (value, low, high) => typeof value === "number" && Number.isFinite(value) && value >= low && value <= high;
+const topLevel = 10;
+
+function cleanPerson(p) {
+  if (!p || typeof p !== "object" || typeof p.pid !== "string" || !/^[a-z0-9]{6,20}$/.test(p.pid) || !Object.hasOwn(classes, p.cls)) return null;
+  return {
+    pid: p.pid, cls: p.cls, name: isWhole(p.name, 0, heroNames.length - 1) ? p.name : 0, color: isWhole(p.color, 0, heroColors.length - 1) ? p.color : 0,
+    face: isWhole(p.face, 0, heroFaces.length - 1) ? p.face : 0, level: isWhole(p.level, 1, topLevel) ? p.level : 1,
+  };
+}
+
+// ----- Buttons and joystick: [run, order, x, y, switches, attack presses, special presses] -----
+function packInput(run, input) {
+  const switches = (input.attack ? 1 : 0) + (input.help ? 2 : 0) + (input.auto ? 4 : 0) + (input.easy ? 8 : 0);
+  return [run, input.order, Math.round(input.x * 100), Math.round(input.y * 100), switches, input.attacks, input.specials];
+}
+function readInput(data) {
+  if (!Array.isArray(data) || data.length !== 7) return null;
+  const [run, order, x, y, switches, attacks, specials] = data;
+  if (!isWhole(run, 0, 1e9) || !isWhole(order, 0, 1e9) || !isNumber(x, -200, 200) || !isNumber(y, -200, 200) || !isWhole(switches, 0, 15) || !isWhole(attacks, 0, 1e7) || !isWhole(specials, 0, 1e7)) return null;
+  const size = Math.max(1, Math.hypot(x, y) / 100); // nobody can push the joystick past its edge
+  return { run, order, x: x / 100 / size, y: y / 100 / size, attack: !!(switches & 1), help: !!(switches & 2), auto: !!(switches & 4), easy: !!(switches & 8), attacks, specials };
+}
+
+// ----- Frames: one picture of the match, squashed into lists of whole numbers -----
+const acts = ["", "swing", "special", "windup", "recover", "cast", "dizzy"];
+const shotKinds = ["arrow", "volley", "spark"], zoneKinds = ["swipe", "bomb"], zoneShapes = ["circle", "cone"], dropKinds = ["heart", "item"], phases = ["fight", "clear", "won", "lost"];
+const whole = Math.round, times100 = (n) => Math.round(n * 100), by100 = (n) => n / 100, times10 = (n) => Math.ceil(n * 10), by10 = (n) => n / 10, same = (n) => n;
+
+// [name, get the number from the world, turn it back]. Both sides use the same lists.
+const heroParts = [
+  ["id", (h) => h.slot, same], ["x", (h) => times10(h.x), by10], ["y", (h) => times10(h.y), by10], ["face", (h) => times100(h.face), by100],
+  ["pushX", (h) => whole(h.pushX), same], ["pushY", (h) => whole(h.pushY), same], ["speed", (h) => whole(paceOf(h)), same],
+  ["hp", (h) => Math.ceil(h.hp), same], ["maxHp", (h) => h.stats.health, same], ["down", (h) => (h.state === "down" ? 1 : 0), same], ["away", (h) => (h.away ? 1 : 0), same],
+  ["act", (h) => acts.indexOf(h.act), (n) => acts[n]], ["part", (h) => times100(limit(h.actTime / h.actLength, 0, 1)), by100],
+  ["specialWait", (h) => times10(h.specialWait), by10], ["safe", (h) => times10(h.safe), by10], ["revive", (h) => times100(h.revive / tune.revive.seconds), by100],
+  ["helping", (h) => h.helping, same], ["level", (h) => h.person.level, same], ["order", (h) => h.input.order, same],
+  ["canHelp", (h) => { const friend = isUp(h) ? friendToHelp(h.world, h) : null; return friend ? friend.slot : -1; }, same],
+];
+const foeParts = [
+  ["id", (f) => f.id, same], ["kind", (f) => monsterOrder.indexOf(f.kind), (n) => monsterOrder[n]], ["x", (f) => whole(f.x), same], ["y", (f) => whole(f.y), same],
+  ["face", (f) => times100(f.face), by100], ["hp", (f) => Math.ceil((f.hp / f.maxHp) * 100), by100], ["act", (f) => acts.indexOf(f.act), (n) => acts[n]],
+  ["part", (f) => times100(limit(f.actTime / f.actLength, 0, 1)), by100],
+  ["mood", (f) => (f.freeze > 0 ? 1 : 0) + (f.stun > 0 ? 2 : 0) + (f.slow > 0 ? 4 : 0) + (f.spawning > 0 ? 8 : 0), same],
+];
+const shotParts = [["id", (s) => s.id, same], ["kind", (s) => shotKinds.indexOf(s.kind), (n) => shotKinds[n]], ["x", (s) => whole(s.x), same], ["y", (s) => whole(s.y), same], ["angle", (s) => times100(s.angle), by100]];
+const zoneParts = [
+  ["id", (z) => z.id, same], ["kind", (z) => zoneKinds.indexOf(z.kind), (n) => zoneKinds[n]], ["shape", (z) => zoneShapes.indexOf(z.shape), (n) => zoneShapes[n]], ["x", (z) => whole(z.x), same], ["y", (z) => whole(z.y), same],
+  ["r", (z) => whole(z.r), same], ["angle", (z) => times100(z.angle), by100], ["half", (z) => times100(z.half), by100], ["part", (z) => times100(limit(z.time / z.total, 0, 1)), by100], ["fromX", (z) => whole(z.fromX), same], ["fromY", (z) => whole(z.fromY), same],
+];
+const dropParts = [["id", (d) => d.id, same], ["kind", (d) => dropKinds.indexOf(d.kind), (n) => dropKinds[n]], ["x", (d) => whole(d.x), same], ["y", (d) => whole(d.y), same], ["owner", (d) => d.owner, same], ["rarity", (d) => d.rarity, same]];
+
+const packAll = (parts, things) => things.map((thing) => parts.map(([, get]) => get(thing)));
+function readAll(parts, lists, most) {
+  if (!Array.isArray(lists) || lists.length > most) return null;
+  const things = [];
+  for (const list of lists) {
+    if (!Array.isArray(list) || list.length !== parts.length || !list.every((n) => typeof n === "number" && Number.isFinite(n))) return null;
+    const thing = {};
+    parts.forEach(([name, , back], i) => { thing[name] = back(list[i]); });
+    if (Object.values(thing).includes(undefined)) return null; // a kind we don't know
+    things.push(thing);
+  }
+  return things;
+}
+function packFrame(world) {
+  for (const hero of world.heroes) hero.world = world;
+  return {
+    n: world.run, t: world.tick, r: world.roomIndex, p: phases.indexOf(world.phase), d: [times10(world.door.count), world.door.inside, world.door.need || 0],
+    q: world.queue.length + world.waves.length, c: world.coachStep, b: world.chest ? [world.chest.x, world.chest.y, world.chest.open ? 1 : 0] : 0,
+    h: packAll(heroParts, world.heroes), f: packAll(foeParts, world.foes), s: packAll(shotParts, world.shots), z: packAll(zoneParts, world.zones), i: packAll(dropParts, world.drops),
+  };
+}
+function readFrame(data) {
+  if (!data || typeof data !== "object" || !isWhole(data.n, 0, 1e9) || !isWhole(data.t, 0, 1e9) || !isWhole(data.r, 0, 50) || !phases[data.p] || !Array.isArray(data.d)) return null;
+  const frame = {
+    run: data.n, tick: data.t, roomIndex: data.r, phase: phases[data.p], door: { count: Number(data.d[0]) / 10 || 0, inside: Number(data.d[1]) || 0, need: Number(data.d[2]) || 0 },
+    waiting: Number(data.q) || 0, coachStep: isWhole(data.c, 0, 50) ? data.c : 0, chest: Array.isArray(data.b) ? { x: Number(data.b[0]) || 0, y: Number(data.b[1]) || 0, open: !!data.b[2] } : null,
+    heroes: readAll(heroParts, data.h, mostPlayers + 1), foes: readAll(foeParts, data.f, 60), shots: readAll(shotParts, data.s, 120), zones: readAll(zoneParts, data.z, 80), drops: readAll(dropParts, data.i, 150),
+  };
+  return frame.heroes && frame.foes && frame.shots && frame.zones && frame.drops ? frame : null;
+}
+
+// ----- News: things to play a sound or sparkle for -----
+const packNews = (news) => news.map((n) => [n.type, n.x, n.y, n.v, n.who]);
+function readNews(list) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 200).filter((n) => Array.isArray(n) && typeof n[0] === "string" && n.length === 5 && n.slice(1).every(Number.isFinite)).map(([type, x, y, v, who]) => ({ type, x, y, v, who }));
+}
+
+// ----- Blending two frames, so 15 pictures a second look smooth -----
+function blendFrames(frames, tick) {
+  let next = frames.findIndex((f) => f.tick >= tick);
+  if (next < 0) next = frames.length - 1;
+  const b = frames[next], a = frames[Math.max(0, next - 1)];
+  if (a === b || a.roomIndex !== b.roomIndex || a.run !== b.run) return { ...b, showing: Math.min(tick, b.tick) };
+  const part = limit((tick - a.tick) / (b.tick - a.tick), 0, 1);
+  const blend = (list, olds) => list.map((thing) => {
+    const old = olds.find((o) => o.id === thing.id);
+    if (!old || Math.hypot(old.x - thing.x, old.y - thing.y) > 250) return { ...thing };
+    return { ...thing, x: old.x + (thing.x - old.x) * part, y: old.y + (thing.y - old.y) * part };
+  });
+  return { ...b, heroes: blend(b.heroes, a.heroes), foes: blend(b.foes, a.foes), shots: blend(b.shots, a.shots), showing: tick };
+}

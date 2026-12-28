@@ -1,0 +1,21 @@
+# Ideas for Gauntlet Party
+
+## Next
+- Play together with a room code, and help fallen friends up
+- A dungeon with rooms and a boss
+- Levels, treasure and gear that are saved
+
+## Someday
+- More classes: Trickster (daggers and traps), Spiritkeeper (healing and animal friends), Tinkerer (robots and barricades)
+- Class teamwork, like a Guardian smashing a frozen monster into ice bits
+- A dodge roll as a third button
+- Fallen heroes can point at dangerous monsters
+- Shrines with silly powers that last one adventure
+- New places with new monsters, secret rooms, puzzles and mini-bosses
+- A town to walk around in, with shops and pets
+- Giving a friend one of your items
+- Carry on when the host's phone leaves
+- Copy a hero to another phone
+
+## Done
+- Practice yard with a coach, three classes and six kinds of monsters

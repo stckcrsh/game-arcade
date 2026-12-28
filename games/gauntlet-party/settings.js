@@ -1,0 +1,54 @@
+// ===== SETTINGS: numbers worth playing with =====
+// Change one, save, and refresh the page. Everybody in a room needs the same numbers,
+// so raise gameVersion whenever you share a change.
+const gameVersion = 1;
+
+const tune = {
+  ticksPerSecond: 30, // how many times a second the host works out the rules
+  framesPerSecond: 15, // how many pictures of the game the host sends to friends
+
+  hero: {
+    radius: 20,
+    speed: 215,
+    hurtBreak: 0.45, // seconds after a hit when nothing else can hurt you
+    levelHealth: 0.08, // each level adds this much more health
+    levelDamage: 0.07, // ...and this much more damage
+    clearHeal: 0.3, // part of your health you get back when a room is finished
+  },
+
+  revive: {
+    seconds: 3, // how long a friend holds HELP
+    health: 0.35, // how much health you get up with
+    safe: 2, // seconds nothing can hurt you after getting up
+    crawl: 0.25, // how fast you crawl, compared to walking
+    reach: 85, // how close the helper must be
+    easyReach: 120, // the same, with easy mode on
+  },
+
+  // Bigger parties meet more monsters, not much tougher ones.
+  party: {
+    monsters: [1, 1.5, 2, 2.5, 3], // for 1, 2, 3, 4 and 5 players
+    health: [1, 1.1, 1.2, 1.3, 1.4],
+    bossHealth: [1, 1.75, 2.5, 3.2, 3.9],
+    mostAtOnce: 16, // the rest wait their turn, so phones stay fast
+    attackersEach: 2, // how many monsters may swing at one hero at the same time
+    boost: 2, // smaller heroes fight as if they were at most this many levels below the biggest
+  },
+
+  door: { reach: 120, wait: 6 }, // when one hero stands at the door, everyone else has this long
+
+  away: { grace: 20 }, // seconds a hero waits for a phone that lost its connection
+};
+
+const tickSeconds = 1 / tune.ticksPerSecond;
+
+const difficulties = [
+  { id: "cozy", name: "Cozy", icon: "🕯️", about: "For new heroes", health: 1, damage: 0.7, reward: 1, itemLevel: 1 },
+  { id: "brave", name: "Brave", icon: "🔥", about: "Good around level 4", health: 1.5, damage: 1, reward: 1.5, itemLevel: 4 },
+  { id: "heroic", name: "Heroic", icon: "⭐", about: "Good around level 8", health: 2.3, damage: 1.45, reward: 2.1, itemLevel: 8 },
+];
+
+// Every player gets a color AND a shape, so nobody has to rely on color.
+const slotColors = ["#ffd24a", "#5ecbff", "#ff8ac2", "#8fe36b", "#c79bff"];
+const slotShapes = ["★", "●", "▲", "■", "◆"];
+const mostPlayers = 5;
