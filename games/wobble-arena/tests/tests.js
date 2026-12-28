@@ -32,16 +32,18 @@ function testWorld(count = 2) {
 function run(world, seconds, each) {
   for (let i = 0; i < Math.round(seconds * 60); i++) { if (each) each(i); stepWorld(world); }
 }
+// A quick tap: press ACTION and let go right away.
+function tap(f) { f.input.action++; f.input.letGo = f.input.action; }
 const hitRules = () => ({ dirX: 1, dirY: 0, kind: "hit", ...combat.hit });
 
 // ----- Fighting -----
 test("a hit adds wobble once, and wobble fades to 0", () => {
   const world = testWorld(), [a, b] = world.fighters;
-  a.input.action = 1;
+  tap(a);
   run(world, 0.3);
-  check(b.wobble === 16, "wobble was " + b.wobble);
+  check(b.wobble === combat.hit.wobble, "wobble was " + b.wobble);
   check(world.news.filter((n) => n.type === "Impact").length === 1, "one swing should hit once");
-  run(world, 0.4 + 16 / 24 + 0.3);
+  run(world, combat.recoverDelay + combat.hit.wobble / combat.recoverPerSecond + 0.1);
   check(b.wobble === 0, "wobble should fade, was " + b.wobble);
 });
 
@@ -60,15 +62,29 @@ test("the same hit sends a wobbly fighter much farther", () => {
   return Math.round(steady) + " steps when steady, " + Math.round(wobbly) + " when wobbly";
 });
 
-test("full wobble never removes a player; they fall over and get up", () => {
+test("full wobble is not a knockout: normal hits never knock anyone over", () => {
   const world = testWorld(1), f = world.fighters[0];
-  f.wobble = 100;
-  giveImpact(world, { target: f, ...hitRules() });
-  check(f.down > 0, "should be knocked down");
+  run(world, 6, (i) => {
+    f.x = 1500; f.y = 500; f.wobble = 100;
+    if (i % 20 === 0) giveImpact(world, { target: f, ...hitRules(), push: 900 });
+    check(f.down === 0, "knocked over by a normal hit");
+  });
+  check(!f.gone && f.out <= 0 && !("health" in f) && !("hp" in f), "still in the game, and no health anywhere");
+});
+
+test("only a topple move on a wobbly fighter knocks them over, and not twice in a row", () => {
+  const world = testWorld(1), f = world.fighters[0], topple = () => giveImpact(world, { target: f, ...hitRules(), push: 800, topple: true });
+  topple();
+  check(f.down === 0, "a steady fighter keeps standing");
+  f.wobble = 80;
+  topple();
+  check(f.down > 0, "a wobbly one falls");
   run(world, combat.knockdownSeconds + 0.05);
-  check(f.down === 0 && f.safe > 0 && f.wobble <= 25, "should be up again and safe");
-  check(!f.gone && f.out <= 0, "still in the game");
-  check(!("health" in f) && !("hp" in f), "no health anywhere");
+  check(f.down === 0 && f.safe > 0 && f.wobble <= combat.wobbleAfterKnockdown, "up again and safe");
+  run(world, combat.safeAfterKnockdown + 0.1);
+  f.wobble = 100;
+  topple();
+  check(f.down === 0, "knocked over again too soon");
 });
 
 test("three attackers can't stun somebody forever", () => {
@@ -102,7 +118,7 @@ test("dash dodges a hit and has a cooldown", () => {
 test("hits never turn you around to hit someone behind you", () => {
   const world = testWorld(), [a, b] = world.fighters;
   b.x = 430;
-  a.input.action = 1;
+  tap(a);
   run(world, 0.4);
   check(b.wobble === 0 && Math.abs(a.face) < 0.01, "should have missed");
 });
@@ -158,7 +174,7 @@ test("two people grab the same crate: only one gets it", () => {
   const world = testWorld(), [a, b] = world.fighters;
   b.x = 640; b.face = Math.PI; b.team = a.team = 0; // friends, so ACTION picks up instead of hitting
   const crate = addItem(world, "crate", 570, 500);
-  a.input.action = b.input.action = 1;
+  tap(a); tap(b);
   run(world, 0.05);
   check([a, b].filter((f) => f.holding === crate.id).length === 1, "exactly one owner");
 });
@@ -167,10 +183,10 @@ test("a thrown crate hits once, then can be picked up again", () => {
   const world = testWorld(), [a, b] = world.fighters;
   b.x = 800;
   const crate = addItem(world, "crate", 540, 500);
-  a.input.action = 1;
+  tap(a);
   run(world, 0.1);
   check(a.holding === crate.id, "picked up");
-  a.input.action = 2;
+  tap(a);
   run(world, 3);
   const hits = world.news.filter((n) => n.type === "Impact" && n.kind === "crate");
   check(hits.length === 1 && hits[0].who === b.id && hits[0].wobble === 22, JSON.stringify(hits));
@@ -183,7 +199,7 @@ test("a strong hit on an unsteady fighter knocks the orb loose, a light one does
     world.countdown = 0;
     const f = world.fighters[0], orb = findItem(world, world.modeState.orb);
     f.x = 540; f.y = 360;
-    f.input.action = 1;
+    tap(f);
     run(world, 0.05);
     check(f.holding === orb.id, "holding the orb");
     f.wobble = wobble;
@@ -273,16 +289,16 @@ test("goblins drop sacks from the same wobble rules, and players can deliver the
   check(!sack.holder, "dropped");
   run(world, 0.7);
   Object.assign(b, { x: sack.x + 30, y: sack.y, wobble: 0, stun: 0 });
-  b.input.action = 1;
+  tap(b);
   run(world, 0.05);
   check(b.holding === sack.id, "player picked it up");
-  b.input.action = 2; // far from the gate, so this must only pass it, never score
+  tap(b); // far from the gate, so this must only pass it, never score
   run(world, 0.05);
   check(world.scores[1] === 0 && !b.holding, "no scoring from far away");
   Object.assign(sack, { state: "idle", knockX: 0, holdOff: 0, loserHoldOff: 0, liftSpeed: 0, z: 0 });
   check(grabItem(world, b, sack), "grab again");
   b.x = 90; b.y = 450;
-  b.input.action = 3;
+  tap(b);
   run(world, 0.05);
   check(world.scores[1] === 1, "delivered");
 });
@@ -351,6 +367,7 @@ function pretendRoom({ guests = 3, modeId = "orb", robots = 0, ...weather } = {}
   };
   return room;
 }
+function tapPhone(guest) { guest.myInput.action++; guest.myInput.letGo = guest.myInput.action; guest.pressed(); }
 const wifi = { delay: 0.03, shake: 0.02, repeat: 0.1 };
 
 test("4 phones join, get different colors, and must be ready to start", () => {
@@ -399,8 +416,7 @@ test("one press is one hit, even when every message arrives twice", () => {
   room.move(3);
   let swings = 0;
   room.host.listeners.push((n) => { if (n.type === "Swing") swings++; });
-  room.guests[0].myInput.action++;
-  room.guests[0].pressed();
+  tapPhone(room.guests[0]);
   room.move(2);
   check(swings === 1, swings + " swings");
 });
@@ -417,14 +433,14 @@ test("cheating and broken messages change nothing", () => {
   send("world", fake); // pretending to be the host
   send("event", { m: host.match, list: [{ number: 9999, type: "Over" }] });
   send("lobby", { ...host.lobbyNews(), phase: "over", scores: [0, 99, 0] });
-  for (const bad of [null, 5, "hi", {}, [], [host.match, 1e6, NaN, 0, 1, 1, 1, 0, 0], [host.match, 1e6, "1", 0, 0, 0, 0, 0, 0], [host.match - 1, 1e6, 1, 0, 9, 9, 9, 0, 0],
-    [host.match, -5, 1, 1, 1, 1, 1, 0, 0], { score: 100 }, [host.match, 1e6, 1e9, 0, 0, 0, 0, 0, 0], [host.match, 1e6, 0, 0, 0, 0, 0.5, 0, 0],
-    [host.match, 1e6, 0, 0, 1, 0, 0, 77, 0], [host.match, 1e6, 0, 0, 0, 0, 1, 0, 0, "hammer"]]) send("input", bad);
+  for (const bad of [null, 5, "hi", {}, [], [host.match, 1e6, NaN, 0, 1, 1, 1, 0, 0, 0, 0], [host.match, 1e6, "1", 0, 0, 0, 0, 0, 0, 0, 0], [host.match - 1, 1e6, 1, 0, 9, 9, 9, 0, 0, 0, 0],
+    [host.match, -5, 1, 1, 1, 1, 1, 0, 0, 0, 0], { score: 100 }, [host.match, 1e6, 1e9, 0, 0, 0, 0, 0, 0, 0, 0], [host.match, 1e6, 0, 0, 0, 0, 0.5, 0, 0, 0, 0],
+    [host.match, 1e6, 0, 0, 1, 0, 0, 77, 0, 0, 0], [host.match, 1e6, 0, 0, 0, 0, 1, 0, 0, "hammer", 0, 0]]) send("input", bad);
   room.move(0.5);
   check(JSON.stringify(host.world.scores) === scores, "host scores changed");
   check(host.world.fighters.map((f) => f.x + f.y).join() === before, "somebody moved");
   check(victim.phase === "playing" && Math.max(...victim.getView().scores) < 1, "the other guest believed a fake");
-  check(Math.hypot(readInput([1, 1, 9, 9, 0, 0, 0, 0, 0]).x, readInput([1, 1, 9, 9, 0, 0, 0, 0, 0]).y) <= 1.0001, "speed cheating");
+  check(Math.hypot(readInput([1, 1, 9, 9, 0, 0, 0, 0, 0, 0, 0]).x, readInput([1, 1, 9, 9, 0, 0, 0, 0, 0, 0, 0]).y) <= 1.0001, "speed cheating");
 });
 
 test("a phone that goes quiet stops walking", () => {
@@ -524,7 +540,7 @@ test("Goblin Rush online: guests see the same goblins and score", () => {
 
 // ----- Weapons and relics -----
 const gearWeapons = weaponOrder.filter((id) => id !== "fists"), gearRelics = relicOrder.filter((id) => id !== "none");
-function press(world, f, button, seconds = 1 / 60) { f.input[button]++; run(world, seconds); }
+function press(world, f, button, seconds = 1 / 60) { if (button === "action") tap(f); else f.input[button]++; run(world, seconds); }
 const impactsOn = (world, f) => world.news.filter((n) => n.type === "Impact" && n.who === f.id);
 
 test("everyone starts with fists, and all 5 weapons and 8 relics exist", () => {
@@ -577,7 +593,7 @@ test("two people equip the same weapon: only one gets it", () => {
   a.team = b.team = 0;
   b.x = 560; b.face = Math.PI;
   addGear(world, "staff", 530, 500);
-  a.input.action = b.input.action = 1;
+  tap(a); tap(b);
   run(world, 1 / 60);
   check([a, b].filter((f) => f.weapon === "staff").length === 1 && !world.items.length, "exactly one owner");
 });
@@ -601,7 +617,7 @@ test("the button does what the player saw, or nothing surprising", () => {
   goblins.countdown = 0;
   grabItem(goblins, me, addItem(goblins, "supply", me.x, me.y));
   check(chooseAction(goblins, me).label === "PASS", "not at the gate");
-  me.input = { ...noInput(), action: 1, saw: [place("DELIVER"), 0] };
+  me.input = { ...noInput(), action: 1, letGo: 1, saw: [place("DELIVER"), 0] };
   run(goblins, 1 / 60);
   check(me.holding, "saw DELIVER but it's too far: don't drop the sack");
 });
@@ -611,7 +627,7 @@ test("every weapon hits with its own numbers, and a press is one hit", () => {
   for (const id of gearWeapons) {
     const world = testWorld(), [a, b] = world.fighters;
     a.weapon = id;
-    a.input.action = 1;
+    tap(a);
     run(world, 0.6);
     const hits = impactsOn(world, b);
     check(hits.length === 1 && hits[0].wobble > 0, id + " landed " + hits.length);
@@ -650,7 +666,7 @@ test("no move goes through a wall", () => {
     const world = testWorld(), [a, b] = world.fighters;
     world.arena = { ...world.arena, walls: [{ x: 540, y: 300, w: 14, h: 400 }] };
     a.weapon = id; b.x = 590;
-    a.input[button] = 1;
+    if (button === "action") tap(a); else a.input.power = 1;
     run(world, 2.5, () => { check(a.x < 540, id + " went through the wall"); b.x = 590; b.y = 500; });
     check(!impactsOn(world, b).length, id + " " + button + " hit through a wall");
   }
@@ -719,7 +735,7 @@ test("relics add nothing that stays behind, and nothing goes over its limit", ()
   const world = testWorld(1), f = world.fighters[0];
   for (let i = 0; i < 5; i++) for (const id of gearRelics) {
     addGear(world, id, f.x + 10, f.y);
-    f.input.action++;
+    tap(f);
     run(world, 0.05);
     check(f.relic === id, "took " + id);
     world.items = [];
@@ -792,7 +808,7 @@ test("lots of attackers with weapons still can't lock somebody down", () => {
     me.x = 1500; me.y = 500;
     others.forEach((f, i) => {
       Object.assign(f, { x: 1500 + Math.cos(i * 2.1) * 75, y: 500 + Math.sin(i * 2.1) * 75, face: i * 2.1 + Math.PI, weapon: kit[i], relic: "frost", team: 1, z: 0 });
-      f.input.action++; f.input.power++;
+      tap(f); f.input.power++;
     });
     ticks++;
     if (canAct(me)) { free++; stuck = 0; } else longest = Math.max(longest, ++stuck);
@@ -836,7 +852,7 @@ test("every phone sees the same gear, cooldowns, shots and zones", () => {
   room.move(0.4);
   check(guest.getView().label === "EQUIP" && guest.getView().target === staff.id, "guest is offered it: " + guest.getView().label);
   guest.myInput.saw = [actionLabels.indexOf("EQUIP"), staff.id];
-  guest.myInput.action++; guest.pressed();
+  tapPhone(guest);
   room.move(0.4);
   check(f.weapon === "staff", "equipped");
   guest.myInput.power++; guest.pressed();
@@ -848,8 +864,8 @@ test("every phone sees the same gear, cooldowns, shots and zones", () => {
   }
   check(powers === 1, "repeated messages cast it " + powers + " times");
   guest.myInput.saw = [0, 0];
-  guest.myInput.action++; guest.pressed();
-  room.move(0.45);
+  tapPhone(guest);
+  room.move(0.6);
   check(world.shots.length === 1 && other.getView().shots.length === 1, "gust");
   room.move(2.5);
   check(!world.shots.length && !world.zones.length && !guest.getView().shots.length && !guest.getView().zones.length, "all gone");
@@ -863,4 +879,533 @@ test("different gear means a different room version", () => {
   const spoil = [(s) => { s.f[0][fighterParts.findIndex((p) => p[0] === "weapon")] = 99; }, (s) => { s.h = [[1, 1, 1, 0, 0, 0, 0]]; },
     (s) => { s.z = [[1, 99, 2, 0, 0, 1, 0]]; }, (s) => { delete s.h; }, (s) => { s.i.find((i) => itemNames[i[1]] === "gear")[7] = -1; }];
   spoil.forEach((change, i) => { const s = fake(); change(s); check(readSnapshot(s) === null, "believed broken snapshot " + i); });
+});
+
+// ----- The fighting rework: wind up, strike, recover -----
+const allMoves = weaponOrder.flatMap((id) => ["hit", "power", "charge"].map((what) => ({ id, what, move: weapons[id][what] }))).filter((m) => m.move);
+function hold(world, f, seconds) { f.input.action++; run(world, seconds); f.input.letGo = f.input.action; }
+function newsOf(world, type) { return world.news.filter((n) => n.type === type); }
+
+test("every move winds up, strikes, recovers, and only then can you act again", () => {
+  for (const { id, what, move } of allMoves) {
+    const world = testWorld(1), f = world.fighters[0];
+    f.weapon = id;
+    startMove(world, f, what);
+    let struck = 0, ready = 0;
+    run(world, move.windup + move.active + move.recover + 0.5, (i) => {
+      if (!struck && f.swing > 0) struck = i;
+      if (!ready && i && !isBusy(f)) ready = i;
+      if (!ready) for (const other of ["hit", "power", "charge"]) check(!startMove(world, f, other), id + " started " + other + " in the middle of " + what);
+    });
+    check(Math.abs(struck / 60 - move.windup) < 0.04, id + " " + what + " struck at " + struck / 60);
+    check(ready / 60 >= move.windup + move.recover, id + " " + what + " was ready at " + ready / 60);
+  }
+});
+
+test("presses in the middle of a move are ignored, never saved up", () => {
+  const world = testWorld(), [a, b] = world.fighters;
+  b.x = 1500;
+  run(world, 1, (i) => { if (i < 25 && i % 3 === 0) tap(a); });
+  check(newsOf(world, "Swing").length === 1 && newsOf(world, "TooSoon").length > 4, newsOf(world, "Swing").length + " swings");
+});
+
+test("a clean hit sends the target out of reach, on open ground", () => {
+  const notes = [];
+  for (const id of ["fists", "hammer", "daggers", "shield"]) {
+    const world = testWorld(), [a, b] = world.fighters;
+    a.weapon = id; b.x = a.x + 53; // as close as you can stand
+    tap(a);
+    run(world, weapons[id].hit.cooldown + 0.05);
+    const far = Math.hypot(b.x - a.x, b.y - a.y), reach = weapons[id].hit.aim.reach * punchReach;
+    check(far > reach, id + " leaves them " + Math.round(far) + " away, but it reaches " + reach);
+    notes.push(id + " " + Math.round(far));
+  }
+  return notes.join(", ");
+});
+
+test("standing still and mashing can't keep hitting someone, on open ground or at a wall", () => {
+  for (const id of ["fists", "hammer", "daggers", "shield"]) for (const wall of [false, true]) {
+    const world = testWorld(), [a, b] = world.fighters;
+    if (wall) world.arena = { ...world.arena, walls: [{ x: 590, y: 0, w: 60, h: 1000 }] };
+    Object.assign(b, { x: 560, y: 500 });
+    a.weapon = id;
+    let locked = 0, longest = 0;
+    run(world, 5, (i) => { if (i % 6 === 0) tap(a); locked = canAct(b) ? 0 : locked + 1; longest = Math.max(longest, locked); });
+    const hits = impactsOn(world, b).length;
+    check(hits <= 3, id + (wall ? " at a wall" : "") + " landed " + hits + " in 5 seconds without walking");
+    check(longest <= combat.stumbleSeconds * 60 + 2, "stuck for " + longest);
+  }
+});
+
+test("even a chaser can't trap somebody in a corner: they can walk or dash out", () => {
+  const notes = [];
+  for (const id of ["fists", "hammer", "daggers", "shield"]) {
+    const world = testWorld(), [a, b] = world.fighters;
+    world.arena = { ...world.arena, width: 1200, height: 720 };
+    Object.assign(a, { x: 1080, y: 600, weapon: id }); Object.assign(b, { x: 1160, y: 680 });
+    let free = 0, out = 0;
+    run(world, 4, (i) => {
+      const far = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      Object.assign(a.input, { x: (b.x - a.x) / far, y: (b.y - a.y) / far });
+      if (i % 8 === 0) tap(a);
+      if (i < 90) return; // stand there for a bit, then leave along the wall
+      b.input.x = -1;
+      if (canAct(b)) free++;
+      if (i % 20 === 0) b.input.dash++;
+      if (!out && far > 250) out = i;
+    });
+    check(out, id + " kept them in the corner");
+    check(free / 150 > 0.6, "free only " + free / 150);
+    notes.push(id + " " + ((out - 90) / 60).toFixed(1) + "s");
+  }
+  return "got away in: " + notes.join(", ");
+});
+
+test("missing leaves you open for longer than hitting does", () => {
+  const recovery = (x) => { const world = testWorld(), [a, b] = world.fighters; b.x = x; tap(a); let busy = 0; run(world, 2, () => { if (isBusy(a)) busy++; }); return busy / 60; };
+  const hit = recovery(580), miss = recovery(900);
+  check(miss - hit > combat.missRecover - 0.05, hit + " and " + miss);
+  // Is that long enough? Somebody waiting just out of reach sees it a quarter second late, walks in and hits first.
+  const world = testWorld(), [a, b] = world.fighters;
+  b.x = a.x + punchReach + 20; b.face = Math.PI;
+  tap(a);
+  run(world, 1.2, (i) => {
+    if (i % 4 === 0) tap(a); // still mashing
+    if (i > 11 + 15 && !newsOf(world, "Impact").length) { b.input.x = -1; if (b.x - a.x < punchReach - 5) tap(b); }
+  });
+  const first = newsOf(world, "Impact")[0];
+  check(first && first.by === b.id, "the one who waited should land the first hit");
+  return "hit " + hit.toFixed(2) + "s, miss " + miss.toFixed(2) + "s";
+});
+
+test("you can aim early in the wind-up, then you're locked in", () => {
+  const world = testWorld(1), f = world.fighters[0];
+  f.weapon = "hammer";
+  tap(f);
+  f.input.y = 1;
+  run(world, 0.15);
+  const early = f.face;
+  check(early > 0.3 && early < 1, "turned " + early);
+  run(world, 0.05);
+  const locked = f.face;
+  run(world, 0.15);
+  check(f.face === locked && f.swing > 0, "kept turning");
+});
+
+test("a swing never follows somebody who steps aside, and never moves you toward them", () => {
+  const world = testWorld(), [a, b] = world.fighters;
+  a.weapon = "hammer"; b.x = 590;
+  tap(a);
+  run(world, 0.2);
+  Object.assign(b, { x: 500, y: 590 });
+  run(world, 0.6);
+  check(!impactsOn(world, b).length && Math.hypot(a.x - 500, a.y - 500) < 1, "followed them");
+});
+
+test("a timed dash beats a hammer, and the hammer can be punished", () => {
+  const world = testWorld(), [a, b] = world.fighters;
+  a.weapon = "hammer"; b.weapon = "daggers"; b.x = 585; b.face = Math.PI;
+  tap(a);
+  run(world, 0.25);
+  b.input.y = 1; b.input.dash++;
+  run(world, 0.18);
+  check(!impactsOn(world, b).length && isBusy(a), "should have missed");
+  const back = () => { const far = Math.hypot(a.x - b.x, a.y - b.y); b.input.x = (a.x - b.x) / far; b.input.y = (a.y - b.y) / far; if (far < 80) tap(b); };
+  run(world, 0.65, back);
+  check(impactsOn(world, a).length === 1 && isBusy(a), "the dagger should land before the hammer is ready again");
+});
+
+test("DASH can't get you out of a move or its recovery, but works right after", () => {
+  for (const [wait, works] of [[0.05, false], [0.2, false], [0.35, false], [0.8, true]]) {
+    const world = testWorld(1), f = world.fighters[0];
+    tap(f);
+    run(world, wait);
+    f.input.dash++;
+    run(world, 2 / 60);
+    check((f.dash > 0) === works, "dash after " + wait + "s");
+  }
+});
+
+test("whoever gets hit can answer first: trading blows isn't won by the first punch", () => {
+  const world = testWorld(), [a, b] = world.fighters;
+  b.x = 555; b.face = Math.PI;
+  const order = [];
+  run(world, 20, (i) => {
+    for (const [f, o, late] of [[a, b, 0], [b, a, 4]]) {
+      const far = Math.hypot(o.x - f.x, o.y - f.y) || 1;
+      Object.assign(f.input, { x: (o.x - f.x) / far, y: (o.y - f.y) / far });
+      if ((i + late) % 7 === 0) tap(f);
+    }
+  });
+  const byA = impactsOn(world, b).length, byB = impactsOn(world, a).length;
+  check(Math.min(byA, byB) / Math.max(byA, byB) > 0.55, byA + " to " + byB);
+  return byA + " to " + byB;
+});
+
+// ----- A duel between two styles of play -----
+const lag = 15; // people need about a quarter second to notice something
+function goTo(f, x, y, how = 1) { const size = Math.hypot(x, y) || 1; f.input.x = x / size * how; f.input.y = y / size * how; }
+const styles = {
+  // stands still, always faces you, taps as fast as possible
+  masher: (every) => (me, foe, i) => { goTo(me, foe.x - me.x, foe.y - me.y, 0.21); if (i % every === 0) tap(me); },
+  // the same, but runs at you
+  chaser: (every) => (me, foe, i) => { goTo(me, foe.x - me.x, foe.y - me.y); if (i % every === 0) tap(me); },
+  // waits just out of reach, steps in when you miss, and dashes when a swing is coming
+  thinker: () => {
+    const seen = [];
+    let since = 99;
+    return (me, foe, i) => {
+      since = foe.windup > 0 || foe.swing > 0 ? 0 : since + 1;
+      seen.push({ open: foe.casting || since < 8, windup: foe.windup > 0 });
+      const then = seen[Math.max(0, seen.length - 1 - lag)], dx = foe.x - me.x, dy = foe.y - me.y, far = Math.hypot(dx, dy);
+      const reach = punchReach * weapons[me.weapon].hit.aim.reach, theirs = punchReach * weapons[foe.weapon].hit.aim.reach;
+      if (!canCommit(me) || me.hitWait > 0) { goTo(me, -dx - dy * 0.5, -dy + dx * 0.5); return; }
+      if (then.open && far < reach + 60) { goTo(me, dx, dy); if (far < reach - 8 && i % 5 === 0) tap(me); return; }
+      if (far > theirs + 45) goTo(me, dx, dy); else if (far < theirs + 25) goTo(me, -dx, -dy); else goTo(me, -dy, dx, 0.9);
+      if (then.windup && far < theirs) { goTo(me, -dy - dx * 0.4, dx - dy * 0.4); me.input.dash++; }
+    };
+  },
+};
+function duel(first, second, { seconds = 60, weaponsFor = ["fists", "fists"], seat = 0 } = {}) {
+  const world = testWorld(), [a, b] = seat ? [world.fighters[1], world.fighters[0]] : world.fighters, stats = createStats();
+  world.arena = { ...world.arena, width: 1200, height: 720 };
+  Object.assign(a, { x: 450, y: 361, face: 0, weapon: weaponsFor[0] }); Object.assign(b, { x: 750, y: 360, face: Math.PI, weapon: weaponsFor[1] });
+  for (let i = 0; i < seconds * 60; i++) { first(a, b, i); second(b, a, i + 3); stepWorld(world); countStats(stats, world); world.news = []; }
+  return [statsFor(stats, a.id), statsFor(stats, b.id)];
+}
+
+test("fists only: someone who moves and waits beats someone who stands and mashes", () => {
+  const notes = [];
+  for (const seat of [0, 1]) for (const every of [4, 7, 10]) {
+    const [smart, masher] = duel(styles.thinker(), styles.masher(every), { seat });
+    check(smart.hits > masher.hits * 2, "mashing every " + every + ": " + smart.hits + " to " + masher.hits);
+    check(smart.tries < masher.tries + masher.tooSoon, "and with fewer taps");
+    check(smart.knockdowns + masher.knockdowns === 0, "nobody falls over");
+    notes.push(smart.hits + "-" + masher.hits);
+  }
+  return "hits in a minute: " + notes.join(", ");
+});
+
+test("fists only: running in and mashing doesn't beat careful play either", () => {
+  let smart = 0, chaser = 0;
+  for (const seat of [0, 1]) for (const every of [5, 6, 7, 8, 9, 10]) { const [a, b] = duel(styles.thinker(), styles.chaser(every), { seat }); smart += a.hits; chaser += b.hits; }
+  check(smart > chaser, smart + " to " + chaser);
+  return "hits: " + smart + " to " + chaser;
+});
+
+// ----- Holding ACTION -----
+test("a quick tap is a hit and a full hold is the other move, never both", () => {
+  for (const id of weaponOrder) {
+    const { charge } = weapons[id];
+    const play = (seconds) => { const world = testWorld(1), f = world.fighters[0]; f.weapon = id; hold(world, f, seconds); run(world, 1.5); return [newsOf(world, "Swing").length, newsOf(world, "Charged").length].join(); };
+    check(play(0.1) === "1,0", id + " tap: " + play(0.1));
+    check(play(0.4) === "0,0", id + " let go early: " + play(0.4));
+    check(play(charge.hold + 0.05) === "0,1", id + " full hold: " + play(charge.hold + 0.05));
+    check(play(1.5) === "0,1", id + " longer hold: " + play(1.5));
+    check(play(2.4) === "0,0", id + " held too long: " + play(2.4));
+  }
+});
+
+test("holding longer than full doesn't make it stronger", () => {
+  const shove = (seconds) => { const world = testWorld(), [a, b] = world.fighters; hold(world, a, seconds); run(world, 0.3); return impactsOn(world, b)[0].size; };
+  check(shove(0.6) === shove(1.7), shove(0.6) + " and " + shove(1.7));
+});
+
+test("letting go early costs a little time, and DASH and POWER can't cancel a charge", () => {
+  const world = testWorld(1), f = world.fighters[0];
+  f.weapon = "hammer";
+  f.input.action++;
+  run(world, 0.4);
+  f.input.dash++; f.input.power++;
+  run(world, 0.05);
+  check(isCharging(f) && !f.dash && !f.casting, "still charging");
+  f.input.letGo = f.input.action;
+  run(world, 1 / 60);
+  check(f.recover > 0 && f.chargeWait > 0 && newsOf(world, "ChargeLost")[0].why === "early", "slow for a moment");
+  tap(f);
+  run(world, 1 / 60);
+  check(!f.casting, "no hit during that moment");
+});
+
+test("each cooldown is separate: hit, hold, POWER and DASH", () => {
+  const world = testWorld(1), f = world.fighters[0];
+  f.weapon = "staff";
+  hold(world, f, 0.75);
+  run(world, 0.6);
+  check(f.chargeWait > 4 && f.hitWait === 0 && f.powerWait === 0 && f.dashWait === 0, "only the hold move waits");
+  tap(f);
+  run(world, 0.7);
+  check(newsOf(world, "Swing").length === 1, "tapping still works");
+  hold(world, f, 1);
+  run(world, 0.5);
+  check(newsOf(world, "Charged").length === 1 && newsOf(world, "Swing").length === 1, "a long hold while waiting does nothing at all");
+  check(newsOf(world, "ChargeLost").some((n) => n.why === "wait"), "and says why");
+});
+
+test("a strong hit stops a charge, a weak one doesn't, and letting go later does nothing", () => {
+  for (const [push, stops] of [[460, true], [200, false]]) {
+    const world = testWorld(), [a, b] = world.fighters;
+    a.input.action++;
+    run(world, 0.4);
+    giveImpact(world, { source: b, target: a, ...hitRules(), dirX: -1, push });
+    run(world, 0.3);
+    check(isCharging(a) !== stops, "push " + push);
+    a.input.letGo = a.input.action;
+    run(world, 0.5);
+    check(newsOf(world, "Charged").length === (stops ? 0 : 1) && !newsOf(world, "Swing").length, "after letting go");
+  }
+});
+
+test("holding PICK UP or DELIVER never turns into an attack", () => {
+  const world = testWorld(1), f = world.fighters[0];
+  addItem(world, "crate", 540, 500);
+  hold(world, f, 1);
+  run(world, 0.5);
+  check(f.holding && !newsOf(world, "Swing").length && !newsOf(world, "Charged").length, "just picked it up");
+  hold(world, f, 1);
+  run(world, 0.5);
+  check(newsOf(world, "Thrown").length === 1 && !newsOf(world, "Charged").length, "just threw it");
+  const rush = createWorld({ mode: modes.goblin, seats: [{ team: 0 }, { team: 1 }], seed: 1 }), me = rush.fighters[0];
+  rush.countdown = 0;
+  Object.assign(me, { x: 1740, y: 450 });
+  grabItem(rush, me, addItem(rush, "supply", me.x, me.y));
+  hold(rush, me, 1);
+  run(rush, 0.5);
+  check(rush.scores[0] === 1 && !newsOf(rush, "Charged").length, "just delivered");
+});
+
+test("a canceled press, falling in the goo and leaving all stop a charge without firing", () => {
+  const world = createWorld({ mode: modes.orb, seats: [{}, {}, {}], seed: 2 }), [a, b, c] = world.fighters;
+  world.countdown = 0;
+  for (const f of [a, b, c]) f.input.action++;
+  run(world, 0.7);
+  check([a, b, c].every(isCharged), "charged");
+  a.input.canceled = a.input.action;
+  Object.assign(b, { x: 600, y: 100 });
+  playerLeft(world, c);
+  run(world, 0.1);
+  check([a, b, c].every((f) => !f.press && !f.hold && !f.casting), "stopped");
+  for (const f of [a, b, c]) f.input.letGo = f.input.action;
+  run(world, 3);
+  check(!newsOf(world, "Charged").length && !newsOf(world, "Swing").length, "fired anyway");
+});
+
+test("tapping only: with hold moves switched off, a press hits right away", () => {
+  const world = testWorld(1), f = world.fighters[0];
+  world.charging = false;
+  f.input.action++;
+  run(world, 1 / 60);
+  check(f.casting === "hit", "should start at once");
+  run(world, 1.5);
+  check(newsOf(world, "Swing").length === 1 && !newsOf(world, "Charged").length, "one hit");
+});
+
+test("swapping weapons can't skip a hold cooldown or a recovery", () => {
+  const world = testWorld(1), f = world.fighters[0];
+  f.weapon = "hammer";
+  hold(world, f, 0.8);
+  run(world, 0.1);
+  addGear(world, "daggers", f.x + 10, f.y);
+  tap(f);
+  run(world, 2 / 60);
+  check(f.weapon === "hammer", "no swapping in the middle of a move");
+  run(world, 0.7);
+  tap(f);
+  run(world, 2 / 60);
+  check(f.weapon === "daggers" && f.chargeWait > 2, "swapped, still waiting");
+});
+
+test("Big Shove goes where you point, and Fault Line hits a lane once each but not past a wall", () => {
+  const world = testWorld(), [a, b] = world.fighters;
+  b.y = 520;
+  hold(world, a, 0.6);
+  run(world, 0.5);
+  check(b.x > 680 && Math.abs(b.y - 520) < 5, "shoved straight ahead to " + Math.round(b.x));
+  const lane = testWorld(4), [me, one, two, aside] = lane.fighters;
+  me.weapon = "hammer";
+  Object.assign(one, { x: 600, y: 500 }); Object.assign(two, { x: 700, y: 510 }); Object.assign(aside, { x: 650, y: 620 });
+  hold(lane, me, 0.8);
+  run(lane, 1);
+  check([one, two].every((f) => impactsOn(lane, f).filter((n) => n.by === me.id).length === 1) && !impactsOn(lane, aside).length, "once each, only in the lane");
+});
+
+test("no hold move goes through a wall or hits a teammate", () => {
+  for (const id of weaponOrder) {
+    const wait = weapons[id].charge.hold + 0.05;
+    const world = testWorld(), [a, b] = world.fighters;
+    world.arena = { ...world.arena, walls: [{ x: 540, y: 300, w: 14, h: 400 }] };
+    a.weapon = id; b.x = 590;
+    a.input.action++;
+    run(world, 3, (i) => { if (i === Math.round(wait * 60)) a.input.letGo = a.input.action; check(a.x < 540, id + " got past the wall"); b.x = 590; b.y = 500; });
+    check(!impactsOn(world, b).length, id + " hit through a wall");
+    const team = testWorld(), [c, d] = team.fighters;
+    c.team = d.team = 0; c.weapon = id;
+    hold(team, c, wait);
+    run(team, 2);
+    check(!impactsOn(team, d).length && !newsOf(team, "Stepped").length, id + " used on a teammate");
+  }
+});
+
+test("Shadow Step lands behind you with space, never hits, and fizzles if there's no room", () => {
+  const step = (change) => {
+    const world = testWorld(), [a, b] = world.fighters;
+    a.weapon = "daggers"; b.x = 680; b.face = Math.PI;
+    if (change) change(world, a, b);
+    hold(world, a, 0.6);
+    run(world, 0.5);
+    check(a.chargeWait > 2.5, "the cooldown is used either way");
+    return { a, b, world, stepped: newsOf(world, "Stepped").length === 1, fizzled: newsOf(world, "Fizzle").length === 1 };
+  };
+  const { a, b, world } = step();
+  check(a.x > b.x + 52 && a.x < b.x + 90 && !impactsOn(world, b).length && a.dodge === 0, "behind, no hit, no free dodge: " + Math.round(a.x - b.x));
+  const nope = {
+    "a wall behind them": (w) => { w.arena = { ...w.arena, walls: [{ x: 720, y: 400, w: 40, h: 200 }] }; },
+    "goo behind them": (w) => { w.arena = { ...w.arena, pits: [{ x: 730, y: 400, w: 90, h: 200 }] }; },
+    "too far away": (w, me, them) => { them.x = 800; },
+    "the edge of the arena": (w, me, them) => { me.x = 2800; them.x = 2960; },
+  };
+  for (const why in nope) { const result = step(nope[why]); check(result.fizzled && !result.stepped && result.a.x < result.b.x, "should fizzle: " + why); }
+  const third = testWorld(3), [me, them, blocker] = third.fighters;
+  me.weapon = "daggers"; Object.assign(them, { x: 680, face: Math.PI }); Object.assign(blocker, { x: 755, y: 500 });
+  hold(third, me, 0.6);
+  run(third, 0.4);
+  check(!newsOf(third, "Stepped").length, "somebody is standing there");
+});
+
+test("they can walk away from a Shadow Step while it winds up", () => {
+  const world = testWorld(), [a, b] = world.fighters;
+  a.weapon = "daggers"; b.x = 740; b.face = 0;
+  hold(world, a, 0.6);
+  b.input.x = 1; b.input.dash++;
+  run(world, 0.5);
+  check(newsOf(world, "Fizzle").length === 1, "should have got away");
+});
+
+test("Brace blocks the front only, plants your feet, and always costs its cooldown", () => {
+  const block = (face, id) => {
+    const world = testWorld(), [a, b] = world.fighters;
+    a.weapon = id; b.x = 580;
+    a.input.action++;
+    a.input.x = face;
+    run(world, 0.5);
+    a.face = face > 0 ? 0 : Math.PI;
+    const walked = Math.abs(a.walkX);
+    giveImpact(world, { source: b, target: a, ...hitRules(), dirX: -1, push: 400 });
+    return { wobble: a.wobble, push: Math.abs(a.knockX), walked, world, a };
+  };
+  const front = block(1, "shield"), back = block(-1, "shield");
+  check(Math.abs(front.wobble / back.wobble - 0.65) < 0.02 && front.push < back.push * 0.6, "front " + front.push + ", back " + back.push);
+  check(front.walked < 1, "feet planted");
+  front.a.input.letGo = front.a.input.action;
+  run(front.world, 1 / 60);
+  check(front.a.chargeWait > 3.9, "letting go early still costs");
+  check(guardFor(front.world, front.a, { dirX: -1, dirY: 0 }).push === 1, "no more blocking");
+});
+
+test("a Wind Rune goes off once, replaces the old one, and doesn't last forever", () => {
+  const world = testWorld(), [a, b] = world.fighters;
+  a.weapon = "staff"; b.x = 1500;
+  const place = () => { a.chargeWait = 0; hold(world, a, 0.75); run(world, 0.6); };
+  place();
+  check(world.zones.length === 1, "placed");
+  a.y = 700; place();
+  check(world.zones.length === 1 && world.zones[0].y > 600, "only the newest one");
+  const rune = world.zones[0];
+  Object.assign(b, { x: rune.x, y: rune.y });
+  run(world, 1);
+  check(impactsOn(world, b).length === 1 && !world.zones.length && b.x > rune.x + 80, "blown away once");
+  b.x = 2500; place();
+  run(world, 6.1);
+  check(!world.zones.length, "fades away");
+});
+
+test("Zip Line pulls you to a person or a barrel and stops short, without hitting or grabbing", () => {
+  const world = testWorld(), [a, b] = world.fighters;
+  a.weapon = "gauntlet"; b.x = 740;
+  hold(world, a, 0.7);
+  run(world, 0.7);
+  check(a.x > 660 && b.x - a.x >= 52 && Math.abs(b.x - 740) < 1 && !impactsOn(world, b).length && a.dashWait === 0, "zipped to " + Math.round(a.x));
+  const other = testWorld(1), me = other.fighters[0], barrel = addItem(other, "barrel", 740, 500);
+  me.weapon = "gauntlet";
+  hold(other, me, 0.7);
+  run(other, 0.7);
+  check(me.x > 660 && !me.holding && barrel.x === 740, "barrel");
+});
+
+test("a weapon can pick a different hold move with only a list of numbers", () => {
+  addCharged({ id: "ambush", name: "Ambush", icon: "🕸️", about: "A slow trap.", hold: 0.5, walk: 0.7, windup: 0.1, active: 0.05, recover: 0.2, cooldown: 4, pace: 0.6,
+    aim: { shape: "none" }, useWithin: 1.5,
+    effects: [{ do: "zone", look: "rune", ahead: 1, reach: 0.6, seconds: 5, trap: true, arm: 0.2, effects: [{ do: "boost", name: "sticky", stat: "speed", amount: 0.6, seconds: 1.5 }] }] });
+  addWeapon({ ...weapons.daggers, id: "sneaky", name: "Sneaky Daggers", charged: "ambush", changes: { hold: 0.4 } });
+  const world = testWorld(), [a, b] = world.fighters;
+  a.weapon = "sneaky"; b.x = 900;
+  hold(world, a, 0.45);
+  run(world, 0.5);
+  check(world.zones.length === 1 && weapons.daggers.charge.id === "shadowStep", "the trap is down");
+  Object.assign(b, { x: world.zones[0].x });
+  run(world, 0.1);
+  check(b.speedBoost === 0.6 && !world.zones.length, "slowed once");
+  delete weapons.sneaky; delete chargedMoves.ambush; weaponOrder.pop();
+});
+
+test("online: tapping, holding, canceling and a frozen phone all work, even with lag and repeats", () => {
+  for (const weather of [{ delay: 0.02, shake: 0.01, repeat: 1 }, { delay: 0.09, shake: 0.05, repeat: 0.3 }]) {
+    const room = pretendRoom({ guests: 2, ...weather });
+    room.begin();
+    room.move(3);
+    const { host, guests: [guest, other] } = room, f = host.world.fighters[1], counts = {};
+    host.world.items = host.world.items.filter((i) => i.kind === "orb");
+    Object.assign(f, { x: 1000, y: 600 });
+    room.move(0.4);
+    host.listeners.push((n) => { if (n.who === f.id) counts[n.type] = (counts[n.type] || 0) + 1; });
+    const down = () => { guest.myInput.saw = [0, 0]; guest.myInput.action++; guest.pressed(); };
+    const up = () => { guest.myInput.letGo = guest.myInput.action; guest.pressed(); };
+    for (let i = 0; i < 4; i++) { down(); room.move(0.1); up(); room.move(1); }
+    check(counts.Swing === 4 && !counts.Charged && !counts.ChargeLost, "4 taps: " + JSON.stringify(counts));
+    down(); room.move(0.55);
+    check(guest.getView().fighters.find((p) => p.id === f.id).hold > 0.3 && isCharging(other.getView().fighters.find((p) => p.id === f.id)), "everyone sees the charge");
+    room.move(0.1); up(); room.move(1);
+    check(counts.Charged === 1 && counts.Swing === 4, "one hold move: " + JSON.stringify(counts));
+    const wait = guest.getView().fighters.find((p) => p.id === f.id).chargeWait;
+    check(Math.abs(wait - f.chargeWait) < 0.3 && wait > 1, "same cooldown on both phones");
+    room.move(3);
+    down(); room.move(0.6); guest.myInput.canceled = guest.myInput.action; guest.pressed(); room.move(1);
+    check(counts.Charged === 1 && counts.Swing === 4 && !f.hold, "canceled: " + JSON.stringify(counts));
+    room.move(1);
+    down(); room.move(0.3);
+    guest.update = () => {}; // the phone froze while holding
+    room.move(1.2);
+    check(!f.press && !f.hold && counts.Charged === 1, "a frozen phone can't keep a charge");
+  }
+});
+
+test("online: a Shadow Step doesn't slide across anybody's screen", () => {
+  const room = pretendRoom({ guests: 2, delay: 0.05, shake: 0.02 });
+  room.begin();
+  room.move(3);
+  const { host, guests: [guest, other] } = room, [target, f] = host.world.fighters;
+  host.world.items = host.world.items.filter((i) => i.kind === "orb");
+  Object.assign(f, { x: 1000, y: 600, weapon: "daggers", face: Math.PI }); Object.assign(target, { x: 880, y: 600, face: 0 });
+  room.move(0.4);
+  guest.myInput.saw = [0, 0]; guest.myInput.action++; guest.pressed();
+  room.move(0.65);
+  guest.myInput.letGo = guest.myInput.action; guest.pressed();
+  let between = 0;
+  room.move(0.9, () => { for (const g of [guest, other]) { const { x } = g.getView().fighters.find((p) => p.id === f.id); if (x > 830 && x < 940) between++; } });
+  check(f.x < 830, "stepped to " + Math.round(f.x));
+  check(between === 0, "seen sliding through them " + between + " times");
+});
+
+test("online: the host can turn hold moves off, and guests know", () => {
+  const room = pretendRoom({ guests: 1, ...wifi });
+  room.move(1);
+  room.host.setCharging(false);
+  room.begin();
+  check(room.guests[0].charging === false && room.host.world.charging === false, "both off");
+});
+
+test("a letting-go message can't lie about a press", () => {
+  const input = (action, letGo, canceled) => readInput([1, 1, 0, 0, action, 0, 0, 0, 0, letGo, canceled]);
+  check(input(3, 3, 0) && input(3, 2, 2), "normal ones are fine");
+  check(!input(3, 4, 0) && !input(3, 0, 9) && !input(3, -1, 0) && !input(3, 1.5, 0), "a press that hasn't happened yet");
 });

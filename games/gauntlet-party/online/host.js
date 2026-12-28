@@ -1,0 +1,244 @@
+// ===== THE HOST: one phone runs the real match for everybody =====
+// Friends only send their joystick and buttons. The host decides every hit, reward and win.
+// Playing alone uses the same code, with nobody to send to.
+function createHost({ person, dungeon = "ambush" }) {
+  const host = {
+    isHost: true, code: "", transport: null, id: "me", problem: "",
+    phase: "camp", // camp or run
+    run: 0, last: null, dungeon, difficulty: 0, world: null, frames: [], leftover: 0, now: 0, input: noInput(), mySlot: 0,
+    // One seat for each player. A seat remembers its hero, so a phone that drops out can come back to it.
+    seats: [{ slot: 0, person: cleanPerson(sendable(person)), peer: "me", here: true, ready: true, heard: 0, gone: 0 }],
+    sendWait: 0, partyWait: 0,
+    // Rewards wait here until the phone says "got it". The room's own letters make every reward's id one of a kind.
+    purses: {}, pending: [], rewardCount: 0, roomId: Math.random().toString(36).slice(2, 10), purseWait: 0, outNews: [], busy: new Set(), sent: 0,
+    listeners: [], // main.js listens for { type, ... }
+  };
+  const shout = (item) => host.listeners.forEach((listen) => listen(item));
+  const guests = () => host.seats.filter((s) => s.peer !== "me" && s.peer !== "pal");
+  const send = (channel, data, peer) => (host.transport ? host.transport.send(channel, data, peer) : Promise.resolve());
+
+  // ----- The room -----
+  host.openRoom = async (code, open = openTrystero) => {
+    host.code = code;
+    host.transport = await open(code, { onJoin: () => {}, onLeave: host.onLeave, onMessage: host.onMessage, onProblem: (code) => { host.problem = code; shout({ type: "party" }); } });
+    host.id = host.transport.id;
+    shout({ type: "party" });
+  };
+  host.sendParty = () => {
+    host.partyWait = 2;
+    const party = packParty(host);
+    for (const seat of guests()) if (seat.here) send("lobby", { ...party, you: seat.slot }, seat.peer);
+    shout({ type: "party" });
+  };
+  host.onLeave = (peer) => {
+    const seat = host.seats.find((s) => s.peer === peer);
+    if (!seat) return;
+    seat.here = false;
+    seat.ready = false;
+    host.sendParty();
+  };
+  host.onMessage = (channel, data, peer) => {
+    const seat = host.seats.find((s) => s.peer === peer);
+    if (seat) { seat.heard = host.now; if (!seat.here) { seat.here = true; host.sendParty(); } }
+    if (channel === "input") {
+      const input = readInput(data);
+      if (!input) return;
+      if (!seat) { send("lobby", { say: "again" }, peer); return; } // we forgot them, so ask who they are
+      const hero = host.world && input.run === host.run && host.world.heroes.find((h) => h.slot === seat.slot);
+      if (hero && input.order > hero.input.order) hero.input = input;
+      return;
+    }
+    if (channel === "reward") { if (seat && data && typeof data.got === "string") host.pending = host.pending.filter((r) => r.id !== data.got || r.pid !== seat.person.pid); return; }
+    if (channel !== "lobby" || !data || typeof data !== "object") return;
+    if (data.say === "hello") host.onHello(data, peer);
+    if (!seat) return;
+    if (data.say === "ready") { seat.ready = !!data.ready; host.sendParty(); }
+    if (data.say === "person") host.changePerson(seat, data.person);
+    if (data.say === "bye") host.removeSeat(seat);
+  };
+  host.onHello = (data, peer) => {
+    const person = cleanPerson(data.person);
+    if (!person) return;
+    if (data.version !== gameVersion) { send("lobby", { say: "no", why: "version" }, peer); return; }
+    let seat = host.seats.find((s) => s.peer === peer) || host.seats.find((s) => s.person.pid === person.pid && s.peer !== "pal");
+    if (seat && seat.peer === "me") { send("lobby", { say: "no", why: "twin" }, peer); return; }
+    if (seat) { // welcome back! The newest phone wins, because the old one is probably a lost connection.
+      if (seat.peer !== peer) send("lobby", { say: "no", why: "moved" }, seat.peer);
+      Object.assign(seat, { peer, here: true, heard: host.now, gone: 0 });
+      host.changePerson(seat, person);
+      const hero = host.world && host.world.heroes.find((h) => h.slot === seat.slot);
+      if (hero) { hero.input = noInput(); hero.usedAttacks = null; }
+    } else {
+      const slot = [0, 1, 2, 3, 4].find((n) => !host.seats.some((s) => s.slot === n));
+      if (slot === undefined) { send("lobby", { say: "no", why: "full" }, peer); return; }
+      seat = { slot, person, peer, here: true, ready: false, heard: host.now, gone: 0 };
+      host.seats.push(seat);
+      host.seats.sort((a, b) => a.slot - b.slot);
+      if (host.phase === "run") host.world.joiners.push({ ...person, slot });
+      shout({ type: "joined", slot });
+    }
+    host.sendParty();
+  };
+  host.changePerson = (seat, next) => {
+    const person = cleanPerson(next);
+    if (!person || person.pid !== seat.person.pid) return;
+    // In a dungeon you can level up, but you can't switch class or gear.
+    const grew = person.level > seat.person.level;
+    if (host.phase === "run") seat.person = { ...seat.person, level: Math.max(seat.person.level, person.level), talent: seat.person.talent < 0 ? person.talent : seat.person.talent };
+    else seat.person = person;
+    host.updateHero(seat);
+    const hero = host.phase === "run" && host.world.heroes.find((h) => h.slot === seat.slot);
+    if (grew && hero) { healHero(host.world, hero, hero.stats.health * 0.3); tell(host.world, "levelUp", hero.x, hero.y, person.level, hero.slot); }
+    host.sendParty();
+  };
+  host.setPerson = (person) => host.changePerson(host.seats[0], sendable(person));
+  host.updateHero = (seat) => {
+    const hero = host.world && host.world.heroes.find((h) => h.slot === seat.slot);
+    if (!hero) return;
+    hero.person = { ...seat.person, slot: seat.slot };
+    host.world.heroes.forEach((h) => freshenStats(host.world, h));
+  };
+  host.removeSeat = (seat) => {
+    host.seats = host.seats.filter((s) => s !== seat);
+    if (host.world) {
+      host.world.heroes = host.world.heroes.filter((h) => h.slot !== seat.slot);
+      host.world.joiners = host.world.joiners.filter((p) => p.slot !== seat.slot);
+    }
+    shout({ type: "left", name: heroNames[seat.person.name] });
+    host.sendParty();
+  };
+  host.kick = (slot) => { const seat = guests().find((s) => s.slot === slot); if (seat) { send("lobby", { say: "no", why: "closed" }, seat.peer); host.removeSeat(seat); } };
+  host.choose = (dungeon, difficulty) => { if (host.phase !== "camp") return; host.dungeon = dungeon; host.difficulty = difficulty; host.sendParty(); };
+
+  // ----- Rewards -----
+  // Little bits of XP add up in a purse, and go out together every second or so.
+  host.collect = (grants) => {
+    for (const g of grants) {
+      const purse = (host.purses[g.pid] = host.purses[g.pid] || { xp: 0, coins: 0, items: [] });
+      purse.xp += g.xp || 0;
+      purse.coins += g.coins || 0;
+      if (g.item) { purse.items.push(g.item); host.purseWait = 0; }
+    }
+  };
+  host.sendRewards = () => {
+    host.purseWait = 1.2;
+    for (const [pid, purse] of Object.entries(host.purses)) {
+      const xp = Math.floor(purse.xp), coins = Math.floor(purse.coins), list = purse.items.splice(0, 12);
+      if (!xp && !coins && !list.length) continue;
+      purse.xp -= xp;
+      purse.coins -= coins;
+      host.pending.push({ id: `${host.roomId}-${++host.rewardCount}`, pid, xp, coins, items: list.map((i) => [itemOrder.indexOf(i.b), i.r, i.l]), wait: 0 });
+    }
+    host.pushPending(0);
+  };
+  // Send again every 2 seconds until the phone answers. Phones ignore a reward they already have.
+  host.pushPending = (seconds) => {
+    for (const reward of [...host.pending]) {
+      const seat = host.seats.find((s) => s.person.pid === reward.pid);
+      reward.wait -= seconds;
+      if (!seat || !seat.here || reward.wait > 0) continue;
+      reward.wait = 2;
+      const { id, pid, xp, coins, items: list } = reward;
+      if (seat.peer === "me") { host.pending = host.pending.filter((r) => r !== reward); shout({ type: "reward", reward: readReward({ id, pid, xp, coins, items: list }) }); }
+      else send("reward", { id, pid, xp, coins, items: list }, seat.peer);
+    }
+  };
+
+  // ----- Starting and ending an adventure -----
+  host.start = () => {
+    if (host.phase === "run") return;
+    host.run++;
+    host.phase = "run";
+    if (dungeons[host.dungeon].yard) host.seats.push({ slot: 4, person: coachPal, peer: "pal", here: true, ready: true, heard: 0, gone: 0 });
+    host.world = createWorld({ dungeon: host.dungeon, difficulty: host.difficulty, seed: Math.floor(Math.random() * 1e9), run: host.run });
+    for (const seat of host.seats) if (seat.here && seat.peer !== "pal") { seat.heard = host.now; addHero(host.world, { ...seat.person, slot: seat.slot }); }
+    enterRoom(host.world, 0);
+    host.frames = [readFrame(packFrame(host.world))];
+    Object.assign(host, { leftover: 0, outNews: [], sendWait: 0 });
+    host.input.order = 0;
+    host.sendParty();
+    shout({ type: "start" });
+  };
+  host.endRun = (won) => {
+    host.sendRewards();
+    host.phase = "camp";
+    host.last = { run: host.run, won };
+    for (const seat of guests()) seat.ready = false;
+    host.sendParty();
+    shout({ type: "over", won });
+  };
+
+  // ----- Time -----
+  host.update = (seconds) => {
+    host.now += seconds;
+    host.partyWait -= seconds;
+    if (host.partyWait <= 0 && host.transport) host.sendParty(); // also tells friends we're still here
+    for (const seat of guests()) { // a phone that went quiet gets a while to come back
+      const quiet = host.phase === "run" && host.now - seat.heard > 2.5;
+      seat.gone = !seat.here || quiet ? seat.gone + seconds : 0;
+      const hero = host.world && host.world.heroes.find((h) => h.slot === seat.slot);
+      if (hero) { hero.away = seat.gone > 0; hero.awayFor = seat.gone; }
+      if (seat.gone > tune.away.grace) host.removeSeat(seat);
+    }
+    host.purseWait -= seconds;
+    if (host.purseWait <= 0) host.sendRewards();
+    host.pushPending(seconds);
+    if (host.phase !== "run") return;
+    host.leftover = Math.min(host.leftover + seconds, 6 * tickSeconds); // after a pause, don't rush to catch up
+    while (host.leftover >= tickSeconds && host.phase === "run") {
+      host.leftover -= tickSeconds;
+      host.tick();
+    }
+  };
+  host.tick = () => {
+    const { world } = host, me = world.heroes.find((h) => h.slot === 0);
+    host.input.order++;
+    if (me) me.input = { ...host.input };
+    stepWorld(world);
+    if (world.grants.length) host.collect(world.grants.splice(0));
+    const packed = packFrame(world);
+    host.frames.push(readFrame(packed));
+    if (host.frames.length > 4) host.frames.shift();
+    const news = world.news;
+    world.news = [];
+    news.forEach((n) => shout({ ...n, news: true }));
+    host.outNews.push(...news);
+    host.sendWait -= tickSeconds;
+    if (host.sendWait <= 0.001) { host.sendWait += 1 / tune.framesPerSecond; host.sendFrame(packed); }
+    const ended = world.phase === "won" ? 5 : world.phase === "lost" ? 3.5 : 0;
+    if (ended && world.phaseTime > ended) { host.sendFrame(packed); host.endRun(world.phase === "won"); }
+  };
+  host.sendFrame = (packed) => {
+    const news = host.outNews.length ? { n: host.run, t: host.world.tick, l: packNews(host.outNews) } : null;
+    host.outNews = [];
+    for (const seat of guests()) {
+      if (!seat.here) continue;
+      if (news) send("event", news, seat.peer);
+      if (host.busy.has(seat.peer)) continue; // a slow phone skips pictures instead of piling them up
+      host.busy.add(seat.peer);
+      host.sent++;
+      send("frame", packed, seat.peer).then(() => host.busy.delete(seat.peer));
+    }
+  };
+  // Show the moment between the last two ticks, so 30 ticks look like 60 pictures.
+  host.getView = () => {
+    if (!host.frames.length) return null;
+    const latest = host.frames[host.frames.length - 1];
+    return decorate(host, blendFrames(host.frames, latest.tick - 1 + host.leftover / tickSeconds));
+  };
+  host.leave = async () => {
+    host.sendRewards(); // don't lose the last few bits of XP
+    for (const seat of guests()) send("lobby", { say: "no", why: "closed" }, seat.peer);
+    if (host.transport) { await new Promise((done) => setTimeout(done, 150)); await host.transport.leave(); }
+  };
+  return host;
+}
+
+// People arrive either already checked (items as objects) or ready to send (items as lists).
+const sendable = (p) => (p && Array.isArray(p.worn) && p.worn.some((i) => i && i.b) ? sendPerson(p) : p);
+
+// Add the things that never change during a room, so they don't have to be sent.
+function decorate(session, frame) {
+  const dungeon = dungeons[session.dungeon];
+  return { ...frame, dungeon, room: dungeon.rooms[frame.roomIndex], mySlot: session.mySlot, seats: session.seats, me: frame.heroes.find((h) => h.id === session.mySlot) || null };
+}

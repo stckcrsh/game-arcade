@@ -4,7 +4,12 @@ const stickZone = document.getElementById("stickZone"), stick = document.getElem
 const stickSize = 56; // how far your thumb slides for full speed
 const myStick = { finger: null, homeX: 0, homeY: 0, x: 0, y: 0 };
 const keysDown = new Set();
-let onPress = () => {}; // main.js fills this in: onPress("action"), "dash" or "power"
+// main.js fills these in
+let onPress = () => {}; // onPress("action"), "dash" or "power"
+let onLetGo = () => {}; // you let go of ACTION. onLetGo(true) means by accident, so nothing should fire.
+let actionHeldBy = null; // the finger (or "keys") holding ACTION. Only one press at a time.
+function startAction(who) { if (actionHeldBy !== null) return; actionHeldBy = who; onPress("action"); }
+function endAction(who, byAccident = false) { if (actionHeldBy === null || actionHeldBy !== who) return; actionHeldBy = null; onLetGo(byAccident); }
 
 function showStick() {
   const zone = stickZone.getBoundingClientRect();
@@ -50,15 +55,21 @@ for (const [id, what] of [["actionButton", "action"], ["dashButton", "dash"], ["
   button.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     button.classList.add("pressed");
-    onPress(what); // once per press, right when your thumb lands
+    if (what !== "action") { onPress(what); return; } // once per press, right when your thumb lands
+    startAction(event.pointerId);
+    try { button.setPointerCapture(event.pointerId); } catch (error) { /* it already lifted */ } // your thumb may slide while holding
   });
+  if (what === "action") {
+    button.addEventListener("pointerup", (event) => endAction(event.pointerId));
+    for (const name of ["pointercancel", "lostpointercapture"]) button.addEventListener(name, (event) => endAction(event.pointerId, true));
+  }
   for (const name of ["pointerup", "pointercancel", "pointerleave"]) button.addEventListener(name, () => button.classList.remove("pressed"));
 }
 document.getElementById("playing").addEventListener("contextmenu", (event) => event.preventDefault());
 // iPhones need this too, or a long press opens the magnifying glass.
 document.getElementById("playing").addEventListener("touchstart", (event) => { if (!event.target.closest("#top")) event.preventDefault(); }, { passive: false });
 
-// ----- Keyboard: arrows or WASD, Space or J for action, Shift or K for dash, E or L for power -----
+// ----- Keyboard: arrows or WASD, Space or J for action (hold it too), Shift or K for dash, E or L for power -----
 const actionKeys = ["Space", "KeyJ"], dashKeys = ["ShiftLeft", "ShiftRight", "KeyK"], powerKeys = ["KeyE", "KeyL"];
 window.addEventListener("keydown", (event) => {
   if (event.target.matches && event.target.matches("input, button, summary")) return;
@@ -66,13 +77,17 @@ window.addEventListener("keydown", (event) => {
   if (event.code.startsWith("Arrow") || event.code === "Space") event.preventDefault();
   if (event.repeat) return;
   keysDown.add(event.code);
-  if (actionKeys.includes(event.code)) onPress("action");
+  if (actionKeys.includes(event.code)) startAction("keys");
   if (dashKeys.includes(event.code)) onPress("dash");
   if (powerKeys.includes(event.code)) onPress("power");
 });
-window.addEventListener("keyup", (event) => keysDown.delete(event.code));
+window.addEventListener("keyup", (event) => {
+  keysDown.delete(event.code);
+  if (actionKeys.includes(event.code)) endAction("keys");
+});
 
 function letGoOfEverything() {
+  if (actionHeldBy !== null) endAction(actionHeldBy, true);
   keysDown.clear();
   letGoStick();
   document.querySelectorAll(".round").forEach((button) => button.classList.remove("pressed"));

@@ -1,0 +1,58 @@
+// ===== ROOMS: the maps =====
+// Heroes come in on the left and leave on the right. Blocks are [x, y, width, height, kind].
+// Walls and crates stop walking and shots. Water only stops walking.
+// Waves are lists of [monster, how many for one player]. Bigger parties get more.
+const dungeons = {
+  yard: {
+    name: "Training Yard", yard: true,
+    rooms: [{ name: "Training Yard", look: "grass", w: 1200, h: 760, blocks: [[540, 130, 90, 70, "crate"], [560, 560, 130, 60, "crate"], [860, 330, 70, 110, "wall"]], waves: [] }],
+  },
+  ambush: {
+    name: "Goblin Ambush", icon: "⚔️", about: "One big fight. Good when time is short.",
+    rooms: [
+      {
+        name: "The Clearing", look: "grass", w: 1400, h: 860, blocks: [[420, 210, 110, 70, "crate"], [420, 580, 110, 70, "crate"], [850, 370, 80, 130, "wall"], [1080, 170, 90, 70, "crate"], [1080, 630, 90, 70, "crate"]],
+        waves: [[["goblin", 3]], [["goblin", 2], ["slime", 1]], [["shieldbearer", 1], ["goblin", 2]], [["bomber", 1], ["goblin", 3]], [["shaman", 1], ["shieldbearer", 1], ["goblin", 2]]],
+      },
+    ],
+  },
+};
+dungeons.keep = {
+  name: "Mudwhump's Keep", icon: "🏰", about: "Nine rooms, treasure, and a grumpy king.",
+  rooms: [
+    {
+      name: "Front Gate", look: "stone", w: 1250, h: 760, blocks: [[480, 150, 80, 90, "wall"], [480, 520, 80, 90, "wall"], [840, 330, 100, 70, "crate"]],
+      waves: [[["goblin", 2]], [["goblin", 3]], [["goblin", 4]], [["goblin", 3], ["slime", 1]]],
+    },
+    {
+      name: "Mushroom Hall", look: "moss", w: 1500, h: 800, blocks: [[380, 330, 150, 130, "water"], [760, 120, 80, 150, "wall"], [760, 530, 80, 150, "wall"], [1120, 340, 110, 80, "crate"]],
+      waves: [[["slime", 1], ["goblin", 1]], [["slime", 2]], [["goblin", 3], ["slime", 1]], [["slime", 2], ["goblin", 2]]],
+    },
+    {
+      name: "Guard Room", look: "stone", w: 1300, h: 820, blocks: [[420, 160, 110, 70, "crate"], [420, 590, 110, 70, "crate"], [700, 350, 70, 130, "wall"], [980, 160, 110, 70, "crate"], [980, 590, 110, 70, "crate"]],
+      waves: [[["shieldbearer", 1], ["goblin", 1]], [["goblin", 4]], [["shieldbearer", 2], ["goblin", 2]], [["shieldbearer", 1], ["slime", 1], ["goblin", 2]]],
+    },
+    {
+      name: "Treasure Nook", look: "gold", w: 1100, h: 700, blocks: [[380, 120, 100, 80, "crate"], [380, 510, 100, 80, "crate"]], chest: [620, 350],
+      waves: [[["goblin", 3], ["imp", 3]], [["shieldbearer", 1], ["goblin", 3]], [["imp", 5], ["goblin", 2]]],
+    },
+    {
+      name: "Powder Store", look: "ember", w: 1500, h: 840, blocks: [[360, 170, 120, 80, "crate"], [360, 580, 120, 80, "crate"], [720, 360, 130, 90, "crate"], [1080, 170, 120, 80, "crate"], [1080, 580, 120, 80, "crate"]],
+      waves: [[["bomber", 1], ["goblin", 2]], [["bomber", 2], ["goblin", 1]], [["bomber", 2], ["shieldbearer", 1], ["goblin", 1]], [["bomber", 3], ["goblin", 3]]],
+    },
+    {
+      name: "Slime Pits", look: "slime", w: 1500, h: 860, blocks: [[360, 140, 190, 170, "water"], [360, 550, 190, 170, "water"], [860, 330, 220, 190, "water"]],
+      waves: [[["slime", 2]], [["slime", 2], ["blob", 3]], [["slime", 3], ["bomber", 1]], [["slime", 2], ["goblin", 3]]],
+    },
+    {
+      name: "Drum Room", look: "ember", w: 1350, h: 820, blocks: [[520, 340, 80, 140, "wall"], [900, 140, 80, 140, "wall"], [900, 540, 80, 140, "wall"]],
+      waves: [[["shaman", 1], ["goblin", 2]], [["shieldbearer", 1], ["bomber", 1], ["goblin", 1]], [["shaman", 1], ["shieldbearer", 1], ["goblin", 2]], [["shaman", 1], ["bomber", 2], ["goblin", 2]]],
+    },
+    {
+      name: "The Long Hall", look: "gold", w: 1900, h: 780, blocks: [[400, 180, 80, 80, "wall"], [400, 520, 80, 80, "wall"], [820, 330, 120, 120, "water"], [1240, 180, 80, 80, "wall"], [1240, 520, 80, 80, "wall"]], chest: [1650, 390],
+      waves: [[["goblin", 4]], [["bomber", 1], ["shieldbearer", 2]], [["slime", 1], ["shaman", 1], ["goblin", 2]], [["shieldbearer", 1], ["bomber", 1], ["goblin", 3]], [["shieldbearer", 2], ["shaman", 1], ["bomber", 1], ["goblin", 2]]],
+    },
+    { name: "Mudwhump's Throne", look: "throne", w: 1350, h: 900, blocks: [[260, 140, 80, 80, "wall"], [260, 680, 80, 80, "wall"], [1080, 140, 80, 80, "wall"], [1080, 680, 80, 80, "wall"]], waves: [[["mudwhump", 1]]] },
+  ],
+};
+const adventures = ["keep", "ambush"]; // the ones you can pick at camp

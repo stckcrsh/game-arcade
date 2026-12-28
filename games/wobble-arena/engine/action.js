@@ -5,11 +5,12 @@
 //   3. the game mode offers something -> do that (like GRAB the orb)
 //   4. an enemy is right in front     -> HIT
 //   5. gear or a crate is close       -> EQUIP or PICK UP, whichever is closer
-//   6. anything else                  -> HIT
+//   6. anything else                  -> HIT (or hold it, see charging.js)
+// What a press is for gets decided when it starts. So holding PICK UP never turns into an attack.
 // "Right in front" is always punching distance. A staff reaches far, but someone far
 // away must not stop you from picking things up.
 const actionLabels = ["HIT", "THROW", "PASS", "PICK UP", "GRAB", "DELIVER", "EQUIP"];
-const threat = { reach: 1, angle: combat.hitAngle };
+const threat = { reach: 1, angle: 1.05 };
 
 function chooseAction(world, f) {
   const offer = !f.holding || itemKinds[f.holdingKind].objective ? world.mode.getInteraction(world.api, f) : null;
@@ -45,5 +46,5 @@ function doAction(world, f) {
   else if (action.type === "mode") world.mode.doInteraction(world.api, f, action);
   else if (action.type === "grab") grabItem(world, f, findItem(world, action.target));
   else if (action.type === "equip") equipGear(world, f, findItem(world, action.target));
-  else startMove(world, f, "hit");
+  else beginPress(world, f); // a hit, or the start of a hold move
 }

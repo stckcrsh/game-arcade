@@ -62,7 +62,7 @@ function showLobby(session) {
   const people = session.people, mode = modes[session.modeId];
   const problem = session.isHost ? session.whyNotStart() : "";
   // Only rebuild the page when something changed, so taps don't get lost.
-  const now = JSON.stringify([session.seats, people.map((p) => p.ready), session.modeId, session.robots, problem, session.problem, session.phase, session.offline, roomInfo.code]);
+  const now = JSON.stringify([session.seats, people.map((p) => p.ready), session.modeId, session.robots, problem, session.problem, session.phase, session.offline, session.charging, roomInfo.code]);
   if (now === shownLobby) return;
   shownLobby = now;
   el("roomLine").hidden = session.offline;
@@ -78,6 +78,7 @@ function showLobby(session) {
   }));
   el("hostTools").hidden = !session.isHost;
   if (session.isHost) el("robotCount").textContent = session.seats.filter((s) => s.robot).length;
+  el("holdButton").textContent = "Hold moves: " + (session.charging ? "on" : "off");
   el("mixButton").hidden = !(mode.teams && session.seats.length === 4);
   el("modeList").replaceChildren(...modeOrder.map((id) => {
     const button = document.createElement("button");
@@ -120,9 +121,9 @@ function showResult(session, view) {
 // When you pick up gear, a note says what it does for a few seconds.
 const gearNote = { text: "", until: 0 };
 function explainGear(id) {
-  const { name, about, power } = gearInfo(id);
-  gearNote.text = name + ": " + about + (power ? " POWER: " + power.name + "." : "");
-  gearNote.until = performance.now() + 4000;
+  const { name, about, power, charge } = gearInfo(id);
+  gearNote.text = name + ": " + about + (charge ? " Hold ACTION: " + charge.name + "." : "") + (power ? " POWER: " + power.name + "." : "");
+  gearNote.until = performance.now() + 5000;
 }
 
 // ----- The words and numbers over the match -----
@@ -162,13 +163,30 @@ function showHud(view, session) {
   el("warning").hidden = !waiting;
   if (waiting) setText("warning", "Waiting for the host's phone... " + Math.max(0, Math.ceil(online.giveUpAfter - session.sinceHost)));
 
-  setText("actionLabel", view.label || "HIT");
+  showAction(view, me);
   el("actionButton").classList.toggle("special", ["GRAB", "DELIVER", "PICK UP", "PASS", "EQUIP"].includes(view.label));
-  el("actionButton").style.setProperty("--wait", me ? Math.min(1, me.hitWait / weapons[me.weapon].hit.cooldown).toFixed(2) : 0);
   if (me) showPower(mode, me);
   el("gearLine").hidden = !me || (me.weapon === emptySlot.weapon && me.relic === emptySlot.relic);
   if (me) setText("gearLine", [weapons[me.weapon], relics[me.relic]].filter((g) => g.id !== emptySlot[gearSlot(g.id)]).map((g) => g.icon + " " + g.name).join("   "));
   el("dashButton").style.setProperty("--wait", me ? (me.dashWait / movement.dashCooldown).toFixed(2) : 0);
+}
+// ACTION shows what it will do. While you hold it, a ring fills up. Green means let go!
+let wasCharged = false;
+function showAction(view, me) {
+  const button = el("actionButton"), fighting = (view.label || "HIT") === "HIT", charge = me && view.charging ? chargeOf(me) : null;
+  const charging = Boolean(charge) && isCharging(me), full = charging && isCharged(me), waiting = charge ? me.chargeWait : 0;
+  setText("actionLabel", charging ? (full ? "LET GO!" : charge.icon) : view.label || "HIT");
+  setText("holdNote", !charge || !fighting || charging ? "" : waiting > 0.05 ? charge.icon + " " + Math.ceil(waiting) : "hold " + charge.icon);
+  button.classList.toggle("notYet", waiting > 0.05);
+  button.classList.toggle("charging", charging);
+  button.classList.toggle("full", full);
+  button.style.setProperty("--charge", charging ? Math.min(1, me.hold / charge.hold).toFixed(2) : 0);
+  // Dark while you can't hit: until your move, your recovery and your cooldown are all over.
+  const busy = me && fighting ? Math.max(me.hitWait, me.recover, me.casting ? me.windup + me.swing + moveOf(me).recover : 0) : 0;
+  button.style.setProperty("--wait", me ? Math.min(1, busy / weapons[me.weapon].hit.cooldown).toFixed(2) : 0);
+  button.classList.toggle("busy", busy > 0.03);
+  if (full && !wasCharged) playSound(700, 1400, 0.12, "triangle", 0.08);
+  wasCharged = full;
 }
 // The POWER button shows your weapon, the seconds left, or why it can't be used.
 function showPower(mode, me) {

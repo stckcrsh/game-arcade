@@ -37,7 +37,7 @@ function drawHeldWeapon(pen, f, hands, time) {
   if (!f.weapon || f.weapon === emptySlot.weapon) return;
   const aim = Math.atan2(Math.sin(f.face) * 0.6, Math.cos(f.face)), upright = heldUpright.includes(f.weapon);
   const left = Math.cos(f.face) < 0;
-  const swing = f.windup > 0 ? -1.2 : f.swing > 0 ? 0.6 : -0.35; // pulled back, swung through, or resting
+  const swing = f.windup > 0 || f.hold > chargeRules.tapSeconds ? -1.2 : f.swing > 0 ? 0.6 : !f.casting && f.recover > 0 ? 1.1 : -0.35; // pulled back, swung through, hanging down, or resting
   for (const [x, y] of heldInBothHands.includes(f.weapon) ? hands : [hands[1]]) {
     pen.save();
     pen.translate(x, y);
@@ -67,35 +67,70 @@ function drawGroundGear(pen, id, time) {
   } else { pen.font = "24px sans-serif"; pen.textAlign = "center"; pen.fillStyle = "#fff"; pen.fillText(gearInfo(id).icon, 0, up + 8); }
 }
 
-// ----- Warnings: see a big move coming, so you can get away -----
-function drawWarning(pen, f, time) {
-  const move = f.casting && weapons[f.weapon][f.casting];
-  if (!move) return;
-  const x = f.x, y = f.y * tilt, ready = f.windup > 0 ? 1 - f.windup / move.windup : 1;
-  const ring = (cx, cy, size, inside) => {
+// ----- Warnings: see a move coming, so you can get away -----
+// Every move shows where it will land: faint while someone is holding, brighter as it winds up.
+function drawWarning(pen, f, view, time) {
+  const holding = isCharging(f), move = f.casting ? moveOf(f) : holding ? chargeOf(f) : null;
+  if (!move || f.swing > 0 && move.aim.shape !== "circle") return;
+  const ready = holding ? 0.2 + 0.5 * Math.min(1, f.hold / move.hold) : f.windup > 0 ? 1 - f.windup / move.windup : 1;
+  const big = f.casting !== "hit" || move.windup >= 0.25, x = f.x, y = f.y * tilt;
+  const color = (strength) => (big ? `rgba(255,93,93,${strength})` : `rgba(255,255,255,${strength})`); // quick hits are white, big moves red
+  const ring = (cx, cy, size) => {
     pen.lineWidth = f.swing > 0 ? 9 : 4;
     pen.strokeStyle = f.swing > 0 ? "#fff" : "#ff5d5d";
     pen.beginPath(); pen.ellipse(cx, cy, size, size * tilt, 0, 0, Math.PI * 2); pen.stroke();
-    oval(pen, cx, cy, size * inside, size * inside * tilt, "rgba(255,93,93,.25)");
+    oval(pen, cx, cy, size * ready, size * ready * tilt, "rgba(255,93,93,.25)");
   };
-  if (move.aim.shape === "circle") ring(x, y, move.aim.reach * punchReach, ready);
-  if (move.aim.shape === "cone" && move.windup >= 0.2 && f.windup > 0) { // only slow swings need a warning
-    pen.save(); pen.translate(x, y); pen.scale(1, tilt);
-    pen.fillStyle = `rgba(255,93,93,${0.15 + ready * 0.25})`;
-    pen.beginPath(); pen.moveTo(0, 0); pen.arc(0, 0, move.aim.reach * punchReach, f.face - move.aim.angle, f.face + move.aim.angle); pen.fill();
-    pen.restore();
-  }
+  const onGround = (draw) => { pen.save(); pen.translate(x, y); pen.scale(1, tilt); pen.rotate(f.face); draw(); pen.restore(); };
+  if (move.aim.shape === "circle") ring(x, y, move.aim.reach * punchReach);
+  if (move.aim.shape === "cone") onGround(() => {
+    pen.fillStyle = color(0.15 + ready * 0.3);
+    // It reaches people's edges, so draw it to there and not to their middles.
+    pen.beginPath(); pen.moveTo(0, 0); pen.arc(0, 0, move.aim.reach * punchReach - movement.radius, -move.aim.angle, move.aim.angle); pen.fill();
+  });
+  if (holding && move.guard) onGround(() => { // which way a brace is blocking
+    pen.lineCap = "round";
+    for (const [wide, tint] of [[15, "#1b1f3b"], [9, "#bfe6ff"]]) {
+      pen.strokeStyle = tint; pen.lineWidth = wide;
+      pen.beginPath(); pen.arc(0, 0, f.radius + 22, -move.guard.angle, move.guard.angle); pen.stroke();
+    }
+  });
+  if (move.aim.shape === "target") drawAim(pen, f, move, view, time);
   for (const effect of move.effects) {
-    if (effect.do === "zoom" && f.windup > 0) {
-      pen.save(); pen.translate(x, y); pen.scale(1, tilt); pen.rotate(f.face);
+    if (effect.do === "zoom") onGround(() => {
       const far = effect.reach * punchReach;
       shape(pen, [[20, -12], [far - 22, -12], [far - 22, -26], [far, 0], [far - 22, 26], [far - 22, 12], [20, 12]], "rgba(255,93,93,.45)");
-      pen.restore();
-    }
-    if (effect.do === "zone" && f.windup > 0 && !effect.follows) {
-      ring(x + Math.cos(f.face) * effect.ahead * punchReach, y + Math.sin(f.face) * effect.ahead * punchReach * tilt, effect.reach * punchReach, ready);
-    }
+    });
+    if (effect.do === "shoot" && f.casting !== "hit") onGround(() => { pen.fillStyle = color(0.15 + ready * 0.3); pen.fillRect(20, -effect.size, effect.reach * punchReach - 20, effect.size * 2); });
+    if (effect.do === "shoot" && f.casting === "hit") onGround(() => { pen.fillStyle = color(0.2 + ready * 0.4); pen.fillRect(30, -3, 50 + ready * 40, 6); });
+    if (effect.do === "zone" && !effect.follows) ring(x + Math.cos(f.face) * effect.ahead * punchReach, y + Math.sin(f.face) * effect.ahead * punchReach * tilt, effect.reach * punchReach);
   }
+}
+// A dotted line to who (or what) it's aiming at, and a spot where a Shadow Step would land
+function drawAim(pen, f, move, view, time) {
+  const target = view.fighters.find((o) => o.id === f.aimAt) || view.items.find((i) => i.id === f.aimAt);
+  pen.save();
+  pen.strokeStyle = target ? "#ff5d5d" : "rgba(255,255,255,.5)"; pen.lineWidth = 5; pen.setLineDash([12, 10]); pen.lineDashOffset = -time * 60;
+  const x = target ? target.x : f.x + Math.cos(f.face) * 90, y = target ? target.y : f.y + Math.sin(f.face) * 90;
+  pen.beginPath(); pen.moveTo(f.x, f.y * tilt); pen.lineTo(x, y * tilt); pen.stroke();
+  if (target) { pen.beginPath(); pen.ellipse(x, y * tilt, 40, 40 * tilt, 0, 0, Math.PI * 2); pen.stroke(); }
+  const step = move.effects.find((e) => e.do === "step");
+  if (target && step) {
+    const far = target.radius + f.radius + step.gap;
+    oval(pen, x - Math.cos(target.face) * far, (y - Math.sin(target.face) * far) * tilt, f.radius, f.radius * tilt, "rgba(60,40,110,.45)");
+  }
+  pen.restore();
+}
+// Everybody can see somebody charging: a ring over their head that turns green when it's full.
+function drawChargeRing(pen, f, time) {
+  const move = chargeOf(f), part = Math.min(1, f.hold / move.hold), full = part >= 1;
+  pen.save();
+  pen.translate(0, -112);
+  oval(pen, 0, 0, 23, 23, "#1b1f3b"); oval(pen, 0, 0, 16, 16, "#f4f6ff"); // light, so dark emoji show up
+  pen.strokeStyle = full ? "#6fe0a5" : "#ffd23f"; pen.lineWidth = full ? 6 + Math.sin(time * 20) * 1.5 : 5;
+  pen.beginPath(); pen.arc(0, 0, 19, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * part); pen.stroke();
+  pen.font = "19px sans-serif"; pen.textAlign = "center"; pen.fillStyle = "#fff"; pen.fillText(move.icon, 0, 7);
+  pen.restore();
 }
 
 // ----- Zones and shots -----
@@ -107,6 +142,13 @@ const drawZoneLook = {
       const wide = size * (0.3 + i * 0.22), turn = time * (9 - i * 1.4) + i * 1.7;
       pen.beginPath(); pen.ellipse(0, -i * 9, wide, wide * tilt * 0.8, 0, turn, turn + 2.4); pen.stroke();
     }
+  },
+  rune(pen, size, time, zone) {
+    const armed = zone.effect.seconds - zone.left > zone.effect.arm;
+    oval(pen, 0, 0, size, size * tilt, armed ? "rgba(124,231,255,.3)" : "rgba(255,255,255,.15)");
+    pen.strokeStyle = armed ? "#7ce7ff" : "rgba(255,255,255,.6)"; pen.lineWidth = 5; pen.setLineDash([14, 8]); pen.lineDashOffset = -time * 40;
+    pen.beginPath(); pen.ellipse(0, 0, size, size * tilt, 0, 0, Math.PI * 2); pen.stroke(); pen.setLineDash([]);
+    pen.font = "28px sans-serif"; pen.textAlign = "center"; pen.fillStyle = "#fff"; pen.fillText("🌀", 0, 10);
   },
   dome(pen, size, time) {
     oval(pen, 0, 0, size, size * tilt, "rgba(124,199,255,.2)");
@@ -120,7 +162,7 @@ function drawZone(pen, zone, view, time) {
   pen.save();
   pen.translate(x, y * tilt);
   pen.globalAlpha = Math.min(1, zone.left * 4); // fades out at the end
-  (drawZoneLook[zone.effect.look] || drawZoneLook.dome)(pen, zone.effect.reach * punchReach, time);
+  (drawZoneLook[zone.effect.look] || drawZoneLook.dome)(pen, zone.effect.reach * punchReach, time, zone);
   pen.restore();
 }
 function drawShot(pen, shot, view, time) {
@@ -134,7 +176,11 @@ function drawShot(pen, shot, view, time) {
   }
   pen.save();
   pen.translate(shot.x, y);
-  if (shot.look === "claw") {
+  if (shot.look === "quake") { // spikes popping out of the ground
+    pen.translate(0, 24);
+    oval(pen, 0, 0, 34, 20, "rgba(90,60,30,.5)");
+    for (const [x, tall] of [[-22, 20], [-8, 34], [8, 30], [22, 18]]) shape(pen, [[x - 9, 4], [x, -tall - Math.sin(time * 40 + x) * 5], [x + 9, 4]], "#a5713f");
+  } else if (shot.look === "claw") {
     pen.rotate(Math.atan2(Math.sin(shot.face) * tilt, Math.cos(shot.face)));
     oval(pen, 0, 0, 11, 11, "#ff9a5a");
     for (const s of [-1, 1]) shape(pen, [[4, s * 4], [22, s * 11], [14, s * 1]], "#dfe5ff");

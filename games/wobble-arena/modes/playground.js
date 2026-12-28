@@ -1,12 +1,13 @@
 // ===== PLAYGROUND: learn the moves, no winning or losing =====
 const lessons = [
   { text: "Slide your left thumb to run around!", done: (news, me) => Math.hypot(me.input.x, me.input.y) > 0.5, seconds: 1.2 },
-  { text: "Run up to the robot and press HIT!", news: "Impact", kind: "hit" },
-  { text: "Hits make you wobble. More wobble = fly farther! Hit it 3 more times.", news: "Impact", kind: "hit", times: 3 },
+  { text: "Run up to the robot and tap HIT!", news: "Impact", kind: "hit" },
+  { text: "Hits push people away. More wobble = fly farther! Follow it and hit it 3 more times.", news: "Impact", kind: "hit", times: 3 },
+  { text: "Missing leaves you slow for a moment. Now HOLD the HIT button, and let go when it turns green!", news: "Charged" },
   { text: "Walk to a crate and press PICK UP.", news: "Grabbed" },
   { text: "Run toward the robot and press THROW!", news: "Thrown" },
   { text: "Press DASH to zoom out of the way.", news: "Dash" },
-  { text: "Weapons are at the top! Walk to one and press EQUIP.", news: "Equipped" },
+  { text: "Weapons are at the top! Walk to one and press EQUIP. Each one has its own hold move!", news: "Equipped" },
   { text: "Now press POWER for its special move.", news: "Power" },
   { text: "Relics are on the right. They help you all the time. Goo and springs are fun too. Play as long as you like!", news: "never" },
 ];

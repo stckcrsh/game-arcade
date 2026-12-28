@@ -7,6 +7,8 @@ function createHost({ look, robots = 0, modeId = modeOrder[0], offline = false, 
     session: Math.floor(Math.random() * 1e9), // a new number for every room
     match: 0, // goes up by 1 every match, so old messages can't mix in
     modeId, robots, teamMix: 0,
+    charging: chargeRules.on, // can people hold ACTION for another move?
+    stats: createStats(),
     people: [], // { id, look, ready, here }
     seats: [], // who is playing: { id, look, team, robot }
     world: null, brains: null, result: null, problem: "",
@@ -102,6 +104,7 @@ function createHost({ look, robots = 0, modeId = modeOrder[0], offline = false, 
   };
   host.setMode = (id) => { if (modes[id] && host.phase === "lobby") { host.modeId = id; host.planSeats(); host.sendLobby(); } };
   host.setRobots = (count) => { host.robots = keepBetween(count, 0, 3); host.planSeats(); host.sendLobby(); };
+  host.setCharging = (on) => { if (host.phase === "lobby") { host.charging = Boolean(on); host.sendLobby(); } };
   host.mixTeams = () => { host.teamMix++; host.planSeats(); host.sendLobby(); };
   host.whyNotStart = () => {
     if (host.phase !== "lobby" && host.phase !== "over") return "Wait a second...";
@@ -110,7 +113,7 @@ function createHost({ look, robots = 0, modeId = modeOrder[0], offline = false, 
     return "";
   };
   host.lobbyNews = () => ({
-    say: "lobby", version: roomVersion, session: host.session, phase: host.phase, match: host.match, mode: host.modeId,
+    say: "lobby", version: roomVersion, session: host.session, phase: host.phase, match: host.match, mode: host.modeId, charging: host.charging,
     people: host.people.map((p) => ({ id: p.id, look: p.look, ready: p.ready })),
     seats: host.seats, result: host.phase === "over" ? host.result : null, scores: host.world ? host.world.scores.map(round2) : [],
   });
@@ -128,7 +131,8 @@ function createHost({ look, robots = 0, modeId = modeOrder[0], offline = false, 
     host.startWait = online.startAckSeconds;
     host.acks = new Set([host.id]);
     host.planSeats();
-    host.world = createWorld({ mode: modes[host.modeId], seats: host.seats, seed: seed === null ? Math.floor(Math.random() * 1e9) : seed });
+    host.stats = createStats();
+    host.world = createWorld({ mode: modes[host.modeId], seats: host.seats, charging: host.charging, seed: seed === null ? Math.floor(Math.random() * 1e9) : seed });
     host.brains = createRobots(host.world);
     Object.assign(host, { result: null, seen: {}, order: 0, leftoverTime: 0, outbox: [], myInput: noInput() });
     host.sendLobby();
@@ -161,7 +165,7 @@ function createHost({ look, robots = 0, modeId = modeOrder[0], offline = false, 
     seen.order = input.order;
     seen.age = 0;
     const fighter = host.world.fighters.find((f) => f.kind === "player" && f.seat === seat);
-    if (fighter) Object.assign(fighter.input, { x: input.x, y: input.y, action: input.action, dash: input.dash, power: input.power, saw: input.saw });
+    if (fighter) Object.assign(fighter.input, { x: input.x, y: input.y, action: input.action, dash: input.dash, power: input.power, letGo: input.letGo, canceled: input.canceled, saw: input.saw });
   };
 
   host.update = (seconds) => {
@@ -192,10 +196,14 @@ function createHost({ look, robots = 0, modeId = modeOrder[0], offline = false, 
     for (const seat in host.seen) {
       host.seen[seat].age++;
       const fighter = world.fighters.find((f) => f.kind === "player" && f.seat === Number(seat));
-      if (fighter && host.seen[seat].age > online.inputDeadline / tickSeconds) fighter.input.x = fighter.input.y = 0;
+      if (fighter && host.seen[seat].age > online.inputDeadline / tickSeconds) {
+        fighter.input.x = fighter.input.y = 0;
+        fighter.input.canceled = fighter.input.action; // we'd never hear them let go, so stop the charge
+      }
     }
     runRobots(world, host.brains);
     stepWorld(world);
+    countStats(host.stats, world);
     if (world.news.length) {
       host.outbox.push(...world.news);
       host.listeners.forEach((listen) => world.news.forEach(listen));
@@ -240,7 +248,7 @@ function createHost({ look, robots = 0, modeId = modeOrder[0], offline = false, 
     const me = world.fighters.find((f) => f.seat === 0);
     const action = me && !me.gone ? chooseAction(world, me) : { label: "HIT", target: 0 };
     return {
-      arena: world.arena, mode: world.mode, time: world.time, countdown: world.countdown, clock: world.clock,
+      arena: world.arena, mode: world.mode, charging: world.charging, time: world.time, countdown: world.countdown, clock: world.clock,
       scores: world.scores, walls: world.walls, seats: host.seats, mySeat: 0,
       fighters: world.fighters.filter((f) => !f.gone).map(between), items: world.items.map(between), ...movesView(world, between),
       modeInfo: world.mode.getPublicState(world.api), label: action.label, target: action.target,
