@@ -14,6 +14,7 @@
     #message { position: fixed; top: 22%; left: 0; right: 0; text-align: center; pointer-events: none; font-size: 2.6rem; font-weight: 900; color: white; text-shadow: 0 3px 0 #2b2350, 0 0 8px #2b2350; opacity: 0; transition: opacity 0.3s; }
     #hint { position: fixed; bottom: 84px; left: 0; right: 0; text-align: center; pointer-events: none; font-weight: bold; }
     #shotButton { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); }
+    #soundButton { position: fixed; bottom: 20px; right: 12px; min-width: 0; width: 48px; height: 48px; padding: 0; background: white; box-shadow: 0 3px 0 rgba(43,35,80,0.4); }
     #panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; padding: 16px; text-align: center; overflow: auto; background: #fff6d6; }
     #panel[hidden] { display: none; }
     #panel h1 { margin: 0; font-size: 2.4rem; }
@@ -47,7 +48,9 @@
   <div id="hint"></div>
   <button id="shotButton">Shot: Roll</button>
   <div id="panel"></div>
+  <button id="soundButton"></button>
   <script src="holes.js"></script>
+  <script src="sounds.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

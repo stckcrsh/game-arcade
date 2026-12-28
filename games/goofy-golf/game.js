@@ -1,5 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
-const christmas = true;   // 🎄 snow, Santa hats and candy canes! Set to false after Christmas
+const christmas = false;  // 🎄 true = snow, Santa hats and candy canes!
 const strongestShot = 11; // how fast the ball goes at full power
 const hopPower = 6;       // how high a Hop shot jumps
 const gravity = 18;       // smaller = floaty, like the moon
@@ -14,6 +14,7 @@ const trampolineBounce = 9; // how high trampolines throw the ball
 const sockStink = 10;     // how hard a stinky sock pushes the ball away
 const sockSmell = 1.5;    // how far away you can smell the sock
 const friesZoom = 5;      // bigger = french fries make the ball zoom faster
+const friendBonk = 1;     // how hard you knock a friend's ball (2 = super hard, 0 = off)
 const shotsPerTurn = 1;   // shots you get before passing the phone
 const mostShots = 10;     // after this many shots, the hole is over for you
 const builderWide = 7;    // how many squares across the course builder has
@@ -150,13 +151,19 @@ function isBlocked(ball, x, y) {
   return ahead > ball.z + 0.3;
 }
 
+// Turn around and lose a little speed.
+function bounceOffWall(speed) {
+  if (Math.abs(speed) > 1) playSound("wall");
+  return speed * -0.75;
+}
+
 function moveAcross(ball, seconds) {
   const newX = ball.x + ball.vx * seconds;
-  if (isBlocked(ball, newX + Math.sign(ball.vx) * ballSize, ball.y)) ball.vx *= -0.75;
+  if (isBlocked(ball, newX + Math.sign(ball.vx) * ballSize, ball.y)) ball.vx = bounceOffWall(ball.vx);
   else ball.x = newX;
 
   const newY = ball.y + ball.vy * seconds;
-  if (isBlocked(ball, ball.x, newY + Math.sign(ball.vy) * ballSize)) ball.vy *= -0.75;
+  if (isBlocked(ball, ball.x, newY + Math.sign(ball.vy) * ballSize)) ball.vy = bounceOffWall(ball.vy);
   else ball.y = newY;
 }
 
@@ -209,6 +216,7 @@ function slowDownAndSlide(ball, seconds) {
 
 // ===== GOOFY OBSTACLES =====
 function hitThings(ball, seconds) {
+  const myShot = ball === currentPlayer().ball; // false for a friend's ball that got knocked
   for (const thing of hole.things) {
     const spot = thingSpot(thing);
     if (Math.abs(ball.z - spot.z) > 0.8) continue; // flew right over it
@@ -217,14 +225,14 @@ function hitThings(ball, seconds) {
     if (thing.type === "chicken") hitChicken(ball, spot);
     if (thing.type === "portal") hitPortal(ball, thing, spot);
     if (thing.type === "fan") blowFan(ball, thing, spot, seconds);
-    if (thing.type === "slime") hitSlime(ball, spot, seconds);
+    if (thing.type === "slime") hitSlime(ball, thing, spot, seconds);
     if (thing.type === "mushroom") hitMushroom(ball, thing, spot);
     if (thing.type === "trampoline") hitTrampoline(ball, thing, spot);
-    if (thing.type === "apple") hitApple(ball, thing, spot);
+    if (thing.type === "apple" && myShot) hitApple(ball, thing, spot);
     if (thing.type === "sock") hitSock(ball, thing, spot, seconds);
     if (thing.type === "pumpkin") hitPumpkin(ball, spot);
     if (thing.type === "duck") hitDuck(ball, spot);
-    if (thing.type === "beartrap") hitBearTrap(ball, thing, spot);
+    if (thing.type === "beartrap") hitBearTrap(ball, thing, spot, myShot);
     if (thing.type === "fries") hitFries(ball, thing, spot, seconds);
   }
 }
@@ -233,13 +241,15 @@ function hitThings(ball, seconds) {
 function hitMushroom(ball, mushroom, spot) {
   const touching = directionFrom(spot, ball).far < 0.3 + ballSize;
   // Only once each time you touch it. Otherwise it would slow you every tiny moment.
-  if (touching && !mushroom.touched) {
+  if (touching && ball.onMushroom !== mushroom) {
     ball.vx /= mushroomSlow;
     ball.vy /= mushroomSlow;
     mushroom.squishUntil = clock + 0.4;
     showMessage("SQUISH!");
+    playSound("squish");
   }
-  mushroom.touched = touching;
+  if (touching) ball.onMushroom = mushroom;
+  else if (ball.onMushroom === mushroom) ball.onMushroom = null;
 }
 
 // An apple a day keeps the doctor away! Roll over one to get 1 shot back.
@@ -253,6 +263,7 @@ function hitApple(ball, apple, spot) {
   player.shots[holeNumber] = Math.max(0, player.shots[holeNumber] - 1);
   showInfo();
   showMessage("CRUNCH! 1 shot back!");
+  playSound("crunch");
   doctor = { x: spot.x, y: spot.y, z: spot.z, since: clock };
 }
 
@@ -266,7 +277,10 @@ function hitSock(ball, sock, spot, seconds) {
   const push = sockStink * (1 - away.far / sockSmell) * seconds;
   ball.vx += away.x * push;
   ball.vy += away.y * push;
-  if (ball.smelling !== sock) showMessage("PEE-YOO!");
+  if (ball.smelling !== sock) {
+    showMessage("PEE-YOO!");
+    playSound("stinky");
+  }
   ball.smelling = sock;
 }
 
@@ -279,6 +293,7 @@ function hitPumpkin(ball, spot) {
   ball.vx -= away.x * speedOut * 1.8; // bounce back, a little slower
   ball.vy -= away.y * speedOut * 1.8;
   showMessage("BONK!");
+  playSound("bonk");
 }
 
 // A duck swimming in the water. Fall on it and it flips you back to dry land!
@@ -295,6 +310,7 @@ function hitDuck(ball, spot) {
   ball.z = spot.z + 0.1;
   ball.flying = true;
   showMessage("QUACK!");
+  playSound("quack");
 }
 
 // The middle of the closest tile that isn't water.
@@ -309,7 +325,8 @@ function nearestLand(ball) {
 }
 
 // SNAP! A bear trap grabs the ball and costs 1 shot.
-function hitBearTrap(ball, trap, spot) {
+// If a friend knocked you into it, that's not your fault, so it's free.
+function hitBearTrap(ball, trap, spot, myShot) {
   const near = directionFrom(spot, ball).far < 0.25 + ballSize;
   if (ball.trappedBy === trap) {
     if (!near) ball.trappedBy = null; // you got out, so it can snap you again later
@@ -321,9 +338,10 @@ function hitBearTrap(ball, trap, spot) {
   ball.vx = ball.vy = 0;
   ball.trappedBy = trap;
   trap.snapUntil = clock + 0.5;
-  currentPlayer().shots[holeNumber]++;
+  if (myShot) currentPlayer().shots[holeNumber]++;
   showInfo();
-  showMessage("SNAP! +1 shot");
+  showMessage(myShot ? "SNAP! +1 shot" : "SNAP!");
+  playSound("snap");
 }
 
 // Greasy french fries are slippery, so the ball zooms faster.
@@ -333,7 +351,10 @@ function hitFries(ball, fries, spot, seconds) {
     const faster = Math.exp(friesZoom * seconds);
     ball.vx *= faster;
     ball.vy *= faster;
-    if (ball.inFries !== fries) showMessage("SLIPPY!");
+    if (ball.inFries !== fries) {
+      showMessage("SLIPPY!");
+      playSound("slippy");
+    }
   }
   ball.inFries = inside ? fries : (ball.inFries === fries ? null : ball.inFries);
 }
@@ -349,6 +370,7 @@ function hitTrampoline(ball, trampoline, spot) {
   ball.flying = true;
   trampoline.bounceUntil = clock + 0.3;
   showMessage("WHEEE!");
+  playSound("whee");
 }
 
 // A fan blows a stream of wind the way it points (^ v < > like ramps).
@@ -364,15 +386,20 @@ function blowFan(ball, fan, spot, seconds) {
 }
 
 // Slime is a sticky puddle that slows a rolling ball way down.
-function hitSlime(ball, spot, seconds) {
+function hitSlime(ball, slime, spot, seconds) {
   const inside = directionFrom(spot, ball).far < 0.45;
   if (inside && !ball.flying) {
     const slow = Math.exp(-slimeStick * seconds);
     ball.vx *= slow;
     ball.vy *= slow;
-    if (!ball.inSlime) showMessage("SPLORCH!");
+    if (ball.inSlime !== slime) {
+      showMessage("SPLORCH!");
+      playSound("splorch");
+    }
   }
-  ball.inSlime = inside; // so the message shows once when you roll in, not every moment
+  // Remember which slime, so the message shows once when you roll in, not every moment.
+  if (inside) ball.inSlime = slime;
+  else if (ball.inSlime === slime) ball.inSlime = null;
 }
 
 // Which way is the ball from this spot, and how far?
@@ -391,6 +418,7 @@ function hitJelly(ball, thing, spot) {
   ball.vy += away.y * (push - speedOut);
   thing.wobbleUntil = clock + 0.6;
   showMessage("BOING!");
+  playSound("boing");
 }
 
 const noodleLength = 1.5;
@@ -412,6 +440,7 @@ function hitNoodle(ball, spot) {
   ball.vx -= away.x * speedOut * 1.9;
   ball.vy -= away.y * speedOut * 1.9;
   showMessage("SLAP!");
+  playSound("slap");
 }
 
 function hitChicken(ball, spot) {
@@ -422,6 +451,7 @@ function hitChicken(ball, spot) {
   ball.vz = chickenKick;
   ball.flying = true;
   showMessage("BAWK!");
+  playSound("cluck");
 }
 
 // Portals with the same link letter are partners. Go in one, come out the other.
@@ -445,6 +475,7 @@ function hitPortal(ball, portal, spot) {
   ball.z = exit.z; // the ball keeps its speed, so it shoots out the same way it went in
   ball.cameOutOf = partner;
   showMessage("ZWOOP!");
+  playSound("zwoop");
 }
 
 // ===== PLAYING A SHOT =====
@@ -462,7 +493,7 @@ function hitBall() {
   const player = currentPlayer();
   const ball = player.ball;
   const direction = mapDirection(aim.angle);
-  player.safeSpot = { ...ball }; // come back here after a splash
+  startMoving(player);
   ball.vx = direction.x * aim.power * strongestShot;
   ball.vy = direction.y * aim.power * strongestShot;
   ball.vz = 0;
@@ -476,6 +507,7 @@ function hitBall() {
   player.hasHit = true; // apples can bring shots back to 0, so remember this separately
   shotsThisTurn++;
   rollingTime = 0;
+  playSound(hopping ? "hop" : "hit");
   aim.showing = false;
   mode = "rolling";
   showInfo();
@@ -489,11 +521,30 @@ function isInCup(ball) {
   return near && low && Math.hypot(ball.vx, ball.vy) < 7; // too fast skips over!
 }
 
-function rollBall(seconds) {
-  const player = currentPlayer();
-  const ball = player.ball;
-  const oldGround = groundHeight(ball.x, ball.y);
+// A ball starts to roll. Remember where it was, to come back here after a splash.
+function startMoving(player) {
+  if (player.moving) return;
+  player.safeSpot = { ...player.ball };
+  player.moving = true;
+}
+
+// Friends' balls that are out on the course (not in the cup, not still waiting to start).
+const isOnCourse = (player) => player.hasHit && !player.done;
+
+// One tiny step of time for every rolling ball. The shot ends when they all stop.
+function rollBalls(seconds) {
   rollingTime += seconds;
+  for (const player of players) {
+    if (player.moving) rollBall(player, seconds);
+  }
+  knockBalls();
+  if (!players.some((player) => player.moving)) endShot();
+}
+
+function rollBall(player, seconds) {
+  const ball = player.ball;
+  const myShot = player === currentPlayer();
+  const oldGround = groundHeight(ball.x, ball.y);
 
   moveAcross(ball, seconds);
   moveUpAndDown(ball, oldGround, seconds);
@@ -503,20 +554,57 @@ function rollBall(seconds) {
   const speed = Math.hypot(ball.vx, ball.vy);
   if (isInCup(ball)) {
     player.done = true;
-    if (testing) {
+    player.moving = false;
+    if (testing && myShot) {
       myHole.beaten = true; // proof that your built hole can be done
       if (buildNumber !== null) storeBuild(); // remember the ✅ for a saved build
     }
-    showMessage(player.shots[holeNumber] === 1 ? "HOLE IN ONE!" : "PLOP! It's in!");
-    endShot();
+    const holeInOne = myShot && player.shots[holeNumber] === 1;
+    showMessage(holeInOne ? "HOLE IN ONE!" : myShot ? "PLOP! It's in!" : "KNOCKED IT IN!");
+    playSound(holeInOne ? "winner" : "plop");
   } else if (ball.z < -4) {
     player.ball = { ...player.safeSpot };
-    player.shots[holeNumber]++;
-    showMessage("SPLASH! +1 shot");
-    endShot();
+    player.moving = false;
+    // Only your own shot can cost you. Getting knocked in the water is free.
+    if (myShot) player.shots[holeNumber]++;
+    showMessage(myShot ? "SPLASH! +1 shot" : "SPLASH! Back you go!");
+    playSound("splash");
   } else if (!ball.flying && !rampUnder(ball) && (speed < 0.03 || rollingTime > 15)) {
-    endShot(); // the time limit stops a ball that keeps getting slapped forever
+    ball.vx = ball.vy = ball.vz = 0;
+    player.moving = false; // the time limit stops a ball that keeps getting slapped forever
   }
+}
+
+// ===== KNOCKING INTO FRIENDS =====
+// Check every pair of balls to see if they bump.
+function knockBalls() {
+  if (friendBonk === 0) return;
+  const out = players.filter(isOnCourse);
+  for (let i = 0; i < out.length; i++) {
+    for (let j = i + 1; j < out.length; j++) knockTwo(out[i], out[j]);
+  }
+}
+
+function knockTwo(one, two) {
+  const a = one.ball;
+  const b = two.ball;
+  const toB = directionFrom(a, b); // which way is ball b from ball a?
+  if (toB.far > ballSize * 2 || Math.abs(a.z - b.z) > ballSize * 2) return;
+  // How fast are they crashing together? 0 or less means they're already moving apart.
+  const crash = (a.vx - b.vx) * toB.x + (a.vy - b.vy) * toB.y;
+  if (crash <= 0.1) return;
+  // The ball that rolled in gives its speed to the ball that got hit, like marbles.
+  const oneIsFaster = Math.hypot(a.vx, a.vy) >= Math.hypot(b.vx, b.vy);
+  const pushA = crash * (oneIsFaster ? 0.9 : friendBonk);
+  const pushB = crash * (oneIsFaster ? friendBonk : 0.9);
+  startMoving(one);
+  startMoving(two);
+  a.vx -= toB.x * pushA;
+  a.vy -= toB.y * pushA;
+  b.vx += toB.x * pushB;
+  b.vy += toB.y * pushB;
+  showMessage("KNOCK!");
+  playSound("knock");
 }
 
 // ===== TAKING TURNS =====
@@ -537,6 +625,7 @@ function startHole(number) {
     player.done = false;
     player.applesEaten = []; // every player gets their own apples on each hole
     player.hasHit = false;
+    player.moving = false;
   }
   // A different player goes first on each hole.
   playerNumber = number % players.length;
@@ -586,7 +675,6 @@ function startTurn(needsPass) {
 
 function endShot() {
   const player = currentPlayer();
-  player.ball.vx = player.ball.vy = player.ball.vz = 0;
   if (player.shots[holeNumber] >= mostShots) player.done = true;
   mode = "waiting";
   showInfo();
@@ -1032,6 +1120,7 @@ function scoreTitle(lastHole, best, winners) {
 
 function showScores() {
   const lastHole = holeNumber === course.length - 1;
+  if (lastHole) playSound("winner");
   const best = Math.min(...players.map(total));
   const winners = players.filter((player) => total(player) === best);
   // Only the normal course goes on the leaderboard, and only once per game.
@@ -1515,8 +1604,7 @@ function listItems() {
     return { layer: layerOf(spot) + extra, depth: spot.x + spot.y + flat, draw: () => drawThing(thing) };
   });
   for (const player of players) {
-    const waitingAtStart = player !== currentPlayer() && !player.hasHit;
-    if (player.done || waitingAtStart) continue;
+    if (!isOnCourse(player) && (player.done || player !== currentPlayer())) continue;
     const ball = player.ball;
     items.push({ layer: layerOf(ball), depth: ball.x + ball.y, draw: () => drawBall(player) });
   }
@@ -1613,7 +1701,7 @@ function update(seconds) {
   while (leftoverTime >= tinyStep) {
     leftoverTime -= tinyStep;
     clock += tinyStep;
-    if (mode === "rolling") rollBall(tinyStep);
+    if (mode === "rolling") rollBalls(tinyStep);
   }
   if (mode === "aim") aimWithKeys(seconds);
   moveCamera(seconds);
