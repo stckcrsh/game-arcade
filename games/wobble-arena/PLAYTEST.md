@@ -1,5 +1,60 @@
 # Playtest report
 
+## Fighting rework (version 3, 2026-12-27)
+
+**No real phones and no real people have tried this yet.** Everything below is from robots, scripts and browsers on one Mac. Whether it's *fun* is still a guess.
+
+### Standing and mashing against moving and waiting (fists only)
+
+Scripted players, one minute, average of 12 matches. "Careful" waits just out of reach, steps in after a miss, and reacts a quarter second late. The new column was measured before the last small dash and hammer changes. The automatic tests repeat the same duels with the final numbers.
+
+| Careful player against... | Hits before | Hits now |
+|---|---|---|
+| somebody standing still and mashing | about 46 to 20 | about 36 to 1 |
+| somebody running in and mashing | about 66 to 16 | about 36 to 26 |
+
+- Falls in those matches: up to 9 a minute before, 0 now.
+- With the final numbers, the tests got 32 to 36 hits against 0 or 1 for the masher, from either seat. Against runners it was 426 to 344 over 12 matches.
+- Running in and mashing is still pretty good. Watch for that with real people.
+- One hit from touching distance leaves them this far away: fists 157, hammer 247, daggers 117, shield 182. All are out of reach.
+- In a corner with a chaser on top of you, walking and dashing gets you out in about 2 seconds.
+
+### Robot matches (40 each, robots pick up gear)
+
+| | Length | Hits | Drops |
+|---|---|---|---|
+| Orb Rush, 4 players | 74s before, 65s now | 131 before, 68 now | 6.3 before, 5.6 now |
+| Goblin Rush, 4 players | 119s before, 110s now | 311 before, 184 now | 3.4 before, 5.4 now |
+
+### One robot with a weapon against one with fists (60 each)
+
+| Weapon | Orb Rush wins | Goblin Rush wins |
+|---|---|---|
+| War Hammer | 42 | 36 |
+| Twin Daggers | 14 | 3 |
+| Guardian Shield | 25 | 40 |
+| Storm Staff | 26 | 32 |
+| Grappling Gauntlet | 25 | 3 |
+
+Daggers and the gauntlet don't push people off a goblin, and robots don't use them cleverly. A careful script with daggers beat fists easily. Try them with people before changing them.
+
+### Also checked
+
+- 92 automatic tests: every step of every move, holding, letting go early, interrupting, walls, teammates, goo, swapping, lag, repeated messages and a frozen phone.
+- Two browser pages in one real Trystero room: all 6 hold moves matched on both screens, 60 frames a second, no errors.
+- Pretend touch screen: the joystick and holding ACTION work together, and leaving the page while holding fires nothing.
+
+### Not checked
+
+- Any real phone, real Wi-Fi delay, or thumb comfort when holding.
+- Dodging a quick punch by reacting to it is probably impossible online, because it winds up in 0.18 seconds. You dodge it by staying out of reach. Hammers and hold moves are slow enough to see coming.
+
+### What to try with two phones
+
+1. Fists only, one minute: one person stands still and mashes, the other moves. Swap, and swap who hosts.
+2. Lobby button "Hold moves" on, then off. Which is more fun?
+3. One full Orb Rush and one full Goblin Rush. Afterward, tap the clock on the host's phone to see the counts.
+
 ## Weapons and relics (version 2, 2026-12-27)
 
 Automatic tests (57 now, 23 of them about gear) check every weapon and relic: one hit per press, walls, teammates, cooldowns after swapping, two people grabbing the same thing, limits, falling, leaving, repeated messages, and adding a sixth weapon with only a list of numbers. Three people attacking non-stop with weapons still leave you able to act 56% of the time.

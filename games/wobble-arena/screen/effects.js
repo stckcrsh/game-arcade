@@ -23,6 +23,15 @@ const newsEffects = {
     if (mine) effects.shake = Math.min(12, n.size / 70);
   },
   Slam(n) { burst(n.x, n.y, 20, ["#fff", "#cfd6ff"], 7, 200); },
+  Missed(n) { burst(n.x, n.y, 20, ["rgba(255,255,255,.6)"], 3, 70, 5); },
+  Charged(n) { floatWord(n.x, n.y, weapons[n.gear].charge.name + "!", "#6fe0a5", 24); },
+  ChargeLost(n, mine) {
+    if (n.why === "hit") floatWord(n.x, n.y, "stopped!", "#ff8a2b", 20);
+    else if (mine && n.why !== "stopped") floatWord(n.x, n.y, { early: "too early!", long: "too long!", wait: "not ready yet" }[n.why] || "", "#cfd6ff", 20);
+  },
+  Fizzle(n) { floatWord(n.x, n.y, "fizzle...", "#cfd6ff", 20); },
+  Stepped(n) { for (const [x, y] of [[n.x, n.y], [n.toX, n.toY]]) burst(x, y, 24, ["#5b4a9c", "#b784ff"], 12, 150, 9); },
+  Sprung(n) { burst(n.x, n.y, 10, ["#7ce7ff", "#fff"], 16, 300, 8); },
   Dodged(n) { floatWord(n.x, n.y, "dodged!", "#7cc7ff", 20); },
   Dash(n) { burst(n.x, n.y, 4, ["rgba(255,255,255,.8)"], 5, 90, 8); },
   Spring(n) { burst(n.x, n.y, 6, ["#ff8ad1", "#fff"], 8, 160); },

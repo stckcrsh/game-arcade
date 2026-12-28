@@ -29,6 +29,12 @@ const newsSounds = {
     playSound(900, 200, 0.05, "triangle", 0.08);
   },
   Knockdown: () => playSound(700, 90, 0.5, "sawtooth", 0.06),
+  Missed: () => playSound(300, 160, 0.12, "sine", 0.04),
+  Charged: () => playSound(300, 1000, 0.2, "triangle", 0.09),
+  ChargeLost: () => playSound(420, 200, 0.14, "sine", 0.06),
+  Fizzle: () => playSound(500, 120, 0.25, "sine", 0.07),
+  Stepped: () => tune([880, 1320], 0.05),
+  Sprung: () => playSound(200, 1200, 0.25, "sawtooth", 0.05),
   Dodged: () => playSound(700, 1500, 0.1, "sine", 0.07),
   Slam: () => playSound(140, 50, 0.18, "square", 0.1),
   Dash: () => playSound(260, 900, 0.13, "sine", 0.05),

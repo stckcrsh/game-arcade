@@ -13,8 +13,12 @@ function angleBetween(a, b) {
 
 function canAct(f) { return f.stun <= 0 && f.down <= 0 && f.out <= 0 && !f.gone; }
 
+// In the middle of a move, getting over one, or holding a charge. No dashing out of it!
+function isBusy(f) { return Boolean(f.casting) || f.recover > 0 || isCharging(f); }
+
 function startDash(world, f) {
-  if (!canAct(f) || f.dashWait > 0 || f.dash > 0) return false;
+  if (!canAct(f) || f.dashWait > 0 || f.dash > 0 || isBusy(f)) return false;
+  dropPress(f);
   const length = Math.hypot(f.input.x, f.input.y);
   f.dashX = length > 0.2 ? f.input.x / length : Math.cos(f.face);
   f.dashY = length > 0.2 ? f.input.y / length : Math.sin(f.face);
@@ -26,25 +30,39 @@ function startDash(world, f) {
   return true;
 }
 
+function turnToward(f, want, most) { f.face += keepBetween(angleBetween(f.face, want), -most, most); }
+
 // Guests run this same function to guess where they are before the host answers.
 function moveFighter(world, f, seconds) {
   const kind = itemKinds[f.holdingKind];
   const size = Math.hypot(f.input.x, f.input.y);
-  const steering = canAct(f);
+  const steering = canAct(f), charge = isCharging(f) ? chargeOf(f) : null;
 
   if (f.dash > 0 && f.down <= 0) {
     const speed = f.dashSpeed * (kind ? kind.dash : 1);
     f.walkX = f.dashX * speed;
     f.walkY = f.dashY * speed;
     f.dash -= seconds;
+    if (f.dash <= 0) { // stop crisply. Sliding on would carry you too far away to hit back.
+      f.walkX = f.dashX * movement.speed;
+      f.walkY = f.dashY * movement.speed;
+    }
   } else {
     let speed = (f.kind === "goblin" ? goblinBody.speed : movement.speed) * f.modeSpeed * f.speedBoost * (kind ? kind.walk : 1);
-    if (f.windup > 0 || f.recover > 0) speed *= 0.6;
+    if (f.casting || f.recover > 0) speed *= f.pace;
+    else if (charge) speed *= charge.walk;
     const goalX = steering ? f.input.x * speed : 0, goalY = steering ? f.input.y * speed : 0;
     f.walkX = approach(f.walkX, goalX, movement.speedUp * seconds);
     f.walkY = approach(f.walkY, goalY, movement.speedUp * seconds);
   }
-  if (steering && size > 0.2 && f.windup <= 0 && f.swing <= 0) f.face = Math.atan2(f.input.y, f.input.x);
+  if (steering && size > 0.2) {
+    const want = Math.atan2(f.input.y, f.input.x);
+    if (f.casting) { // you can only aim early in the wind-up. Then you're locked in!
+      const locked = f.casting === "charge" || f.windup <= moveOf(f).windup * (1 - combat.aimPart);
+      if (!locked) turnToward(f, want, combat.aimTurn * seconds);
+    } else if (charge) turnToward(f, want, chargeRules.turn * seconds);
+    else f.face = want;
+  }
 
   // Knockback fades a little every tick. In the air it fades slower.
   const fade = Math.exp(-(f.z > 0 ? movement.airSlide : movement.slide) * seconds);
@@ -117,19 +135,21 @@ function pushOutOfWalls(world, thing) {
 function bounceOff(world, thing, dx, dy) {
   const into = -(thing.knockX * dx + thing.knockY * dy); // how fast it was going into the wall
   if (into <= 0) return false;
-  thing.knockX += dx * into * (1 + movement.wallBounce);
-  thing.knockY += dy * into * (1 + movement.wallBounce);
-  if (into > combat.wallSlam.speed && thing.kind === "player" && thing.bumpWait <= 0) {
+  const bounce = thing.input ? movement.bodyBounce : movement.wallBounce;
+  thing.knockX += dx * into * (1 + bounce);
+  thing.knockY += dy * into * (1 + bounce);
+  if (thing.kind === "player" && into > 200 && thing.stun > 0) { // a wall gives you your feet back, so you can escape
+    thing.stun = 0;
+    thing.stunGuard = combat.stunBreak;
+  }
+  if (into > combat.slamSpeed && thing.kind === "player" && thing.bumpWait <= 0) {
     thing.bumpWait = 0.5;
-    if (!world.quiet) {
-      thing.wobble = Math.min(100, thing.wobble + combat.wallSlam.wobble);
-      tell(world, "Slam", { who: thing.id, x: thing.x, y: thing.y });
-    }
+    tell(world, "Slam", { who: thing.id, x: thing.x, y: thing.y });
   }
   return into > 60;
 }
 
-// Fighters can't stand inside each other.
+// Fighters can't stand inside each other, or dash through each other.
 function separateFighters(world) {
   const list = world.fighters.filter((f) => isActive(f) && f.z < 40);
   for (let i = 0; i < list.length; i++) {
@@ -139,9 +159,10 @@ function separateFighters(world) {
       const overlap = a.radius + b.radius - far;
       if (overlap <= 0) continue;
       if (far < 0.001) { dx = 1; dy = 0; far = 1; }
-      const push = Math.min(overlap / 2, 4);
-      a.x -= dx / far * push; a.y -= dy / far * push;
-      b.x += dx / far * push; b.y += dy / far * push;
+      // Whoever is dashing does the moving, so a dash slides around people.
+      const aPart = a.dash > 0 === b.dash > 0 ? 0.5 : a.dash > 0 ? 1 : 0, push = Math.min(overlap, 16);
+      a.x -= dx / far * push * aPart; a.y -= dy / far * push * aPart;
+      b.x += dx / far * push * (1 - aPart); b.y += dy / far * push * (1 - aPart);
       pushOutOfWalls(world, a);
       pushOutOfWalls(world, b);
     }

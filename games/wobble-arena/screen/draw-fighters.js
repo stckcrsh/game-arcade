@@ -52,10 +52,12 @@ function drawFighter(pen, f, look, time, flash = false) {
   pen.translate(0, -bob);
   // Hands: together overhead when holding, pulled back before a hit, then pushed out
   let reach = 24;
-  if (f.windup > 0) reach = 6;
+  if (f.windup > 0 || f.hold > 0) reach = 6;
   if (f.swing > 0) reach = 50;
-  const hands = f.holding ? [[-17, -52], [17, -52]]
-    : [-1, 1].map((s) => [aimX * reach - aimY * 17 * s, -22 + (aimY * reach + aimX * 17 * s) * 0.6]);
+  const tired = !f.casting && f.recover > 0; // arms hang down while you recover: that's the time to get them!
+  const shake = f.hold > chargeRules.tapSeconds ? Math.sin(time * 60) * 2 : 0;
+  const hands = tired && !f.holding ? [[-24, -9], [24, -9]] : f.holding ? [[-17, -52], [17, -52]]
+    : [-1, 1].map((s) => [aimX * reach - aimY * 17 * s + shake, -22 + (aimY * reach + aimX * 17 * s) * 0.6]);
   const drawHands = () => {
     hands.forEach(([x, y]) => oval(pen, x, y, 9, 9, color.dark));
     if (!f.holding) drawHeldWeapon(pen, f, hands, time);
@@ -70,7 +72,7 @@ function drawFighter(pen, f, look, time, flash = false) {
   drawHat[fighterHats[look.hat]](pen, color);
   // Googly eyes look where you're going. Very wobbly eyes roll around.
   if (aimY > -0.75) {
-    const rolling = f.wobble > combat.unsteady || f.down > 0;
+    const rolling = f.wobble > 75 || f.down > 0;
     for (const s of [-1, 1]) {
       const x = s * 9 + aimX * 9, y = -29 + aimY * 4;
       oval(pen, x, y, 7.5, 8.5, "#fff");
@@ -79,6 +81,7 @@ function drawFighter(pen, f, look, time, flash = false) {
     }
   }
   if (!handsBehind) drawHands();
+  if (tired) oval(pen, 24, -48 + (time * 40) % 14, 3.5, 5, "#9fe0ff"); // a drop of sweat
   pen.restore();
   if (f.down > 0) drawStars(pen, time);
 }

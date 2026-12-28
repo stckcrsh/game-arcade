@@ -33,6 +33,20 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 #actionButton { width: 112px; height: 112px; right: calc(22px + var(--right)); bottom: calc(26px + var(--down)); background: var(--sun); font-size: 19px; line-height: 1; }
 #dashButton { width: 82px; height: 82px; right: calc(146px + var(--right)); bottom: calc(18px + var(--down)); background: var(--sky); font-size: 16px; }
 #actionButton.special { background: var(--mint); }
+#actionButton.busy { opacity: .65; }
+#actionLabel, #holdNote { display: block; }
+#holdNote { font-size: 13px; margin-top: 5px; min-height: 13px; opacity: .85; }
+#holdNote:empty { display: none; }
+#actionButton.notYet #holdNote { opacity: .55; }
+/* The ring around ACTION fills up while you hold it. */
+#actionButton::after { content: ""; position: absolute; inset: -15px; border-radius: 50%; opacity: 0; pointer-events: none;
+  background: conic-gradient(var(--paper) calc(var(--charge, 0) * 360deg), rgba(27, 31, 59, .45) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px)); mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px)); }
+#actionButton.charging::after { opacity: 1; }
+#actionButton.charging #actionLabel { font-size: 34px; }
+#actionButton.full { background: var(--mint); }
+#actionButton.full #actionLabel { font-size: 19px; }
+#actionButton.full::after { background: var(--mint); }
 #powerButton { width: 80px; height: 80px; right: calc(24px + var(--right)); bottom: calc(150px + var(--down)); background: #ff8ad1; line-height: 1;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
 #powerIcon { font-size: 27px; }
@@ -62,7 +76,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 #tip:empty { display: none; }
 #warning { position: absolute; left: 50%; top: 45%; transform: translateX(-50%); padding: 14px 20px; border-radius: 14px; background: #d8434f;
   font-weight: 800; text-align: center; width: max-content; max-width: 80%; pointer-events: none; }
-#numbers { position: absolute; left: calc(10px + var(--left)); top: calc(62px + var(--up)); font: 12px/1.4 ui-monospace, monospace; white-space: pre;
+#numbers { position: absolute; left: calc(10px + var(--left)); top: calc(62px + var(--up)); font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; max-width: 60%;
   background: rgba(0, 0, 0, .55); padding: 6px 8px; border-radius: 8px; pointer-events: none; }
 #turnPhone { display: none; position: absolute; top: 22%; left: 0; right: 0; text-align: center; font-weight: 700; pointer-events: none; }
 @media (orientation: portrait) and (max-width: 600px) { #turnPhone { display: block; } }
