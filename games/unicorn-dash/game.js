@@ -16,12 +16,14 @@ const hornColor = "gold";
 // The mane and tail use all of these colors, like a rainbow.
 const maneColors = ["hotpink", "orange", "yellow", "limegreen", "deepskyblue", "mediumpurple"];
 // ===== CHRISTMAS! =====
-const skyTop = "#0b1d4a";    // dark winter night
-const skyBottom = "#5b3f8f";
+const christmas = false;     // 🎄 true = snowy night, Santa hat, lights and candy cane cannons!
+// The ? picks one of two things: the first if christmas is true, the second if it is false.
+const skyTop = christmas ? "#0b1d4a" : "#7ec8ff"; // dark winter night, or sunny blue
+const skyBottom = christmas ? "#5b3f8f" : "#ffd1f0";
 const snowAmount = 120;      // how many snowflakes fall at once
 const hatColor = "red";      // the unicorn's Santa hat
 const lightColors = ["red", "limegreen", "gold", "deepskyblue", "hotpink"]; // Christmas lights on the clouds
-const textColor = "white";
+const textColor = christmas ? "white" : "purple";
 
 // ===== PRACTICE RUN: the tutorial! =====
 // Your first run starts with these clouds, in order. After that, clouds are random.
@@ -50,7 +52,7 @@ let unicorn, clouds, rainbows, score, isOver, sparkles;
 
 // Snowflakes are made once and keep falling forever, even after you fall.
 const snowflakes = [];
-for (let i = 0; i < snowAmount; i++) {
+for (let i = 0; christmas && i < snowAmount; i++) {
   snowflakes.push({
     x: Math.random() * canvas.width,
     y: Math.random() * canvas.height,
@@ -368,7 +370,7 @@ function drawRainbow(rainbow) {
   });
 }
 
-// A cannon on wheels, with a candy cane barrel pointing up into the sky.
+// A cannon on wheels, with a rainbow barrel (or candy cane at Christmas) pointing up into the sky.
 function drawCannon(cloud) {
   const x = cannonX(cloud);
   const y = cloud.y;
@@ -378,13 +380,14 @@ function drawCannon(cloud) {
   pen.translate(x, y - 14);
   pen.rotate(-Math.PI / 4); // tip the barrel up at an angle
   for (let i = 0; i < 6; i++) {
-    pen.fillStyle = i % 2 === 0 ? "red" : "white"; // even stripes red, odd stripes white
+    const candyCane = i % 2 === 0 ? "red" : "white"; // even stripes red, odd stripes white
+    pen.fillStyle = christmas ? candyCane : rainbowColors[i];
     pen.fillRect(i * 8 - 6, -10, 8, 20);
   }
   pen.restore();
 
   // Wheel
-  pen.fillStyle = "darkgreen";
+  pen.fillStyle = christmas ? "darkgreen" : "#5a3d8a";
   pen.beginPath();
   pen.arc(x, y - 10, 11, 0, Math.PI * 2);
   pen.fill();
@@ -456,7 +459,7 @@ function drawUnicorn() {
   // Rainbow mane down the neck
   drawRainbowStrands(x + 12, y - 30, -0.6, 10);
 
-  drawSantaHat(x, y);
+  if (christmas) drawSantaHat(x, y);
 
   // Golden horn with stripes, poking out through the hat
   pen.fillStyle = hornColor;
@@ -551,7 +554,7 @@ function draw() {
   for (const rainbow of rainbows) drawRainbow(rainbow);
   for (const cloud of clouds) drawCloud(cloud);
   for (const cloud of clouds) {
-    drawLights(cloud);
+    if (christmas) drawLights(cloud);
     if (cloud.cannon) drawCannon(cloud);
     if (cloud.sign) drawSign(cloud);
   }
