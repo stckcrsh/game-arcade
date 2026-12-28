@@ -5,12 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jingle Bakery</title>
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b2a17; color: white; font-family: system-ui, sans-serif; }
+    /* The colors of the page. game.js picks the Christmas set when christmas is true. */
+    :root { --page: #a8dcff; --panel: #1f5f73; --panel-light: #35879e; --panel-shadow: #123c49; --main: #2a9d8f; --main-shadow: #17625a; }
+    :root.christmas { --page: #0b2a17; --panel: #1e5631; --panel-light: #2e7d4f; --panel-shadow: #0d2e18; --main: #c0392b; --main-shadow: #7a1f16; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page); color: white; font-family: system-ui, sans-serif; }
     /* touch-action stops phones from scrolling while you play. */
     #world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
     #topBar {
       position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center;
-      padding: 10px 18px; background: #1e5631; border-bottom: 6px solid #c0392b; font-weight: bold; pointer-events: none;
+      padding: 10px 18px; background: var(--panel); border-bottom: 6px solid var(--main); font-weight: bold; pointer-events: none;
     }
     #coins { color: gold; font-size: 1.8rem; }
     #title { font-size: 1.4rem; }
@@ -19,16 +22,16 @@
     #shop { position: fixed; bottom: 36px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 0 8px; }
     #shop button, #startOverButton {
       font: bold 1.05rem system-ui, sans-serif; padding: 10px 16px; border: 3px solid white; border-radius: 12px;
-      background: #c0392b; color: white; cursor: pointer; box-shadow: 0 4px 0 #7a1f16;
+      background: var(--main); color: white; cursor: pointer; box-shadow: 0 4px 0 var(--main-shadow);
     }
     #shop button:disabled { background: #6b6b6b; box-shadow: 0 4px 0 #3d3d3d; opacity: 0.8; cursor: default; }
-    #soundButton { position: fixed; top: 70px; right: 62px; font: 1rem system-ui, sans-serif; padding: 4px 10px; border: 3px solid white; border-radius: 12px; background: #1e5631; color: white; cursor: pointer; }
-    #startOverButton { position: fixed; top: 70px; right: 12px; padding: 4px 10px; font-size: 1rem; background: #1e5631; box-shadow: none; }
-    #shop #elvesButton { background: #1e5631; box-shadow: 0 4px 0 #0d2e18; }
+    #soundButton { position: fixed; top: 70px; right: 62px; font: 1rem system-ui, sans-serif; padding: 4px 10px; border: 3px solid white; border-radius: 12px; background: var(--panel); color: white; cursor: pointer; }
+    #startOverButton { position: fixed; top: 70px; right: 12px; padding: 4px 10px; font-size: 1rem; background: var(--panel); box-shadow: none; }
+    #shop #elvesButton { background: var(--panel); box-shadow: 0 4px 0 var(--panel-shadow); }
     /* The panel where you pick where each helper works. */
     #elvesPanel {
       position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); max-height: 70vh; overflow-y: auto;
-      background: #1e5631; border: 4px solid white; border-radius: 16px; padding: 14px 18px; box-shadow: 0 8px 24px black; min-width: 260px;
+      background: var(--panel); border: 4px solid white; border-radius: 16px; padding: 14px 18px; box-shadow: 0 8px 24px black; min-width: 260px;
     }
     #elvesPanel h2 { margin: 0 0 4px; font-size: 1.4rem; }
     #elvesPanel p { margin: 0 0 10px; font-size: 0.95rem; }
@@ -37,16 +40,16 @@
     .elfRow sub { font-size: 0.7rem; color: white; }
     .elfName { width: 110px; font-weight: bold; }
     .hatDot { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid white; vertical-align: middle; }
-    .elfRow button { font-size: 1.4rem; padding: 4px 8px; border: 3px solid transparent; border-radius: 10px; background: #2e7d4f; cursor: pointer; }
-    .elfRow button.picked { border-color: gold; background: #c0392b; }
-    #onlineButton { position: fixed; top: 70px; right: 112px; font: 1rem system-ui, sans-serif; padding: 4px 10px; border: 3px solid white; border-radius: 12px; background: #1e5631; color: white; cursor: pointer; }
-    #nameButton { position: fixed; top: 70px; right: 162px; font: 1rem system-ui, sans-serif; padding: 4px 10px; border: 3px solid white; border-radius: 12px; background: #1e5631; color: white; cursor: pointer; }
-    /* Your bakery name, laid over the sign in the snow. */
-    #nameSign { position: fixed; transform: translate(-50%, -50%); color: #c0392b; font: bold 1rem Georgia, serif; white-space: nowrap; pointer-events: none; }
+    .elfRow button { font-size: 1.4rem; padding: 4px 8px; border: 3px solid transparent; border-radius: 10px; background: var(--panel-light); cursor: pointer; }
+    .elfRow button.picked { border-color: gold; background: var(--main); }
+    #onlineButton { position: fixed; top: 70px; right: 112px; font: 1rem system-ui, sans-serif; padding: 4px 10px; border: 3px solid white; border-radius: 12px; background: var(--panel); color: white; cursor: pointer; }
+    #nameButton { position: fixed; top: 70px; right: 162px; font: 1rem system-ui, sans-serif; padding: 4px 10px; border: 3px solid white; border-radius: 12px; background: var(--panel); color: white; cursor: pointer; }
+    /* Your bakery name, laid over the sign outside. */
+    #nameSign { position: fixed; transform: translate(-50%, -50%); color: var(--main); font: bold 1rem Georgia, serif; white-space: nowrap; pointer-events: none; }
     /* The panel for baking with a friend online. It looks like the elves panel. */
     #onlinePanel {
       position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); max-width: 92vw; width: 380px;
-      background: #1e5631; border: 4px solid white; border-radius: 16px; padding: 14px 18px; box-shadow: 0 8px 24px black;
+      background: var(--panel); border: 4px solid white; border-radius: 16px; padding: 14px 18px; box-shadow: 0 8px 24px black;
     }
     #onlinePanel h2 { margin: 0 0 4px; font-size: 1.4rem; }
     #onlinePanel p { margin: 6px 0; font-size: 0.95rem; }
@@ -54,7 +57,7 @@
     #onlinePanel label { display: block; margin: 8px 0 2px; font-weight: bold; }
     #onlinePanel input { font: bold 1.2rem system-ui, sans-serif; padding: 6px 10px; border-radius: 8px; border: 2px solid white; width: 200px; text-transform: uppercase; }
     #onlinePanel #roomPassword { text-transform: none; }
-    #onlinePanel .panelButtons button { font: bold 1rem system-ui, sans-serif; padding: 8px 14px; margin: 8px 6px 0 0; border: 3px solid white; border-radius: 12px; background: #c0392b; color: white; cursor: pointer; }
+    #onlinePanel .panelButtons button { font: bold 1rem system-ui, sans-serif; padding: 8px 14px; margin: 8px 6px 0 0; border: 3px solid white; border-radius: 12px; background: var(--main); color: white; cursor: pointer; }
     #onlinePanel .panelButtons button:disabled { background: #6b6b6b; cursor: default; }
     #closeOnline { position: absolute; top: 8px; right: 10px; font-size: 1.2rem; background: none; border: none; color: white; cursor: pointer; }
     #onlineStatus { font-weight: bold; }
@@ -74,7 +77,7 @@
     .floorChoice span { font-size: 0.9rem; opacity: 0.9; }
     .floorChoice:disabled { background: #6b6b6b; cursor: default; opacity: 0.8; }
     #elevatorPanel, #doorPanel { position: fixed; left: 12px; top: 50%; transform: translateY(-50%); background: #2d3436; border: 4px solid #d4af37; border-radius: 14px; padding: 10px; }
-    #doorPanel { border-color: #2aa847; }
+    #doorPanel { border-color: var(--main); }
     #elevatorPanel h3, #doorPanel h3 { margin: 0 0 6px; font-size: 1rem; text-align: center; }
     #elevatorButtons button, #doorButtons button { display: block; width: 100%; margin: 5px 0; padding: 8px 12px; font: bold 1rem system-ui, sans-serif; color: white; background: #555b66; border: 3px solid transparent; border-radius: 10px; cursor: pointer; }
     #elevatorButtons button.picked, #doorButtons button.picked { border-color: gold; background: #b8860b; }
@@ -87,15 +90,15 @@
   <canvas id="world"></canvas>
   <div id="topBar">
     <span id="coins">🪙 0</span>
-    <span id="title">🎄 <span id="bakeryName">Jingle Bakery</span> 🍪 <span id="floorLabel"></span></span>
+    <span id="title"><span id="titleEmoji">🧁</span> <span id="bakeryName">Jingle Bakery</span> 🍪 <span id="floorLabel"></span></span>
     <span id="sold">Cookies sold: 0</span>
   </div>
   <div id="shop">
     <button id="ovenButton">🔥 Oven</button>
-    <button id="helperButton">🧝 Helper</button>
+    <button id="helperButton">🧑‍🍳 Helper</button>
     <button id="cookieButton">🍪 Cookie</button>
     <button id="buildButton">🏗️ Build</button>
-    <button id="elvesButton">🧝 Elves</button>
+    <button id="elvesButton">🧑‍🍳 Helpers</button>
   </div>
   <button id="startOverButton" title="Start a new bakery">↺</button>
   <button id="soundButton" title="Sound on or off">🔊</button>
@@ -136,17 +139,18 @@
   </div>
   <div id="elvesPanel" hidden>
     <button id="closeElves" title="Close">✕</button>
-    <h2>🧝 Your helper elves</h2>
+    <h2 id="elvesTitle">🧑‍🍳 Your helpers</h2>
     <p>Tap a cookie to send that helper to work in its shop.</p>
     <div id="elvesList"></div>
   </div>
-  <div id="help">Arrows or drag: walk · Grab cookies, fill the glass case · E: elves · 🛗 and 🚪 take you to other floors and buildings</div>
+  <div id="help">Arrows or drag: walk · Grab cookies, fill the glass case · E: helpers · 🛗 and 🚪 take you to other floors and buildings</div>
   <script src="engine3d.js"></script>
-  <script src="cookies.js"></script>
   <script src="game.js"></script>
+  <script src="cookies.js"></script>
   <script src="floors.js"></script>
   <script src="buildings.js"></script>
   <script src="christmas.js"></script>
+  <script src="everyday.js"></script>
   <script src="details.js"></script>
   <script src="customers.js"></script>
   <script src="helpers.js"></script>

@@ -48,7 +48,7 @@ function drawOvenDetails(oven) {
 // ----- Counter details: a cash register and a glass cookie jar -----
 function drawCounterDetails(counter) {
   const { x, z } = counter;
-  // Candy cane stripes on the front of the counter.
+  // White stripes on the front of the counter.
   for (let i = 0; i < 5; i++) shape3D("box", x - 1.1 + i * 0.55, 1, z + 1.21, 0.15, 1.6, 0.02, "#ffffff");
   // Cash register.
   shape3D("box", x - 0.75, 2.35, z, 0.9, 0.4, 0.7, "#f1c40f");
@@ -87,7 +87,7 @@ function drawPresent(x, z, width, height, color, ribbon) {
   shape3D("ball", x + 0.1, height + 0.05, z, 0.12, 0.08, 0.08, ribbon);
 }
 
-// ----- Shelves with jars and stockings, between the ovens -----
+// ----- Shelves with jars (and stockings at Christmas), between the ovens -----
 function drawShelf(x) {
   const z = -roomDepth + 0.25;
   shape3D("box", x, 3.4, z, 1.5, 0.1, 0.5, "#6b3e1f"); // wooden shelf
@@ -100,6 +100,7 @@ function drawShelf(x) {
     shape3D("box", jx, 3.65, z, 0.3, 0.4, 0.3, color);
     shape3D("box", jx, 3.9, z, 0.34, 0.1, 0.34, "#ffffff"); // lid
   });
+  if (!christmas) return;
   // A Christmas stocking hanging under the shelf.
   shape3D("box", x, 2.95, z + 0.1, 0.35, 0.18, 0.1, "#ffffff");  // fluffy top
   shape3D("box", x, 2.6, z + 0.1, 0.3, 0.55, 0.08, "#e01b24");   // leg
@@ -107,12 +108,13 @@ function drawShelf(x) {
   shape3D("ball", x - 0.05, 2.62, z + 0.15, 0.06, 0.06, 0.02, "#ffd700", 0.5); // gold star on it
 }
 
-// ----- Lamp posts outside in the snow -----
+// ----- Lamp posts outside -----
 function drawLampPost(x, z) {
   shape3D("box", x, 1.6, z, 0.18, 3.2, 0.18, "#1c1c24");
   shape3D("box", x, 3.25, z, 0.5, 0.1, 0.5, "#1c1c24");
   shape3D("ball", x, 3.55, z, 0.3, 0.35, 0.3, "#fff1b8", 1); // glowing lamp
   shape3D("cone", x, 3.85, z, 0.32, 0.3, 0.32, "#1c1c24");
+  if (!christmas) return;
   // A red bow on the post.
   shape3D("ball", x - 0.12, 2.6, z + 0.12, 0.13, 0.09, 0.06, "#e01b24");
   shape3D("ball", x + 0.12, 2.6, z + 0.12, 0.13, 0.09, 0.06, "#e01b24");
@@ -121,14 +123,14 @@ function drawLampPost(x, z) {
 function drawDetails() {
   for (const counter of sectionsOn(player.floor)) {
     const cx = counter.x;
-    // A round green rug with a red ring, in front of the ovens.
-    shape3D("disc", cx, 0.03, -1.4, 2.6, 1, 1.4, "#c0392b");
-    shape3D("disc", cx, 0.04, -1.4, 2.3, 1, 1.15, "#1e7a34");
+    // A round rug with a ring around it, in front of the ovens.
+    shape3D("disc", cx, 0.03, -1.4, 2.6, 1, 1.4, bakeryColor);
+    shape3D("disc", cx, 0.04, -1.4, 2.3, 1, 1.15, christmas ? "#1e7a34" : "#ffe3a8");
     // A brown doormat by the front where customers come in.
     shape3D("box", cx, 0.03, roomDepth - 0.5, 2, 0.04, 0.8, "#6b3e1f");
     drawShelf(cx - 2.25);
     drawShelf(cx + 2.25);
-    if (floors[player.floor].ground) drawLampPost(cx + 3.2, roomDepth + 1.5); // lamp posts are outside in the snow
+    if (floors[player.floor].ground) drawLampPost(cx + 3.2, roomDepth + 1.5); // lamp posts are outside
   }
   drawSmoke();
 }

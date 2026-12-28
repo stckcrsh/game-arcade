@@ -1,5 +1,5 @@
-// ===== HELPER ELVES: they carry cookies from ovens to the counter for you =====
-// Each helper works in one section of the bakery. Change it with the 🧝 Elves button.
+// ===== HELPERS (elves at Christmas, bakers the rest of the year): they carry cookies from ovens to the counter for you =====
+// Each helper works in one section of the bakery. Change it with the Helpers button.
 const helperSpeed = 3; // helpers walk slower than you
 const helperHats = ["#3bb4ff", "#ffd23b", "#b84bff", "#ff7f27", "#ff4fa3", "#ffffff", "#00e5c0", "#8b5a2b"]; // a different hat for each
 const helpers = [];
@@ -95,7 +95,7 @@ function drawHelpers() {
   }
 }
 
-// ===== THE ELVES PANEL: pick where each helper works =====
+// ===== THE HELPERS PANEL: pick where each helper works =====
 const elvesPanel = document.getElementById("elvesPanel");
 
 function toggleElvesPanel() {
@@ -107,7 +107,7 @@ function toggleElvesPanel() {
 function fillElvesPanel() {
   const list = document.getElementById("elvesList");
   list.innerHTML = "";
-  if (helpers.length === 0) list.textContent = "No helpers yet. Buy one with the 🧝 Helper button!";
+  if (helpers.length === 0) list.textContent = "No helpers yet. Buy one with the " + helperEmoji + " Helper button!";
   helpers.forEach((helper, i) => {
     const row = document.createElement("div");
     row.className = "elfRow";

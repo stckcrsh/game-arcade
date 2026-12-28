@@ -1,4 +1,14 @@
 // ===== CHRISTMAS: snow, decorations and jingly sounds =====
+// The on/off switch is christmas, at the top of game.js. The sounds at the bottom play all year.
+
+// Put the Christmas words and colors on the page.
+if (christmas) {
+  document.documentElement.className = "christmas";
+  document.getElementById("titleEmoji").textContent = "🎄";
+  document.getElementById("elvesButton").textContent = "🧝 Elves";
+  document.getElementById("elvesTitle").textContent = "🧝 Your helper elves";
+}
+
 const snowflakeCount = 150; // try 500 for a blizzard!
 const snowFallSpeed = 1.5;
 

@@ -1,11 +1,17 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
+const christmas = false; // 🎄 true = elves, snow, Santa, candy canes and wreaths!
 const playerSpeed = 6; // how many steps the elf walks in one second
 const bakeSeconds = 3; // how long an oven takes to bake a cookie
 const carryLimit = 3;  // how many cookies the elf can carry at once
 const glassCaseSize = 12; // how many cookies fit in the glass case on each counter
 const paySeconds = 0.5;  // how long a customer takes to pick a cookie and pay
-const elfColor = "#2e9e44"; // your elf's green coat
-const skyColor = "#14213d"; // the dark night outside the bakery
+// The ? picks one of two things: the first at Christmas, the second on every other day.
+const bakeryColor = christmas ? "#c0392b" : "#2a9d8f"; // the counters and the bottom of the walls
+const stripeColor = christmas ? "#e01b24" : "#f4a261"; // the stripes on poles and door posts
+const elfColor = christmas ? "#2e9e44" : "#3a86ff";    // your coat (or shirt)
+const elfHat = christmas ? "#c0392b" : "#f4a261";      // your hat
+const skyColor = christmas ? "#14213d" : "#a8dcff";    // a dark night, or a sunny day
+const helperEmoji = christmas ? "🧝" : "🧑‍🍳";
 
 // ===== SETUP =====
 setUp3D(); // from engine3d.js
@@ -18,13 +24,13 @@ const roomDepth = 6; // the floor goes from -roomDepth (back wall) to +roomDepth
 const ovensPerSection = 3;
 const ovenSlots = [0, -4.5, 4.5]; // where ovens go in a section (left/right of its middle)
 
-// You are an elf baker. carrying is a list of cookie kinds (numbers from cookies.js).
+// You are a baker (an elf at Christmas, and the code calls every baker an elf). carrying is a list of cookie kinds (numbers from cookies.js).
 // floor is which floor you're on (0 = the ground floor).
 const player = { x: 0, z: -1, facing: Math.PI, carrying: [], walkTime: 0, floor: 0 };
 
 const counters = []; // one counter per section; customers line up in front of it
 const ovens = [];    // every oven you own, in every section, on every floor
-const tree = { x: 4.8, z: 3.8 }; // the Christmas tree in the first section of the ground floor
+const tree = { x: 4.8, z: 3.8 }; // the Christmas tree (or the cake table) in the first section of the ground floor
 const reach = 2.2; // how close an elf must be to use something
 
 let coins = 0;
@@ -224,7 +230,7 @@ let shopSection = -1; // which section the shop buttons are showing
 function update(seconds) {
   clock += seconds;
   moveElf(seconds);
-  updateSnow(seconds);      // in christmas.js
+  if (christmas) updateSnow(seconds); // in christmas.js
   updateSmoke(seconds);     // in details.js
   updateElevator();         // in floors.js
   updateDoor();             // in buildings.js
@@ -287,8 +293,8 @@ function drawRoom() {
   const width = right - left, middle = (left + right) / 2;
 
   if (floors[f].ground) {
-    // Snow outside the front door, where customers come from.
-    shape3D("box", middle, -0.3, roomDepth + 10, width + 60, 0.5, 20, "#f4f8ff");
+    // Snow or grass outside the front door, where customers come from.
+    shape3D("box", middle, -0.3, roomDepth + 10, width + 60, 0.5, 20, christmas ? "#f4f8ff" : "#7fce63");
   } else {
     drawBalcony(left, right); // in floors.js
   }
@@ -299,7 +305,7 @@ function drawRoom() {
     shape3D("box", middle, 0.01, z + 1, width, 0.02, 0.08, "#5e3b1a");
   }
   if (floors[f].kind === "cafe") drawCafe(f); // in floors.js
-  // Back wall with striped wallpaper, a red stripe at the bottom and white trim.
+  // Back wall with striped wallpaper, a colored stripe at the bottom and white trim.
   // Each floor kind has its own wallpaper color.
   const wallColors = { cookies: ["#f3e6d0", "#ecdcc0"], copy: ["#e3f0e6", "#d6e8da"], cafe: ["#f6e0e4", "#efd2d8"], gift: ["#e3eafa", "#d3ddf4"] };
   const [wall, stripe] = f === 0 ? wallColors.cookies : wallColors[floors[f].kind];
@@ -307,18 +313,18 @@ function drawRoom() {
   for (let x = left + 0.5; x < right; x += 1) {
     shape3D("box", x, 4.1, -roomDepth + 0.01, 0.35, 5.8, 0.02, stripe);
   }
-  shape3D("box", middle, 0.6, -roomDepth, width, 1.2, 0.1, "#c0392b");
+  shape3D("box", middle, 0.6, -roomDepth, width, 1.2, 0.1, bakeryColor);
   shape3D("box", middle, 1.25, -roomDepth + 0.05, width, 0.12, 0.12, "#ffffff");
-  // Side walls, with the same red stripe and trim.
+  // Side walls, with the same colored stripe and trim.
   for (const x of [left - 0.25, right + 0.25]) {
     const inside = x < middle ? 0.27 : -0.27; // the side of the wall that faces in
     shape3D("box", x, 3.5, 0, 0.5, 7, roomDepth * 2, "#e8d6ba");
-    shape3D("box", x + inside, 0.6, 0, 0.05, 1.2, roomDepth * 2, "#c0392b");
+    shape3D("box", x + inside, 0.6, 0, 0.05, 1.2, roomDepth * 2, bakeryColor);
     shape3D("box", x + inside, 1.25, 0, 0.1, 0.12, roomDepth * 2, "#ffffff");
   }
 
-  // Twinkly Christmas lights along the top of the back wall.
-  const bulbColors = ["#ff3b3b", "#3bff6a", "#ffd23b", "#3bb4ff"];
+  // Twinkly lights along the top of the back wall: Christmas colors, or warm yellow.
+  const bulbColors = christmas ? ["#ff3b3b", "#3bff6a", "#ffd23b", "#3bb4ff"] : ["#ffe9a8", "#ffd98a", "#fff3c9", "#ffe08f"];
   for (let i = 0; left + 0.5 + i < right; i++) {
     const twinkle = (Math.floor(clock * 2) + i) % 4 === 0 ? 0.3 : 1;
     shape3D("ball", left + 0.5 + i, 6.6 - (i % 2) * 0.2, -roomDepth + 0.1, 0.18, 0.25, 0.18, bulbColors[i % 4], twinkle);
@@ -331,13 +337,13 @@ function drawRoom() {
     if (!counter.cafe && !counter.gift) turnX(Math.PI / 2); // stand the cookie up so it faces you
     drawCookie(counter.cookie, 0, 0, 0, 0.9);
     restore3D();
-    // A candy cane pole between sections.
+    // A striped pole between sections.
     if (counter.slot > 0) {
       const x = counter.x - sectionWidth / 2;
       for (let y = 0; y < 7; y += 0.5) {
-        shape3D("box", x, y + 0.25, -roomDepth + 0.3, 0.4, 0.5, 0.4, (y * 2) % 2 === 0 ? "#e01b24" : "#ffffff");
+        shape3D("box", x, y + 0.25, -roomDepth + 0.3, 0.4, 0.5, 0.4, (y * 2) % 2 === 0 ? stripeColor : "#ffffff");
       }
-      shape3D("box", x, 0.02, 0, 0.15, 0.03, roomDepth * 2, "#c0392b"); // a red line on the floor
+      shape3D("box", x, 0.02, 0, 0.15, 0.03, roomDepth * 2, bakeryColor); // a line on the floor
     }
   }
   // An empty cookie floor shows a sign of where new shops will go.
@@ -369,7 +375,7 @@ function drawOven(oven) {
     shape3D("box", 0.8, 3.6, -1, 0.5, 1.8, 0.5, "#3a3f47");       // chimney pipe
     drawOvenDetails(oven); // in details.js
   }
-  if (!counters[oven.section].gift) drawOvenHat(); // in christmas.js
+  if (christmas && !counters[oven.section].gift) drawOvenHat(); // in christmas.js
 
   if (ready) {
     // The cookie sits on top, bobbing so you notice it.
@@ -411,7 +417,7 @@ function drawWorkbench(oven) {
   shape3D("box", -0.7, 2.3, -0.77, 0.12, 0.8, 0.05, "#808890");   // a saw blade...
   shape3D("box", -0.7, 2.8, -0.77, 0.3, 0.25, 0.06, "#e01b24");   // ...with a red handle
   shape3D("box", 0.2, 2.4, -0.77, 0.6, 0.08, 0.05, "#3a3f47");    // a wrench
-  shape3D("disc", 0.9, 2.5, -0.78, 0.35, 0.1, 0.35, "#1e7a34");   // a little wreath
+  shape3D("disc", 0.9, 2.5, -0.78, 0.35, 0.1, 0.35, christmas ? "#1e7a34" : "#54c7ec");   // a little wreath (or a blue plate)
   shape3D("box", 0.9, 1.5, 0.4, 0.6, 0.2, 0.4, "#e8c890");        // a pile of wood
   if (oven.readyCookie === null) {
     // The gift being made, small for now, and a hammer going tap tap tap.
@@ -426,10 +432,10 @@ function drawWorkbench(oven) {
 }
 function drawCounter(counter) {
   const { x, z } = counter;
-  shape3D("box", x, 1, z, 2.8, 2, 2.4, "#c0392b");          // red counter
+  shape3D("box", x, 1, z, 2.8, 2, 2.4, bakeryColor);        // the counter
   shape3D("box", x, 2.05, z, 3, 0.15, 2.6, "#ffffff");      // white top
   drawCounterDetails(counter); // cash register and cookie jar, in details.js
-  drawCounterGarland(counter); // in christmas.js
+  if (christmas) drawCounterGarland(counter); // in christmas.js
 }
 
 function drawTree() {
@@ -475,8 +481,9 @@ function drawTree() {
   drawPresent(x + 0.7, z + 1.6, 0.4, 0.7, "#b84bff", "#ffffff");
 }
 
-// Draws any elf: you or a helper. hatColor lets helpers look different.
+// Draws any baker: you or a helper. hatColor lets helpers look different.
 function drawElf(elf, coatColor, hatColor) {
+  if (!christmas) { drawBaker(elf, coatColor, hatColor); return; } // no elves today! (in everyday.js)
   save3D();
   move3D(elf.x, 0, elf.z);
   turnY(elf.facing);
@@ -542,17 +549,18 @@ function draw() {
   // The camera floats above and in front of the bakery.
   startFrame([cameraX, 17, 23], [cameraX, 0, 0.5], skyColor);
   drawRoom();
-  if (player.floor === 0) drawTree();
+  if (christmas && player.floor === 0) drawTree();
   for (const oven of ovens) if (oven.floor === player.floor) drawOven(oven);
   sectionsOn(player.floor).forEach(drawCounter);
-  drawChristmas(); // in christmas.js
+  if (christmas) drawChristmas(); // in christmas.js
+  else drawEveryday();            // in everyday.js
   drawDetails();   // in details.js
   drawBuildings(); // in buildings.js
   drawCustomers(); // in customers.js
   drawHelpers();   // in helpers.js
-  drawElf(player, elfColor, "#c0392b");
-  // Your friend's elf, when baking together online: a red coat and a green hat.
-  if (online.otherElf && online.otherElf.floor === player.floor) drawElf(online.otherElf, "#c0392b", "#2e9e44");
+  drawElf(player, elfColor, elfHat);
+  // Your friend, when baking together online, has different colors.
+  if (online.otherElf && online.otherElf.floor === player.floor) drawElf(online.otherElf, christmas ? "#c0392b" : "#b5179e", christmas ? "#2e9e44" : "#ffd23b");
   finishFrame();
 }
 

@@ -1,4 +1,4 @@
-// ===== CUSTOMERS: they walk in (from the snow, or out of the elevator upstairs) and buy one cookie each =====
+// ===== CUSTOMERS: they walk in (from outside, or out of the elevator upstairs) and buy one cookie each =====
 const customerSeconds = 2; // a new customer comes to each counter this often
 const maxLine = 4;         // the most customers that wait in one line
 const customerSpeed = 3;
@@ -6,12 +6,12 @@ const leavingCustomers = []; // happy customers walking away with their cookie
 let nextCustomerId = 1; // every customer gets their own number, so a friend's screen can follow them
 
 // Each kind of customer. Try adding colors or a new one!
-const customerKinds = ["snowman", "penguin", "kid", "reindeer"];
+const customerKinds = christmas ? ["snowman", "penguin", "kid", "reindeer"] : ["kid", "grownup", "penguin", "cat"];
 const kidCoats = ["#8e44ad", "#e67e22", "#16a085", "#2980b9"];
-const santaChance = 0.08; // how often Santa himself comes to buy a cookie (0.08 = 8 out of 100)
+const santaChance = 0.08; // at Christmas, how often Santa himself comes to buy a cookie (0.08 = 8 out of 100)
 
 function pickCustomerKind() {
-  if (Math.random() < santaChance) return "santa";
+  if (christmas && Math.random() < santaChance) return "santa";
   return customerKinds[Math.floor(Math.random() * customerKinds.length)];
 }
 
@@ -21,12 +21,12 @@ function lineSpot(counter, place) {
 }
 
 function addCustomer(counter) {
-  // On a ground floor, customers come in from the snow. Upstairs, they come out of the elevator.
-  const fromSnow = floors[counter.floor].ground;
+  // On a ground floor, customers come in from outside. Upstairs, they come out of the elevator.
+  const fromOutside = floors[counter.floor].ground;
   counter.line.push({
     id: nextCustomerId++,
-    x: fromSnow ? counter.x + (Math.random() - 0.5) * 3 : elevator.x, // lined up with the door
-    z: fromSnow ? roomDepth + 9 : elevator.z,
+    x: fromOutside ? counter.x + (Math.random() - 0.5) * 3 : elevator.x, // lined up with the door
+    z: fromOutside ? roomDepth + 9 : elevator.z,
     floor: counter.floor,
     facing: Math.PI, walkTime: 0, here: false,
     kind: pickCustomerKind(),
@@ -80,7 +80,7 @@ function updateCustomers(seconds) {
 }
 
 // After buying: café customers sit at a table first. Then everyone goes home,
-// out the front door into the snow, or back into the elevator upstairs.
+// out the front door, or back into the elevator upstairs.
 function updateLeaving(customer, seconds) {
   if (customer.seat) {
     if (stepToward(customer, customer.seat.x, customer.seat.z, seconds)) {
@@ -101,7 +101,7 @@ function updateLeaving(customer, seconds) {
     return;
   }
   if (floors[customer.floor].ground) {
-    // First walk out through the doorway, next to the line, then off into the snow.
+    // First walk out through the doorway, next to the line, then off down the path.
     const door = counters[customer.counter];
     if (!customer.outside) customer.outside = stepToward(customer, door.x + 1, roomDepth + 0.8, seconds);
     else stepToward(customer, customer.goX, roomDepth + 12, seconds);
@@ -169,7 +169,7 @@ function drawPenguinCustomer(customer) {
   turnX(Math.PI / 2);
   shape3D("cone", 0, 0, 0, 0.1, 0.3, 0.08, "#ffa000");           // beak
   restore3D();
-  shape3D("box", 0, 1.45, 0, 0.75, 0.15, 0.6, "#e01b24");        // red scarf
+  shape3D("box", 0, 1.45, 0, 0.75, 0.15, 0.6, christmas ? "#e01b24" : "#54c7ec"); // scarf
   // Flippers that flap while walking.
   for (const side of [-1, 1]) {
     save3D();
@@ -178,9 +178,11 @@ function drawPenguinCustomer(customer) {
     shape3D("ball", 0, -0.35, 0, 0.1, 0.4, 0.22, "#1c1c24");
     restore3D();
   }
-  shape3D("cone", 0, 2.2, 0, 0.25, 0.4, 0.25, "#e01b24");        // a little Santa hat
-  shape3D("ball", 0, 2.62, 0, 0.08, 0.08, 0.08, "#ffffff");
-  shape3D("box", 0, 2.22, 0, 0.5, 0.08, 0.5, "#ffffff");
+  if (christmas) { // a little Santa hat
+    shape3D("cone", 0, 2.2, 0, 0.25, 0.4, 0.25, "#e01b24");
+    shape3D("ball", 0, 2.62, 0, 0.08, 0.08, 0.08, "#ffffff");
+    shape3D("box", 0, 2.22, 0, 0.5, 0.08, 0.5, "#ffffff");
+  }
   restore3D();
   shape3D("box", -0.2, 0.05, 0.2, 0.25, 0.1, 0.35, "#ffa000");   // feet
   shape3D("box", 0.2, 0.05, 0.2, 0.25, 0.1, 0.35, "#ffa000");
@@ -256,7 +258,11 @@ function drawCustomer(customer) {
   turnY(customer.facing);
   if (customer.kind === "snowman") drawSnowmanCustomer(customer);
   if (customer.kind === "penguin") drawPenguinCustomer(customer);
-  if (customer.kind === "kid") drawKidCustomer(customer);
+  if (customer.kind === "kid" && christmas) drawKidCustomer(customer); // in a winter coat
+  // The everyday customers are drawn in everyday.js.
+  if (customer.kind === "kid" && !christmas) drawPersonCustomer(customer, 0.95, "#2c3e50", "#4a2c17", "#d9a37a");
+  if (customer.kind === "grownup") drawPersonCustomer(customer, 1.2, "#6d5b4b", "#1f1a17", "#a9714b");
+  if (customer.kind === "cat") drawCatCustomer(customer);
   if (customer.kind === "santa") drawSantaCustomer(customer);
   if (customer.kind === "reindeer") drawReindeerCustomer(customer);
   // A customer who bought one holds it up happily.

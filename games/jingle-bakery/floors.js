@@ -4,7 +4,7 @@
 //   "copy"    = a shop for every cookie you knew when you built it
 //   "cafe"    = a café: cocoa machines, a counter, and tables where customers sit and tip
 // Each floor also says which building it's in ("bakery", "cafe" or "gift", see buildings.js).
-// The first floor of a building is its "ground" floor, with snow and a front door.
+// The first floor of a building is its "ground" floor, with a front door.
 const firstFloorPrice = 400; // the 2nd floor costs this; each floor after costs more
 const floorPriceGrowth = 3;
 const maxFloors = 6; // how tall the bakery can get
@@ -166,25 +166,26 @@ function drawElevator() {
   shape3D("box", x, 4.05, z, 2.3, 0.2, 2.3, "#d4af37");          // roof
   shape3D("ball", x - 0.3, 4.4, z + 1.1, 0.15, 0.15, 0.1, "#3bff6a", 1); // up light
   shape3D("ball", x + 0.3, 4.4, z + 1.1, 0.15, 0.15, 0.1, "#ff3b3b", 1); // down light
+  if (!christmas) return;
   // A little bow on top, because it's Christmas.
   shape3D("ball", x - 0.2, 4.25, z, 0.22, 0.14, 0.1, "#e01b24");
   shape3D("ball", x + 0.2, 4.25, z, 0.22, 0.14, 0.1, "#e01b24");
 }
 
-// Upstairs floors have a balcony in front instead of snow.
+// Upstairs floors have a balcony in front.
 function drawBalcony(left, right) {
   const front = roomDepth + 2.5;
   shape3D("box", (left + right) / 2, -0.25, roomDepth + 1.25, right - left, 0.5, 2.5, "#8b5a2b");
   shape3D("box", (left + right) / 2, 1.1, front, right - left, 0.12, 0.12, "#ffffff"); // top rail
   for (let x = left + 0.5; x < right; x += 1) {
-    shape3D("box", x, 0.55, front, 0.08, 1.1, 0.08, x % 2 < 1 ? "#e01b24" : "#ffffff"); // candy cane posts
+    shape3D("box", x, 0.55, front, 0.08, 1.1, 0.08, x % 2 < 1 ? stripeColor : "#ffffff"); // striped posts
   }
-  // Pots of red Christmas flowers along the rail.
+  // Pots of flowers along the rail.
   for (let x = left + 2; x < right; x += 7) {
     shape3D("box", x, 0.3, front - 0.6, 0.5, 0.6, 0.5, "#6b3e1f");
     for (let i = 0; i < 5; i++) {
       const a = i / 5 * Math.PI * 2;
-      shape3D("ball", x + Math.cos(a) * 0.25, 0.75, front - 0.6 + Math.sin(a) * 0.25, 0.2, 0.08, 0.2, "#e01b24");
+      shape3D("ball", x + Math.cos(a) * 0.25, 0.75, front - 0.6 + Math.sin(a) * 0.25, 0.2, 0.08, 0.2, christmas ? "#e01b24" : "#ff6b81");
     }
     shape3D("ball", x, 0.8, front - 0.6, 0.08, 0.08, 0.08, "#ffd23b");
   }
@@ -199,17 +200,17 @@ function drawCafe(f) {
       if ((i + j) % 2 === 0) shape3D("box", left + i * 2 + 1, 0.006, -roomDepth + j * 2 + 1, 2, 0.01, 2, "#f3e6d0");
     }
   }
-  // A candy cane pole between the drink counters and the tables.
+  // A striped pole between the drink counters and the tables.
   const poleX = sectionsOn(f).length * sectionWidth - sectionWidth / 2;
   for (let y = 0; y < 7; y += 0.5) {
-    shape3D("box", poleX, y + 0.25, -roomDepth + 0.3, 0.4, 0.5, 0.4, (y * 2) % 2 === 0 ? "#e01b24" : "#ffffff");
+    shape3D("box", poleX, y + 0.25, -roomDepth + 0.3, 0.4, 0.5, 0.4, (y * 2) % 2 === 0 ? stripeColor : "#ffffff");
   }
   const tables = new Set(floors[f].seats.map((s) => s.tableX + "," + s.z));
   for (const spot of tables) {
     const [tx, tz] = spot.split(",").map(Number);
     shape3D("box", tx, 0.6, tz, 0.15, 1.2, 0.15, "#3a3f47");        // table leg
     shape3D("disc", tx, 1.2, tz, 0.9, 1, 0.9, "#ffffff");          // round white top
-    shape3D("disc", tx, 1.21, tz, 0.7, 1, 0.7, "#e01b24");         // red tablecloth middle
+    shape3D("disc", tx, 1.21, tz, 0.7, 1, 0.7, stripeColor);       // tablecloth middle
     shape3D("ball", tx, 1.35, tz, 0.1, 0.15, 0.1, "#fff1b8", 1);   // a little candle
   }
   for (const seat of floors[f].seats) {
