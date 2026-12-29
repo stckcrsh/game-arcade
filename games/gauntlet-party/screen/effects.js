@@ -40,8 +40,19 @@ const newsLooks = {
   loot: (n, mine) => { if (mine) burst(n.x, n.y - 16, 16, [rarities[n.v].color, "#fff"], 210, 6, 120); },
   bossHurt: (n) => showBanner("The king is furious!", "Watch the floor!", 2),
   roar: (n) => { shake = Math.max(shake, 9); ring(n.x, n.y, 220, "255,170,120", 0.6); },
-  room: (n, mine, view) => { if (view && !view.dungeon.yard) showBanner(view.dungeon.rooms[n.v].name, view.dungeon.rooms.length > 1 ? `Room ${n.v + 1} of ${view.dungeon.rooms.length}` : "Stop them all!", 1.5); },
-  clear: (n, mine, view) => { const chest = view && view.dungeon.rooms[n.v].chest; showBanner("All clear!", chest ? "Open the chest!" : "Everybody to the door ➜"); },
+  room: (n, mine, view) => {
+    if (!view || view.dungeon.yard) return;
+    const kind = roomKinds[view.type];
+    showBanner(view.room.name, view.dungeon.steps ? `${kind.icon} ${kind.name} · room ${view.step + 1} of ${stepsIn(view.dungeon)}` : "Stop them all!", 1.7);
+  },
+  clear: (n, mine, view) => showBanner("All clear!", view && view.chest ? "Open the chest!" : view && view.type === "blessing" ? "Pick a power together!" : "Pick a door together!", 1.6),
+  zoneOn: (n) => ring(n.x, n.y, tune.choice.reach, "255,255,255", 0.35),
+  zoneTick: (n) => ring(n.x, n.y, tune.choice.reach, n.v >= 80 ? "255,243,160" : "255,255,255", 0.3),
+  zoneWon: (n) => { ring(n.x, n.y, 230, "255,243,160", 0.8); burst(n.x, n.y - 20, 30, ["#fff3a0", "#fff", ...slotColors], 300, 8, 150); },
+  boon: (n) => { const { icon, name, about } = boons[boonOrder[n.v]]; showBanner(`${icon} ${name}`, about, 2.6); ring(n.x, n.y, 320, "217,155,255", 0.9); },
+  lucky: (n) => floatText(n.x, n.y - 34, "Lucky!", "#8fe36b", 19),
+  frostWave: (n) => ring(n.x, n.y, n.v, "170,230,255", 0.9),
+  shieldWave: (n) => ring(n.x, n.y, n.v, "255,236,150", 0.8),
   chest: (n) => { ring(n.x, n.y - 20, 170, "255,226,120", 0.7); burst(n.x, n.y - 30, 34, ["#ffd24a", "#fff6d0", "#ff8ac2", "#5ecbff"], 300, 8, 160); },
   won: (n) => { showBanner("You did it!", "The whole party wins!", 5); for (let i = 0; i < 8; i++) setTimeout(() => burst(camera.x + (Math.random() - 0.5) * 500, camera.y - 80 + (Math.random() - 0.5) * 160, 20, slotColors, 300, 8, 140), i * 260); },
   lost: () => showBanner("Everybody is down!", "Back to camp. You keep everything you earned.", 4),

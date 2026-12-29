@@ -98,6 +98,7 @@ const foeLooks = {
   shieldbearer: { row: 4, size: 1.08, tall: 72, lid: true },
   bomber: { row: 5, size: 0.98, tall: 66, bomb: true },
   shaman: { row: 6, size: 1.04, tall: 70 },
+  champion: { champion: true, row: 0, size: 1.3, tall: 118, club: 1.35 },
   slime: { jelly: 0, size: 1.05, tall: 62 },
   blob: { jelly: 1, size: 0.62, tall: 42 },
   dummy: { jelly: 2, size: 1.1, tall: 88, still: true },
@@ -112,6 +113,7 @@ function drawFoe(c, foe, time, flash = 0) {
   shadow(c, about.radius * 1.05);
   c.save();
   if (spawning) c.globalAlpha = 0.55;
+  if (look.champion && windup > 0.65) c.translate(0, -Math.sin(((windup - 0.65) / 0.35) * Math.PI) * 45); // up it jumps!
   if (windup) c.translate(Math.sin(time * 60) * 1.5, 0); // a wiggle that says "watch out!"
   if (look.king) drawKing(c, foe, look, { windup, bob, time, tint });
   else if (look.jelly !== undefined) drawJelly(c, foe, look, { windup, time, tint });
@@ -136,6 +138,7 @@ function drawGoblin(c, foe, look, { windup, bob, time, step, tint }) {
   c.scale(look.size * (1 + windup * 0.1), look.size * (1 - windup * 0.1));
   if (walking ? side < 0 : flip) c.scale(-1, 1);
   if (walking) stamp(c, art.monsters, foeCell, stepFrame(step), look.walk, -foeCell / 2, -foeFeet, tint);
+  else if (look.champion) stamp(c, art.champion, 88, way, 0, -44, -84, tint);
   else stamp(c, art.monsters, foeCell, way, look.row, -foeCell / 2, -foeFeet, tint);
   c.restore();
   if (!up) drawFoeTool(c, foe, look, { windup, side, time });

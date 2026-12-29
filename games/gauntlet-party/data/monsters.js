@@ -37,5 +37,13 @@ const monsters = {
     mud: { shape: "circle", radius: 82, windup: 1.35, recover: 1, damage: 18 },
     callEvery: 15, calls: "goblin", callCount: 2, dizzy: 1.5, // hits do this much more while it is dizzy
   },
+  // Only in Elite rooms. It does its three moves in order, so you can learn them.
+  champion: {
+    name: "Goblin Champion", brain: "champion", radius: 34, health: 230, speed: 92, xp: 30, coins: 12, heavy: 0.15, elite: true,
+    moves: ["sweep", "leap", "sweep", "bombs"],
+    sweep: { shape: "cone", reach: 125, angle: 1.05, windup: 0.85, recover: 1, wait: 0.5, damage: 18 },
+    leap: { shape: "circle", radius: 105, windup: 1.05, recover: 1.4, wait: 0.6, damage: 20, hop: true, leap: true },
+    bombs: { shape: "circle", radius: 78, windup: 1.3, recover: 1.1, wait: 0.9, damage: 16 },
+  },
 };
 const monsterOrder = Object.keys(monsters);

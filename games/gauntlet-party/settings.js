@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 5;
+const gameVersion = 6;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules
@@ -44,7 +44,15 @@ const tune = {
   },
   talentLevel: 5,
 
-  door: { reach: 120, wait: 6 }, // when one hero stands at the door, everyone else has this long
+  // Picking a door or a power by standing next to it
+  choice: {
+    seconds: 5, // how long it takes when the whole party stands together
+    decay: 0.1, // how much an empty circle loses every second (1 is all of it)
+    reach: 88, // how big the circles are
+    wake: 1.2, // seconds to look around before the circles start to fill
+    hold: 0.9, // seconds to cheer after one wins
+    doors: 3, // how many doors to pick from: 2 or 3
+  },
 
   away: { grace: 20 }, // seconds a hero waits for a phone that lost its connection
 };

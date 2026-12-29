@@ -18,7 +18,7 @@ function stepShots(world) {
       const foe = world.foes.find((f) => !f.gone && f.spawning <= 0 && !shot.already.has(f.id) && farApart(f, shot) < f.radius + shot.wide);
       if (!foe) continue;
       shot.already.add(foe.id);
-      hurtFoe(world, foe, shot.damage, { hero: shot.hero, way: shot.angle, push: shot.push, basic: shot.basic });
+      hurtFoe(world, foe, shot.damage, { hero: shot.hero, way: shot.angle, push: shot.push, lucky: true });
       if (shot.basic) basicLanded(world, shot.hero, foe);
       if (shot.pierce) continue;
       if (shot.through-- > 0) continue;

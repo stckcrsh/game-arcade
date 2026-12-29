@@ -19,8 +19,11 @@ function createWorld({ dungeon = "yard", difficulty = 0, seed = 1, run = 1 }) {
     heroes: [], foes: [], shots: [], zones: [], drops: [],
     news: [], // things that just happened, for sounds and sparkles
     roomIndex: 0, room: null, phase: "fight", // fight, clear, won or lost
+    step: 0, type: "battle", visited: [], // how far we are, what kind of room this is, and the maps we've seen
+    choice: null, choiceCount: 0, // the doors or powers we're picking from (engine/choices.js)
+    boons: [], growth: 0, frostWait: 0, // the party's powers (engine/boons.js)
     phaseTime: 0, queue: [], waves: [], spawnWait: 0, size: 1,
-    door: { count: 0, inside: 0 }, flows: {}, chest: null, coachStep: 0, coachTime: 0,
+    flows: {}, chest: null, coachStep: 0, coachTime: 0,
     grants: [], // rewards on their way to somebody: { pid, xp, coins, item }
     joiners: [], // friends who arrived in the middle, and start at the next room
     stats: { hits: 0, downs: 0, revives: 0 },
@@ -41,5 +44,6 @@ function stepWorld(world) {
   stepZones(world);
   stepDrops(world);
   world.foes = world.foes.filter((f) => !f.gone);
+  stepBoons(world);
   stepRoom(world);
 }

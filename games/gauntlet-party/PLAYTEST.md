@@ -16,6 +16,15 @@ Run `node games/gauntlet-party/tests/run.js`.
 - The same reward is never paid twice, even when 35% of messages repeat or a phone drops out and comes back. What each hero saved is exactly what the host paid.
 - Every item effect and talent does something. Broken saves and strange gear are cleaned up.
 
+### Doors and powers
+
+- Circles fill at the planned speeds for every party size from 1 to 5. One hero alone always gets there in the end.
+- Leaving a circle stops helping it. Empty ones lose 10% a second. Fallen heroes and lost phones don't count.
+- The first full circle wins, even in the same tick. Exact ties are picked by dice. The party moves once.
+- 60 random paths: every offer had three different kinds of room on three different maps, and the king's door came last.
+- Every kind of room gives what its door promised. Every power does its job, reaches late friends, and is gone in the next adventure.
+- Five pretend phones on shaky internet saw the same winners and rooms.
+
 ## Robots playing Mudwhump's Keep
 
 "Family" robots dodge slowly and miss 4 out of 10 warnings. "Mashers" walk up and hold attack.
@@ -23,6 +32,8 @@ Run `node games/gauntlet-party/tests/run.js`.
 New level 1 heroes on Cozy, before levels and gear were added: alone, Guardians won 16 of 16, Rangers and Elementalists 11 of 16. Parties of 3 and 5 won every time. Three mashers won 0 of 8, so moving matters.
 
 Keeping levels and gear, family robots reached level 4 after one adventure, 5 or 6 after two, and 10 after five or six. They won all Cozy and Brave runs. On Heroic, parties won, and lone Rangers and Elementalists lost 3 of 4.
+
+**With doors and powers** (level 1, Cozy): alone, Guardians won 18 of 18, Rangers 14, Elementalists 10. Before the change it was 18, 13 and 11. Parties of 2, 3 and 5 won every time. On Brave at level 4, three robots won 4 of 8 (it was 5). On Heroic at level 8 with no gear they won 0 of 8, the same as before. Runs are about half a minute longer. A run finds about two powers.
 
 Runs took 4 to 9 minutes. Robots never stop to look around, so real people should take longer. The plan asks for 10 to 15 minutes. **Time a real run before making it longer.**
 
@@ -32,6 +43,8 @@ Runs took 4 to 9 minutes. Robots never stop to look around, so real people shoul
 - Refreshing a friend's page in the middle of a fight and joining again gives the same hero back.
 - When the host's page closes, everybody else is told, and can start over.
 - 3 browsers beat the king together. Each one saved the same XP and coins and its own treasure, and still had them after a refresh.
+- 5 separate browsers joined through real Trystero, walked to doors with the keys, and agreed about four choices and three new rooms. Two had the easier-play settings on. The fights were skipped in this test.
+- Signs, circles and power stones were looked at in pictures of a phone held sideways and upright.
 - Walking and attacking with two thumbs at once. Nothing stays stuck after letting go.
 
 ## Not checked
@@ -47,4 +60,6 @@ Runs took 4 to 9 minutes. Robots never stop to look around, so real people shoul
 2. In the car: put every phone on one phone's hotspot, and let that same phone be the host if you can. It needs a little internet to find each other.
 3. Watch for: thumbs covering monsters, red floor that is hard to see in sunlight, and whether the youngest player likes "Attack by itself".
 4. Lock a friend's phone for 10 seconds in a fight, then come back.
-5. Write down how long a Cozy run takes, and where people fall down.
+5. Doors: can the youngest player tell what each door gives? Is 5 seconds together too long or too short? Do people argue in a fun way? Change `tune.choice` in `settings.js`.
+6. Do powers change how you play? Does anybody ever pick a plain Battle?
+7. Write down how long a Cozy run takes, and where people fall down.

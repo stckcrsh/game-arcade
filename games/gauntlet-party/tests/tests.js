@@ -294,7 +294,7 @@ test("every room is well made: nothing blocks the doors, and every spot can be r
     check(roomLooks_.includes(room.look), room.name + " has no look");
     const far = flowFrom({ ...room, open: null }, { x: 90, y: room.h / 2 }), open = openSquares({ ...room, open: null }), copy = { ...room, open: null };
     open.free.forEach((free, i) => check(!free || far[i] < Infinity, room.name + " has a spot nobody can reach"));
-    for (const spot of [{ x: room.w - 40, y: room.h / 2 }, ...(room.chest ? [{ x: room.chest[0], y: room.chest[1] }] : [])]) check(open.free[squareOf(copy, spot.x, spot.y)], room.name + " has something in the way");
+    for (const spot of [...(room.doors ? [...choiceSpots(room, "room", 3), ...choiceSpots(room, "boon", 3)] : []), ...(room.chest ? [{ x: room.chest[0], y: room.chest[1] }] : [])]) check(open.free[squareOf(copy, spot.x, spot.y)], room.name + " has something in the way");
     for (const wave of room.waves) for (const [kind, count] of wave) check(monsters[kind] && count > 0, room.name + " has a strange wave");
   }
 });
@@ -318,7 +318,7 @@ function robotRun(list, { dungeon = "keep", difficulty = 0, level = 1, seed = 1,
     }
     world.news = [];
     crowd = Math.max(crowd, world.foes.length);
-    if (world.roomIndex !== room) { times.push(Math.round(world.time - since)); since = world.time; room = world.roomIndex; }
+    if (world.step !== room) { times.push(Math.round(world.time - since)); since = world.time; room = world.step; }
   }
   times.push(Math.round(world.time - since));
   return { world, won: world.phase === "won", seconds: world.time, times, crowd };
@@ -334,16 +334,256 @@ test("bigger parties meet more monsters", () => {
   const count = (size) => { const world = createWorld({ dungeon: "keep", seed: 1 }); for (let i = 0; i < size; i++) addHero(world, { ...somebody(), slot: i }); enterRoom(world, 0); return world.waves.flat().length; };
   check(count(1) === 13 && count(5) === 39 && count(3) === 26, [1, 3, 5].map(count).join());
 });
-test("the party leaves a room together, after a warning everybody can see", () => {
-  const world = testWorld(["guardian", "ranger"]);
-  world.quiet = false; world.dungeon.rooms.push({ ...emptyRoom, waves: [[["goblin", 1]]] });
-  runFor(world, 1.2);
-  check(world.phase === "clear", world.phase);
-  Object.assign(world.heroes[0], { x: 1180, y: 400 });
-  runFor(world, 3);
-  check(world.roomIndex === 0 && world.door.count > 1, "left without a warning");
-  runFor(world, 3.2);
-  check(world.roomIndex === 1 && world.heroes.every((h) => h.x < 300), "somebody was left behind");
+// ----- Picking doors and powers -----
+// A finished room in the real dungeon, with its doors open
+function doorWorld(size = 1, { step = 0, map = 0, type = "battle", seed = 7, boons: owned = [] } = {}) {
+  const world = createWorld({ dungeon: "keep", seed });
+  for (let i = 0; i < size; i++) addHero(world, { ...somebody(classOrder[i % 3], { pid: "voter" + i }), slot: i });
+  world.boons.push(...owned);
+  enterRoom(world, map, step, type);
+  world.waves = []; world.queue = [];
+  world.heroes.forEach((h) => { h.usedAttacks = 0; });
+  runFor(world, 1.1);
+  check(world.phase === "clear", "not clear: " + world.phase);
+  return world;
+}
+const standAt = (hero, spot) => Object.assign(hero, { x: spot.x, y: spot.y, pushX: 0, pushY: 0 });
+const awake = (world) => runFor(world, tune.choice.wake + 0.05);
+function secondsToWin(world, most = 40) { const { id } = world.choice; let n = 0; while (world.choice && world.choice.id === id && world.choice.winner < 0 && n < most * 30) { stepWorld(world); n++; } return n / 30; }
+
+test("doors and stones stand apart, with nothing in the way", () => {
+  const r = tune.choice.reach;
+  for (const room of dungeons.keep.rooms.slice(0, -1)) for (const kind of ["room", "boon"]) {
+    const spots = choiceSpots(room, kind, 3);
+    spots.forEach((a, i) => {
+      for (const b of spots.slice(i + 1)) check(farApart(a, b) > r * 2 + 8, `${room.name}: ${kind} circles touch`);
+      check(a.x >= r && a.x <= room.w - r + 10, `${room.name}: ${kind} ${i} is outside`);
+      for (const [x, y, w, h] of room.blocks) check(Math.hypot(a.x - limit(a.x, x, x + w), a.y - limit(a.y, y, y + h)) > r - 8, `${room.name}: something is inside ${kind} circle ${i}`);
+    });
+    check(room === dungeons.keep.rooms[0] || room.chest, room.name + " has no place for a chest");
+  }
+});
+test("circles fill at the speeds in the plan, for every party size", () => {
+  const words = [];
+  for (let party = 1; party <= 5; party++) for (let there = 1; there <= party; there++) {
+    const world = doorWorld(party);
+    awake(world);
+    world.choice.options.forEach((o) => { o.progress = 0; });
+    world.heroes.forEach((h, i) => standAt(h, i < there ? world.choice.options[0] : { x: 100, y: 600 }));
+    const took = secondsToWin(world), want = (5 * party) / there;
+    check(Math.abs(took - want) < 0.1, `${there} of ${party} took ${took}, not ${want}`);
+    if (there === 1) words.push(took.toFixed(1));
+  }
+  return "one hero alone at a door, parties of 1 to 5: " + words.join(", ") + " s";
+});
+test("leaving a circle stops helping it, and an empty one slowly empties", () => {
+  const world = doorWorld(2), [a, b] = world.choice.options;
+  awake(world);
+  world.heroes.forEach((h) => standAt(h, a));
+  runFor(world, 2);
+  const full = a.progress;
+  check(Math.abs(full - 0.4) < 0.04 && a.inside === 2, "filled " + full);
+  standAt(world.heroes[0], b);
+  runFor(world, 1);
+  check(a.inside === 1 && b.inside === 1 && a.progress > full && b.progress > 0.08, "should both fill");
+  world.heroes.forEach((h) => standAt(h, { x: 100, y: 600 }));
+  const before = a.progress;
+  runFor(world, 1);
+  check(Math.abs(before - a.progress - 0.1) < 0.02, "emptied " + (before - a.progress));
+  runFor(world, 60);
+  check(world.choice && world.choice.winner < 0 && a.progress === 0 && world.step === 0, "nobody chose, so nothing should happen");
+});
+test("the circle that got there first wins, even in the same tick, and exact ties are fair", () => {
+  const race = (first, second, seed) => { const world = doorWorld(3, { seed }), [a, b] = world.choice.options; awake(world); a.progress = first; b.progress = second; standAt(world.heroes[0], a); standAt(world.heroes[1], b); standAt(world.heroes[2], b); stepWorld(world); return world.choice.winner; };
+  // b fills twice as fast, so it can start a little behind and still be first
+  check(race(0.9995, 0.9992, 1) === 1 && race(0.9999, 0.9992, 1) === 0, "wrong winner");
+  const tie = (seed) => { const world = doorWorld(2, { seed }), [a, b] = world.choice.options; awake(world); a.progress = b.progress = 0.999; standAt(world.heroes[0], a); standAt(world.heroes[1], b); stepWorld(world); return world.choice.winner; };
+  const wins = Array.from({ length: 60 }, (_, i) => tie(i + 1));
+  check(tie(5) === tie(5) && wins.includes(0) && wins.includes(1) && !wins.includes(-1), "ties: " + wins);
+});
+test("one door wins once, and the whole party goes together just as they were", () => {
+  const world = doorWorld(3), [walker, hurt, fallen] = world.heroes, goal = world.choice.options[1];
+  awake(world);
+  hurt.hp = 40; fallDown(world, fallen);
+  world.boons.push("swift");
+  standAt(walker, goal); standAt(hurt, goal); standAt(fallen, world.choice.options[0]);
+  runFor(world, 0.2);
+  check(world.choice.need === 2 && world.choice.options[0].inside === 0, "a fallen hero voted");
+  let rooms = 0;
+  world.news = [];
+  runFor(world, 7, () => { rooms += world.news.filter((n) => n.type === "room").length; world.news = []; });
+  check(rooms === 1 && world.step === 1 && world.roomIndex === goal.room && world.type === goal.type, `${rooms} moves, step ${world.step}`);
+  check(fallen.state === "down" && hurt.hp <= 40 && world.boons.includes("swift"), "a door healed or helped somebody");
+  check(world.heroes.every((h) => h.x < 400), "somebody was left behind");
+  fallen.x = walker.x + 30; fallen.y = walker.y; walker.safe = 99; walker.input.help = true;
+  runFor(world, 3.2, () => { walker.act = ""; });
+  check(fallen.state === "up", "couldn't be helped up in the new room");
+});
+test("lost phones don't slow a door down, and can't leave fallen friends stuck", () => {
+  const world = doorWorld(3);
+  awake(world);
+  Object.assign(world.heroes[2], { away: true, awayFor: 3 });
+  world.heroes.slice(0, 2).forEach((h) => standAt(h, world.choice.options[0]));
+  standAt(world.heroes[2], world.choice.options[1]);
+  check(Math.abs(secondsToWin(world) - 5) < 0.1, "a lost phone still counted");
+  const stuck = doorWorld(2);
+  fallDown(stuck, stuck.heroes[1]);
+  Object.assign(stuck.heroes[0], { away: true, awayFor: tune.away.grace + 1 });
+  runFor(stuck, 0.2);
+  check(stuck.phase === "lost" && !stuck.choice, "stuck in " + stuck.phase);
+});
+test("every offer is different and possible, and the king's door comes at the end", () => {
+  const seen = {};
+  for (let seed = 1; seed <= 60; seed++) {
+    const world = doorWorld(1 + (seed % 5), { seed }), path = [];
+    for (let step = 1; step < 9; step++) {
+      const plans = nextRooms(world), types = plans.map((p) => p.type), maps = plans.map((p) => p.room);
+      if (step === 8) { check(plans.length === 1 && types[0] === "boss" && maps[0] === 8, "no king: " + types); break; }
+      check(plans.length === 3 && new Set(types).size === 3 && new Set(maps).size === 3 && !maps.includes(world.roomIndex) && !types.includes("boss"), `step ${step}: ${types} ${maps}`);
+      if (step === 1) check(types.includes("blessing"), "no power at the start");
+      if (world.type === "treasure") check(!types.includes("treasure"), "treasure twice");
+      types.forEach((t) => { seen[t] = (seen[t] || 0) + 1; });
+      const pick = plans[seed % 3];
+      enterRoom(world, pick.room, step, pick.type);
+      check(world.waves.flat().length > 3, "an empty fight");
+      path.push(pick.type);
+    }
+  }
+  return JSON.stringify(seen);
+});
+test("every room gives what its door promised", () => {
+  const items = (w) => w.grants.filter((g) => g.item).length + w.drops.filter((d) => d.kind === "item").length;
+  const chest = doorWorld(3, { step: 3, map: 2, type: "treasure" });
+  check(chest.chest && !chest.choice, "doors opened before the chest");
+  chest.grants = [];
+  standAt(chest.heroes[0], chest.chest);
+  runFor(chest, 0.1);
+  check(chest.choice && chest.choice.kind === "room" && items(chest) === 3, "chest gave " + items(chest));
+  const heal = (type) => { const world = createWorld({ dungeon: "keep", seed: 1 }); addHero(world, { ...somebody(), slot: 0 }); enterRoom(world, 2, 3, type); world.waves = []; world.heroes[0].hp = 10; runFor(world, 1.1); return (world.heroes[0].hp - 10) / world.heroes[0].stats.health; };
+  check(Math.abs(heal("battle") - 0.3) < 0.01 && Math.abs(heal("sanctuary") - 0.65) < 0.01, `healed ${heal("battle")} and ${heal("sanctuary")}`);
+  const fight = (type) => { const world = createWorld({ dungeon: "keep", seed: 1 }); addHero(world, { ...somebody(), slot: 0 }); enterRoom(world, 2, 3, type); return world; };
+  check(fight("sanctuary").waves.flat().length < fight("battle").waves.flat().length, "Sanctuary isn't easier");
+  const elite = fight("elite"), plain = fight("battle");
+  check(elite.waves.flat().includes("champion") && !plain.waves.flat().includes("champion"), "champions in the wrong place");
+  for (const w of [elite, plain]) hurtFoe(w, put_(w, "goblin", 700, 300), 999, { hero: w.heroes[0] });
+  check(elite.grants[0].xp > plain.grants[0].xp * 1.5, "no extra XP");
+  check(doorWorld(2, { step: 1, map: 1, type: "blessing" }).choice.kind === "boon", "no powers to pick");
+});
+test("the champion warns before every move, and does all three", () => {
+  const world = testWorld(["guardian"]), hero = world.heroes[0], foe = put_(world, "champion", 700, 400), kinds = new Set();
+  standAt(hero, { x: 550, y: 400 });
+  runFor(world, 20, () => { hero.hp = 100; hero.safe = 9; for (const z of world.zones) { check(z.total > 0.8, "too quick"); kinds.add(z.thrown ? "bombs" : z.shape); } });
+  check(kinds.size === 3 && foe.x > 0 && foe.x < 1200, "only did " + [...kinds]);
+});
+
+// ----- Powers -----
+test("the party picks one power together, gets it once, and then the doors open", () => {
+  const world = doorWorld(3, { step: 1, map: 1, type: "blessing", boons: ["swift"] }), { options } = world.choice, ids = options.map((o) => o.boon);
+  check(ids.length === 3 && new Set(ids).size === 3 && !ids.includes("swift"), "offered " + ids);
+  awake(world);
+  world.heroes.forEach((h) => standAt(h, options[2]));
+  let got = 0;
+  runFor(world, 7, () => { got += world.news.filter((n) => n.type === "boon").length; world.news = []; });
+  check(got === 1 && world.boons.length === 2 && world.boons[1] === ids[2], `got it ${got} times: ${world.boons}`);
+  check(world.choice.kind === "room" && world.step === 1, "no doors");
+  grantBoon(world, ids[2], 0, 0);
+  check(world.boons.length === 2, "got the same power twice");
+});
+test("powers that need a friend never show up alone, and an empty list is no problem", () => {
+  for (let seed = 1; seed < 40; seed++) check(doorWorld(1, { step: 1, map: 1, type: "blessing", seed }).choice.options.every((o) => !boons[o.boon].friends), "offered a friend power");
+  check(doorWorld(2, { step: 1, map: 1, type: "blessing", boons: boonOrder.slice(2) }).choice.options.length === 2, "should offer the last two");
+  const none = doorWorld(2, { step: 1, map: 1, type: "blessing", boons: boonOrder });
+  check(none.choice.kind === "room" && !none.choice.options.some((o) => o.type === "blessing"), "offered a Blessing with no powers left");
+});
+test("every power does its job", () => {
+  const start = (id, list = ["guardian", "ranger"]) => { const world = testWorld(list); if (id) grantBoon(world, id, 0, 0); world.news = []; return world; };
+  const plain = start("").heroes[0].stats, stat = (id) => start(id).heroes.map((h) => h.stats)[0];
+  check(stat("swift").speed > plain.speed && stat("iron").guard < plain.guard && stat("quick").cooldown < plain.cooldown, "numbers didn't change");
+  // Chain Reaction: a whole row of weak monsters. Only the first one explodes, and each pays once.
+  const chain = start("chain"), row = [0, 1, 2, 3].map((i) => put_(chain, "goblin", 500 + i * 80, 400));
+  row.forEach((f) => { f.hp = 1; });
+  hurtFoe(chain, row[0], 5, { hero: chain.heroes[0] });
+  check(row[1].gone && !row[2].gone && chain.news.filter((n) => n.type === "boom").length === 1, "the explosion spread too far or not at all");
+  check(chain.grants.filter((g) => g.xp).length === 4, "paid " + chain.grants.length + " times for 2 monsters and 2 heroes");
+  // The two that work when you help somebody up
+  for (const id of ["angels", "wind"]) {
+    const world = start(id, ["guardian", "ranger", "ranger"]), [helper, friend, other] = world.heroes;
+    standAt(friend, { x: helper.x + 40, y: helper.y }); fallDown(world, friend); helper.input.help = true;
+    runFor(world, 3.1);
+    check(friend.state === "up" && (id === "angels" ? other.safe > 1 : other.fleet > 3), id + " did nothing");
+  }
+  const vampire = start("vampire"), champ = put_(vampire, "champion", 600, 400);
+  vampire.heroes.forEach((h) => { h.hp = 20; });
+  hurtFoe(vampire, put_(vampire, "goblin", 900, 700), 999, {});
+  check(vampire.heroes.every((h) => h.hp === 20), "healed for a goblin");
+  hurtFoe(vampire, champ, 9999, {});
+  check(vampire.heroes.every((h) => h.hp > 40), "didn't heal everybody");
+  const frost = start("frost"), cold = put_(frost, "dummy", 900, 400);
+  runFor(frost, 5);
+  check(cold.slow > 0, "no frost");
+  const swings = (id, apart) => { const world = start(id), dummy = put_(world, "dummy", 360, 400); dummy.hp = 1e6; world.heroes[0].input.attack = true; runFor(world, 8, () => { standAt(dummy, { x: 360, y: 400 }); standAt(world.heroes[0], { x: 300, y: 400 }); standAt(world.heroes[1], { x: 300 + apart, y: 400 }); }); return world.news.filter((n) => n.type === "swing").length; };
+  check(swings("together", 100) > swings("", 100) && swings("together", 700) === swings("", 700), "Strength in Numbers");
+  const loot = (id) => { const world = start(id); for (let i = 0; i < 900; i++) hurtFoe(world, put_(world, "goblin", 600, 300), 999, {}); return world.drops.filter((d) => d.kind === "item").length; };
+  const some = loot(""), more = loot("hunters");
+  check(more > some * 1.3, `${some} drops, then ${more}`);
+  const grow = start("growing"), was = grow.heroes[0].stats.damage;
+  boonRoomDone(grow); boonRoomDone(grow);
+  check(Math.abs(grow.heroes[0].stats.damage / was - 1.12) < 0.001, "didn't grow");
+  const lucky = start("lucky"), target = put_(lucky, "dummy", 600, 400);
+  target.hp = 1e9;
+  for (let i = 0; i < 1000; i++) hurtFoe(lucky, target, 10, { hero: lucky.heroes[0], lucky: true });
+  const hits = lucky.news.filter((n) => n.type === "lucky").length;
+  check(hits > 100 && hits < 210, "lucky " + hits + " of 1000");
+  return `treasure ${some} -> ${more}, lucky ${hits} of 1000`;
+});
+test("powers last through rooms and falling down, reach late friends, and are gone next time", async () => {
+  const { net, host, all } = await friends(2, {}, "keep");
+  host.start();
+  ticking(net, all, 1);
+  const { world } = host, plain = world.heroes[1].stats.speed;
+  grantBoon(world, "swift", 0, 0);
+  const fast = world.heroes[1].stats.speed;
+  fallDown(world, world.heroes[1]); getUp(world, world.heroes[1]);
+  host.updateHero(host.seats[1]);
+  const late = createGuest({ code: "BCDFG", person: somebody("guardian", { pid: "latehero" }) });
+  late.join(net.open("late")); await rest();
+  ticking(net, [...all, late], 1, () => { world.heroes.forEach((h) => { h.safe = 9; }); });
+  enterRoom(world, 3, 1, "battle");
+  ticking(net, [...all, late], 1);
+  check(fast > plain * 1.1 && world.heroes.every((h) => Math.abs(h.stats.speed - heroStats(h.person, 1).speed * 1.13) < 0.01), "speed changed");
+  check([...all, late].every((s) => s.getView().boons.join() === "swift"), "a phone doesn't know about the power");
+  check(host.seats.every((s) => !JSON.stringify(s.person).includes("swift")), "a power got into a hero");
+  world.heroes.forEach((h) => { h.safe = 0; fallDown(world, h); });
+  ticking(net, [...all, late], 6);
+  check(host.phase === "camp", "still " + host.phase);
+  host.start();
+  ticking(net, [...all, late], 1);
+  check(!host.world.boons.length && Math.abs(host.world.heroes[1].stats.speed - plain) < 0.01 && all.every((s) => !s.getView().boons.length), "powers stayed");
+});
+test("five phones see the same doors and go through together, over shaky internet", async () => {
+  const party = await friends(5, { delay: 0.08, shake: 0.06, repeat: 0.3 }, "keep"), { net, host, guests, all } = party;
+  host.start();
+  const steps = guests.map(() => [0]), winners = guests.map(() => new Map()), truth = new Map();
+  ticking(net, all, 1);
+  for (let i = 0; i < 60 * 45; i++) {
+    const { world } = host;
+    if (world.phase === "fight") { world.waves = []; world.queue = []; world.foes = []; world.heroes.forEach((h) => { h.safe = 9; }); if (world.step >= 3) break; }
+    robotsPlay(party);
+    ticking(net, all, 1 / 60);
+    if (world.choice && world.choice.winner >= 0) truth.set(world.choice.id, world.choice.winner);
+    guests.forEach((g, n) => { const v = g.getView(); if (!v) return; if (v.step !== steps[n][steps[n].length - 1]) steps[n].push(v.step); if (v.choice && v.choice.winner >= 0) winners[n].set(v.choice.id, v.choice.winner); });
+  }
+  ticking(net, all, 1);
+  check(host.world.step === 3 && guests.every((g) => g.getView().step === 3 && g.getView().roomIndex === host.world.roomIndex && g.getView().type === host.world.type), "phones are in different rooms");
+  check(steps.every((s) => s.join() === "0,1,2" || s.join() === "0,1,2,3"), "went " + steps.join(" / "));
+  check(truth.size >= 3 && winners.every((w) => [...truth].every(([id, won]) => w.get(id) === won)), "phones saw different winners");
+  return `${truth.size} choices`;
+});
+test("broken door messages are ignored", () => {
+  const world = doorWorld(2), good = JSON.parse(JSON.stringify(packFrame(world)));
+  check(readFrame(good).choice.options.length === 3, "lost the doors");
+  for (const k of [undefined, 5, [], [1, 0, 2, 7, good.k[4]], [1, 0, 2, -1, []], [1, 0, 2, -1, [[1, 1, 99, 0, 0, 0]]], [1, 9, 2, -1, good.k[4]]]) check(readFrame({ ...good, k }) === null, "took " + JSON.stringify(k));
+  for (const g of [undefined, [99], Array(40).fill(0)]) check(readFrame({ ...good, g }) === null, "took powers " + JSON.stringify(g));
 });
 test("beating the king wins, and his helpers give up", () => {
   const world = createWorld({ dungeon: "keep", seed: 2 });

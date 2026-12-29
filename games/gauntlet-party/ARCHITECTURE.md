@@ -9,8 +9,8 @@ thumbs -> input -> THE HOST'S WORLD (engine) -> frames + news -> every screen
 
 | Folder | Job | Knows about |
 |---|---|---|
-| `settings.js`, `data/` | Numbers and lists: heroes, talents, monsters, rooms, items | nothing else |
-| `engine/` | The rules: walking, fighting, monsters, rooms, rewards | the data. No screen, no internet |
+| `settings.js`, `data/` | Numbers and lists: heroes, talents, monsters, rooms, items, powers | nothing else |
+| `engine/` | The rules: walking, fighting, monsters, rooms, choices, powers, rewards | the data. No screen, no internet |
 | `online/` | Host, guest, checking messages, Trystero | the engine, never the screen |
 | `screen/` | Drawing, sounds, thumbs, menus | reads a "view", never changes the match |
 | `images/` | Pixel art sheets, loaded by `screen/art.js` before the menu opens | nothing |
@@ -18,11 +18,21 @@ thumbs -> input -> THE HOST'S WORLD (engine) -> frames + news -> every screen
 
 ## One tick
 
-The host calls `stepWorld` 30 times a second: heroes, monsters, shots, painted warnings, drops, then the room (waves, revives, doors, winning and losing). `tell(world, type, x, y, v, who)` announces what happened, and sounds and sparkles listen for it.
+The host calls `stepWorld` 30 times a second: heroes, monsters, shots, painted warnings, drops, then the room (waves, revives, choices, winning and losing). `tell(world, type, x, y, v, who)` announces what happened, and sounds and sparkles listen for it.
 
 Every monster attack is a painted zone on the floor with a `windup`. Heroes get hurt only when the time is up and they are still inside.
 
 Playing alone is a host with nobody to send to, so there is only one set of rules.
+
+## Doors and powers
+
+`engine/choices.js` runs every choice. Doors and power stones are the same thing with different pictures: a list of options, each with a circle that fills. `finishChoice` throws the choice away before it does anything, so it can only happen once.
+
+- After a room: `roomCleared` gives what the door promised (heal, chest or power stones), and then `openDoors` shows the next doors.
+- `world.step` is how far the party is. `world.roomIndex` is which map. `world.type` is the kind of room. Any map can come at almost any step, so `planWaves` adds or takes away monsters to match `steps` in `data/rooms.js`.
+- Powers are ids in `world.boons`. They live only in the match and are never saved. `boonStats` works out numbers from scratch each time, so nothing adds up twice.
+- Going through a door doesn't heal anybody or help them up. Fallen friends come along, still fallen.
+- The numbers to tune are in `tune.choice` (`settings.js`), `roomKinds` (`data/rooms.js`) and `data/boons.js`.
 
 ## Online
 
@@ -45,7 +55,8 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 ## Add things
 
 - **A monster:** a row in `data/monsters.js` with one of the brains (`melee`, `bomber`, `shaman`), a drawing in `drawKind` in `screen/draw-people.js`, and a place in a room's waves.
-- **A room:** a row in `data/rooms.js`. The tests check that the door and chest can be reached.
+- **A room:** a row in `data/rooms.js`. It needs `doors`, `stones`, `chest` and `from` too. The tests check that they can be reached and don't touch.
+- **A power:** a row in `data/boons.js`, and its code in `engine/boons.js`.
 - **An item:** a row in `data/items.js`. A new `effect` also needs its words there and its code in `engine/rewards.js`.
 
 Then raise `gameVersion`, because all phones need the same lists.
@@ -56,5 +67,5 @@ Then raise `gameVersion`, because all phones need the same lists.
 - Names come from a list. Nobody types a name, and there is no chat.
 - Coins upgrade gear, so they are useful before there are shops.
 - No second ability button yet, so each class has two buttons to learn.
-- Chests and doors work by walking up to them, so HELP is the only extra button.
+- Chests, doors and powers work by walking up to them, so HELP is the only extra button.
 - Smaller heroes fight as if they were at most 2 levels below the biggest one in the party.

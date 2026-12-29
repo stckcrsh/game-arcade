@@ -88,14 +88,15 @@ function paintFloor(room) {
   }
   // Lanterns with their light, and party things between them
   const flags = [decor.starFlag, decor.crownFlag], plants = room.look === "moss" ? [decor.mushrooms, decor.mushroom] : [decor.flowers, decor.balloons, decor.mushrooms];
+  const free = (x) => !(room.doors || []).some((door) => Math.abs(door - x) < 96); // leave space for the doors
   for (let x = 130, i = 0; x < room.w; x += 260, i++) {
-    drawDecor(c, decor.lantern, x, -10);
+    if (free(x)) drawDecor(c, decor.lantern, x, -10);
     const light = c.createRadialGradient(x, -30, 10, x, 10, 230);
     light.addColorStop(0, `rgba(${look.glow},.42)`);
     light.addColorStop(1, `rgba(${look.glow},0)`);
     c.fillStyle = light; c.fillRect(x - 230, 0, 460, 250);
-    if (x + 90 < room.w) drawDecor(c, flags[i % 2], x + 88, -8);
-    if (x + 180 < room.w) drawDecor(c, plants[i % plants.length], x + 172, 10);
+    if (x + 90 < room.w && free(x + 88)) drawDecor(c, flags[i % 2], x + 88, -8);
+    if (x + 180 < room.w && free(x + 172)) drawDecor(c, plants[i % plants.length], x + 172, 10);
   }
   // Side walls look like the top of a wall
   for (const [x, y, w, h] of [[-20, -78, 20, room.h + 98], [room.w, -78, 20, room.h + 98], [-20, room.h, room.w + 40, 20], [-20, -92, room.w + 40, 16]]) {
@@ -106,27 +107,6 @@ function paintFloor(room) {
   }
   paintedFloor = canvas;
   return canvas;
-}
-
-function drawExit(c, view, time) {
-  if (view.dungeon.yard) return;
-  const { room } = view, y = room.h / 2, open = view.phase === "clear";
-  c.fillStyle = open ? ink : "#6a4aa0";
-  roundBox(c, room.w - 6, y - 62, 80, 124, 14); c.fill();
-  if (open) ["#ff5f7e", "#ffa04d", "#ffe14a", "#7fe07a", "#5ecbff", "#b78bff", "#ffffff"].forEach((color, i) => { // a rainbow door
-    const thin = 4 + i * 8; c.fillStyle = color; roundBox(c, room.w - 6 + thin, y - 62 + thin, 80 - thin, 124 - thin * 2, 8); c.fill();
-  });
-  if (open) {
-    const light = c.createRadialGradient(room.w, y, 10, room.w, y, 230);
-    light.addColorStop(0, "rgba(255,225,130,.75)"); light.addColorStop(1, "rgba(255,225,130,0)");
-    c.fillStyle = light; c.fillRect(room.w - 230, y - 230, 300, 460);
-    c.setLineDash([16, 12]); c.lineDashOffset = -time * 40;
-    c.beginPath(); c.arc(room.w, y, tune.door.reach, Math.PI / 2, -Math.PI / 2);
-    c.strokeStyle = ink; c.lineWidth = 10; c.stroke(); c.strokeStyle = "#ffffff"; c.lineWidth = 5; c.stroke(); c.setLineDash([]);
-  } else {
-    c.strokeStyle = "#ffb75c"; c.lineWidth = 9;
-    for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(room.w - 4, y + i * 24); c.lineTo(room.w + 60, y + i * 24); c.stroke(); }
-  }
 }
 
 const blockHeight = { crate: 34, wall: 48 };

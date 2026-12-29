@@ -13,6 +13,15 @@ function put(id, what, value) {
   else thing.classList.toggle(what, value);
 }
 
+// The party's powers. Tap the row of icons to read what they do.
+let readingBoons = false;
+function drawBoons(view) {
+  put("boonRow", "hidden", !view.boons.length);
+  put("boonRow", "text", view.boons.map((id) => boons[id].icon).join(" "));
+  put("boonList", "hidden", !readingBoons || !view.boons.length);
+  put("boonList", "html", `<b>Our powers for this adventure</b>${view.boons.map((id) => `<p>${boons[id].icon} <b>${boons[id].name}</b> ${boons[id].about}</p>`).join("")}`);
+}
+
 let bannerLeft = 0;
 function showBanner(text, small = "", seconds = 2.2) {
   put("banner", "html", `<b>${text}</b>${small ? `<span>${small}</span>` : ""}`);
@@ -56,6 +65,8 @@ function drawHud(view, seconds) {
   put("bossBar", "hidden", !boss);
   if (boss) { put("bossName", "text", monsters[boss.kind].name); put("bossBar", "--part", Math.round(boss.hp * 100) + "%"); }
   put("goal", "text", goalText(view));
+  put("playing", "choosing", !!view.choice); // hides things that would cover the signs
+  drawBoons(view);
 }
 // Little notes for treasure, a few at a time
 function toast(html, color = "#ffd24a") {
@@ -69,12 +80,19 @@ function toast(html, color = "#ffd24a") {
 function goalText(view) {
   if (view.dungeon.yard) { const step = coachSteps[limit(view.coachStep, 0, coachSteps.length - 1)]; return (!onTouch && step.keys) || step.say; }
   if (view.phase === "clear") {
+    const { choice } = view;
+    if (choice && choice.winner >= 0) return `${aboutOption(choice.options[choice.winner]).icon} ${aboutOption(choice.options[choice.winner]).name} it is!`;
+    const near = optionNear(view, 40);
+    if (near) return `${aboutOption(near).icon} ${aboutOption(near).name}: ${aboutOption(near).about}`;
+    if (view.heroes.some((h) => h.down && h.id !== view.mySlot && !h.away)) return "✚ A friend needs help!";
     if (view.chest && !view.chest.open) return "All clear! Open the treasure chest ✨";
-    if (!view.door.inside) return "All clear! Go to the glowing door ➜";
-    return view.door.inside < view.door.need ? `${view.door.inside} of ${view.door.need} at the door. Leaving in ${Math.max(1, Math.ceil(view.door.count))}...` : "Here we go!";
+    if (!choice) return "All clear!";
+    const together = choice.need > 1 ? " Together is faster!" : "";
+    if (choice.kind === "boon") return "Stand by the power you want." + together;
+    return (choice.options.length > 1 ? "Stand by the door you want." : "Stand by the king's door.") + together;
   }
   if (view.phase !== "fight") return "";
   if (view.heroes.some((h) => h.down && h.id !== view.mySlot && !h.away)) return "✚ A friend needs help!";
   const left = view.foes.length + view.waiting;
-  return `${view.room.name}${view.dungeon.rooms.length > 1 ? ` · room ${view.roomIndex + 1} of ${view.dungeon.rooms.length}` : ""}${left ? "" : " ✓"}`;
+  return `${view.dungeon.steps ? roomKinds[view.type].icon + " " : ""}${view.room.name}${stepsIn(view.dungeon) > 1 ? ` · room ${view.step + 1} of ${stepsIn(view.dungeon)}` : ""}${left ? "" : " ✓"}`;
 }

@@ -7,8 +7,13 @@ function robotInput(world, hero, style = "smart") {
   delete world.flows["robot" + hero.slot];
   if (hero.state === "down") return input;
   if (world.phase === "clear") {
-    if (world.chest && !world.chest.open) walkTo(world.chest);
-    else walkTo({ x: world.room.w - 30, y: world.room.h / 2 });
+    const fallen = style !== "masher" && world.heroes.find((h) => h.state === "down" && !h.away);
+    if (fallen) { if (farApart(hero, fallen) < 70) input.help = true; else walkTo(fallen); return input; }
+    if (world.chest && !world.chest.open) { walkTo(world.chest); return input; }
+    if (!world.choice) return input;
+    // Robots all like the same thing, and "slot 3" never agrees with anybody.
+    const { id, options } = world.choice, mine = options[(id * 7 + (hero.slot === 3 ? 1 : 0)) % options.length];
+    if (farApart(hero, mine) > 40) walkTo(mine);
     return input;
   }
   const foes = world.foes.filter((f) => !f.gone && f.spawning <= 0).sort((a, b) => farApart(hero, a) - farApart(hero, b)), foe = foes[0];
