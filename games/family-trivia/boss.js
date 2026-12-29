@@ -38,7 +38,7 @@ function showBossFight(fighters) {
 function askBossQuestion(fighter, others) {
   const topic = shuffle(mode.topics)[0];
   const { text, choices, fact } = readQuestion(drawQuestion(findPile(topic, "hard", fighter.isGrownUp)));
-  const question = { text, right: choices[0], fact, answers: mixChoices(choices).map((n) => choices[n]), missed: null };
+  const question = { text, right: choices[0], fact, answers: mixChoices(choices).map((n) => choices[n]), gone: [] };
   const bar = make("div", "timer");
   const barFill = make("div");
   bar.append(barFill);
