@@ -42,6 +42,7 @@ function drawHud(view, seconds) {
   const { me } = view;
   if (me) {
     const { special } = classes[personAt(view, me.id).cls], wait = me.specialWait;
+    put("attackIcon", "--weapon", { guardian: 0, ranger: 2, elementalist: 3 }[personAt(view, me.id).cls]);
     put("specialIcon", "text", special.icon);
     put("specialButton", "waiting", wait > 0);
     put("specialButton", "--left", Math.round(limit(wait / special.cooldown, 0, 1) * 100) + "%");

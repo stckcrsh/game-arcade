@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#1c1430">
+  <meta name="theme-color" content="#6a48c8">
   <title>Gauntlet Party</title>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <canvas id="game"></canvas>
@@ -24,7 +24,7 @@
     <div id="fallenNote" hidden>You're down! Crawl to a friend.</div>
     <button id="helpButton" class="round" hidden><span>✚</span><small id="helpWord">Help</small></button>
     <button id="specialButton" class="round"><span id="specialIcon"></span><b id="specialWait"></b></button>
-    <button id="attackButton" class="round"><span>⚔️</span></button>
+    <button id="attackButton" class="round"><span id="attackIcon"></span></button>
     <div id="turnPhone">Turn your phone sideways to see more ↻</div>
   </div>
 
@@ -126,34 +126,35 @@
     </section>
   </main>
 
-  <script src="settings.js?v=5"></script>
-  <script src="data/heroes.js?v=5"></script>
-  <script src="data/monsters.js?v=5"></script>
-  <script src="data/rooms.js?v=5"></script>
-  <script src="data/items.js?v=5"></script>
-  <script src="engine/moving.js?v=5"></script>
-  <script src="engine/world.js?v=5"></script>
-  <script src="engine/heroes.js?v=5"></script>
-  <script src="engine/foes.js?v=5"></script>
-  <script src="engine/things.js?v=5"></script>
-  <script src="engine/rooms.js?v=5"></script>
-  <script src="engine/rewards.js?v=5"></script>
-  <script src="save.js?v=5"></script>
-  <script src="online/messages.js?v=5"></script>
-  <script src="online/transport.js?v=5"></script>
-  <script src="online/host.js?v=5"></script>
-  <script src="online/guest.js?v=5"></script>
-  <script src="screen/controls.js?v=5"></script>
-  <script src="screen/draw-room.js?v=5"></script>
-  <script src="screen/draw-people.js?v=5"></script>
-  <script src="screen/effects.js?v=5"></script>
-  <script src="screen/sounds.js?v=5"></script>
-  <script src="screen/scene.js?v=5"></script>
-  <script src="screen/hud.js?v=5"></script>
-  <script src="screen/menus.js?v=5"></script>
-  <script src="screen/gear.js?v=5"></script>
-  <script src="screen/camp.js?v=5"></script>
-  <script src="screen/main.js?v=5"></script>
+  <script src="settings.js?v=6"></script>
+  <script src="data/heroes.js?v=6"></script>
+  <script src="data/monsters.js?v=6"></script>
+  <script src="data/rooms.js?v=6"></script>
+  <script src="data/items.js?v=6"></script>
+  <script src="engine/moving.js?v=6"></script>
+  <script src="engine/world.js?v=6"></script>
+  <script src="engine/heroes.js?v=6"></script>
+  <script src="engine/foes.js?v=6"></script>
+  <script src="engine/things.js?v=6"></script>
+  <script src="engine/rooms.js?v=6"></script>
+  <script src="engine/rewards.js?v=6"></script>
+  <script src="save.js?v=6"></script>
+  <script src="online/messages.js?v=6"></script>
+  <script src="online/transport.js?v=6"></script>
+  <script src="online/host.js?v=6"></script>
+  <script src="online/guest.js?v=6"></script>
+  <script src="screen/controls.js?v=6"></script>
+  <script src="screen/art.js?v=6"></script>
+  <script src="screen/draw-room.js?v=6"></script>
+  <script src="screen/draw-people.js?v=6"></script>
+  <script src="screen/effects.js?v=6"></script>
+  <script src="screen/sounds.js?v=6"></script>
+  <script src="screen/scene.js?v=6"></script>
+  <script src="screen/hud.js?v=6"></script>
+  <script src="screen/menus.js?v=6"></script>
+  <script src="screen/gear.js?v=6"></script>
+  <script src="screen/camp.js?v=6"></script>
+  <script src="screen/main.js?v=6"></script>
   <!-- Trystero connects players' browsers. The version number is pinned so an update can't break the game. -->
   <script type="module">
     try {

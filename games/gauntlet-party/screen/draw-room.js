@@ -1,15 +1,17 @@
 // ===== DRAWING ROOMS: floors, walls, crates and lanterns =====
 // The floor never changes, so we paint it once on a hidden canvas and reuse it.
 const ink = "#241a33";
+// "tile" is which square of images/floors.png covers the floor
 const roomLooks = {
-  grass: { floor: "#7fb069", floor2: "#76a661", crack: "#5e8d4d", wall: "#8a7a63", wallTop: "#a8967a", glow: "255,240,180", outside: "#3d5a3a" },
-  stone: { floor: "#6b6485", floor2: "#625b7b", crack: "#4b4563", wall: "#4a4266", wallTop: "#37304f", glow: "255,190,100", outside: "#1c1730" },
-  moss: { floor: "#5f7a6b", floor2: "#577163", crack: "#41584c", wall: "#45566a", wallTop: "#313f50", glow: "170,255,190", outside: "#16232a" },
-  gold: { floor: "#8a6f5c", floor2: "#806653", crack: "#65503f", wall: "#6d4c4c", wallTop: "#503636", glow: "255,215,120", outside: "#2a1a1e" },
-  ember: { floor: "#7a5a5f", floor2: "#705257", crack: "#543c42", wall: "#5a3a44", wallTop: "#412a33", glow: "255,150,80", outside: "#25141b" },
-  slime: { floor: "#59708a", floor2: "#516781", crack: "#3d5068", wall: "#3f4a70", wallTop: "#2d3654", glow: "140,230,255", outside: "#141b30" },
-  throne: { floor: "#6e4f78", floor2: "#65486f", crack: "#4c3555", wall: "#513a63", wallTop: "#3a2949", glow: "255,170,220", outside: "#1d1228" },
+  grass: { tile: 0, crack: "#4f9e42", wall: "#f3c886", wallTop: "#8fd670", glow: "255,240,180", outside: "#7ccbf5" },
+  stone: { tile: 1, crack: "#6d50c4", wall: "#9d88ec", wallTop: "#cbbdff", glow: "255,225,150", outside: "#7cc6f7", faces: true },
+  moss: { tile: 2, crack: "#4d9a5c", wall: "#5fbd9d", wallTop: "#9ceac2", glow: "255,250,190", outside: "#86dcd8" },
+  gold: { tile: 3, crack: "#b8811f", wall: "#eda24b", wallTop: "#ffd985", glow: "255,235,150", outside: "#8fd0f7", faces: true },
+  ember: { tile: 4, crack: "#c07a3c", wall: "#ea8468", wallTop: "#ffb795", glow: "255,215,130", outside: "#ffb3a7" },
+  slime: { tile: 5, crack: "#2f79b3", wall: "#5ea2ea", wallTop: "#a8d8ff", glow: "230,250,255", outside: "#8bb8ff", faces: true },
+  throne: { tile: 6, crack: "#9a7fc4", wall: "#c874d8", wallTop: "#f0b2f5", glow: "255,220,245", outside: "#c9a4f5" },
 };
+const waterTile = 7;
 const edge = 110; // how much wall we paint around the room
 let paintedRoom = null, paintedFloor = null;
 
@@ -19,82 +21,89 @@ function shade(color, amount) { // amount below 0 is darker, above 0 is lighter
   return `rgb(${mix(n >> 16)},${mix((n >> 8) & 255)},${mix(n & 255)})`;
 }
 
+// Cover a box with one floor tile, twice as big, so the pixels look nice and chunky.
+function layTiles(c, tile, x, y, w, h) {
+  if (!art.floors) return;
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+  for (let ty = y; ty < y + h; ty += 64) for (let tx = x; tx < x + w; tx += 64) c.drawImage(art.floors, tile * 32, 0, 32, 32, tx, ty, 64, 64);
+  c.restore();
+}
+function drawDecor(c, which, x, foot) { if (art.decor) c.drawImage(art.decor, which * 48, 0, 48, 48, x - 48, foot - 96, 96, 96); }
+const decor = { lantern: 0, starFlag: 1, crownFlag: 2, mushroom: 3, mushrooms: 4, flowers: 5, balloons: 6 };
+
 function paintFloor(room) {
   if (paintedRoom === room) return paintedFloor;
   paintedRoom = room;
   const look = roomLooks[room.look], dice = makeDice(room.w * 31 + room.h * 7 + room.name.length);
-  const canvas = document.createElement("canvas"), c = canvas.getContext("2d");
-  canvas.width = room.w + edge * 2;
-  canvas.height = room.h + edge * 2;
+  const [canvas, c] = newCanvas(room.w + edge * 2, room.h + edge * 2);
   c.translate(edge, edge);
-  c.fillStyle = look.wallTop;
+  c.fillStyle = look.outside;
   c.fillRect(-edge, -edge, canvas.width, canvas.height);
+  for (let i = 0; i < 26; i++) { // the castle floats in the sky, so clouds drift by outside
+    const along = dice() < 0.5, x = along ? dice() * canvas.width - edge : dice() < 0.5 ? -100 : room.w + 34, y = along ? (dice() < 0.5 ? -108 : room.h + 40) : dice() * room.h;
+    c.fillStyle = "rgba(255,255,255,.75)";
+    for (const [px, py, w, h] of [[0, 16, 64, 12], [10, 8, 40, 10], [20, 0, 18, 10]]) c.fillRect(Math.round(x / 2) * 2 + px, Math.round(y / 2) * 2 + py, w, h);
+  }
   // Bricks on the back wall, which we see from the front
-  c.fillStyle = look.wall;
+  c.fillStyle = shade(look.wall, -0.22);
   c.fillRect(-20, -78, room.w + 40, 78);
   for (let row = 0; row < 3; row++) for (let x = -40 - (row % 2) * 30; x < room.w + 20; x += 60) {
-    c.fillStyle = shade(look.wall, (dice() - 0.5) * 0.16);
-    roundBox(c, x + 2, -76 + row * 26, 56, 22, 5);
-    c.fill();
+    const left = Math.max(-20, x + 2), wide = Math.min(room.w + 20, x + 58) - left, y = -76 + row * 26, color = shade(look.wall, (dice() - 0.5) * 0.16);
+    if (wide < 4) continue;
+    c.fillStyle = color; c.fillRect(left, y, wide, 22);
+    c.fillStyle = "rgba(255,255,255,.32)"; c.fillRect(left, y, wide, 4);
+    c.fillStyle = "rgba(60,20,110,.16)"; c.fillRect(left, y + 18, wide, 4);
   }
-  // Floor stones
-  c.fillStyle = look.crack;
-  c.fillRect(0, 0, room.w, room.h);
-  if (room.look === "grass") {
-    c.fillStyle = look.floor;
-    c.fillRect(0, 0, room.w, room.h);
-    for (let i = 0; i < 260; i++) {
-      const x = dice() * room.w, y = dice() * room.h;
-      c.strokeStyle = dice() < 0.5 ? look.crack : shade(look.floor, 0.18);
-      c.lineWidth = 2.5;
-      c.beginPath(); c.moveTo(x - 5, y - 6); c.lineTo(x, y); c.lineTo(x + 4, y - 8); c.stroke();
-    }
-    for (let i = 0; i < 26; i++) { c.fillStyle = ["#fff3b0", "#ffd1e8", "#d8f0ff"][i % 3]; c.beginPath(); c.arc(dice() * room.w, dice() * room.h, 4, 0, 7); c.fill(); }
-  } else {
-    for (let y = 0; y < room.h; y += 64) for (let x = -((y / 64) % 2) * 40; x < room.w; x += 80) {
-      const left = Math.max(0, x), wide = Math.min(room.w, x + 80) - left;
-      if (wide < 6) continue;
-      c.fillStyle = shade(dice() < 0.5 ? look.floor : look.floor2, (dice() - 0.5) * 0.09);
-      roundBox(c, left + 1.5, y + 1.5, wide - 3, Math.min(64, room.h - y) - 3, 9);
-      c.fill();
-      if (dice() < 0.12) { c.strokeStyle = look.crack; c.lineWidth = 2; c.beginPath(); c.moveTo(left + 14, y + 12); c.lineTo(left + wide * 0.5, y + 28); c.lineTo(left + wide * 0.6, y + 50); c.stroke(); }
-    }
-    for (let i = 0; i < room.w / 60; i++) { // moss and little mushrooms along the edges
-      const x = dice() * room.w, y = dice() < 0.5 ? dice() * 40 : room.h - dice() * 40;
-      c.fillStyle = "rgba(120,190,110,.35)";
-      c.beginPath(); c.ellipse(x, y, 16 + dice() * 26, 8 + dice() * 8, 0, 0, 7); c.fill();
-      if (dice() < 0.4) { c.fillStyle = "#f3e6d0"; c.fillRect(x - 2, y - 8, 4, 8); c.fillStyle = "#e86a5c"; c.beginPath(); c.arc(x, y - 8, 7, Math.PI, 0); c.fill(); }
-    }
+  layTiles(c, look.tile, 0, 0, room.w, room.h);
+  if (look.faces) for (let y = 0; y < room.h; y += 64) for (let x = 0; x < room.w; x += 64) { // every stone gets its own candy color
+    c.fillStyle = ["rgba(255,120,180,.16)", "rgba(90,200,255,.18)", "rgba(255,230,110,.2)", "rgba(120,235,170,.18)", "rgba(255,255,255,.2)"][Math.floor(dice() * 5)];
+    c.fillRect(x + 10, y + 14, Math.min(46, room.w - x - 10), Math.min(44, room.h - y - 14));
+  }
+  if (look.faces) for (let y = 0; y + 64 <= room.h; y += 64) for (let x = 0; x + 64 <= room.w; x += 64) { // some stones are happy to see you
+    if (dice() > 0.055) continue;
+    c.fillStyle = look.crack;
+    for (const [px, py, w, h] of [[24, 28, 4, 8], [40, 28, 4, 8], [26, 42, 4, 4], [30, 46, 8, 4], [38, 42, 4, 4]]) c.fillRect(x + px, y + py, w, h);
+  }
+  // Little flowers on the grass
+  if (room.look === "grass") for (let i = 0; i < 46; i++) {
+    const x = Math.floor(dice() * (room.w - 20) / 2) * 2 + 8, y = Math.floor(dice() * (room.h - 20) / 2) * 2 + 8;
+    c.fillStyle = ["#ffffff", "#ff9ccb", "#ffe14a", "#b9a4ff"][i % 4]; c.fillRect(x - 4, y, 12, 4); c.fillRect(x, y - 4, 4, 12);
+    c.fillStyle = i % 4 === 2 ? "#ff9a3c" : "#ffd24a"; c.fillRect(x, y, 4, 4);
   }
   // A soft shadow under the back wall
-  const under = c.createLinearGradient(0, 0, 0, 46);
-  under.addColorStop(0, "rgba(20,10,30,.45)");
-  under.addColorStop(1, "rgba(20,10,30,0)");
+  const under = c.createLinearGradient(0, 0, 0, 40);
+  under.addColorStop(0, "rgba(70,30,130,.32)");
+  under.addColorStop(1, "rgba(70,30,130,0)");
   c.fillStyle = under;
-  c.fillRect(0, 0, room.w, 46);
+  c.fillRect(0, 0, room.w, 40);
   // Water sits flat on the floor
   for (const [x, y, w, h, kind] of room.blocks) {
     if (kind !== "water") continue;
-    c.fillStyle = look.crack; roundBox(c, x - 6, y - 6, w + 12, h + 12, 26); c.fill();
-    c.fillStyle = room.look === "slime" ? "#7a63c9" : "#4aa3c7"; roundBox(c, x, y, w, h, 22); c.fill();
-    c.fillStyle = "rgba(255,255,255,.28)";
-    for (let i = 0; i < (w * h) / 5200; i++) { roundBox(c, x + 14 + dice() * (w - 50), y + 12 + dice() * (h - 24), 18 + dice() * 18, 4, 2); c.fill(); }
+    c.fillStyle = look.crack; roundBox(c, x - 8, y - 8, w + 16, h + 16, 28); c.fill();
+    c.fillStyle = "#e6fff6"; roundBox(c, x - 3, y - 3, w + 6, h + 6, 24); c.fill();
+    c.save(); roundBox(c, x, y, w, h, 22); c.clip();
+    layTiles(c, waterTile, x, y, w, h);
+    c.fillStyle = "rgba(20,90,160,.28)"; c.fillRect(x, y, w, 8);
+    c.restore();
   }
-  // Lanterns and their light
-  for (let x = 130; x < room.w; x += 260) {
-    c.fillStyle = ink; c.fillRect(x - 3, -66, 6, 16);
-    c.fillStyle = `rgb(${look.glow})`; roundBox(c, x - 10, -52, 20, 26, 7); c.fill();
-    c.strokeStyle = ink; c.lineWidth = 3; c.stroke();
+  // Lanterns with their light, and party things between them
+  const flags = [decor.starFlag, decor.crownFlag], plants = room.look === "moss" ? [decor.mushrooms, decor.mushroom] : [decor.flowers, decor.balloons, decor.mushrooms];
+  for (let x = 130, i = 0; x < room.w; x += 260, i++) {
+    drawDecor(c, decor.lantern, x, -10);
     const light = c.createRadialGradient(x, -30, 10, x, 10, 230);
-    light.addColorStop(0, `rgba(${look.glow},.38)`);
+    light.addColorStop(0, `rgba(${look.glow},.42)`);
     light.addColorStop(1, `rgba(${look.glow},0)`);
-    c.globalCompositeOperation = "lighter"; c.fillStyle = light; c.fillRect(x - 230, -78, 460, 330); c.globalCompositeOperation = "source-over";
+    c.fillStyle = light; c.fillRect(x - 230, 0, 460, 250);
+    if (x + 90 < room.w) drawDecor(c, flags[i % 2], x + 88, -8);
+    if (x + 180 < room.w) drawDecor(c, plants[i % plants.length], x + 172, 10);
   }
   // Side walls look like the top of a wall
-  c.fillStyle = shade(look.wallTop, 0.1);
-  c.fillRect(-20, -78, 20, room.h + 98);
-  c.fillRect(room.w, -78, 20, room.h + 98);
-  c.fillRect(-20, room.h, room.w + 40, 20);
+  for (const [x, y, w, h] of [[-20, -78, 20, room.h + 98], [room.w, -78, 20, room.h + 98], [-20, room.h, room.w + 40, 20], [-20, -92, room.w + 40, 16]]) {
+    c.fillStyle = look.wallTop; c.fillRect(x, y, w, h);
+    c.fillStyle = "rgba(255,255,255,.4)"; c.fillRect(x, y, w > h ? w : 4, w > h ? 4 : h);
+    c.fillStyle = "rgba(60,20,110,.18)";
+    if (w > h) for (let i = x + 40; i < x + w; i += 40) c.fillRect(i, y, 2, h); else for (let i = y + 40; i < y + h; i += 40) c.fillRect(x, i, w, 2);
+  }
   paintedFloor = canvas;
   return canvas;
 }
@@ -102,42 +111,64 @@ function paintFloor(room) {
 function drawExit(c, view, time) {
   if (view.dungeon.yard) return;
   const { room } = view, y = room.h / 2, open = view.phase === "clear";
-  c.fillStyle = open ? "#ffe9a8" : "#120c1c";
+  c.fillStyle = open ? ink : "#6a4aa0";
   roundBox(c, room.w - 6, y - 62, 80, 124, 14); c.fill();
+  if (open) ["#ff5f7e", "#ffa04d", "#ffe14a", "#7fe07a", "#5ecbff", "#b78bff", "#ffffff"].forEach((color, i) => { // a rainbow door
+    const thin = 4 + i * 8; c.fillStyle = color; roundBox(c, room.w - 6 + thin, y - 62 + thin, 80 - thin, 124 - thin * 2, 8); c.fill();
+  });
   if (open) {
     const light = c.createRadialGradient(room.w, y, 10, room.w, y, 230);
     light.addColorStop(0, "rgba(255,225,130,.75)"); light.addColorStop(1, "rgba(255,225,130,0)");
     c.fillStyle = light; c.fillRect(room.w - 230, y - 230, 300, 460);
-    c.strokeStyle = "#fff6d0"; c.lineWidth = 5; c.setLineDash([16, 12]); c.lineDashOffset = -time * 40;
-    c.beginPath(); c.arc(room.w, y, tune.door.reach, Math.PI / 2, -Math.PI / 2); c.stroke(); c.setLineDash([]);
+    c.setLineDash([16, 12]); c.lineDashOffset = -time * 40;
+    c.beginPath(); c.arc(room.w, y, tune.door.reach, Math.PI / 2, -Math.PI / 2);
+    c.strokeStyle = ink; c.lineWidth = 10; c.stroke(); c.strokeStyle = "#ffffff"; c.lineWidth = 5; c.stroke(); c.setLineDash([]);
   } else {
-    c.strokeStyle = "#7d5a3c"; c.lineWidth = 9;
+    c.strokeStyle = "#ffb75c"; c.lineWidth = 9;
     for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(room.w - 4, y + i * 24); c.lineTo(room.w + 60, y + i * 24); c.stroke(); }
   }
 }
 
 const blockHeight = { crate: 34, wall: 48 };
-function drawBlock(c, [x, y, w, h, kind], look) {
-  const tall = blockHeight[kind];
-  c.fillStyle = "rgba(20,10,30,.3)"; roundBox(c, x - 4, y + 6, w + 14, h + 4, 10); c.fill();
-  const front = kind === "crate" ? "#9a6b3f" : look.wall, top = kind === "crate" ? "#c08a52" : shade(look.wallTop, 0.22);
-  c.lineWidth = 3; c.strokeStyle = ink;
-  c.fillStyle = front; roundBox(c, x, y + h - tall - 6, w, tall + 6, 7); c.fill(); c.stroke();
-  c.fillStyle = top; roundBox(c, x, y - tall, w, h, 7); c.fill(); c.stroke();
-  c.strokeStyle = kind === "crate" ? "#7a5230" : "rgba(0,0,0,.18)"; c.lineWidth = 2.5; c.beginPath();
+// Crates and walls come in many sizes, so we build them from small boxes, once, and keep the picture.
+const blockPictures = new Map();
+function blockPicture(w, h, kind, lookName) {
+  const key = [w, h, kind, lookName].join();
+  if (blockPictures.has(key)) return blockPictures.get(key);
+  // One pixel here is two steps in the game, the same chunky pixels as the floor.
+  const look = roomLooks[lookName], wide = Math.round(w / 2), top = Math.round(h / 2), front = Math.round(blockHeight[kind] / 2), [canvas, c] = newCanvas(wide, top + front);
+  const box = (color, x, y, bw, bh) => { c.fillStyle = color; c.fillRect(x, y, bw, bh); };
+  box(ink, 1, 0, wide - 2, top + front); box(ink, 0, 1, wide, top + front - 2);
   if (kind === "crate") {
-    c.moveTo(x + 8, y - tall + 8); c.lineTo(x + w - 8, y - tall + h - 8); c.moveTo(x + w - 8, y - tall + 8); c.lineTo(x + 8, y - tall + h - 8);
-    c.moveTo(x + 4, y + h - tall / 2); c.lineTo(x + w - 4, y + h - tall / 2);
-  } else for (let i = x + 30; i < x + w - 8; i += 36) { c.moveTo(i, y + h - tall + 4); c.lineTo(i, y + h - 4); }
-  c.stroke();
+    box("#ffd06a", 1, 1, wide - 2, top - 1); box("#ffedb0", 1, 1, wide - 2, 1);
+    box("#b8602a", 5, 5, wide - 10, top - 9);
+    for (let y = 6; y < top - 5; y += 6) { box("#f7a24b", 6, y, wide - 12, Math.min(5, top - 5 - y)); box("#ffbf73", 6, y, wide - 12, 1); }
+    box("#e58a35", 1, top, wide - 2, front - 1); box("#b8602a", 5, top + 3, wide - 10, front - 7);
+    for (let x = 6; x < wide - 6; x += 8) box("#dd7a35", x, top + 3, Math.min(7, wide - 6 - x), front - 7);
+    for (const [x, y] of [[1, 1], [wide - 5, 1], [1, top - 4], [wide - 5, top - 4], [1, top + front - 5], [wide - 5, top + front - 5]]) { box("#b7852f", x, y, 4, 4); box("#fff1b8", x, y, 3, 3); }
+    const mid = Math.floor(wide / 2), y = top + 4; // a yellow star, like the ones on the flags
+    [[0, 1], [0, 1], [-1, 3], [-4, 9], [-3, 7], [-2, 5], [-2, 5], [-3, 2], [1, 2]].forEach(([x, w2], i) => box("#ffe14a", mid + x, y + Math.min(i, 7), w2, 1));
+  } else {
+    box(look.wallTop, 1, 1, wide - 2, top - 1); box("rgba(255,255,255,.5)", 1, 1, wide - 2, 2);
+    box("rgba(60,20,110,.12)", 5, 6, wide - 10, top - 11); box(shade(look.wallTop, 0.3), 6, 7, wide - 12, top - 13);
+    box(shade(look.wall, -0.25), 1, top, wide - 2, front - 1);
+    for (let row = 0, y = top + 1; y < top + front - 2; row++, y += 8) for (let x = 1 - (row % 2) * 8; x < wide - 1; x += 16) {
+      const left = Math.max(1, x), bw = Math.min(wide - 1, x + 15) - left, bh = Math.min(7, top + front - 1 - y);
+      if (bw > 0) { box(look.wall, left, y, bw, bh); box("rgba(255,255,255,.35)", left, y, bw, 1); }
+    }
+  }
+  blockPictures.set(key, canvas);
+  return canvas;
+}
+function drawBlock(c, [x, y, w, h, kind], lookName) {
+  const tall = blockHeight[kind];
+  c.fillStyle = "rgba(50,20,90,.26)"; roundBox(c, x - 4, y + 6, w + 14, h + 4, 10); c.fill();
+  c.drawImage(blockPicture(w, h, kind, lookName), x, y - tall, w, h + tall);
 }
 function drawChest(c, chest, time) {
-  const { x, y } = chest;
-  c.fillStyle = "rgba(20,10,30,.35)"; c.beginPath(); c.ellipse(x, y + 4, 40, 14, 0, 0, 7); c.fill();
-  if (!chest.open) { c.fillStyle = `rgba(255,225,120,${0.25 + Math.sin(time * 4) * 0.1})`; c.beginPath(); c.arc(x, y - 16, 58, 0, 7); c.fill(); }
-  c.strokeStyle = ink; c.lineWidth = 3;
-  c.fillStyle = "#9c5a34"; roundBox(c, x - 34, y - 28, 68, 32, 6); c.fill(); c.stroke();
-  c.fillStyle = chest.open ? "#5d3420" : "#b86f40"; roundBox(c, x - 34, y - (chest.open ? 58 : 46), 68, chest.open ? 26 : 24, [14, 14, 4, 4]); c.fill(); c.stroke();
-  c.fillStyle = "#ffd24a"; c.fillRect(x - 6, y - 32, 12, 14); c.strokeRect(x - 6, y - 32, 12, 14);
-  if (chest.open) { c.fillStyle = "#ffe48a"; c.beginPath(); c.ellipse(x, y - 30, 26, 7, 0, 0, 7); c.fill(); }
+  const { x, y } = chest, hop = chest.open ? 0 : Math.max(0, Math.sin(time * 5)) * 4; // it can't wait to be opened
+  c.fillStyle = `rgba(255,240,140,${0.35 + Math.sin(time * 4) * 0.12})`; c.beginPath(); c.arc(x, y - 22, 56, 0, 7); c.fill();
+  c.fillStyle = "rgba(50,20,90,.3)"; c.beginPath(); c.ellipse(x, y + 4, 38, 13, 0, 0, 7); c.fill();
+  stamp(c, art.chest, 80, chest.open ? 1 : 0, 0, x - 40, y - 70 - hop);
+  if (chest.open) for (let i = 0; i < 4; i++) { c.fillStyle = "#fffbd0"; star(c, x + Math.cos(i * 1.7 + 1) * 34, y - 40 - ((time * 26 + i * 17) % 50), 5); }
 }

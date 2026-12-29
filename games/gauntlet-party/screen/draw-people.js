@@ -1,5 +1,5 @@
 // ===== DRAWING HEROES AND MONSTERS =====
-// Everybody is made of simple shapes with a dark outline. (0, 0) is the spot between their feet.
+// The pictures come from images/ (see art.js). (0, 0) is the spot between their feet.
 function blob(c, x, y, rx, ry, color, line = 3) {
   c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
   c.fillStyle = color; c.fill();
@@ -11,15 +11,11 @@ function path(c, points, color, line = 3, close = true) {
   if (color) { c.fillStyle = color; c.fill(); }
   if (line) { c.strokeStyle = ink; c.lineWidth = line; c.lineJoin = "round"; c.lineCap = "round"; c.stroke(); }
 }
-function stick(c, x1, y1, x2, y2, wide, color) {
-  c.lineCap = "round";
-  c.strokeStyle = ink; c.lineWidth = wide + 5; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
-  c.strokeStyle = color; c.lineWidth = wide; c.stroke();
-}
-function shadow(c, wide) { c.fillStyle = "rgba(20,10,30,.32)"; c.beginPath(); c.ellipse(0, 1, wide, wide * 0.42, 0, 0, 7); c.fill(); }
-function eyes(c, x, y, gap, size, color = ink) {
-  c.fillStyle = color;
-  for (const side of [-1, 1]) { c.beginPath(); c.ellipse(x + side * gap, y, size, size * 1.35, 0, 0, 7); c.fill(); }
+function shadow(c, wide) { c.fillStyle = "rgba(50,20,90,.3)"; c.beginPath(); c.ellipse(0, 1, wide, wide * 0.42, 0, 0, 7); c.fill(); }
+function star(c, x, y, size) {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) { const r = i % 2 ? size * 0.45 : size, a = i * 0.628 - 1.57; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+  c.fill();
 }
 
 // Remember how far everyone walked, so their feet know when to step.
@@ -33,164 +29,147 @@ function strideOf(id, x, y) {
   strides.set(id, s);
   return s;
 }
+const walkFrames = 8;
+const stepFrame = (step) => Math.floor(step.walk * 0.9) % walkFrames;
+// Pictures exist for down, down-right, right, up-right and up. Left is the right picture flipped over.
+function lookWay(face) {
+  const tilt = Math.atan2(Math.sin(face), Math.abs(Math.cos(face))), way = tilt > 1.17 ? 0 : tilt > 0.39 ? 1 : tilt > -0.39 ? 2 : tilt > -1.17 ? 3 : 4;
+  return { tilt, way, flip: Math.cos(face) < 0 && way > 0 && way < 4 };
+}
 
+// ----- Heroes -----
+const heroCell = 88, heroFeet = 73;
 function drawHero(c, hero, person, time, flash = 0) {
-  const step = strideOf("h" + hero.id, hero.x, hero.y), color = heroColors[person.color], skin = heroFaces[person.face], cls = person.cls;
-  const back = Math.sin(hero.face) < -0.6, side = Math.cos(hero.face) < 0 ? -1 : 1;
+  const step = strideOf("h" + hero.id, hero.x, hero.y), cls = person.cls, sheet = paintedHero(cls, heroColors[person.color], heroFaces[person.face]);
+  const { tilt, way, flip } = lookWay(hero.down ? 1.57 : hero.face), side = Math.cos(hero.face) < 0 ? -1 : 1, back = way > 2;
+  c.imageSmoothingEnabled = false;
   shadow(c, 21);
   c.save();
-  if (hero.down) { c.translate(0, -8); c.rotate(-1.45 * side); c.translate(0, 14 + Math.sin(time * 3) * 1.5); }
-  const bob = Math.abs(Math.sin(step.walk)) * 4 * step.moving + (step.moving < 0.2 ? Math.sin(time * 2.4 + hero.id) * 1 : 0);
-  // feet
-  for (const foot of [-1, 1]) blob(c, foot * 8 + Math.sin(step.walk + foot) * 5 * step.moving, -4 - Math.max(0, Math.sin(step.walk + foot * 1.57)) * 5 * step.moving, 6.5, 5, "#4a3526", 2.5);
-  c.translate(0, -bob);
-  if (back) drawHeroWeapon(c, hero, cls, side);
-  // cape and body
-  path(c, [[-13, -34], [13, -34], [17, -8], [-17, -8]], color);
-  c.fillStyle = shade(color, -0.25); c.fillRect(-15, -17, 30, 5);
-  if (cls === "guardian") { blob(c, -13, -32, 7, 6, "#c9d2dd", 2.5); blob(c, 13, -32, 7, 6, "#c9d2dd", 2.5); }
-  // head
-  blob(c, 0, -46, 15, 14.5, skin);
-  if (!back && !hero.down) { eyes(c, side * 4, -45, 5, 2.3); c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); c.arc(side * 4, -41, 3.5, 0.3, 2.8); c.stroke(); }
-  if (hero.down) { c.strokeStyle = ink; c.lineWidth = 2; for (const e of [-5, 5]) { c.beginPath(); c.arc(e, -45, 3, 0.2, 2.9); c.stroke(); } }
-  // hats show the class
-  if (cls === "guardian") {
-    c.beginPath(); c.arc(0, -48, 16.5, Math.PI, 0); c.closePath(); c.fillStyle = "#c9d2dd"; c.fill(); c.strokeStyle = ink; c.lineWidth = 3; c.stroke();
-    c.beginPath(); c.moveTo(-3, -64); c.quadraticCurveTo(-side * 20, -78, -side * 22, -58); c.quadraticCurveTo(-side * 8, -62, 3, -62); c.closePath(); c.fillStyle = color; c.fill(); c.stroke();
-  } else if (cls === "ranger") {
-    c.beginPath(); c.arc(0, -47, 17.5, Math.PI * 0.95, Math.PI * 0.05); c.quadraticCurveTo(0, -56, -17, -44); c.closePath(); c.fillStyle = shade(color, -0.2); c.fill(); c.strokeStyle = ink; c.lineWidth = 3; c.stroke();
-    path(c, [[-side * 6, -62], [-side * 24, -74], [-side * 13, -56]], "#fff3d6", 2.5);
-  } else {
-    path(c, [[-13, -55], [13, -55], [-side * 9, -86]], shade(color, -0.1));
-    blob(c, 0, -55, 21, 6, shade(color, -0.1));
-    c.fillStyle = "#ffe48a"; c.beginPath(); c.arc(side * 2, -65, 3, 0, 7); c.fill();
-  }
-  if (!back) drawHeroWeapon(c, hero, cls, side);
+  if (hero.down) { c.translate(0, -8); c.rotate(-1.45 * side); c.translate(0, 26 + Math.sin(time * 3) * 1.5); }
+  else if (hero.act === "swing") { const lunge = Math.sin(Math.min(1, hero.part) * Math.PI) * 7; c.translate(Math.cos(hero.face) * lunge, Math.sin(hero.face) * lunge * 0.6); } // lean into the hit
+  if (back) drawHeroWeapon(c, hero, cls, side, time);
+  let row = 3, frame = way; // standing still
+  if (step.moving > 0.4 && !hero.down) { row = way === 0 ? 0 : way === 4 ? 2 : 1; frame = stepFrame(step); if (way === 3 && tilt < -0.8) row = 2; }
+  c.save();
+  if (flip && row !== 2) c.scale(-1, 1);
+  if (row === 3 && !hero.down) c.scale(1, 1 + Math.sin(time * 2.6 + hero.id) * 0.015); // breathing
+  stamp(c, sheet, heroCell, frame, row, -heroCell / 2, -heroFeet, ["#ff4a5a", flash * 0.7]);
   c.restore();
-  if (flash > 0) { c.globalAlpha = flash * 0.7; blob(c, 0, -32, 22, 34, "#ff5a5a", 0); c.globalAlpha = 1; }
+  if (!back) drawHeroWeapon(c, hero, cls, side, time);
+  c.restore();
+  if (hero.down) for (let i = 0; i < 3; i++) { c.fillStyle = "#ffe14a"; star(c, -side * 34 + Math.cos(time * 4 + i * 2.1) * 17, -30 + Math.sin(time * 4 + i * 2.1) * 6, 5); }
 }
-function drawHeroWeapon(c, hero, cls, side) {
+const weaponCell = { sword: 0, shield: 1, bow: 2, staff: 3, potLid: 4, club: 5 };
+// (gripX, gripY) is the spot on the weapon picture that sits in the hand.
+function drawWeapon(c, name, gripX, gripY, size) {
+  c.save(); c.scale(size, size); stamp(c, art.weapons, 64, weaponCell[name], 0, -gripX, -gripY); c.restore();
+}
+function drawHeroWeapon(c, hero, cls, side, time) {
   if (hero.down) return;
   c.save();
   c.translate(0, -24);
   const swinging = hero.act === "swing", special = hero.act === "special";
-  let angle = hero.face;
   if (cls === "guardian") {
-    angle += swinging ? -1.5 + Math.min(1, hero.part * 1.7) * 3 : 0.9 * side;
-    const sx = Math.cos(hero.face) * 15, sy = Math.sin(hero.face) * 9; // the shield faces forward while charging
-    const shieldX = special ? sx * 1.5 : -side * 15;
-    c.save(); c.rotate(angle); stick(c, 12, 0, 20, 0, 4, "#7a5230"); path(c, [[20, -5], [50, -4], [58, 0], [50, 4], [20, 5]], "#e9f1f8", 2.5); stick(c, 20, -8, 20, 8, 3, "#ffd24a"); c.restore();
-    c.save(); c.translate(shieldX, special ? sy : 4); path(c, [[-11, -13], [11, -13], [11, 3], [0, 14], [-11, 3]], "#ffd24a"); c.fillStyle = "#e4572e"; c.fillRect(-2.5, -9, 5, 16); c.fillRect(-7, -4, 14, 5); c.restore();
+    c.save();
+    if (swinging) { c.rotate(hero.face - 1.5 + Math.min(1, hero.part * 1.7) * 3 + Math.PI / 2); drawWeapon(c, "sword", 32, 66, 1); }
+    else { c.translate(side * 21, 2); c.rotate(side * 0.35); drawWeapon(c, "sword", 32, 52, 0.8); }
+    c.restore();
+    // the shield faces forward while charging
+    if (special) { c.translate(Math.cos(hero.face) * 24, Math.sin(hero.face) * 14); drawWeapon(c, "shield", 32, 32, 0.95); }
+    else { c.translate(-side * 18, 6); drawWeapon(c, "shield", 32, 32, 0.6); }
   } else if (cls === "ranger") {
-    c.rotate(angle);
-    const pull = swinging || special ? Math.max(0, 1 - hero.part * 2) * 9 : 0;
-    c.strokeStyle = "#fff3d6"; c.lineWidth = 1.8; c.beginPath(); c.moveTo(17, -19); c.lineTo(17 - pull, 0); c.lineTo(17, 19); c.stroke();
-    c.strokeStyle = ink; c.lineWidth = 8; c.beginPath(); c.arc(8, 0, 21, -1.15, 1.15); c.stroke(); c.strokeStyle = "#b9793f"; c.lineWidth = 4; c.stroke();
+    const pull = swinging || special ? Math.max(0, 1 - hero.part * 2) * 8 : 0;
+    c.rotate(hero.face); c.translate(20 - pull, 0); c.scale(-1, 1); drawWeapon(c, "bow", 32, 32, special ? 1 : 0.78);
   } else {
-    c.translate(side * 14, 0); c.rotate(swinging || special ? angle + 1.57 : 0.12 * side);
-    stick(c, 0, 14, 0, -26, 4, "#8a5a35");
-    const glow = swinging || special ? 11 : 8;
-    c.fillStyle = "rgba(140,220,255,.45)"; c.beginPath(); c.arc(0, -31, glow + 6, 0, 7); c.fill();
-    blob(c, 0, -31, glow, glow, "#aeeaff", 2.5);
+    c.translate(side * 21, 0); c.rotate(swinging || special ? hero.face + 1.57 : 0.1 * side);
+    const glow = swinging || special ? 19 : 12 + Math.sin(time * 4) * 2;
+    c.fillStyle = "rgba(140,230,255,.4)"; c.beginPath(); c.arc(2, -34, glow, 0, 7); c.fill();
+    drawWeapon(c, "staff", 30, 46, 0.9);
   }
   c.restore();
 }
 
 // ----- Monsters -----
+// row: which line of images/monsters.png, walk: the line with walking frames, tall: where the "!" goes
+const foeCell = 84, foeFeet = 70;
+const foeLooks = {
+  goblin: { row: 0, walk: 1, size: 0.95, tall: 62, club: 0.8 },
+  imp: { row: 2, walk: 3, size: 0.7, tall: 48, club: 0.55 },
+  shieldbearer: { row: 4, size: 1.08, tall: 72, lid: true },
+  bomber: { row: 5, size: 0.98, tall: 66, bomb: true },
+  shaman: { row: 6, size: 1.04, tall: 70 },
+  slime: { jelly: 0, size: 1.05, tall: 62 },
+  blob: { jelly: 1, size: 0.62, tall: 42 },
+  dummy: { jelly: 2, size: 1.1, tall: 88, still: true },
+  mudwhump: { king: true, size: 1.35, tall: 168 },
+};
 function drawFoe(c, foe, time, flash = 0) {
-  const step = strideOf("f" + foe.id, foe.x, foe.y), side = Math.cos(foe.face) < 0 ? -1 : 1, about = monsters[foe.kind];
-  const windup = foe.act === "windup" ? foe.part : 0, bob = Math.abs(Math.sin(step.walk)) * 4 * step.moving;
+  const step = strideOf("f" + foe.id, foe.x, foe.y), about = monsters[foe.kind], look = foeLooks[foe.kind];
+  const windup = foe.act === "windup" ? foe.part : 0, bob = Math.abs(Math.sin(step.walk)) * 5 * step.moving;
   const frozen = foe.mood & 1, stunned = foe.mood & 2 || foe.act === "dizzy", spawning = foe.mood & 8;
+  const tint = flash > 0 ? ["#ffffff", flash * 0.8] : frozen ? ["#9fe4ff", 0.6] : null;
+  c.imageSmoothingEnabled = false;
   shadow(c, about.radius * 1.05);
   c.save();
   if (spawning) c.globalAlpha = 0.55;
   if (windup) c.translate(Math.sin(time * 60) * 1.5, 0); // a wiggle that says "watch out!"
-  if (drawKind[foe.kind]) drawKind[foe.kind](c, foe, { side, windup, bob, step, time });
+  if (look.king) drawKing(c, foe, look, { windup, bob, time, tint });
+  else if (look.jelly !== undefined) drawJelly(c, foe, look, { windup, time, tint });
+  else drawGoblin(c, foe, look, { windup, bob, time, step, tint });
   c.restore();
-  const tall = about.boss ? 150 : about.radius * 2.6 + 14;
-  if (frozen) { c.fillStyle = "rgba(170,230,255,.6)"; roundBox(c, -about.radius - 7, -tall + 8, about.radius * 2 + 14, tall, 9); c.fill(); c.strokeStyle = "#eafaff"; c.lineWidth = 3; c.stroke(); }
-  if (flash > 0) { c.globalAlpha = flash * 0.75; blob(c, 0, -tall * 0.4, about.radius * 1.1, tall * 0.42, "#ffffff", 0); c.globalAlpha = 1; }
+  const { tall } = look;
+  if (frozen) { c.fillStyle = "rgba(190,240,255,.3)"; roundBox(c, -about.radius - 9, -tall + 6, about.radius * 2 + 18, tall, 9); c.fill(); c.strokeStyle = "#f2fcff"; c.lineWidth = 3; c.stroke(); }
   if (stunned) for (let i = 0; i < 3; i++) { c.fillStyle = "#ffe14a"; star(c, Math.cos(time * 5 + i * 2.1) * about.radius, -tall + 4 + Math.sin(time * 5 + i * 2.1) * 6, about.boss ? 12 : 6); }
-  if (windup || foe.act === "cast") { c.font = `900 ${about.boss ? 40 : 26}px ${letters}`; c.textAlign = "center"; c.lineWidth = 6; c.strokeStyle = ink; c.fillStyle = foe.act === "cast" ? "#e3a6ff" : "#ff6b4a"; const mark = foe.act === "cast" ? "♪" : "!"; c.strokeText(mark, 0, -tall - 2); c.fillText(mark, 0, -tall - 2); }
+  if (windup || foe.act === "cast") { c.font = `900 ${about.boss ? 40 : 26}px ${letters}`; c.textAlign = "center"; c.lineWidth = 6; c.lineJoin = "round"; c.strokeStyle = ink; c.fillStyle = foe.act === "cast" ? "#ffb3f5" : "#ffe14a"; const mark = foe.act === "cast" ? "♪" : "!"; c.strokeText(mark, 0, -tall - 2); c.fillText(mark, 0, -tall - 2); }
   if (foe.hp < 1 && !about.boss && !spawning) {
     c.fillStyle = ink; roundBox(c, -20, -tall, 40, 8, 4); c.fill();
-    c.fillStyle = "#ff7a66"; roundBox(c, -18, -tall + 2, 36 * foe.hp, 4, 2); c.fill();
+    c.fillStyle = "#ff6f8f"; roundBox(c, -18, -tall + 2, 36 * foe.hp, 4, 2); c.fill();
   }
 }
-function star(c, x, y, size) {
-  c.beginPath();
-  for (let i = 0; i < 10; i++) { const r = i % 2 ? size * 0.45 : size, a = i * 0.628 - 1.57; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-  c.fill();
+function drawGoblin(c, foe, look, { windup, bob, time, step, tint }) {
+  const { tilt, way, flip } = lookWay(foe.face), side = Math.cos(foe.face) < 0 ? -1 : 1, up = tilt < -0.39, walking = look.walk !== undefined && step.moving > 0.4 && !up;
+  const lift = foe.act === "cast" ? 7 + Math.sin(time * 10) * 3 : walking ? 0 : bob;
+  if (up) drawFoeTool(c, foe, look, { windup, side, time });
+  c.save();
+  c.translate(0, -lift);
+  if (!walking) c.rotate(Math.sin(step.walk) * 0.09 * step.moving); // a funny waddle for monsters without walking pictures
+  c.scale(look.size * (1 + windup * 0.1), look.size * (1 - windup * 0.1));
+  if (walking ? side < 0 : flip) c.scale(-1, 1);
+  if (walking) stamp(c, art.monsters, foeCell, stepFrame(step), look.walk, -foeCell / 2, -foeFeet, tint);
+  else stamp(c, art.monsters, foeCell, way, look.row, -foeCell / 2, -foeFeet, tint);
+  c.restore();
+  if (!up) drawFoeTool(c, foe, look, { windup, side, time });
 }
-function goblinBody(c, { side, bob, step }, skin, shirt, size = 1) {
-  c.scale(size, size);
-  for (const foot of [-1, 1]) blob(c, foot * 8 + Math.sin(step.walk + foot) * 5 * step.moving, -4, 6, 4.5, shade(skin, -0.3), 2.5);
+function drawFoeTool(c, foe, look, { windup, side, time }) {
+  c.save();
+  if (look.club) {
+    const swing = windup ? -1.4 * Math.min(1, windup * 1.6) : foe.act === "recover" && foe.part < 0.3 ? 1.1 : 0;
+    c.translate(0, -20 * look.size);
+    if (swing) { c.rotate(foe.face + swing + 1.57); drawWeapon(c, "club", 32, 68, look.club); } // a big swing
+    else { c.translate(side * 20 * look.size, 2); c.rotate(side * 0.4); drawWeapon(c, "club", 32, 50, look.club); }
+  } else if (look.lid) {
+    const low = foe.act === "recover" || foe.mood & 3 ? 1 : 0; // the pot lid drops when it's safe to hit
+    c.translate(Math.cos(foe.face) * 22, -22 + Math.sin(foe.face) * 14 + low * 18); if (low) c.scale(1, 0.55);
+    drawWeapon(c, "potLid", 32, 32, 0.9);
+  } else if (look.bomb && foe.act !== "recover") pixelPicture(c, "bomb", side * 24, -30 + Math.sin(time * 5) * 1.5);
+  c.restore();
+}
+function drawJelly(c, foe, look, { windup, time, tint }) {
+  const size = look.size * 28, jump = windup ? Math.sin(Math.max(0, windup - 0.45) * 1.8 * Math.PI) * size * 1.3 : 0;
+  const squash = look.still ? 1 : 1 + Math.sin(time * 5 + foe.id) * 0.07 - (windup && windup < 0.45 ? 0.25 : 0);
+  c.translate(0, -Math.max(0, jump)); c.scale((2 - squash) * look.size, squash * look.size);
+  if (Math.cos(foe.face) < 0 && !look.still) c.scale(-1, 1);
+  if (art.squishy) { // these cells are a little taller than they are wide
+    c.drawImage(art.squishy, look.jelly * 72, 0, 72, 76, -36, -73, 72, 76);
+    if (tint) { c.globalAlpha *= tint[1]; c.drawImage(flatCopy(art.squishy, tint[0]), look.jelly * 72, 0, 72, 76, -36, -73, 72, 76); }
+  }
+}
+function drawKing(c, foe, look, { windup, bob, time, tint }) {
+  const { way, flip } = lookWay(foe.face), dizzy = foe.act === "dizzy", slam = foe.act === "recover" && foe.part < 0.12;
+  const squash = windup ? 1 + windup * 0.14 : slam ? 0.8 : dizzy ? 0.93 + Math.sin(time * 6) * 0.03 : 1 + Math.sin(time * 2) * 0.02;
   c.translate(0, -bob);
-  path(c, [[-12, -27], [12, -27], [15, -7], [-15, -7]], shirt);
-  for (const ear of [-1, 1]) path(c, [[ear * 12, -42], [ear * 32, -48], [ear * 14, -32]], skin);
-  blob(c, 0, -38, 17, 14, skin);
-  blob(c, side * 5 - 6, -40, 4.5, 5.5, "#fffbe0", 2); blob(c, side * 5 + 6, -40, 4.5, 5.5, "#fffbe0", 2);
-  eyes(c, side * 6.5, -39, 6, 2);
-  path(c, [[side * 5 - 5, -30], [side * 5, -27], [side * 5 + 6, -31]], null, 2.5, false);
-}
-function club(c, foe, windup, long = 24) {
-  c.save(); c.translate(0, -20); c.rotate(foe.face + (windup ? -1.4 * Math.min(1, windup * 1.6) : foe.act === "recover" && foe.part < 0.3 ? 1.1 : 0.5));
-  stick(c, 12, 0, 12 + long, 0, 7, "#8a5a35"); blob(c, 14 + long, 0, 8, 8, "#a8713f", 3); c.restore();
-}
-const drawKind = {
-  dummy(c) {
-    stick(c, 0, 0, 0, -30, 6, "#8a5a35"); stick(c, -22, -30, 22, -30, 5, "#8a5a35");
-    path(c, [[-14, -38], [14, -38], [17, -12], [-17, -12]], "#d9a441"); blob(c, 0, -50, 15, 14, "#f0dcae");
-    path(c, [[-20, -58], [20, -58], [8, -62], [2, -80], [-9, -62]], "#7b5cd6"); eyes(c, 0, -49, 5, 2.2);
-  },
-  goblin(c, foe, how) { goblinBody(c, how, "#86c25a", "#b0603c"); club(c, foe, how.windup); },
-  imp(c, foe, how) { goblinBody(c, how, "#d57ad0", "#5b3f86", 0.72); club(c, foe, how.windup, 14); },
-  shieldbearer(c, foe, how) {
-    goblinBody(c, how, "#6fa857", "#6c7690", 1.12);
-    c.beginPath(); c.arc(0, -42, 17, Math.PI, 0); c.closePath(); c.fillStyle = "#98a4b8"; c.fill(); c.strokeStyle = ink; c.lineWidth = 3; c.stroke();
-    path(c, [[-4, -59], [0, -70], [4, -59]], "#ffd24a", 2.5);
-    const low = foe.act === "recover" || foe.mood & 3 ? 1 : 0; // the shield drops when it's safe to hit
-    c.save(); c.translate(Math.cos(foe.face) * 22, -20 + Math.sin(foe.face) * 14 + low * 16); if (low) c.rotate(1.1);
-    roundBox(c, -15, -20, 30, 40, 8); c.fillStyle = "#a8713f"; c.fill(); c.strokeStyle = ink; c.lineWidth = 3.5; c.stroke(); blob(c, 0, 0, 7, 7, "#ffd24a", 2.5); c.restore();
-  },
-  bomber(c, foe, how) {
-    goblinBody(c, how, "#e0a04a", "#54607a");
-    c.fillStyle = "#5a4632"; c.fillRect(-17, -48, 34, 5); blob(c, how.side * 5 - 7, -41, 6.5, 6.5, "#9fe3ff", 2.5); blob(c, how.side * 5 + 7, -41, 6.5, 6.5, "#9fe3ff", 2.5);
-    if (foe.act !== "recover") bombShape(c, how.side * 20, -24, 10, how.time);
-  },
-  shaman(c, foe, how) {
-    const { side, bob, time } = how, lift = foe.act === "cast" ? 6 + Math.sin(time * 10) * 2 : 0;
-    c.translate(0, -bob - lift);
-    path(c, [[-11, -34], [11, -34], [19, -2], [-19, -2]], "#7b4fb0");
-    path(c, [[-7, -52], [-22, -72], [-2, -58], [0, -80], [4, -58], [22, -72], [8, -52]], "#ff9f5a", 2.5);
-    blob(c, 0, -43, 14, 15, "#f3e6d0"); eyes(c, side * 3, -44, 5, 3, "#7b2fb0"); path(c, [[-6, -35], [6, -35]], null, 3, false);
-    stick(c, side * 22, 0, side * 22, -46, 4, "#8a5a35"); blob(c, side * 22, -52, 8, 8, foe.act === "cast" ? "#ff9cff" : "#b98cff", 2.5);
-  },
-  slime(c, foe, how) { jelly(c, foe, how, 27, "#5fd38a"); },
-  blob(c, foe, how) { jelly(c, foe, how, 16, "#8fe36b"); },
-  mudwhump(c, foe, { side, windup, time, bob }) {
-    const squash = windup ? 1 + windup * 0.12 : foe.act === "dizzy" ? 0.9 + Math.sin(time * 6) * 0.03 : 1 + Math.sin(time * 2) * 0.02;
-    c.scale(2 - squash, squash); c.translate(0, -bob);
-    const mud = "#8a6248", reach = windup ? -50 * windup : 0;
-    for (const hand of [-1, 1]) blob(c, hand * 72 + Math.cos(foe.face) * 14, -34 + reach + (hand > 0 ? 6 : 0), 23, 21, shade(mud, -0.08), 4);
-    c.beginPath(); c.moveTo(-62, 0); c.bezierCurveTo(-78, -70, -46, -128, 0, -128); c.bezierCurveTo(46, -128, 78, -70, 62, 0); c.quadraticCurveTo(0, 16, -62, 0); c.fillStyle = mud; c.fill(); c.strokeStyle = ink; c.lineWidth = 4.5; c.stroke();
-    c.fillStyle = "#79a857"; for (const [x, y, r] of [[-30, -112, 17], [6, -124, 20], [34, -104, 14]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
-    blob(c, side * 14 - 17, -82, 13, 15, "#fff4c2", 3.5); blob(c, side * 14 + 17, -82, 13, 15, "#fff4c2", 3.5);
-    if (foe.act === "dizzy") { c.strokeStyle = ink; c.lineWidth = 3.5; for (const e of [-17, 17]) { c.beginPath(); c.arc(side * 14 + e, -82, 6, time * 8, time * 8 + 4.5); c.stroke(); } } else eyes(c, side * 19, -80, 17, 5);
-    path(c, [[side * 14 - 26, -103], [side * 14 - 6, -96]], null, 5, false); path(c, [[side * 14 + 26, -103], [side * 14 + 6, -96]], null, 5, false);
-    c.beginPath(); c.ellipse(side * 14, -50, 22, windup ? 15 : 7, 0, 0, 7); c.fillStyle = "#3a2030"; c.fill(); c.lineWidth = 3.5; c.stroke();
-    path(c, [[-26, -126], [-30, -156], [-13, -141], [0, -163], [13, -141], [30, -156], [26, -126]], "#ffd24a", 4); blob(c, 0, -136, 5, 5, "#e4572e", 2.5);
-  },
-};
-function jelly(c, foe, { side, windup, time }, size, color) {
-  const jump = windup ? Math.sin(Math.max(0, windup - 0.45) * 1.8 * Math.PI) * size * 1.3 : 0, squash = 1 + Math.sin(time * 5 + foe.id) * 0.07 - (windup && windup < 0.45 ? 0.25 : 0);
-  c.translate(0, -Math.max(0, jump)); c.scale(2 - squash, squash);
-  c.beginPath(); c.moveTo(-size, 0); c.bezierCurveTo(-size * 1.15, -size * 1.9, size * 1.15, -size * 1.9, size, 0); c.quadraticCurveTo(0, size * 0.3, -size, 0);
-  c.globalAlpha *= 0.92; c.fillStyle = color; c.fill(); c.strokeStyle = ink; c.lineWidth = 3; c.stroke();
-  c.fillStyle = "rgba(255,255,255,.5)"; c.beginPath(); c.ellipse(-size * 0.4, -size, size * 0.2, size * 0.13, -0.6, 0, 7); c.fill();
-  eyes(c, side * size * 0.2, -size * 0.65, size * 0.3, size * 0.12);
-}
-function bombShape(c, x, y, size, time) {
-  blob(c, x, y, size, size, "#3a3350", 2.5); c.strokeStyle = "#caa06a"; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y - size); c.quadraticCurveTo(x + 3, y - size - 7, x + 9, y - size - 6); c.stroke();
-  c.fillStyle = Math.sin(time * 30) > 0 ? "#ffe14a" : "#ff7a3a"; star(c, x + 10, y - size - 6, 6);
+  if (dizzy) c.rotate(Math.sin(time * 4) * 0.06);
+  c.scale((2 - squash) * look.size, squash * look.size);
+  if (flip || (way === 4 && Math.cos(foe.face) < 0)) c.scale(-1, 1);
+  stamp(c, art.king, 128, Math.min(way, 3), 0, -64, -121, tint);
 }
