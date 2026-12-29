@@ -4,6 +4,8 @@
 - Play it for real on phones, then change the numbers that feel wrong (see PLAYTEST.md)
 
 ## Someday
+- Pixel pictures for all 22 pieces of gear, instead of emoji
+- Walking pictures for the Shieldbearer, Bomber, Shaman and King Mudwhump
 - Draw the game in 3D with Three.js (decided: later, not now)
 - Bargains: a power that also has something bad about it
 - Powers that team up with each other
@@ -18,6 +20,7 @@
 - Copy a hero to another phone
 
 ## Done
+- Colorful pixel art: walking heroes, new monsters, candy floors and a title picture
 - Practice yard with a coach, three classes and six kinds of monsters
 - Play together with a room code, and help fallen friends up
 - Mudwhump's Keep: nine rooms and a boss

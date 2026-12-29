@@ -1,7 +1,7 @@
 // ===== THE SCENE: putting one whole picture together =====
 const canvas = $("game"), pen = canvas.getContext("2d");
 const camera = { x: 0, y: 0, scale: 1, wide: 0, tall: 0, ready: false };
-let gloom = null; // soft darkness around the edges of the screen
+let gloom = null; // a soft purple edge around the edges of the screen
 
 function fitScreen() {
   const dots = Math.min(2, window.devicePixelRatio || 1);
@@ -11,10 +11,11 @@ function fitScreen() {
   canvas.height = Math.round(camera.tall * dots);
   camera.dots = dots;
   // Phones show about 500 steps up and down, so fighters stay big enough to read.
-  camera.scale = Math.max(Math.min(camera.tall / 500, camera.wide / 620), 0.5);
+  // Half steps keep the pixels an even size. In between, some would be fatter than others.
+  camera.scale = Math.max(1, Math.round(Math.min(camera.tall / 500, camera.wide / 620) * dots * 2) / 2) / dots;
   gloom = pen.createRadialGradient(camera.wide / 2, camera.tall / 2, Math.min(camera.wide, camera.tall) * 0.45, camera.wide / 2, camera.tall / 2, Math.hypot(camera.wide, camera.tall) * 0.56);
-  gloom.addColorStop(0, "rgba(16,8,28,0)");
-  gloom.addColorStop(1, "rgba(16,8,28,.62)");
+  gloom.addColorStop(0, "rgba(80,40,150,0)");
+  gloom.addColorStop(1, "rgba(80,40,150,.16)");
 }
 window.addEventListener("resize", fitScreen);
 
@@ -50,24 +51,25 @@ function drawZone(c, zone, time) {
   c.translate(zone.x, zone.y);
   const outline = (r) => { c.beginPath(); if (zone.shape === "cone") { c.moveTo(0, 0); c.arc(0, 0, r, zone.angle - zone.half, zone.angle + zone.half); c.closePath(); } else c.arc(0, 0, r, 0, 7); };
   const urgent = zone.part > 0.75 && Math.sin(time * 40) > 0;
-  outline(zone.r); c.fillStyle = "rgba(255,70,50,.24)"; c.fill();
-  outline(zone.r * zone.part); c.fillStyle = urgent ? "rgba(255,225,140,.6)" : "rgba(255,80,50,.42)"; c.fill();
+  outline(zone.r); c.fillStyle = "rgba(255,40,70,.34)"; c.fill();
+  outline(zone.r * zone.part); c.fillStyle = urgent ? "rgba(255,225,140,.6)" : "rgba(255,40,70,.5)"; c.fill();
   // Stripes, so it doesn't only depend on seeing red
-  c.save(); outline(zone.r); c.clip(); c.strokeStyle = "rgba(255,235,200,.3)"; c.lineWidth = 5; c.beginPath();
+  c.save(); outline(zone.r); c.clip(); c.strokeStyle = "rgba(255,255,255,.42)"; c.lineWidth = 5; c.beginPath();
   for (let i = -zone.r * 2; i < zone.r * 2; i += 26) { c.moveTo(i, -zone.r); c.lineTo(i + zone.r, zone.r); }
   c.stroke(); c.restore();
-  outline(zone.r); c.strokeStyle = urgent ? "#fff3c0" : "#ff5a3c"; c.lineWidth = 4; c.stroke();
+  // A white edge outside the red one shows up on every floor color
+  outline(zone.r); c.strokeStyle = "#ffffff"; c.lineWidth = 9; c.stroke();
+  c.strokeStyle = urgent ? "#ffd24a" : "#f0264f"; c.lineWidth = 4; c.stroke();
   c.restore();
 }
 function drawShot(c, shot, time) {
   c.save(); c.translate(shot.x, shot.y - 22); c.rotate(shot.angle);
   if (shot.kind === "spark") {
-    for (let i = 3; i > 0; i--) { c.fillStyle = `rgba(143,216,255,${0.32 - i * 0.07})`; c.beginPath(); c.arc(-i * 11, Math.sin(time * 30 + i) * 3, 11 - i * 2, 0, 7); c.fill(); }
-    blob(c, 0, 0, 9, 9, "#dff6ff", 2.5);
+    ["#ff9ce0", "#ffe14a", "#8fe36b"].forEach((color, i) => { c.fillStyle = color; c.fillRect(-20 - i * 9, Math.sin(time * 30 + i * 2) * 5 - 3, 7 - i, 7 - i); }); // a rainbow tail
+    c.rotate(time * 9); pixelPicture(c, "spark", 0, 0, 3);
   } else {
-    const big = shot.kind === "volley" ? 2.1 : 1;
-    if (big > 1) { c.fillStyle = "rgba(255,226,120,.4)"; path(c, [[34, 0], [-70, -22], [-70, 22]], "rgba(255,226,120,.4)", 0); }
-    c.scale(big, big); stick(c, -16, 0, 10, 0, 2.5, "#d9b27a"); path(c, [[10, -5], [21, 0], [10, 5]], "#eef4fa", 2); path(c, [[-16, 0], [-23, -6], [-13, -1]], "#ff8a7a", 1.5); path(c, [[-16, 0], [-23, 6], [-13, 1]], "#ff8a7a", 1.5);
+    if (shot.kind === "volley") path(c, [[38, 0], [-70, -22], [-70, 22]], "rgba(255,240,140,.55)", 0);
+    pixelPicture(c, "arrow", 0, 0, shot.kind === "volley" ? 4.5 : 2.4);
   }
   c.restore();
 }
@@ -78,15 +80,11 @@ function drawDrop(c, drop, time) {
     const { color, mark } = rarities[drop.rarity], light = c.createLinearGradient(0, y - 90, 0, y + 10);
     light.addColorStop(0, "rgba(255,255,255,0)"); light.addColorStop(1, color);
     c.globalAlpha = 0.55; c.fillStyle = light; c.fillRect(drop.x - 12, y - 90, 24, 100); c.globalAlpha = 1;
-    blob(c, drop.x, y, 14, 13, "#a8713f"); path(c, [[drop.x - 7, y - 11], [drop.x + 7, y - 11], [drop.x + 10, y - 20], [drop.x - 10, y - 20]], "#c08a52", 2.5);
-    c.fillStyle = color; c.font = `900 17px ${letters}`; c.textAlign = "center"; c.fillText(mark, drop.x, y + 6);
+    pixelPicture(c, "gift", drop.x, y - 4, 2.5, color);
+    c.fillStyle = color; c.font = `900 17px ${letters}`; c.textAlign = "center"; c.lineWidth = 4; c.strokeStyle = ink; c.strokeText(mark, drop.x, y - 26); c.fillText(mark, drop.x, y - 26);
     return;
   }
-  if (drop.kind === "heart") { heartShape(c, drop.x, y, 15 + Math.sin(time * 6) * 1.5); return; }
-}
-function heartShape(c, x, y, s) {
-  c.beginPath(); c.moveTo(x, y + s * 0.8); c.bezierCurveTo(x - s * 1.5, y - s * 0.3, x - s * 0.7, y - s * 1.2, x, y - s * 0.35); c.bezierCurveTo(x + s * 0.7, y - s * 1.2, x + s * 1.5, y - s * 0.3, x, y + s * 0.8);
-  c.fillStyle = "#ff5f8f"; c.fill(); c.strokeStyle = ink; c.lineWidth = 3; c.stroke();
+  if (drop.kind === "heart") pixelPicture(c, "heart", drop.x, y, 2.6 + Math.sin(time * 6) * 0.2);
 }
 
 function drawGround(c, view, hero, time) { // the ring under each hero shows whose it is
@@ -99,8 +97,8 @@ function drawGround(c, view, hero, time) { // the ring under each hero shows who
   c.globalAlpha = 1;
 }
 function drawAboveHero(c, view, hero, time) {
-  const person = personAt(view, hero.id), mine = hero.id === view.mySlot, x = hero.x, y = hero.y - 92;
-  if (hero.safe > 0 && !hero.down) { c.strokeStyle = `rgba(255,236,150,${0.5 + Math.sin(time * 12) * 0.25})`; c.lineWidth = 4; c.beginPath(); c.ellipse(x, hero.y - 32, 31, 45, 0, 0, 7); c.stroke(); }
+  const person = personAt(view, hero.id), mine = hero.id === view.mySlot, x = hero.x, y = hero.y - 84;
+  if (hero.safe > 0 && !hero.down) { c.strokeStyle = `rgba(255,236,150,${0.5 + Math.sin(time * 12) * 0.25})`; c.lineWidth = 4; c.beginPath(); c.ellipse(x, hero.y - 32, 34, 45, 0, 0, 7); c.stroke(); }
   if (hero.down) { // the big marker that says "come and help!"
     const jump = Math.abs(Math.sin(time * 4)) * 6, cy = hero.y - 66 - jump;
     c.fillStyle = ink; c.beginPath(); c.arc(x, cy, 23, 0, 7); c.fill();
@@ -124,6 +122,7 @@ const personAt = (view, slot) => { const seat = view.seats.find((s) => s.slot ==
 function drawScene(view, time, seconds) {
   const c = pen, { room } = view;
   moveCamera(view, seconds);
+  c.imageSmoothingEnabled = false;
   c.setTransform(camera.dots, 0, 0, camera.dots, 0, 0);
   c.fillStyle = roomLooks[room.look].outside;
   c.fillRect(0, 0, camera.wide, camera.tall);
@@ -137,14 +136,14 @@ function drawScene(view, time, seconds) {
   if (choice && choice.kind === "room") choice.options.forEach((o) => drawDoor(c, o, time, lit(o)));
   if (choice) drawChoiceFloor(c, view, time);
   if (view.dungeon.yard && view.coachStep === 0) {
-    c.strokeStyle = "#ffe48a"; c.lineWidth = 7; c.setLineDash([18, 12]); c.lineDashOffset = -time * 45; c.beginPath(); c.arc(coachSpot.x, coachSpot.y, coachSpot.r + Math.sin(time * 4) * 5, 0, 7); c.stroke(); c.setLineDash([]);
+    c.setLineDash([18, 12]); c.lineDashOffset = -time * 45; c.beginPath(); c.arc(coachSpot.x, coachSpot.y, coachSpot.r + Math.sin(time * 4) * 5, 0, 7); c.strokeStyle = ink; c.lineWidth = 13; c.stroke(); c.strokeStyle = "#ffe14a"; c.lineWidth = 7; c.stroke(); c.setLineDash([]);
   }
   view.zones.forEach((z) => drawZone(c, z, time));
   drawLowEffects(c);
   view.heroes.forEach((h) => drawGround(c, view, h, time));
   // Things lower on the screen are closer to us, so draw them last.
   const things = [
-    ...room.blocks.filter((b) => b[4] !== "water").map((b) => ({ y: b[1] + b[3], draw: () => drawBlock(c, b, roomLooks[room.look]) })),
+    ...room.blocks.filter((b) => b[4] !== "water").map((b) => ({ y: b[1] + b[3], draw: () => drawBlock(c, b, room.look) })),
     ...view.foes.map((f) => ({ y: f.y, draw: () => { c.save(); c.translate(f.x, f.y); drawFoe(c, f, time, flashes.get("f" + f.id)); c.restore(); } })),
     ...view.heroes.map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); if (h.away) c.globalAlpha = 0.4; drawHero(c, h, personAt(view, h.id), time, flashes.get("h" + h.id)); c.restore(); } })),
     ...view.drops.filter((d) => d.owner < 0 || d.owner === view.mySlot).map((d) => ({ y: d.y, draw: () => drawDrop(c, d, time) })),
@@ -153,7 +152,7 @@ function drawScene(view, time, seconds) {
   ].sort((a, b) => a.y - b.y);
   things.forEach((thing) => thing.draw());
   view.shots.forEach((s) => drawShot(c, s, time));
-  view.zones.forEach((z) => { if (!z.flying) return; if (room.look === "throne") blob(c, z.flying[0], z.flying[1], 19, 16, "#8a6248", 3.5); else bombShape(c, z.flying[0], z.flying[1], 13, time); });
+  view.zones.forEach((z) => { if (!z.flying) return; pixelPicture(c, room.look === "throne" ? "mud" : "bomb", z.flying[0], z.flying[1], room.look === "throne" ? 4 : 2.6); });
   if (choice) choice.options.forEach((o, i) => drawSign(c, view, o, i));
   view.heroes.forEach((h) => drawAboveHero(c, view, h, time));
   drawHighEffects(c);

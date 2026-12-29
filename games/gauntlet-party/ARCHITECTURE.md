@@ -13,6 +13,7 @@ thumbs -> input -> THE HOST'S WORLD (engine) -> frames + news -> every screen
 | `engine/` | The rules: walking, fighting, monsters, rooms, choices, powers, rewards | the data. No screen, no internet |
 | `online/` | Host, guest, checking messages, Trystero | the engine, never the screen |
 | `screen/` | Drawing, sounds, thumbs, menus | reads a "view", never changes the match |
+| `images/` | Pixel art sheets, loaded by `screen/art.js` before the menu opens | nothing |
 | `save.js` | Heroes and settings in this browser | the data |
 
 ## One tick

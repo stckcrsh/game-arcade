@@ -91,6 +91,4 @@ for (let slot = 0; slot < mostPlayers; slot++) {
 saved = readSave();
 useOptions();
 fitScreen();
-showHome();
-startFromLink();
-requestAnimationFrame(loop);
+loadArt().then(() => { showHome(); startFromLink(); requestAnimationFrame(loop); });

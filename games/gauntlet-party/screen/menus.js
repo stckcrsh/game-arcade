@@ -16,8 +16,8 @@ function heroPicture(target, person, size = 96) {
   const dots = Math.min(2, window.devicePixelRatio || 1), c = target.getContext("2d");
   target.width = target.height = size * dots;
   target.style.width = target.style.height = size + "px";
-  c.scale((dots * size) / 110, (dots * size) / 110);
-  c.translate(55, 92);
+  c.scale((dots * size) / 88, (dots * size) / 88);
+  c.translate(44, 79);
   strides.delete("hpicture");
   drawHero(c, { id: "picture", x: 0, y: 0, face: 0.5, act: "", part: 0, down: 0 }, person, 0);
 }
