@@ -76,7 +76,7 @@ function createGuest({ code, person }) {
     // How far apart are the host's clock and ours? Average it, so one slow message doesn't matter.
     const gap = frame.tick * tickSeconds - guest.now;
     if (guest.clockGap === null || Math.abs(gap - guest.clockGap) > 0.5) guest.clockGap = gap; else guest.clockGap += (gap - guest.clockGap) * 0.08;
-    guest.fixGuess(frame, !latest || latest.roomIndex !== frame.roomIndex);
+    guest.fixGuess(frame, !latest || latest.step !== frame.step);
   };
 
   // ----- Guessing my own steps, so the joystick feels quick -----
@@ -145,7 +145,7 @@ function createGuest({ code, person }) {
     if (!guest.frames.length) return null;
     const view = decorate(guest, blendFrames(guest.frames, guest.showingTick())), latest = guest.frames[guest.frames.length - 1];
     const real = latest.heroes.find((h) => h.id === guest.mySlot);
-    if (guest.me && real && view.me && view.roomIndex === latest.roomIndex) {
+    if (guest.me && real && view.me && view.step === latest.step) {
       const part = guest.leftover / tickSeconds, { me, before, input } = guest, walking = Math.hypot(input.x, input.y) > 0.15 && !real.act && !real.down && real.helping < 0;
       Object.assign(view.me, real, {
         x: before.x + (me.x - before.x) * part + guest.fixX, y: before.y + (me.y - before.y) * part + guest.fixY,

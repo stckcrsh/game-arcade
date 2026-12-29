@@ -138,6 +138,12 @@ function club(c, foe, windup, long = 24) {
   stick(c, 12, 0, 12 + long, 0, 7, "#8a5a35"); blob(c, 14 + long, 0, 8, 8, "#a8713f", 3); c.restore();
 }
 const drawKind = {
+  champion(c, foe, { side, windup, bob, step, time }) { // a big goblin with a cape and a golden helmet
+    if (foe.act === "windup" && foe.part > 0.65) c.translate(0, -Math.sin(((foe.part - 0.65) / 0.35) * Math.PI) * 45);
+    path(c, [[-24, -52], [24, -52], [34 + Math.sin(time * 5) * 4, -4], [-34 + Math.sin(time * 5) * 4, -4]], "#c23b4e");
+    c.save(); goblinBody(c, { side, bob, step }, "#6fa04c", "#5a4a8a", 1.75); path(c, [[-16, -46], [16, -46], [13, -58], [0, -66], [-13, -58]], "#ffd24a", 2.5); c.restore();
+    c.save(); c.scale(1.6, 1.6); club(c, foe, windup, 26); c.restore();
+  },
   dummy(c) {
     stick(c, 0, 0, 0, -30, 6, "#8a5a35"); stick(c, -22, -30, 22, -30, 5, "#8a5a35");
     path(c, [[-14, -38], [14, -38], [17, -12], [-17, -12]], "#d9a441"); blob(c, 0, -50, 15, 14, "#f0dcae");

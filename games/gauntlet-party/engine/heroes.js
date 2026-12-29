@@ -19,7 +19,7 @@ function freshenStats(world, hero) {
   const biggest = Math.max(...world.heroes.map((h) => h.person.level));
   const level = Math.max(hero.person.level, biggest - tune.party.boost); // a little help for smaller heroes
   const before = hero.stats ? hero.hp / hero.stats.health : 1;
-  hero.stats = heroStats(hero.person, level);
+  hero.stats = boonStats(world, heroStats(hero.person, level));
   if (hero.state === "up") hero.hp = Math.max(1, hero.stats.health * before);
 }
 function heroStats(person, level) {
@@ -112,7 +112,7 @@ function startSwing(world, hero) {
     const gap = farApart(hero, foe) - foe.radius - hero.radius;
     if (attack.kind === "arc" && gap > 12) { hero.pushX += Math.cos(hero.face) * 190; hero.pushY += Math.sin(hero.face) * 190; }
   }
-  const every = attack.every * hero.stats.hurry;
+  const every = attack.every * hero.stats.hurry * boonHurry(world, hero);
   Object.assign(hero, { act: "swing", actTime: 0, actLength: Math.min(0.3, every * 0.8), struck: false, aim: hero.face, attackWait: every });
 }
 function startSpecial(world, hero) {
@@ -145,7 +145,7 @@ function swingLands(world, hero, attack) {
       const way = Math.atan2(foe.y - hero.y, foe.x - hero.x);
       if (farApart(hero, foe) > foe.radius + 30 && angleGap(way, hero.aim) > attack.angle) continue;
       if (lineBlocked(world.room, hero.x, hero.y, foe.x, foe.y)) continue;
-      hurtFoe(world, foe, attack.damage * hero.stats.damage, { hero, way, push: attack.push, basic: true });
+      hurtFoe(world, foe, attack.damage * hero.stats.damage, { hero, way, push: attack.push, lucky: true });
       landed = landed || foe;
     }
     if (landed) basicLanded(world, hero, landed);
@@ -185,7 +185,7 @@ function specialLands(world, hero, special) {
     for (const other of [...world.foes]) {
       if (farApart(other, { x, y }) - other.radius > radius) continue;
       chillFoe(other, special.freeze + (talent === "deepFreeze" ? 1.2 : 0), special.slow);
-      hurtFoe(world, other, special.damage * hero.stats.damage, { hero, way: Math.atan2(other.y - y, other.x - x), push: 0 });
+      hurtFoe(world, other, special.damage * hero.stats.damage, { hero, way: Math.atan2(other.y - y, other.x - x), push: 0, lucky: true });
     }
   }
 }
@@ -194,7 +194,7 @@ function bumpWhileCharging(world, hero, special) {
     if (hero.chargeHit.has(foe.id) || farApart(hero, foe) > hero.radius + foe.radius + 26) continue;
     hero.chargeHit.add(foe.id);
     stunFoe(world, foe, special.stun);
-    hurtFoe(world, foe, special.damage * hero.stats.damage, { hero, way: Math.atan2(foe.y - hero.y, foe.x - hero.x), push: special.push, breaks: true });
+    hurtFoe(world, foe, special.damage * hero.stats.damage, { hero, way: Math.atan2(foe.y - hero.y, foe.x - hero.x), push: special.push, breaks: true, lucky: true });
   }
 }
 
@@ -262,5 +262,6 @@ function stepRevives(world) {
     world.stats.revives++;
     getUp(world, friend);
     helpedUp(world, helper);
+    boonHelpedUp(world, helper);
   }
 }

@@ -11,7 +11,7 @@ console.log(vm.runInThisContext(`(() => {
   job.plan.forEach((difficulty, i) => {
     const before = heroes[0].level, bag = heroes.reduce((n, h) => n + h.bag.length, 0), run = robotRun(list, { difficulty, seed: job.seed * 50 + i, style: "family", heroes });
     heroes.forEach((h) => { wearBest(h); if (h.level >= 5) h.talent = (job.seed + i) % 3; });
-    lines.push("  " + difficulties[difficulty].name.padEnd(7) + (run.won ? "won " : "lost in room " + (run.world.roomIndex + 1)) + " " + (run.seconds / 60).toFixed(1) + " min, level " + before + " -> " + heroes[0].level + ", " + ((heroes.reduce((n, h) => n + h.bag.length, 0) - bag) / job.players).toFixed(1) + " items each, " + heroes[0].coins + " coins, downs " + run.world.stats.downs);
+    lines.push("  " + difficulties[difficulty].name.padEnd(7) + (run.won ? "won " : "lost in room " + (run.world.step + 1)) + " " + (run.seconds / 60).toFixed(1) + " min, level " + before + " -> " + heroes[0].level + ", " + ((heroes.reduce((n, h) => n + h.bag.length, 0) - bag) / job.players).toFixed(1) + " items each, " + heroes[0].coins + " coins, downs " + run.world.stats.downs);
   });
   return lines.join("\\n");
 })()`));

@@ -1,20 +1,29 @@
 // ===== ROOMS: waves of monsters, and what happens when they are gone =====
-function enterRoom(world, index) {
+// "index" is which map, "step" is how far into the adventure we are, and "type" is what the door promised.
+function enterRoom(world, index, step = index, type = step === stepsIn(world.dungeon) - 1 && world.dungeon.steps ? "boss" : "battle") {
   for (const drop of world.drops) if (drop.kind === "item" && !drop.taken) takeItem(world, drop); // left behind? It's still yours.
-  world.roomIndex = index;
   const plan = world.dungeon.rooms[index];
-  world.room = { ...plan, open: null };
+  Object.assign(world, { roomIndex: index, step, type, choice: null, room: { ...plan, open: null } });
+  world.visited.push(index);
   for (const person of world.joiners.splice(0)) if (!world.heroes.some((h) => h.slot === person.slot)) addHero(world, person);
-  world.heroes.forEach((hero) => getUp(world, hero));
-  Object.assign(world, { foes: [], shots: [], zones: [], drops: [], flows: {}, queue: [], phase: "fight", phaseTime: 0, spawnWait: 1.2, door: { count: 0, inside: 0, need: 0 } });
+  Object.assign(world, { foes: [], shots: [], zones: [], drops: [], flows: {}, queue: [], phase: "fight", phaseTime: 0, spawnWait: 1.2, frostWait: boons.frost.every / 2 });
   world.size = limit(world.heroes.filter((h) => !h.away).length, 1, mostPlayers); // stays the same until the next room
-  world.waves = plan.waves.map((wave) => wave.flatMap(([kind, count]) => Array(monsters[kind].boss ? 1 : Math.round(count * tune.party.monsters[world.size - 1])).fill(kind)));
-  world.chest = plan.chest ? { x: plan.chest[0], y: plan.chest[1], open: false } : null;
+  world.waves = planWaves(world, plan);
+  world.chest = type === "treasure" ? { x: plan.chest[0], y: plan.chest[1], open: false } : null;
+  // Everybody comes along. Fallen friends are still fallen, and can be helped up in the new room.
   world.heroes.forEach((hero, i) => {
     Object.assign(hero, { x: 90 + (i % 2) * 60, y: plan.h / 2 + (i - (world.heroes.length - 1) / 2) * 55, face: 0, pushX: 0, pushY: 0, act: "", helping: -1 });
     keepInRoom(world.room, hero, hero.radius);
   });
   tell(world, "room", 0, 0, index);
+}
+// Any map can come at almost any step, so add or take away monsters until the fight is the right size.
+function planWaves(world, plan) {
+  const kind = roomKinds[world.type], { steps } = world.dungeon, worth = plan.waves.flat().reduce((sum, [who, count]) => sum + count * monsters[who].xp, 0);
+  const size = (steps && steps[world.step] ? limit(steps[world.step] / worth, 0.5, 1.7) : 1) * kind.fight;
+  const waves = plan.waves.map((wave) => wave.flatMap(([who, count]) => Array(monsters[who].boss ? 1 : Math.max(1, Math.round(count * size * tune.party.monsters[world.size - 1]))).fill(who)));
+  if (kind.champions) waves[waves.length - 1].unshift(...Array(kind.champions[world.size - 1]).fill("champion"));
+  return waves;
 }
 
 // A free spot that isn't on top of a hero.
@@ -48,7 +57,10 @@ function stepRoom(world) {
     if (!world.heroes.some(stillStanding)) { changePhase(world, "lost"); return; }
     stepWaves(world);
     if (!world.foes.length && !world.queue.length && !world.waves.length && world.phaseTime > 1) roomCleared(world);
-  } else if (world.phase === "clear") { stepChest(world); stepDoor(world); }
+  } else if (world.phase === "clear") {
+    if (!world.heroes.some(stillStanding)) { world.choice = null; changePhase(world, "lost"); return; } // the last one standing lost their connection
+    if (world.choice) stepChoice(world); else stepChest(world);
+  }
 }
 function changePhase(world, phase) {
   Object.assign(world, { phase, phaseTime: 0, zones: [] });
@@ -67,10 +79,15 @@ function stepWaves(world) {
 }
 
 function roomCleared(world) {
-  const last = world.roomIndex === world.dungeon.rooms.length - 1;
-  world.heroes.forEach((hero) => { getUp(world, hero); healHero(world, hero, hero.stats.health * tune.hero.clearHeal); });
+  const last = world.step === stepsIn(world.dungeon) - 1;
+  if (last) world.heroes.forEach((hero) => getUp(world, hero)); // everybody gets up to cheer
+  for (const hero of world.heroes) healHero(world, hero, hero.stats.health * (tune.hero.clearHeal + (roomKinds[world.type].heal || 0)));
   changePhase(world, last ? "won" : "clear");
-  if (last) givePrize(world);
+  if (last) { givePrize(world); return; }
+  boonRoomDone(world);
+  // First you get what the door promised. The next doors open after that.
+  if (world.type === "blessing") offerBoons(world);
+  else if (!world.chest) openDoors(world);
 }
 
 // One friend opens the chest and everybody gets something, wherever they are.
@@ -81,17 +98,7 @@ function stepChest(world) {
   tell(world, "chest", chest.x, chest.y);
   for (const hero of heroesUp(world)) healHero(world, hero, hero.stats.health * 0.5);
   for (const hero of world.heroes) dropItem(world, hero, chest.x + (world.dice() - 0.5) * 150, chest.y + 60 + world.dice() * 30, { luck: 1.2 });
-}
-
-// The whole party leaves together. One hero at the door starts a countdown that everybody can see.
-function stepDoor(world) {
-  const up = heroesUp(world), spot = { x: world.room.w, y: world.room.h / 2 }, inside = up.filter((h) => farApart(h, spot) < tune.door.reach).length, { door } = world;
-  Object.assign(door, { inside, need: up.length });
-  if (!inside) { door.count = 0; return; }
-  if (!door.count) door.count = tune.door.wait;
-  if (inside === up.length) door.count = Math.min(door.count, 0.7);
-  door.count -= tickSeconds;
-  if (door.count <= 0) enterRoom(world, world.roomIndex + 1);
+  openDoors(world);
 }
 
 // ----- The training yard: a coach shows one thing at a time -----

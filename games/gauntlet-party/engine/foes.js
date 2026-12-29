@@ -7,7 +7,7 @@ function addFoe(world, kind, x, y) {
     id: world.nextId++, kind, about, x, y, face: Math.PI, pushX: 0, pushY: 0, radius: about.radius,
     hp, maxHp: hp, act: "", actTime: 0, actLength: 1, wait: 0.5 + world.dice() * 0.8, zone: null,
     stun: 0, freeze: 0, slow: 0, spawning: about.boss ? 1.5 : 0.7, target: -1, thinkWait: 0,
-    moveX: 0, moveY: 0, side: world.dice() < 0.5 ? 1 : -1, callWait: about.callEvery || 0, lastMove: "", gone: false,
+    moveX: 0, moveY: 0, side: world.dice() < 0.5 ? 1 : -1, callWait: about.callEvery || 0, lastMove: "", moveCount: 0, gone: false,
   };
   world.foes.push(foe);
   tell(world, about.boss ? "bossHere" : "poof", x, y, foe.radius);
@@ -95,6 +95,26 @@ const brains = {
     return far > 380 ? going(way) : going(way + foe.side * 1.57, 0.35);
   },
 
+  // The champion of an Elite room. Its moves come in a fixed order.
+  champion(world, foe, hero) {
+    const { about } = foe, way = wayTo(world, foe, hero), far = farApart(foe, hero) - foe.radius, clear = !lineBlocked(world.room, foe.x, foe.y, hero.x, hero.y);
+    const name = about.moves[foe.moveCount % about.moves.length], move = about[name];
+    foe.face = way;
+    if (foe.wait > 0) return far > 40 ? going(way) : going(way + foe.side * 1.6, 0.4);
+    if (!clear || far > (name === "sweep" ? 80 : 420)) return going(way);
+    foe.moveCount++;
+    if (name === "bombs") { // one at the hero, and two where they might run to
+      for (const turn of [0, 1, -1]) paintAttack(world, foe, move, hero.x + Math.cos(way + turn * 1.57) * 125 * Math.abs(turn), hero.y + Math.sin(way + turn * 1.57) * 125 * Math.abs(turn), 0, true);
+      startAct(foe, "recover", move.recover);
+      foe.wait = move.recover + move.wait;
+      tell(world, "throw", foe.x, foe.y);
+      return [0, 0];
+    }
+    startFoeAttack(world, foe, move, way);
+    if (move.leap) Object.assign(foe.zone, { x: hero.x, y: hero.y });
+    return [0, 0];
+  },
+
   // Three big moves, never the same one twice in a row, then a long rest.
   boss(world, foe, hero) {
     const { about } = foe, way = wayTo(world, foe, hero), far = farApart(foe, hero) - foe.radius;
@@ -145,6 +165,11 @@ function paintAttack(world, foe, attack, x, y, angle, thrown) {
 
 function stepFoeAct(world, foe, hero) {
   foe.actTime += tickSeconds;
+  if (foe.zone && foe.attack.leap && foe.actTime > foe.actLength * 0.65) { // flying to where it will land
+    const part = tickSeconds / Math.max(tickSeconds, foe.actLength - foe.actTime + tickSeconds);
+    foe.x += (foe.zone.x - foe.x) * part;
+    foe.y += (foe.zone.y - foe.y) * part;
+  }
   if (foe.actTime < foe.actLength) return;
   if (foe.act === "windup") { // the painted zone does the hurting, in stepZones
     foe.zone = null;
@@ -185,7 +210,7 @@ function chillFoe(foe, freeze, slow) {
   if (!foe.about.boss) foe.freeze = Math.max(foe.freeze, freeze);
 }
 
-function hurtFoe(world, foe, amount, { hero, way = 0, push = 0, breaks = false, basic = false }) {
+function hurtFoe(world, foe, amount, { hero, way = 0, push = 0, breaks = false, lucky = false, blast = false }) {
   if (foe.gone || foe.spawning > 0) return;
   if (foe.freeze > 0) stopFoe(world, foe);
   let blocked = false;
@@ -195,6 +220,10 @@ function hurtFoe(world, foe, amount, { hero, way = 0, push = 0, breaks = false, 
     push *= 0.3;
     blocked = true;
   }
+  if (lucky && hasBoon(world, "lucky") && world.dice() < boons.lucky.chance) { // a hero's own hit, not a spark or a flame
+    amount *= 1 + boons.lucky.more;
+    tell(world, "lucky", foe.x, foe.y - foe.radius, 0, hero ? hero.slot : -1);
+  }
   if (foe.act === "dizzy") amount *= foe.about.dizzy;
   const heavy = foe.about.heavy === undefined ? 1 : foe.about.heavy;
   foe.hp -= amount;
@@ -203,10 +232,10 @@ function hurtFoe(world, foe, amount, { hero, way = 0, push = 0, breaks = false, 
     foe.pushY += Math.sin(way) * push * heavy;
   }
   tell(world, blocked ? "block" : "hit", foe.x, foe.y - foe.radius, Math.max(1, amount), hero ? hero.slot : -1);
-  if (foe.hp <= 0) { popFoe(world, foe, hero); return; }
+  if (foe.hp <= 0) { popFoe(world, foe, hero, blast); return; }
   if (foe.about.boss && !foe.furious && foe.hp < foe.maxHp / 2) { foe.furious = true; foe.callWait = Math.min(foe.callWait, 2); tell(world, "bossHurt", foe.x, foe.y); }
 }
-function popFoe(world, foe, hero) {
+function popFoe(world, foe, hero, blast = false) {
   foe.gone = true;
   stopFoe(world, foe);
   tell(world, foe.about.boss ? "bossPop" : "pop", foe.x, foe.y, foe.radius, monsterOrder.indexOf(foe.kind));
@@ -220,6 +249,7 @@ function popFoe(world, foe, hero) {
     }
   }
   if (hero) poppedOne(world, hero, foe);
+  boonPopped(world, hero, foe, blast);
   onFoeGone(world, foe);
 }
 

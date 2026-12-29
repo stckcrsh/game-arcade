@@ -99,23 +99,6 @@ function paintFloor(room) {
   return canvas;
 }
 
-function drawExit(c, view, time) {
-  if (view.dungeon.yard) return;
-  const { room } = view, y = room.h / 2, open = view.phase === "clear";
-  c.fillStyle = open ? "#ffe9a8" : "#120c1c";
-  roundBox(c, room.w - 6, y - 62, 80, 124, 14); c.fill();
-  if (open) {
-    const light = c.createRadialGradient(room.w, y, 10, room.w, y, 230);
-    light.addColorStop(0, "rgba(255,225,130,.75)"); light.addColorStop(1, "rgba(255,225,130,0)");
-    c.fillStyle = light; c.fillRect(room.w - 230, y - 230, 300, 460);
-    c.strokeStyle = "#fff6d0"; c.lineWidth = 5; c.setLineDash([16, 12]); c.lineDashOffset = -time * 40;
-    c.beginPath(); c.arc(room.w, y, tune.door.reach, Math.PI / 2, -Math.PI / 2); c.stroke(); c.setLineDash([]);
-  } else {
-    c.strokeStyle = "#7d5a3c"; c.lineWidth = 9;
-    for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(room.w - 4, y + i * 24); c.lineTo(room.w + 60, y + i * 24); c.stroke(); }
-  }
-}
-
 const blockHeight = { crate: 34, wall: 48 };
 function drawBlock(c, [x, y, w, h, kind], look) {
   const tall = blockHeight[kind];

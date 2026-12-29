@@ -84,22 +84,36 @@ function readAll(parts, lists, most) {
   }
   return things;
 }
+// Doors and powers to pick from: [id, kind, need, winner, [[x, y, which one, map, filled, inside], ...]]
+function packChoice(choice) {
+  if (!choice) return 0;
+  const which = (o) => (choice.kind === "room" ? kindOrder.indexOf(o.type) : boonOrder.indexOf(o.boon));
+  return [choice.id, choice.kind === "room" ? 0 : 1, choice.need, choice.winner, choice.options.map((o) => [whole(o.x), whole(o.y), which(o), o.room || 0, whole(o.progress * 1000), o.inside])];
+}
+function readChoice(data) { // gives undefined for a broken one
+  if (data === 0) return null;
+  if (!Array.isArray(data) || !isWhole(data[0], 1, 1e6) || !isWhole(data[1], 0, 1) || !isWhole(data[2], 0, mostPlayers) || !Array.isArray(data[4]) || !isWhole(data[4].length, 1, 3) || !isWhole(data[3], -1, data[4].length - 1)) return undefined;
+  const kind = data[1] ? "boon" : "room", names = data[1] ? boonOrder : kindOrder;
+  const options = data[4].map((o) => Array.isArray(o) && isNumber(o[0], 0, 9999) && isNumber(o[1], 0, 9999) && names[o[2]] && isWhole(o[3], 0, 50) && isWhole(o[4], 0, 1000) && isWhole(o[5], 0, mostPlayers)
+    && { x: o[0], y: o[1], [kind === "room" ? "type" : "boon"]: names[o[2]], room: o[3], progress: o[4] / 1000, inside: o[5] });
+  return options.every(Boolean) ? { id: data[0], kind, need: data[2], winner: data[3], options } : undefined;
+}
 function packFrame(world) {
   for (const hero of world.heroes) hero.world = world;
   return {
-    n: world.run, t: world.tick, r: world.roomIndex, p: phases.indexOf(world.phase), d: [times10(world.door.count), world.door.inside, world.door.need || 0],
+    n: world.run, t: world.tick, r: world.roomIndex, p: phases.indexOf(world.phase), e: world.step, y: kindOrder.indexOf(world.type), k: packChoice(world.choice), g: world.boons.map((id) => boonOrder.indexOf(id)),
     q: world.queue.length + world.waves.length, c: world.coachStep, b: world.chest ? [world.chest.x, world.chest.y, world.chest.open ? 1 : 0] : 0,
     h: packAll(heroParts, world.heroes), f: packAll(foeParts, world.foes), s: packAll(shotParts, world.shots), z: packAll(zoneParts, world.zones), i: packAll(dropParts, world.drops),
   };
 }
 function readFrame(data) {
-  if (!data || typeof data !== "object" || !isWhole(data.n, 0, 1e9) || !isWhole(data.t, 0, 1e9) || !isWhole(data.r, 0, 50) || !phases[data.p] || !Array.isArray(data.d)) return null;
+  if (!data || typeof data !== "object" || !isWhole(data.n, 0, 1e9) || !isWhole(data.t, 0, 1e9) || !isWhole(data.r, 0, 50) || !phases[data.p] || !isWhole(data.e, 0, 50) || !kindOrder[data.y] || !Array.isArray(data.g) || data.g.length > boonOrder.length || !data.g.every((n) => boonOrder[n])) return null;
   const frame = {
-    run: data.n, tick: data.t, roomIndex: data.r, phase: phases[data.p], door: { count: Number(data.d[0]) / 10 || 0, inside: Number(data.d[1]) || 0, need: Number(data.d[2]) || 0 },
+    run: data.n, tick: data.t, roomIndex: data.r, phase: phases[data.p], step: data.e, type: kindOrder[data.y], choice: readChoice(data.k), boons: data.g.map((n) => boonOrder[n]),
     waiting: Number(data.q) || 0, coachStep: isWhole(data.c, 0, 50) ? data.c : 0, chest: Array.isArray(data.b) ? { x: Number(data.b[0]) || 0, y: Number(data.b[1]) || 0, open: !!data.b[2] } : null,
     heroes: readAll(heroParts, data.h, mostPlayers + 1), foes: readAll(foeParts, data.f, 60), shots: readAll(shotParts, data.s, 120), zones: readAll(zoneParts, data.z, 80), drops: readAll(dropParts, data.i, 150),
   };
-  return frame.heroes && frame.foes && frame.shots && frame.zones && frame.drops ? frame : null;
+  return frame.choice !== undefined && frame.heroes && frame.foes && frame.shots && frame.zones && frame.drops ? frame : null;
 }
 
 // ----- News: things to play a sound or sparkle for -----
@@ -114,7 +128,7 @@ function blendFrames(frames, tick) {
   let next = frames.findIndex((f) => f.tick >= tick);
   if (next < 0) next = frames.length - 1;
   const b = frames[next], a = frames[Math.max(0, next - 1)];
-  if (a === b || a.roomIndex !== b.roomIndex || a.run !== b.run) return { ...b, showing: Math.min(tick, b.tick) };
+  if (a === b || a.step !== b.step || a.run !== b.run) return { ...b, showing: Math.min(tick, b.tick) };
   const part = limit((tick - a.tick) / (b.tick - a.tick), 0, 1);
   const blend = (list, olds) => list.map((thing) => {
     const old = olds.find((o) => o.id === thing.id);
@@ -123,7 +137,8 @@ function blendFrames(frames, tick) {
     if (old.act === thing.act && old.part < thing.part) moved.part = old.part + (thing.part - old.part) * part;
     return moved;
   });
-  return { ...b, heroes: blend(b.heroes, a.heroes), foes: blend(b.foes, a.foes), shots: blend(b.shots, a.shots), showing: tick };
+  const old = b.choice && a.choice && a.choice.id === b.choice.id && a.choice, choice = old ? { ...b.choice, options: b.choice.options.map((o, i) => ({ ...o, progress: old.options[i].progress + (o.progress - old.options[i].progress) * part })) } : b.choice;
+  return { ...b, choice, heroes: blend(b.heroes, a.heroes), foes: blend(b.foes, a.foes), shots: blend(b.shots, a.shots), showing: tick };
 }
 
 // ----- The party list, from the host -----

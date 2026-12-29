@@ -4,11 +4,13 @@
 - Play it for real on phones, then change the numbers that feel wrong (see PLAYTEST.md)
 
 ## Someday
+- Draw the game in 3D with Three.js (decided: later, not now)
+- Bargains: a power that also has something bad about it
+- Powers that team up with each other
 - More classes: Trickster (daggers and traps), Spiritkeeper (healing and animal friends), Tinkerer (robots and barricades)
 - Class teamwork, like a Guardian smashing a frozen monster into ice bits
 - A dodge roll as a third button
 - Fallen heroes can point at dangerous monsters
-- Shrines with silly powers that last one adventure
 - New places with new monsters, secret rooms, puzzles and mini-bosses
 - A town to walk around in, with shops and pets
 - Giving a friend one of your items
@@ -20,3 +22,5 @@
 - Play together with a room code, and help fallen friends up
 - Mudwhump's Keep: nine rooms and a boss
 - Levels, talents, treasure and gear that are saved
+- Pick the next room by standing at its door, five kinds of room, and a Goblin Champion
+- 12 party powers that last one adventure

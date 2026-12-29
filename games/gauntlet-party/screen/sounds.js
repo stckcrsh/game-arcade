@@ -53,10 +53,20 @@ const newsSounds = {
   wave: () => playTune([523, 659, 784, 1046], 0.06, 0.08),
   levelUp: (m) => playTune([523, 659, 784, 1046, 1318], 0.09, m ? 0.15 : 0.05),
   loot: (m) => m && playTune([784, 988, 1318], 0.07, 0.11),
+  doors: () => playTune([392, 523, 784], 0.1, 0.08),
+  stones: () => playTune([523, 698, 880, 1046], 0.1, 0.08),
+  zoneOn: () => playSound(330, 440, 0.12, "triangle", 0.07),
+  boon: () => playTune([659, 784, 988, 1318], 0.09, 0.12),
+  lucky: (m) => m && playSound(1200, 1900, 0.09, "triangle", 0.06),
+  frostWave: () => playTune([1760, 1318], 0.08, 0.04),
+  shieldWave: () => playTune([523, 784, 1046], 0.06, 0.08),
+  zoneWon: () => { playTune([523, 784, 1046], 0.07, 0.12); buzz(60); },
   chest: () => playTune([523, 659, 784, 1046, 1318, 1568], 0.07, 0.11),
   bossHurt: () => playSound(110, 40, 0.9, "sawtooth", 0.13),
   won: () => playTune([523, 523, 523, 659, 784, 659, 784, 1046], 0.14, 0.13),
   lost: () => playTune([392, 349, 311, 262], 0.22, 0.12),
   lesson: () => playTune([523, 659, 784], 0.08),
 };
-function soundNews(n, mySlot) { if (newsSounds[n.type]) newsSounds[n.type](n.who === mySlot); }
+function soundNews(n, mySlot) {
+  if (n.type === "zoneTick") { const pitch = 300 + n.v * 5; playSound(pitch, pitch * 1.2, 0.1, "triangle", n.v >= 80 ? 0.1 : 0.06); return; } // higher when it's nearly full
+  if (newsSounds[n.type]) newsSounds[n.type](n.who === mySlot); }

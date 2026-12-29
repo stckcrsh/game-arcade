@@ -24,7 +24,10 @@ function moveCamera(view, seconds) {
   const halfW = camera.wide / 2 / camera.scale, halfH = camera.tall / 2 / camera.scale, { room } = view;
   // Stop at the walls, unless the room is smaller than the screen.
   const x = room.w + 340 < halfW * 2 ? room.w / 2 : limit(target.x + 45 + Math.cos(target.face) * 26, halfW - 190, room.w + 150 - halfW);
-  const y = room.h + 190 < halfH * 2 ? room.h / 2 - 20 : limit(target.y + 14 + Math.sin(target.face) * 16, halfH - 130, room.h + 60 - halfH);
+  // Doors and stones have tall signs, so look up while they're there. The message bar needs room too.
+  const kind = view.choice && view.choice.kind, bar = (camera.wide < camera.tall ? 106 : 54) / camera.scale;
+  const above = kind === "room" ? 195 + bar : 130, lookUp = kind ? 120 : 0;
+  const y = room.h + above + 60 < halfH * 2 ? (room.h + 60 - above) / 2 : limit(target.y + 14 + Math.sin(target.face) * 16 - lookUp, halfH - above, room.h + 60 - halfH);
   const jump = !camera.ready || Math.hypot(x - camera.x, y - camera.y) > 500, part = jump ? 1 : 1 - Math.exp(-7 * seconds);
   camera.x += (x - camera.x) * part;
   camera.y += (y - camera.y) * part;
@@ -130,7 +133,9 @@ function drawScene(view, time, seconds) {
   c.scale(camera.scale, camera.scale);
   c.translate(-camera.x, -camera.y);
   c.drawImage(paintFloor(room), -edge, -edge);
-  drawExit(c, view, time);
+  const { choice } = view, near = optionNear(view), lit = (o) => o.inside > 0 || o === near;
+  if (choice && choice.kind === "room") choice.options.forEach((o) => drawDoor(c, o, time, lit(o)));
+  if (choice) drawChoiceFloor(c, view, time);
   if (view.dungeon.yard && view.coachStep === 0) {
     c.strokeStyle = "#ffe48a"; c.lineWidth = 7; c.setLineDash([18, 12]); c.lineDashOffset = -time * 45; c.beginPath(); c.arc(coachSpot.x, coachSpot.y, coachSpot.r + Math.sin(time * 4) * 5, 0, 7); c.stroke(); c.setLineDash([]);
   }
@@ -143,11 +148,13 @@ function drawScene(view, time, seconds) {
     ...view.foes.map((f) => ({ y: f.y, draw: () => { c.save(); c.translate(f.x, f.y); drawFoe(c, f, time, flashes.get("f" + f.id)); c.restore(); } })),
     ...view.heroes.map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); if (h.away) c.globalAlpha = 0.4; drawHero(c, h, personAt(view, h.id), time, flashes.get("h" + h.id)); c.restore(); } })),
     ...view.drops.filter((d) => d.owner < 0 || d.owner === view.mySlot).map((d) => ({ y: d.y, draw: () => drawDrop(c, d, time) })),
+    ...(choice && choice.kind === "boon" ? choice.options.map((o) => ({ y: o.y - 50, draw: () => drawStone(c, o, time, lit(o)) })) : []),
     ...(view.chest ? [{ y: view.chest.y, draw: () => drawChest(c, view.chest, time) }] : []),
   ].sort((a, b) => a.y - b.y);
   things.forEach((thing) => thing.draw());
   view.shots.forEach((s) => drawShot(c, s, time));
   view.zones.forEach((z) => { if (!z.flying) return; if (room.look === "throne") blob(c, z.flying[0], z.flying[1], 19, 16, "#8a6248", 3.5); else bombShape(c, z.flying[0], z.flying[1], 13, time); });
+  if (choice) choice.options.forEach((o, i) => drawSign(c, view, o, i));
   view.heroes.forEach((h) => drawAboveHero(c, view, h, time));
   drawHighEffects(c);
   c.restore();
@@ -156,12 +163,12 @@ function drawScene(view, time, seconds) {
   drawPointers(c, view, time);
 }
 
-// Arrows at the edge of the screen for friends (and the exit) you can't see.
+// Arrows at the edge of the screen for friends (and the doors) you can't see.
 function drawPointers(c, view, time) {
-  const point = (x, y, color, mark, big) => {
+  const point = (x, y, color, mark, big, nudge = 0) => {
     const sx = (x - camera.x) * camera.scale + camera.wide / 2, sy = (y - 30 - camera.y) * camera.scale + camera.tall / 2, pad = 38;
     if (sx > 10 && sy > 10 && sx < camera.wide - 10 && sy < camera.tall - 10) return;
-    const px = limit(sx, pad, camera.wide - pad), py = limit(sy, pad + 30, camera.tall - pad), way = Math.atan2(sy - py, sx - px), size = (big ? 19 : 15) + (big ? Math.sin(time * 8) * 3 : 0);
+    const px = limit(sx, pad, camera.wide - pad), py = limit(sy, pad + 46, camera.tall - pad) + (px === sx ? 0 : nudge), way = Math.atan2(sy - py, sx - px), size = (big ? 19 : 15) + (big ? Math.sin(time * 8) * 3 : 0);
     c.save(); c.translate(px, py);
     c.save(); c.rotate(way); path(c, [[size + 2, -9], [size + 15, 0], [size + 2, 9]], color, 3); c.restore();
     blob(c, 0, 0, size, size, color, 3); c.fillStyle = ink; c.font = `900 ${size * 1.1}px ${letters}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(mark, 0, 1); c.restore();
@@ -169,5 +176,5 @@ function drawPointers(c, view, time) {
   for (const h of view.heroes) if (h.id !== view.mySlot && !h.away) point(h.x, h.y, h.down ? "#ff5f6e" : slotColors[h.id], h.down ? "✚" : slotShapes[h.id], h.down);
   for (const d of view.drops) if (d.kind === "item" && d.owner === view.mySlot) point(d.x, d.y, rarities[d.rarity].color, "🎁");
   if (view.chest && !view.chest.open && view.phase === "clear") point(view.chest.x, view.chest.y, "#ffd24a", "✨", true);
-  else if (view.phase === "clear" && !view.dungeon.yard) point(view.room.w + 10, view.room.h / 2, "#ffe48a", "➜", true);
+  if (view.choice && view.choice.winner < 0) view.choice.options.forEach((o, i) => point(o.x, o.y, aboutOption(o).color, aboutOption(o).icon, true, i * 52)); // side by side, never on top of each other
 }

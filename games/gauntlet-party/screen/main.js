@@ -15,6 +15,7 @@ function enterMatch() {
   clearEffects();
   camera.ready = false;
   letGoOfEverything();
+  readingBoons = false;
   showScreen("");
   keepScreenOn();
 }
@@ -73,6 +74,7 @@ function loop(now) {
   drawHud(view, seconds);
 }
 
+press("boonRow", () => { readingBoons = !readingBoons; });
 press("practiceButton", playPractice);
 press("leaveButton", () => { if (session.practice || window.confirm(session.isHost && session.seats.length > 1 ? "You are the host. If you leave, the adventure ends for everybody. Leave?" : "Leave this adventure?")) leaveSession(); });
 window.addEventListener("pointerdown", wakeSpeaker);
