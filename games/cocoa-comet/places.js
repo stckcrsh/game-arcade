@@ -1,11 +1,12 @@
 // ===== PLACES: the big map and everything on it =====
 // Each place is a big oval: x and z are its middle, wideX and wideZ are how far it reaches.
 const mapMiddle = { x: 0, z: 180 };
-const mapSize = 228; // how far you can walk from the middle
+const mapSize = 262; // how far you can walk from the middle
 const places = [
   { id: "cave",  name: "🧊 Glimmer Cave",     x: 162,  z: 205, wideX: 72, wideZ: 72,  ground: "#a9d8f5" },
   { id: "lake",  name: "🌉 Moonbeam Bridge",  x: 85,   z: 347, wideX: 85, wideZ: 44,  ground: "#8cc8f2" },
   { id: "candy", name: "🍭 Sugarpuff Forest", x: -100, z: 270, wideX: 95, wideZ: 108, ground: "#ffd3e8" },
+  { id: "town",  name: "🏮 Lantern Town",     x: -170, z: 76,  wideX: 84, wideZ: 78,  ground: "#cdc6e0" },
 ];
 const hills = { id: "hills", name: "⛰️ Snowy Hills", ground: "#dfe9ff" };
 
@@ -66,14 +67,15 @@ function luck(number) {
 }
 
 const scenery = [];
-for (let n = 0; n < 1700; n++) {
-  const x = mapMiddle.x + (luck(n) - 0.5) * 510;
-  const z = mapMiddle.z + (luck(n + 5000) - 0.5) * 510;
+for (let n = 0; n < 2100; n++) {
+  const x = mapMiddle.x + (luck(n) - 0.5) * 590;
+  const z = mapMiddle.z + (luck(n + 5000) - 0.5) * 590;
   const place = placeOnMap(x, z).id;
   const nearTrack = trackDistance(x, z);
-  if (Math.hypot(x - mapMiddle.x, z - mapMiddle.z) > 252) continue;
+  if (Math.hypot(x - mapMiddle.x, z - mapMiddle.z) > 288) continue;
   if (nearTrack < (place === "cave" ? 23 : 12) || place === "lake") continue;
   if (insideMaze(x, z, 5) || (Math.abs(x) < 9 && z > 0 && z < 66)) continue; // keep the path to the maze clear
+  if (Math.abs(x) < 75 && z > -40 && z < -8) continue;                       // empty lots for big things to build
   if (Math.abs(x) < 32 && z > -36 && z < 18) continue;                       // and the station
   let kind = n % 23 === 0 ? "house" : n % 23 === 7 ? "snowman" : "pine";
   if (place === "candy") kind = n % 13 === 0 ? "cupcake" : n % 3 === 0 ? "gumdrop" : "lollipop";
@@ -104,7 +106,7 @@ function drawScenery() {
   for (const thing of scenery) {
     if (!canSee(thing.x, thing.z, 5, 170)) continue;
     const far = Math.hypot(thing.x - camera.eye[0], thing.z - camera.eye[2]);
-    if (far < 8) continue; // don't let a tree block the camera
+    if (far < 8 || blocksView(thing.x, thing.z, 2.6)) continue; // don't let a tree block the camera
     if (thing.kind === "pine" && far > 80) { // far trees only need one simple shape
       shape3D("cone", thing.x, 0, thing.z, thing.size * 1.1, thing.size * 3.6, thing.size * 1.1, "#3a7a68");
       continue;
@@ -157,7 +159,7 @@ function drawGroundAndSky() {
   for (const place of places) shape3D("oval", place.x, 0.03, place.z, place.wideX, 1, place.wideZ, place.ground);
   for (let i = 0; i < 24; i++) { // a ring of mountains all around the map
     const turn = i / 24 * Math.PI * 2;
-    const x = mapMiddle.x + Math.sin(turn) * 365, z = mapMiddle.z + Math.cos(turn) * 365;
+    const x = mapMiddle.x + Math.sin(turn) * 385, z = mapMiddle.z + Math.cos(turn) * 385;
     if (!canSee(x, z, 60, 700)) continue;
     const high = 34 + luck(i) * 26;
     shape3D("cone", x, -1, z, 52, high, 52, "#5666a8");

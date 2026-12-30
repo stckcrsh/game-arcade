@@ -9,6 +9,8 @@ const items = [
     use() { crystalLeft = powerSeconds; message = "Time crystal! Nobody gets colder."; } },
   { id: "teapot",   icon: "🫖", name: "Endless teapot", found: "lake",  about: "Your tray never runs out for a while", rideOnly: true,
     use() { teapotLeft = powerSeconds; mugs = mugsOnTray; refillLeft = 0; message = "Endless teapot! Serve as fast as you can!"; } },
+  { id: "bell",     icon: "🔔", name: "Jolly bell",    found: "town",    about: "Every rider gives you 1 coin", rideOnly: true,
+    use() { saved.coins += riders.length; cheerTime = 2; message = "Jingle! Every rider gave you a coin. +" + riders.length; } },
   { id: "gumdrop",  icon: "🍬", name: "Magic gumdrop", found: "candy",   about: "Double tips for a while", rideOnly: true,
     use() { gumdropLeft = powerSeconds; message = "Magic gumdrop! Double tips!"; } },
 ];
@@ -101,6 +103,12 @@ const itemDrawings = {
     shape3D("ball", 0, 0.45, 0, 0.09, 0.09, 0.09, gold);
     shape3D("ball", 0.48, 0.1, 0, 0.2, 0.09, 0.09, "#4fb8c9");
     shape3D("box", -0.5, 0.05, 0, 0.1, 0.4, 0.1, gold);
+  },
+  bell() {
+    shape3D("ball", 0, 0.1, 0, 0.32, 0.34, 0.32, gold, 0.3);
+    shape3D("drum", 0, -0.28, 0, 0.42, 0.14, 0.42, gold, 0.3);
+    shape3D("ball", 0, -0.32, 0, 0.13, 0.13, 0.13, "#8a5a20");
+    shape3D("ball", 0, 0.48, 0, 0.1, 0.1, 0.1, "#ff5f7e");
   },
   gumdrop() {
     shape3D("ball", 0, 0, 0, 0.36, 0.42, 0.36, "#ff5fc0", 0.4);

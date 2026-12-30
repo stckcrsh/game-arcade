@@ -24,3 +24,6 @@
 - Walk through the train while it is moving, and serve people in person
 - Real-looking people instead of animals
 - A big warning, a flashing button and a sound when the tray needs a refill
+- Lots of buildings: Lantern Town, villages, a toy shop, a hotel, a Ferris wheel and an ice palace
+- A longer train, up to 10 cars
+- Spend coins on a better station, with 5 levels

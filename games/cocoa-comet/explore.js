@@ -50,13 +50,17 @@ function startWalking(from) {
   showButtons();
 }
 
+function insideBuilding(x, z) {
+  return [...buildings, ...Object.values(builtBoxes)].some((box) => Math.hypot(box.x - x, box.z - z) < 8);
+}
+
 // Sprinkle items over the whole map, so there is always something to find.
 function fillMapWithItems() {
   thingsInSnow = [];
   for (let tries = 0; tries < 2000 && thingsInSnow.length < itemsOnMap; tries++) {
     const x = mapMiddle.x + (Math.random() - 0.5) * mapSize * 2, z = mapMiddle.z + (Math.random() - 0.5) * mapSize * 2;
     if (Math.hypot(x - mapMiddle.x, z - mapMiddle.z) > mapSize - 5) continue;
-    if (insideMaze(x, z, 2) || (Math.abs(x) < 26 && z < 0)) continue;
+    if (insideMaze(x, z, 2) || (Math.abs(x) < 26 && z < 0) || insideBuilding(x, z)) continue;
     const place = placeOnMap(x, z).id;
     const nearTrack = trackDistance(x, z);
     if (nearTrack < 4 || (place === "cave" && Math.abs(nearTrack - caveWide) < 4)) continue;
@@ -76,7 +80,7 @@ function hideItems(place) {
     const nearTrack = trackDistance(x, z);
     if (nearTrack < 4 || (place === "cave" && nearTrack > caveWide - 5)) continue;
     if (Math.abs(x) < 26 && z < 4) continue; // not on top of the station
-    if (insideMaze(x, z, 2) || thingsInSnow.some((thing) => Math.hypot(thing.x - x, thing.z - z) < 4)) continue;
+    if (insideBuilding(x, z) || insideMaze(x, z, 2) || thingsInSnow.some((thing) => Math.hypot(thing.x - x, thing.z - z) < 4)) continue;
     thingsInSnow.push({ kind, x, z });
     hidden++;
   }
@@ -129,7 +133,7 @@ function updateWalking(seconds) {
     explorer.facing = Math.atan2(walkX, walkZ);
     explorer.steps += seconds * 14;
   }
-  for (const box of [...mazeWalls, ...caveWalls, ...stationBoxes(), ...trainBoxes()]) pushOut(box);
+  for (const box of [...mazeWalls, ...caveWalls, ...stationBoxes(), ...buildingBoxes, ...trainBoxes()]) pushOut(box);
   // Stay on the map.
   const fromMiddle = Math.hypot(explorer.x - mapMiddle.x, explorer.z - mapMiddle.z);
   if (fromMiddle > mapSize) {

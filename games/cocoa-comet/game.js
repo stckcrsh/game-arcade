@@ -6,10 +6,11 @@ const coolSeconds = 14;     // how long before a waiting rider gets chilly
 const smallestTip = 2;      // coins from a chilly rider
 const fastTip = 4;          // extra coins if you are super quick
 const toppingTip = 3;       // extra coins for the right topping
-const carPrices = [50, 90]; // what each extra train car costs
+const startCars = 5;        // how many cars your train starts with
+const carPrices = [50, 90, 130, 180, 240]; // what each extra train car costs
 const walkSpeed = 9;        // how fast your explorer walks
 const itemsPerPlace = 10;   // how many extra items hide close to where you hop off
-const itemsOnMap = 90;      // how many items are spread over the whole map
+const itemsOnMap = 120;     // how many items are spread over the whole map
 const aboardSpeed = 4;      // how fast you walk inside the train
 const walkTip = 2;          // extra coins for serving someone in person
 const greetCoins = 3;       // coins for greeting a guest at the station
@@ -44,10 +45,10 @@ const engineSpot = 7.4;
 const firstCarSpot = 2.3;
 const carGap = 5; // from the middle of one car to the middle of the next
 
-// Your train starts with 3 cars, and you can buy more.
+// Your train starts with a few cars, and you can buy more.
 function carSpots() {
   const spots = [];
-  for (let i = 0; i < 3 + saved.extraCars; i++) spots.push(firstCarSpot - i * carGap);
+  for (let i = 0; i < startCars + saved.extraCars; i++) spots.push(firstCarSpot - i * carGap);
   return spots;
 }
 // Every car has two seats, listed from left to right.
@@ -83,7 +84,7 @@ const backpackSpot = { x: 42, y: 408 }; // where the backpack button is on the s
 
 // ===== SAVING: coins, station and paint stay in this browser =====
 const saveName = "cocoa-comet-save";
-const saved = { coins: 0, built: [], paint: 0, extraCars: 0, bag: {} };
+const saved = { coins: 0, built: [], paint: 0, extraCars: 0, bag: {}, stationLevel: 1 };
 try { Object.assign(saved, JSON.parse(localStorage.getItem(saveName))); } catch (error) { /* start fresh */ }
 function saveGame() {
   try { localStorage.setItem(saveName, JSON.stringify(saved)); } catch (error) { /* playing still works */ }
@@ -111,6 +112,9 @@ function beep(pitch, length, loudness = 0.08, wait = 0, shape = "triangle") {
 // ===== RIDERS =====
 function pickOne(list) { return list[Math.floor(Math.random() * list.length)]; }
 
+// On a long train everyone waits a bit longer between drinks, so you can keep up.
+function calm() { return Math.max(1, seatSpots().length / 7); }
+
 function newRiders() {
   riders = seatSpots().map((x, seat) => ({
     x, seat,
@@ -119,7 +123,7 @@ function newRiders() {
     kind: Math.floor(Math.random() * riderKinds.length),
     scarf: pickOne(["#ff4f6d", "#ffd23f", "#4fc3ff", "#8dff9a", "#ff9a3c"]),
     mood: "resting",                 // resting, wants, served or happy
-    wait: 2 + Math.random() * 9,     // seconds until the next mood
+    wait: 2 + Math.random() * 9 * calm(),     // seconds until the next mood
     warmth: 1,                       // 1 is toasty, 0 is chilly
     order: 0,                        // the topping they want
     given: "marshmallow",            // the topping they got
@@ -139,7 +143,7 @@ function updateRiders(seconds) {
       if (rider.wait > 0) continue;
       if (rider.mood === "happy") {
         rider.mood = "resting";
-        rider.wait = 2 + Math.random() * 4;
+        rider.wait = (2 + Math.random() * 4) * calm();
       } else if (mode === "riding") {
         rider.mood = "wants";
         rider.warmth = 1;
@@ -174,11 +178,11 @@ function mugLands(rider, rightTopping, inPerson = false) {
   // Being quick is worth more, and so is every amazing thing at your station.
   // The wrong topping still warms them up, but you only get the smallest tip.
   let tip = smallestTip;
-  if (rightTopping) tip += Math.round(fastTip * rider.warmth) + toppingTip + saved.built.length;
+  if (rightTopping) tip += Math.round(fastTip * rider.warmth) + toppingTip + saved.built.length + stationLevel() - 1;
   if (inPerson) tip += walkTip;
   if (gumdropLeft > 0) tip *= 2;
   rider.mood = "happy";
-  rider.wait = 4 + Math.random() * 3;
+  rider.wait = (4 + Math.random() * 3) * calm();
   saved.coins += tip;
   coinsThisRide += tip;
   popWords.push({ rider, words: (rightTopping ? "Yum! +" : "Oops! +") + tip, age: 0 });
@@ -231,6 +235,7 @@ function build(thing) {
   saved.built.push(thing.id);
   newest = thing.id;
   popping = 0;
+  showOffLeft = 5;
   message = "You built it! Tips are bigger now.";
   [523, 659, 784, 1047].forEach((pitch, i) => beep(pitch, 0.25, 0.08, i * 0.1));
   saveGame();
@@ -262,6 +267,7 @@ const panel = document.getElementById("buildPanel");
 function fillBuildPanel() {
   panel.hidden = !buildOpen;
   panel.innerHTML = "<h2>🔨 Build your station</h2>";
+  panel.append(stationCard());
   const carPrice = carPrices[saved.extraCars]; // undefined when you own them all
   const carCard = document.createElement("button");
   carCard.className = "card" + (carPrice === undefined ? " built" : saved.coins < carPrice ? " tooMuch" : "");
@@ -368,6 +374,7 @@ canvas.addEventListener("pointerdown", (event) => {
   const spot = findSpot(event);
   if (tappedMap(spot)) { mapIsBig = !mapIsBig; return; }
   if (mapIsBig) { mapIsBig = false; return; }
+  if (mode === "riding" && !aboard && tappedArrow(spot)) return;
   if (mode === "walking" || aboard) { touchSpot = spot; touchStart = time; }
   else drag = { x: spot.x, y: spot.y, moved: 0 };
 });
@@ -515,17 +522,20 @@ function draw3D() {
   startFrame(camera.eye, camera.look, skyColor);
   drawGroundAndSky();
   drawScenery();
+  drawTown();
   drawTrack();
   drawCave();
   drawMaze();
   if (saved.built.includes("aurora")) drawAurora(time);
-  if (canSee(0, -12, 30, 260)) drawStation(saved.built, newest, popping, time);
+  if (canSee(0, -12, 80, 260)) drawStation(saved.built, newest, popping, time);
   if (canSee(0, -12, 30, 120)) drawGuests();
 
   // Every car sits on its own bit of track, so the train bends around corners.
   const paint = paints[saved.paint] || paints[0];
   drawOnTrack(trainSpot + engineSpot, () => drawEngine(0, paint, traveled, time));
   for (const car of carSpots()) {
+    const place = trackAt(trainSpot + car);
+    if (!canSee(place.x, place.z, 5, 200)) continue;
     drawOnTrack(trainSpot + car, () => {
       drawCar(0, paint, traveled, time, aboard && camera.pitch > 0.4); // no roof when you look from above
       save3D();
@@ -623,6 +633,39 @@ function drawRefillWarning() {
   }
 }
 
+// Arrows at the edges tell you how many thirsty riders are off the screen.
+const edgeArrows = [{ x: 38, y: 140, side: -1 }, { x: wide - 38, y: 200, side: 1 }];
+function thirstyRiders(side) {
+  return riders.filter((rider) => {
+    if (rider.mood !== "wants") return false;
+    const spot = riderOnScreen(rider);
+    return side < 0 ? spot.x < 10 : spot.x > wide - 10;
+  });
+}
+function drawEdgeArrows() {
+  if (mode !== "riding") return;
+  for (const arrow of edgeArrows) {
+    const count = thirstyRiders(arrow.side).length;
+    if (count === 0) continue;
+    pen.beginPath();
+    pen.arc(arrow.x, arrow.y, 27, 0, Math.PI * 2);
+    pen.fillStyle = "#e2405a";
+    pen.fill();
+    write(arrow.side < 0 ? "◀ " + count : count + " ▶", arrow.x, arrow.y, 20);
+  }
+}
+// Tapping an arrow slides the camera to the closest thirsty rider on that side.
+function tappedArrow(spot) {
+  for (const arrow of edgeArrows) {
+    const thirsty = thirstyRiders(arrow.side);
+    if (thirsty.length === 0 || Math.hypot(spot.x - arrow.x, spot.y - arrow.y) > 34) continue;
+    const gap = (rider) => Math.abs(rider.seat - chosen);
+    chosen = thirsty.reduce((best, rider) => (gap(rider) < gap(best) ? rider : best)).seat;
+    return true;
+  }
+  return false;
+}
+
 function drawRideWords() {
   // Your tray of mugs.
   const showing = refillLeft > 0 ? Math.floor((1 - refillLeft / refillSeconds) * mugsOnTray) : mugs;
@@ -651,8 +694,8 @@ function drawWords() {
   pen.clearRect(0, 0, wide, tall);
   drawSnowfall();
   write("🟡 " + saved.coins, 14, 26, 24, "#ffd166", "left");
-  const sign = flatSpot(0, 7.1, -8.9);
-  if (sign.deep > 5 && sign.deep < 80 && camera.eye[2] > -5 && !youAreInHall()) write(stationName, sign.x, sign.y, 22 * 28 / sign.deep, "#ffe9a0");
+  const sign = flatSpot(0, 7.1, -6.75);
+  if (sign.deep > 5 && sign.deep < 80 && camera.eye[2] > -5 && !youAreInHall()) write(stationName, sign.x, sign.y, 20 * 28 / sign.deep, "#ffe9a0");
   const atStation = mode === "station" || (mode === "walking" && walkFrom === "station");
   if (!atStation) drawRideWords();
   drawGuestWords();
@@ -664,6 +707,7 @@ function drawWords() {
     const spot = flatSpot(place.x, place.y, place.z);
     if (spot.deep > 1) write(word.words, spot.x, spot.y, 22, "#ffd166");
   }
+  if (!atStation && !aboard) drawEdgeArrows();
   if (!atStation) drawRefillWarning(); // last, so the bubbles can't cover it
   if (placeWordsLeft > 0 && placeNow) write(placeNow.name, wide / 2, needsRefill() || refillLeft > 0 ? 145 : 90, 34, "#ffffff");
   const hint = mode === "riding" && aboard ? "Walk up to a bubble, pick the topping (1, 2, 3), then press Space or tap the rider!" : mode === "riding" ? "Pick the topping in the bubble (1, 2, 3), then tap the rider (or ← → and Space)." : "";

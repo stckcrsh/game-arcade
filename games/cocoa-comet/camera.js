@@ -10,6 +10,7 @@ const views = [
 let viewNow = 0;
 let dragTurn = 0;  // how much you turned the camera yourself
 let dragTilt = 0;
+let showOffLeft = 0; // seconds left to look at something new
 
 function nextView() {
   viewNow = (viewNow + 1) % views.length;
@@ -42,13 +43,21 @@ function updateCamera(seconds) {
     dragTurn += spin * 1.5 * seconds;
     const view = views[viewNow];
     const parked = mode === "station";
-    const extra = saved.extraCars;
-    camera.middle += ((aboard ? inside.far : buildOpen ? 10 : -extra * 2.4) - camera.middle) * ease;
+    // A long train doesn't fit on the screen, so look at the part around the rider you picked.
+    const cars = carSpots();
+    const tail = cars[cars.length - 1] - 2.4, front = 10, seen = 15;
+    const partOfTrain = front - tail <= seen * 2 ? (front + tail) / 2
+      : Math.max(tail + seen, Math.min(front - seen, parked ? front : riders[chosen].x));
+    // After you build something big, show it for a few seconds.
+    const newThing = showOffLeft > 0 && bigThings.find((thing) => thing.id === newest);
+    showOffLeft = Math.max(0, showOffLeft - seconds);
+    const lookAt = aboard ? inside.far : buildOpen ? 10 + (newThing ? newThing.at[0] : 0) : partOfTrain;
+    camera.middle += (lookAt - camera.middle) * ease;
     const spot = trackAt(trainSpot + camera.middle);
     goal = [spot.x, spot.y + (aboard ? 2.9 : 3.6), spot.z];
     yaw = spot.heading + dragTurn - (parked && viewNow === 0 ? 0 : view.behind);
     pitch = Math.max(0.08, Math.min(1.3, (parked && viewNow === 0 ? 0.2 : view.pitch) + dragTilt));
-    far = buildOpen ? 40 : view.far + extra * 3;
+    far = buildOpen ? 40 : view.far + 6;
     if (aboard) far = viewNow === 3 ? 20 : 13; // come closer when you are inside
     if (buildOpen) { yaw = 0; pitch = 0.18; }
   }
@@ -68,6 +77,17 @@ function updateCamera(seconds) {
     Math.max(1, camera.look[1] + Math.sin(camera.pitch) * camera.far),
     camera.look[2] + Math.cos(camera.yaw) * Math.cos(camera.pitch) * camera.far,
   ];
+}
+
+// Is this thing in between the camera and your explorer? Then hide it, so you can always see yourself.
+function blocksView(x, z, size) {
+  if (mode !== "walking") return false;
+  const [eyeX, , eyeZ] = camera.eye;
+  const lineX = explorer.x - eyeX, lineZ = explorer.z - eyeZ;
+  const long = lineX * lineX + lineZ * lineZ;
+  const part = ((x - eyeX) * lineX + (z - eyeZ) * lineZ) / long; // 0 is at the camera, and 1 is at the explorer
+  if (part < -0.3 || part > 0.95) return false;
+  return Math.hypot(eyeX + lineX * part - x, eyeZ + lineZ * part - z) < size;
 }
 
 // Drawing only what the camera can see keeps a big map fast.

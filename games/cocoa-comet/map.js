@@ -7,9 +7,9 @@ function mapBox() {
 
 function drawMap() {
   const box = mapBox();
-  const scale = box.size / 480;
-  const toX = (x) => box.x + (x - mapMiddle.x + 240) * scale;
-  const toY = (z) => box.y + (z - mapMiddle.z + 240) * scale;
+  const scale = box.size / 540;
+  const toX = (x) => box.x + (x - mapMiddle.x + 270) * scale;
+  const toY = (z) => box.y + (z - mapMiddle.z + 270) * scale;
   const dot = (x, z, size, color) => {
     pen.beginPath();
     pen.arc(toX(x), toY(z), size, 0, Math.PI * 2);
@@ -30,6 +30,8 @@ function drawMap() {
     pen.fillStyle = place.ground;
     pen.fill();
   }
+  pen.fillStyle = "#8a6f9c";
+  for (const b of buildings) pen.fillRect(toX(b.x) - 4 * scale, toY(b.z) - 4 * scale, 8 * scale, 8 * scale);
   pen.fillStyle = "#2c8a66";
   pen.fillRect(toX(-mazeHalf), toY(mazeMiddle.z - mazeHalf), mazeHalf * 2 * scale, mazeHalf * 2 * scale);
   pen.beginPath();

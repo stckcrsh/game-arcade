@@ -33,7 +33,7 @@ const builtBoxes = {
   globe: { x: 13, z: -6, heading: 0, halfX: 1.4, halfZ: 1.4 },
 };
 function stationBoxes() {
-  return [...hallWalls, ...furniture, ...saved.built.filter((id) => builtBoxes[id]).map((id) => builtBoxes[id])];
+  return [...hallWalls, ...furniture, ...(stationLevel() >= 3 ? sideRooms : []), ...saved.built.filter((id) => builtBoxes[id]).map((id) => builtBoxes[id])];
 }
 
 function drawHall() {
@@ -53,10 +53,10 @@ function drawHall() {
   if (!inside) { // the roof comes off when you walk in
     shape3D("box", 0, 5.3, hall.z + hall.halfZ, doorWide, 1.5, 0.5, "#b8577a");
     shape3D("box", 0, 6.2, hall.z, 24, 0.5, 15, "#4b3a86");
-    shape3D("box", 0, 7.1, hall.z, 18, 1.4, 10.5, "#4b3a86");
-    shape3D("box", 0, 7.9, hall.z, 18.4, 0.3, 11, "#ffffff");
+    drawStationOutside();
     return;
   }
+  drawStationExtrasInside();
   shape3D("box", 0, 1.2, -19, 6, 1.4, 1.2, "#7a4a2c");                                 // ticket desk
   shape3D("box", 0, 1.95, -19, 6.4, 0.15, 1.5, gold);
   drawMug(1.8, 2, -19, 0.7, "#ff6b6b", "cream");
