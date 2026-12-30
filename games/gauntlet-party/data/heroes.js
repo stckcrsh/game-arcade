@@ -27,8 +27,26 @@ const classes = {
   wildheart: {
     name: "Wildheart", icon: "🐾", about: "Has a pet that is your best friend! Slingshots and big paw mitts.",
     health: 116, speed: 1.04,
-    passive: { id: "bestFriends", name: "Best Friends", about: "Every fifth hit gives you a little hug that heals you, if you're hurt.", every: 5, heal: 0.02, rest: 8 },
+    passive: { id: "bestFriends", name: "Best Friends", about: "Every fifth hit gives you a little hug that heals you, if you're hurt.", every: 5, heal: 0.02, rest: 8, news: "hug" },
     attack: { kind: "shot", shot: "acorn", damage: 12.5, range: 325, every: 0.55, windup: 0.1, speed: 620, push: 90 },
+  },
+  warden: {
+    name: "Warden", icon: "🌿", about: "Nature magic! Shoots leaves, heals friends and calls a walking tree.",
+    health: 118, speed: 1,
+    passive: { id: "verdantHeart", name: "Verdant Heart", about: "Every fifth hit grows a little leaf that heals you, if you're hurt.", every: 5, heal: 0.02, rest: 8, news: "leafHeal" },
+    attack: { kind: "shot", shot: "leaf", damage: 13, range: 335, every: 0.56, windup: 0.1, speed: 500, homing: 4, push: 60 },
+  },
+  engineer: {
+    name: "Engineer", icon: "⚙️", about: "Builds things that fight for you: a turret, a drone and mines.",
+    health: 116, speed: 1,
+    passive: { id: "handywork", name: "Handywork", about: "Every fifth hit, a little gadget zaps a monster too.", every: 5, power: 0.4, rest: 2 },
+    attack: { kind: "shot", shot: "gear", damage: 12.8, range: 335, every: 0.55, windup: 0.1, speed: 600, push: 80 },
+  },
+  spiritbinder: {
+    name: "Spiritbinder", icon: "👻", about: "Friends with ghosts! They fight for you, or fly right into you.",
+    health: 108, speed: 1.02,
+    passive: { id: "soulEcho", name: "Soul Echo", about: "Every sixth hit, a ghost hits the same monster again.", every: 6, power: 0.45, rest: 2 },
+    attack: { kind: "shot", shot: "wisp", damage: 13.6, range: 345, every: 0.58, windup: 0.11, speed: 450, homing: 6, push: 45 },
   },
 };
 const classOrder = Object.keys(classes);

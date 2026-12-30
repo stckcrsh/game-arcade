@@ -61,6 +61,7 @@ function drawHero(c, hero, person, time, flash = 0, tint = "#ff4a5a") {
 }
 // The Avenging Spirit: the same knight as its owner, but see-through, pale blue and floating.
 function drawAlly(c, ally, person, time) {
+  if (helperRow[ally.kind] !== undefined) { drawHelper(c, ally, person, time); return; }
   if (petRow[ally.kind] !== undefined) { drawBigPet(c, ally, person, time); return; }
   if (ally.kind === "hawk") { // it flaps, and points where it flies
     const up = Math.sin(time * 16 + ally.id) > 0, dip = ally.act ? 14 : 0;
@@ -79,13 +80,15 @@ function drawAlly(c, ally, person, time) {
   drawHero(c, { id: "ally" + ally.id, x: ally.x, y: ally.y, face: ally.face, act: ally.act, part: ally.part, down: 0 }, { ...person, worn: [] }, time, 1, "#7fe3ff");
 }
 // Which square of images/weapons.png each thing is. Staffs and wands also have a glow color.
-const weaponCell = { sword: 0, shield: 1, bow: 2, staff: 3, potLid: 4, club: 5, hammer: 6, spear: 7, crossbow: 8, wand: 9, sling: 24, mitts: 27 };
+const weaponCell = { sword: 0, shield: 1, bow: 2, staff: 3, potLid: 4, club: 5, hammer: 6, spear: 7, crossbow: 8, wand: 9, sling: 24, mitts: 27, sprout: 30, whip: 31, tosser: 32, wrench: 33, lantern: 34, bell: 35 };
 const itemCell = {
   stormblade: 10, wideCleaver: 11, quickBow: 12, wintersWhisper: 13, twinflightBow: 14, owlStaff: 15, popcornStaff: 16, cinderstaff: 17,
   stonebreaker: 18, thundermaul: 19, briarPike: 20, railthorn: 21, sparklerWand: 22, frostglassWand: 23,
   beeSling: 25, berrySling: 26, zappyMitts: 28, campfireMitts: 29,
+  sunStaff: 36, mushStaff: 37, snowWhip: 38, fireflyWhip: 39, toastTosser: 40, fizzTosser: 41, shockWrench: 42, wobbleWrench: 43,
+  moonLantern: 44, booCandle: 45, midnightBell: 46, frostyBell: 47,
 };
-const itemGlow = { popcornStaff: "255,240,170", cinderstaff: "255,150,70", owlStaff: "255,210,140", sparkWand: "255,235,130", sparklerWand: "255,150,210" };
+const itemGlow = { popcornStaff: "255,240,170", cinderstaff: "255,150,70", owlStaff: "255,210,140", sparkWand: "255,235,130", sparklerWand: "255,150,210", moonLantern: "255,235,130", booCandle: "255,150,70" };
 const cellOf = (b) => (itemCell[b] === undefined ? weaponCell[items[b].kind] : itemCell[b]);
 function heldWeapon(person) { // before you find a weapon, you hold the first kind for your class
   const item = (person.worn || []).find((i) => items[i.b].slot === "weapon"), kind = item ? items[item.b].kind : kindsFor(person.cls)[0];
@@ -128,6 +131,8 @@ function drawHeroWeapon(c, hero, person, side, time) {
     c.translate(side * 20, 2); c.rotate(swinging ? Math.sin(hero.face) * 0.35 * side : 0.12 * side);
     if (pull) { c.strokeStyle = "#ff5f6e"; c.lineWidth = 4; c.beginPath(); c.moveTo(-9, -23); c.lineTo(-Math.cos(hero.face) * pull, -20 - Math.sin(hero.face) * pull); c.lineTo(9, -23); c.stroke(); }
     drawWeapon(c, cell, 32, 48, 0.78);
+  } else if (newWeapons[kind]) { // in screen/helpers.js
+    newWeapons[kind](c, hero, { cell, glow, side, swinging, special, part, time });
   } else {
     const wand = kind === "wand", size = wand ? 0.72 : 0.9;
     c.translate(side * 21, 0); c.rotate(swinging || special ? hero.face + 1.57 : 0.1 * side);

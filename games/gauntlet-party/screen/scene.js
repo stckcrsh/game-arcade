@@ -153,6 +153,8 @@ function drawShot(c, shot, time) {
   } else if (shot.kind === "acorn") {
     c.fillStyle = "rgba(255,255,255,.45)"; c.fillRect(-26, -2, 16, 4);
     c.rotate(time * 13); pixelPicture(c, "acorn", 0, 0, 2.3);
+  } else if (shot.kind === "leaf" || shot.kind === "gear" || shot.kind === "wisp") {
+    drawNewShot(c, shot, time);
   } else if (shot.kind === "bolt") {
     c.fillStyle = "rgba(255,255,255,.5)"; c.fillRect(-46, -3, 28, 6);
     pixelPicture(c, "bolt", 0, 0, 2.4);
@@ -176,6 +178,7 @@ function drawDrop(c, drop, time) {
 }
 
 function drawGround(c, view, hero, time) { // the ring under each hero shows whose it is
+  if (hero.glowing && !hero.down) drawPossessed(c, hero, time);
   const mine = hero.id === view.mySlot;
   c.strokeStyle = slotColors[hero.id]; c.lineWidth = mine ? 5 : 3.5; c.globalAlpha = hero.away ? 0.35 : 0.95;
   c.beginPath(); c.ellipse(hero.x, hero.y + 1, 27, 13, 0, 0, 7); c.stroke();

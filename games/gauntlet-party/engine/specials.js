@@ -11,6 +11,9 @@ function specialHit(world, hero, foe, power, from, more = {}) {
 function specialLands(world, hero, special) {
   hero.afterSpecial = tune.talents.after;
   hero.ignited = !!extraOf(hero, "ignition");
+  hero.growing = extraOf(hero, "growth") ? 3 : 0;
+  if (extraOf(hero, "shieldAfter")) giveShield(world, hero, extraOf(hero, "shieldAfter") / 100, 4);
+  if (extraOf(hero, "healAfter")) healHero(world, hero, hero.stats.health * extraOf(hero, "healAfter") / 100);
   gearDo(world, hero, "special");
   specialJobs[special.kind](world, hero, special);
 }

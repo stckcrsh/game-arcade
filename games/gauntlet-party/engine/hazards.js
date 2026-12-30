@@ -103,7 +103,7 @@ function useHazard(world, hazard) {
   const away = (thing) => Math.atan2(thing.y - hazard.y, thing.x - hazard.x), hurts = world.difficulty.damage * tune.party.hurt[world.size - 1];
   for (const hero of heroesUp(world)) {
     if (hazard.touched.has("h" + hero.slot) || !inHazard(hazard, hero)) continue;
-    if (hurtHero(world, hero, about.damage * hurts, away(hero), about.push || 0)) hazard.touched.add("h" + hero.slot);
+    if (hurtHero(world, hero, about.damage * hurts * (1 - extraOf(hero, "goggles") / 100), away(hero), about.push || 0)) hazard.touched.add("h" + hero.slot);
   }
   if (!about.foeDamage) return;
   for (const foe of [...world.foes]) {

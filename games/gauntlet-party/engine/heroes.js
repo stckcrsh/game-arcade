@@ -8,7 +8,7 @@ function addHero(world, person) {
     act: "", actTime: 0, actLength: 1, struck: false, aim: 0,
     attackWait: 0, specialWait: 0, safe: 0, slowed: 0, slowBy: 0, revive: 0, helping: -1,
     input: noInput(), usedAttacks: null, usedSpecials: 0, target: 0, hitCount: 0, sinceHurt: 9, brave: 0, bark: 0, fleet: 0, gearRest: {},
-    shield: 0, shieldLeft: 0, afterSpecial: 0, glow: 0, mark: null, ignited: false, // a shield soaks up hits, "glow" is the rest between heals from a Bastion
+    shield: 0, shieldLeft: 0, afterSpecial: 0, glow: 0, mark: null, ignited: false, possessed: 0, possessHits: 0, growing: 0, // a shield soaks up hits, "glow" is the rest between heals from a Bastion
   };
   world.heroes.push(hero);
   freshenStats(world, hero);
@@ -38,7 +38,7 @@ function heroStats(person, level) {
     magic: 1, // specials and magic gear hit this much harder
     speed: tune.hero.speed * kind.speed * (1 + (gear.speed + (bonus.speed || 0)) / 100),
     hurry: 1 / (1 + (gear.haste + (bonus.haste || 0)) / 100), // smaller means faster attacks
-    cooldown: 1 - gear.cool / 100, // smaller means your special comes back sooner
+    cooldown: (1 - gear.cool / 100) * (1 - (bonus.cool || 0) / 100), // smaller means your special comes back sooner
     guard: 1 - gear.guard / 100, // smaller means hits hurt less
     effects: gear.effects,
   };
@@ -66,7 +66,7 @@ function stepHero(world, hero) {
   // The special only gets ready while there is a fight. Waiting in a safe room doesn't help.
   if (world.phase === "fight") hero.specialWait = Math.max(0, hero.specialWait - tickSeconds);
   if (hero.shieldLeft <= 0) hero.shield = 0;
-  for (const wait of ["attackWait", "safe", "slowed", "brave", "bark", "fleet", "shieldLeft", "afterSpecial", "glow"]) hero[wait] = Math.max(0, hero[wait] - tickSeconds);
+  for (const wait of ["attackWait", "safe", "slowed", "brave", "bark", "fleet", "shieldLeft", "afterSpecial", "glow", "possessed"]) hero[wait] = Math.max(0, hero[wait] - tickSeconds);
   hero.sinceHurt += tickSeconds;
   stepMark(hero);
   // The first message tells us how many presses came before this match. Those don't count.
@@ -156,7 +156,7 @@ function swingLands(world, hero, attack) {
     const reached = attack.kind === "slam" ? slamReaches(world, hero, attack) : swingReaches(world, hero, attack);
     for (const foe of reached) {
       const crush = foe.about.shield ? (attack.crush || 1) * (1 + (bonus.crackShields || 0) / 100) : 1;
-      hurtFoe(world, foe, attack.damage * crush * hero.stats.damage, { hero, way: awayFrom(hero, foe), push: attack.push, breaks: !!attack.crush, lucky: true });
+      hurtFoe(world, foe, attack.damage * crush * attackMore(world, hero, foe) * hero.stats.damage, { hero, way: awayFrom(hero, foe), push: attack.push, breaks: !!attack.crush, lucky: true });
     }
     reached.forEach((foe) => attackTouched(world, hero, foe, swing));
     if (attack.kind !== "slam") pokeHazards(world, hero, attack.range, hero, (h) => angleGap(awayFrom(hero, h), hero.aim) <= attack.angle + 0.2);
@@ -215,7 +215,7 @@ function healHero(world, hero, amount) {
   if (hero.hp - before >= 1) tell(world, "heal", hero.x, hero.y, hero.hp - before, hero.slot);
 }
 function fallDown(world, hero) {
-  Object.assign(hero, { hp: 0, state: "down", act: "", revive: 0, helping: -1, shield: 0 });
+  Object.assign(hero, { hp: 0, state: "down", act: "", revive: 0, helping: -1, shield: 0, possessed: 0, growing: 0 });
   world.stats.downs++;
   tell(world, "down", hero.x, hero.y, 0, hero.slot);
 }

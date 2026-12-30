@@ -5,9 +5,12 @@
 // Only real attacks count. Specials, traps, birds and gear never start these.
 function passiveLands(world, hero, foe) {
   const { passive } = classes[hero.person.cls];
+  if (hero.possessed > 0) soulBurst(world, hero, foe);
   if (!passive.every || hero.hitCount % passive.every) return;
   if (passive.id === "keenEye") markFoe(world, hero, foe);
-  if (passive.id === "bestFriends") bestFriends(world, hero, passive);
+  if (passive.heal) littleHeal(world, hero, passive);
+  if (passive.id === "handywork") handywork(world, hero, passive, foe);
+  if (passive.id === "soulEcho") soulEcho(world, hero, passive, foe);
   if (passive.id !== "arcanePulse" || !rested(world, hero, "arcanePulse", passive.rest)) return;
   const radius = passive.radius * moreOf(hero, "pulseSize");
   tell(world, "pulse", foe.x, foe.y, radius, hero.slot);
@@ -33,6 +36,8 @@ function attackMore(world, hero, foe) {
   }
   if (slowOf(foe) > 0) more += extraOf(hero, "crystalEdge");
   if (extraOf(hero, "vantage") && !foesNear(world, hero, 110).length) more += extraOf(hero, "vantage");
+  if (hero.possessed > 0) more += hero.stats.special.might + extraOf(hero, "buffMight");
+  if (hero.growing > 0) { hero.growing--; more += extraOf(hero, "growth"); }
   if (hero.ignited) { more += extraOf(hero, "ignition"); hero.ignited = false; }
   return 1 + more / 100;
 }
@@ -160,7 +165,7 @@ function trapBoom(world, zone) {
     if (hits >= 2) continue; // two traps are enough for one monster
     set.hits.set(foe.id, hits + 1);
     if (slow) coolFoe(foe, slow, 2);
-    specialHit(world, hero, foe, hero.stats.special.power * moreOf(hero, "trapDamage"), zone, { push: 150, lucky: true });
+    specialHit(world, hero, foe, hero.stats.special.power * moreOf(hero, "trapDamage") * (zone.mega || 1), zone, { push: 150, lucky: true });
   }
   if (!first || !extraOf(hero, "trapChain")) return;
   // Chain Traps: only the first boom wakes up one more trap, so it can't go on forever.

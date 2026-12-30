@@ -63,6 +63,27 @@ const items = {
   cozyMitts: { name: "Cozy Paw Mitts", icon: "🧤", slot: "weapon", kind: "mitts", main: { power: 6, health: 4 }, mods: [["guard", 4], ["haste", 6]] },
   zappyMitts: { name: "Zappy Paws", icon: "⚡", slot: "weapon", kind: "mitts", main: { power: 7 }, mods: [["haste", 6], ["health", 5]], effect: "storm" },
   campfireMitts: { name: "Campfire Mitts", icon: "🏕️", slot: "weapon", kind: "mitts", main: { power: 7 }, mods: [["health", 5], ["cool", 6]], effect: "cinder" },
+  // Weapons for the Warden
+  sproutStaff: { name: "Sprout Staff", icon: "🌱", slot: "weapon", kind: "sprout", main: { power: 8 }, mods: [["health", 5], ["cool", 6]] },
+  sunStaff: { name: "Sunflower Staff", icon: "🌻", slot: "weapon", kind: "sprout", main: { power: 4, health: 6 }, mods: [["haste", 6], ["power", 5]] },
+  mushStaff: { name: "Mushroom Staff", icon: "🍄", slot: "weapon", kind: "sprout", main: { power: 7 }, mods: [["cool", 6], ["health", 5]], effect: "boom" },
+  vineWhip: { name: "Vine Whip", icon: "🌿", slot: "weapon", kind: "whip", main: { power: 7, speed: 2 }, mods: [["health", 5], ["haste", 6]] },
+  snowWhip: { name: "Snowdrop Whip", icon: "❄️", slot: "weapon", kind: "whip", main: { power: 7 }, mods: [["haste", 6], ["guard", 4]], effect: "winter" },
+  fireflyWhip: { name: "Firefly Whip", icon: "✨", slot: "weapon", kind: "whip", main: { power: 7 }, mods: [["haste", 6], ["speed", 4]], effect: "storm" },
+  // Weapons for the Engineer
+  gearTosser: { name: "Gear Tosser", icon: "⚙️", slot: "weapon", kind: "tosser", main: { power: 8 }, mods: [["cool", 6], ["haste", 6]] },
+  toastTosser: { name: "Toaster Tosser", icon: "🍞", slot: "weapon", kind: "tosser", main: { haste: 9 }, mods: [["health", 5], ["power", 5]] },
+  fizzTosser: { name: "Fizzy Popper", icon: "🥤", slot: "weapon", kind: "tosser", main: { power: 7 }, mods: [["haste", 6], ["cool", 6]], effect: "sparkler" },
+  trustyWrench: { name: "Trusty Wrench", icon: "🔧", slot: "weapon", kind: "wrench", main: { power: 6, guard: 3 }, mods: [["health", 5], ["cool", 6]] },
+  shockWrench: { name: "Shock Wrench", icon: "🔌", slot: "weapon", kind: "wrench", main: { power: 7 }, mods: [["haste", 6], ["cool", 6]], effect: "storm" },
+  wobbleWrench: { name: "Wobble Wrench", icon: "🛠️", slot: "weapon", kind: "wrench", main: { power: 7 }, mods: [["health", 5], ["guard", 4]], effect: "crack" },
+  // Weapons for the Spiritbinder
+  ghostLantern: { name: "Ghost Lantern", icon: "👻", slot: "weapon", kind: "lantern", main: { power: 8 }, mods: [["cool", 6], ["haste", 6]] },
+  moonLantern: { name: "Moon Lantern", icon: "🌙", slot: "weapon", kind: "lantern", main: { cool: 7, power: 3 }, mods: [["health", 6], ["power", 5]] },
+  booCandle: { name: "Candle of Boo", icon: "🕯️", slot: "weapon", kind: "lantern", main: { power: 7 }, mods: [["cool", 6], ["power", 5]], effect: "cinder" },
+  silverBell: { name: "Silver Bell", icon: "🔔", slot: "weapon", kind: "bell", main: { power: 6, health: 4 }, mods: [["guard", 4], ["haste", 6]] },
+  midnightBell: { name: "Midnight Bell", icon: "🌌", slot: "weapon", kind: "bell", main: { power: 7 }, mods: [["health", 5], ["cool", 6]], effect: "quake" },
+  frostyBell: { name: "Frosty Bell", icon: "🎐", slot: "weapon", kind: "bell", main: { power: 7 }, mods: [["haste", 6], ["guard", 4]], effect: "frostglass" },
 };
 for (const id in items) if (items[id].kind) items[id].cls = weaponKinds[items[id].kind].cls;
 const itemOrder = Object.keys(items);
@@ -77,7 +98,7 @@ const itemOrder = Object.keys(items);
 // "every: 3" means only every third time. "rest" is how many seconds it needs before it works again.
 const gearEffects = {
   storm: { about: "Every third hit jumps to nearby monsters as lightning.", when: "landed", every: 3, reach: 210, damage: 11 },
-  winter: { about: "Arrows slow monsters, and sometimes freeze them.", when: "hit", slow: 1.6, chance: 0.14, freeze: 1 },
+  winter: { about: "Your hits slow monsters, and sometimes freeze them.", when: "hit", slow: 1.6, chance: 0.14, freeze: 1 },
   boom: { about: "Monsters you stop pop, and hurt the ones next to them.", when: "popped", reach: 95, damage: 12 },
   thorns: { about: "Monsters that hit you up close get poked back.", when: "poked", damage: 13 },
   ember: { about: "Walking leaves little flames that burn monsters.", when: "walking", rest: 0.32, radius: 32, seconds: 2.2, damage: 4, most: 7 },
@@ -86,7 +107,7 @@ const gearEffects = {
   lifebinder: { about: "Helping a friend up heals everybody close by.", when: "helped", reach: 280, heal: 0.2 },
   mend: { about: "Stopping a monster heals you a little.", when: "popped", heal: 0.025 },
   crack: { about: "Breaks right through shields, and makes monsters wobble.", when: "hit", shield: 0.4, stun: 0.45 },
-  quake: { about: "Every third smash shakes the whole floor around it.", when: "landed", every: 3, reach: 150, damage: 13, push: 260 },
+  quake: { about: "Every third hit shakes the whole floor around it.", when: "landed", every: 3, reach: 150, damage: 13, push: 260 },
   briar: { about: "Pokes one more monster, and prickles slow them down.", when: "hit", slow: 1.5 },
   rail: { about: "Bolts fly through even more monsters.", when: "always", fade: 0.8 },
   twin: { about: "Every third hit sends a second arrow at another monster.", when: "landed", every: 3, reach: 340, damage: 0.55 },

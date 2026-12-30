@@ -17,7 +17,7 @@ function enterRoom(world, index, step = index, type = step === stepsIn(world.dun
   world.chest = type === "treasure" ? { x: plan.chest[0], y: plan.chest[1], open: false } : null;
   // Everybody comes along. Fallen friends are still fallen, and can be helped up in the new room.
   world.heroes.forEach((hero, i) => {
-    Object.assign(hero, { x: 90 + (i % 2) * 60, y: plan.h / 2 + (i - (world.heroes.length - 1) / 2) * 55, face: 0, pushX: 0, pushY: 0, act: "", helping: -1, shield: 0, afterSpecial: 0, mark: null, ignited: false });
+    Object.assign(hero, { x: 90 + (i % 2) * 60, y: plan.h / 2 + (i - (world.heroes.length - 1) / 2) * 55, face: 0, pushX: 0, pushY: 0, act: "", helping: -1, shield: 0, afterSpecial: 0, mark: null, ignited: false, possessed: 0, growing: 0 });
     keepInRoom(world.room, hero, hero.radius);
   });
   if (safe) startEvent(world);

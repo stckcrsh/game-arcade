@@ -4,16 +4,20 @@
 // The numbers are in data/specs.js. Each hero has one pet, and nobody has to steer it.
 const petDistance = 560; // farther away than this, and the pet jumps back to its hero
 
-function callPet(world, hero, special, more = {}) {
-  world.allies = world.allies.filter((a) => a.hero !== hero);
+function callPet(world, hero, special, { also = false, news = "petUp", ...more } = {}) {
+  if (!also) world.allies = world.allies.filter((a) => a.hero !== hero);
   const id = world.nextId++, side = Math.cos(hero.aim) < 0 ? -1 : 1, pet = {
     id, slot: "ally" + id, kind: special.kind, hero, x: hero.x + side * 40, y: hero.y + 14, face: hero.aim, pushX: 0, pushY: 0, radius: 16,
     time: 0, total: special.seconds + extraOf(hero, "petSeconds"), act: "", actTime: 0, actLength: 0.35, struck: false, wait: 0.4, target: null, hits: 0, big: !!extraOf(hero, "petBig"), ...more,
   };
   keepInRoom(world.room, pet, pet.radius);
   world.allies.push(pet);
-  tell(world, "petUp", pet.x, pet.y, 0, hero.slot);
+  if (news) tell(world, news, pet.x, pet.y, 0, hero.slot);
   return pet;
+}
+// "Look at me!" Normal monsters close by go for the helper first. Champions and bosses don't fall for it.
+function lookAtMe(world, pet, { reach, distract }) {
+  for (const foe of foesNear(world, pet, reach)) if (!foe.about.boss && !foe.about.elite) Object.assign(foe, { decoy: pet, decoyLeft: distract, thinkWait: 0 });
 }
 Object.assign(specialJobs, {
   fox(world, hero, special) { callPet(world, hero, special, { bursts: 0 }); },
@@ -21,17 +25,22 @@ Object.assign(specialJobs, {
   bear(world, hero, special) {
     const bear = callPet(world, hero, special);
     giveShield(world, hero, special.shield + extraOf(hero, "bearShield") / 100, 4);
-    for (const foe of foesNear(world, bear, special.reach)) if (!foe.about.boss && !foe.about.elite) Object.assign(foe, { decoy: bear, decoyLeft: special.distract, thinkWait: 0 });
+    lookAtMe(world, bear, special);
   },
   bunny(world, hero, special) { callPet(world, hero, special); },
 });
 
 function stepPet(world, pet) {
   const { hero } = pet;
-  if (!isUp(hero)) pet.time = pet.total; // it goes back to being little, and stays next to its friend
-  if (pet.time >= pet.total) { tell(world, "petDone", pet.x, pet.y, 0, hero.slot); return; }
-  if (farApart(pet, hero) > petDistance) Object.assign(pet, { x: hero.x, y: hero.y, act: "" });
-  if (!pet.act) { petSteps[pet.kind](world, pet, hero.stats.special); return; }
+  if (pet.time >= pet.total) { // the time is over. Some helpers do one last thing
+    tell(world, "petDone", pet.x, pet.y, 0, hero.slot);
+    if (petEnds[pet.kind] && isUp(hero)) petEnds[pet.kind](world, pet);
+    return;
+  }
+  if (!isUp(hero) && !pet.stays) { pet.time = pet.total; tell(world, "petDone", pet.x, pet.y, 0, hero.slot); return; } // it goes back to being little, and stays next to its friend
+  if (!pet.stays && farApart(pet, hero) > petDistance) Object.assign(pet, { x: hero.x, y: hero.y, act: "" });
+  if (!pet.act || pet.flies) petSteps[pet.kind](world, pet, hero.stats.special);
+  if (!pet.act) return;
   pet.actTime += tickSeconds;
   if (!pet.struck && pet.actTime > 0.14) {
     pet.struck = true;
@@ -51,6 +60,7 @@ function petHunts(world, pet, foe, { speed, every }) {
   pet.face = foe ? wayTo(world, pet, { x: foe.x, y: foe.y, slot: "foe" + foe.id }) : awayFrom(pet, goal);
   walkStep(world.room, pet, Math.cos(pet.face), Math.sin(pet.face), speed, pet.radius);
 }
+const petEnds = {}; // more of these are in engine/helpers.js
 const closestTo = (spot, list) => list.sort((a, b) => farApart(a, spot) - farApart(b, spot))[0] || null;
 
 const petSteps = {
@@ -123,11 +133,12 @@ Object.assign(friendlyZones, {
     if (!zoneLives(world, zone)) return;
     for (const friend of heroesUp(world)) if (!zone.healed.has(friend.slot) && farApart(friend, zone) < zone.r) { zone.healed.add(friend.slot); healHero(world, friend, friend.stats.health * 0.03); }
     for (const foe of foesNear(world, zone, zone.r)) coolFoe(foe, 0.2, 0.3);
+    if (zone.thorns) pokeInside(world, zone, zone.thorns); // the garden from a treant also pokes
   },
 });
-// Best Friends, the Wildheart's passive: a little hug on every fifth hit, if you're hurt.
-function bestFriends(world, hero, passive) {
-  if (hero.hp >= hero.stats.health || !rested(world, hero, "bestFriends", passive.rest)) return;
-  tell(world, "hug", hero.x, hero.y, 0, hero.slot);
-  healHero(world, hero, hero.stats.health * (passive.heal + extraOf(hero, "bestFriends") / 100));
+// Best Friends (Wildheart) and Verdant Heart (Warden): a little heal on every fifth hit, if you're hurt.
+function littleHeal(world, hero, passive) {
+  if (hero.hp >= hero.stats.health || !rested(world, hero, passive.id, passive.rest)) return;
+  tell(world, passive.news, hero.x, hero.y, 0, hero.slot);
+  healHero(world, hero, hero.stats.health * (passive.heal + extraOf(hero, passive.id) / 100));
 }

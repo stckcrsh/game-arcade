@@ -1,9 +1,9 @@
 # Ideas for Gauntlet Party
 
 ## Next
-- The next new class from the plan: Warden, Engineer or Spiritbinder
+- The next new class from the plan: Berserker or Trickster
 - Things for pets: a bow, a scarf or a crown, a name you pick from a list, and Pip the Baby Dragon
-- Play all twelve specials with people: which ones are the most fun, and is waiting about 30 seconds too long (`cooldown` in `data/specs.js`)?
+- Play all 21 specials with people: which ones are the most fun, and is waiting about 30 seconds too long (`cooldown` in `data/specs.js`)?
 - Make the next place! The World Map has three clouds waiting (see "Adding a new place" in `CLAUDE.md`)
 - Play in the town with people: can the youngest find the Blacksmith and the board alone, is it fun to come back or just more steps, and are upgrades a good price (`tune.smith` and `tune.town` in `settings.js`)?
 - **Fix a bug:** when four friends tap Join in the same split second, one sometimes gets stuck on "Saying hello" (4 of 12 tries, and Trystero sometimes says `handshake-failed`). Maybe the game could notice and try again by itself. Look in `online/guest.js` and `online/transport.js`. Until then: join one after the other, or refresh and join again
@@ -21,7 +21,7 @@
 - Walking pictures for the Shieldbearer, Bomber, Shaman and King Mudwhump
 - Draw the game in 3D with Three.js (decided: later, not now)
 - Powers that team up with each other
-- Even more classes from the plan: Warden (nature and healing), Engineer (turrets and robots), Spiritbinder (ghost friends), Trickster (copies of yourself), Berserker (big wild hits)
+- Even more classes from the plan: Trickster (copies of yourself), Berserker (big wild hits)
 - Class teamwork, like a Guardian smashing a frozen monster into ice bits
 - A dodge roll as a third button
 - Fallen heroes can point at dangerous monsters
@@ -35,6 +35,7 @@
 - Copy a hero to another phone
 
 ## Done
+- Three new classes: the Warden (nature, healing and a walking tree), the Engineer (a turret, a drone and mines) and the Spiritbinder (ghosts), with 18 new weapons
 - The Wildheart: a new class with a pet that follows you everywhere. Ember the Fox, Bramble the Bear and Blossom the Bunny, plus slingshots and paw mitts
 - Three specials and 21 talents each for the Ranger and the Elementalist, with a hawk, traps, a meteor and a blizzard
 - Levels up to 20, a special move at level 2, three Guardian specials, 21 talents, and a hero screen with Guided and Advanced
