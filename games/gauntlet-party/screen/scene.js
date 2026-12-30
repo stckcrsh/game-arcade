@@ -150,6 +150,9 @@ function drawShot(c, shot, time) {
     c.fillStyle = "rgba(255,40,70,.4)"; c.beginPath(); c.ellipse(-4, 0, 27, 13, 0, 0, 7); c.fill();
     if (shot.kind === "bone") c.rotate(time * 14);
     pixelPicture(c, shot.kind, 0, 0, 2.4);
+  } else if (shot.kind === "acorn") {
+    c.fillStyle = "rgba(255,255,255,.45)"; c.fillRect(-26, -2, 16, 4);
+    c.rotate(time * 13); pixelPicture(c, "acorn", 0, 0, 2.3);
   } else if (shot.kind === "bolt") {
     c.fillStyle = "rgba(255,255,255,.5)"; c.fillRect(-46, -3, 28, 6);
     pixelPicture(c, "bolt", 0, 0, 2.4);
@@ -209,6 +212,7 @@ const personAt = (view, slot) => { const seat = view.seats.find((s) => s.slot ==
 function drawScene(view, time, seconds) {
   const c = pen, { room } = view;
   moveCamera(view, seconds);
+  moveFollowers(view, seconds);
   c.imageSmoothingEnabled = false;
   c.setTransform(camera.dots, 0, 0, camera.dots, 0, 0);
   c.fillStyle = roomLooks[room.look].outside;
@@ -239,6 +243,7 @@ function drawScene(view, time, seconds) {
     ...room.blocks.filter((b) => blockHeight[b[4]]).map((b) => ({ y: b[1] + b[3], draw: () => drawBlock(c, b, room.look) })),
     ...view.foes.map((f) => ({ y: f.y, draw: () => { c.save(); c.translate(f.x, f.y); drawFoe(c, f, time, flashes.get("f" + f.id)); c.restore(); } })),
     ...view.heroes.map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); if (h.away) c.globalAlpha = 0.4; drawHero(c, h, personAt(view, h.id), time, flashes.get("h" + h.id)); c.restore(); } })),
+    ...littlePets(view, time),
     ...view.allies.map((a) => ({ y: a.y + (a.kind === "hawk" ? 70 : 0), draw: () => { c.save(); c.translate(a.x, a.y); drawAlly(c, a, personAt(view, a.owner), time); c.restore(); } })),
     ...view.drops.filter((d) => d.owner < 0 || d.owner === view.mySlot).map((d) => ({ y: d.y, draw: () => drawDrop(c, d, time) })),
     ...(choice && choice.kind === "boon" ? choice.options.map((o) => ({ y: o.y - 50, draw: () => (aboutOption(o).cell === undefined ? drawStone(c, o, aboutOption(o), time, lit(o)) : drawPickChest(c, o, time, lit(o))) })) : []),

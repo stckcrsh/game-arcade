@@ -23,6 +23,11 @@ const weaponKinds = {
     cls: "elementalist", name: "Wand", icon: "🪄", feel: "Quick", about: "Lots of little bolts at one monster. No splash.", every: 0.7, damage: 0.75,
     attack: { shot: "dart", windup: 0.07, speed: 600, splash: 0, push: 30, pace: 0.85 },
   },
+  sling: { cls: "wildheart", name: "Slingshot", icon: "🌰", feel: "Steady", about: "Shoots acorns that go bonk.", every: 1, damage: 1, attack: {} },
+  mitts: {
+    cls: "wildheart", name: "Paw Mitts", icon: "🐾", feel: "Quick", about: "Fast swipes at everybody close to you.", every: 0.8, damage: 0.88,
+    attack: { kind: "arc", range: 92, angle: 1.15, windup: 0.07, push: 110, pace: 0.85 },
+  },
 };
 const kindsFor = (cls) => Object.keys(weaponKinds).filter((k) => weaponKinds[k].cls === cls);
 

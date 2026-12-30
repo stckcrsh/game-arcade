@@ -61,6 +61,7 @@ function drawHero(c, hero, person, time, flash = 0, tint = "#ff4a5a") {
 }
 // The Avenging Spirit: the same knight as its owner, but see-through, pale blue and floating.
 function drawAlly(c, ally, person, time) {
+  if (petRow[ally.kind] !== undefined) { drawBigPet(c, ally, person, time); return; }
   if (ally.kind === "hawk") { // it flaps, and points where it flies
     const up = Math.sin(time * 16 + ally.id) > 0, dip = ally.act ? 14 : 0;
     shadow(c, 13);
@@ -78,10 +79,11 @@ function drawAlly(c, ally, person, time) {
   drawHero(c, { id: "ally" + ally.id, x: ally.x, y: ally.y, face: ally.face, act: ally.act, part: ally.part, down: 0 }, { ...person, worn: [] }, time, 1, "#7fe3ff");
 }
 // Which square of images/weapons.png each thing is. Staffs and wands also have a glow color.
-const weaponCell = { sword: 0, shield: 1, bow: 2, staff: 3, potLid: 4, club: 5, hammer: 6, spear: 7, crossbow: 8, wand: 9 };
+const weaponCell = { sword: 0, shield: 1, bow: 2, staff: 3, potLid: 4, club: 5, hammer: 6, spear: 7, crossbow: 8, wand: 9, sling: 24, mitts: 27 };
 const itemCell = {
   stormblade: 10, wideCleaver: 11, quickBow: 12, wintersWhisper: 13, twinflightBow: 14, owlStaff: 15, popcornStaff: 16, cinderstaff: 17,
   stonebreaker: 18, thundermaul: 19, briarPike: 20, railthorn: 21, sparklerWand: 22, frostglassWand: 23,
+  beeSling: 25, berrySling: 26, zappyMitts: 28, campfireMitts: 29,
 };
 const itemGlow = { popcornStaff: "255,240,170", cinderstaff: "255,150,70", owlStaff: "255,210,140", sparkWand: "255,235,130", sparklerWand: "255,150,210" };
 const cellOf = (b) => (itemCell[b] === undefined ? weaponCell[items[b].kind] : itemCell[b]);
@@ -115,6 +117,17 @@ function drawHeroWeapon(c, hero, person, side, time) {
   } else if (person.cls === "ranger") {
     const pull = swinging || special ? Math.max(0, 1 - hero.part * 2) * (kind === "crossbow" ? 13 : 8) : 0;
     c.rotate(hero.face); c.translate(20 - pull, 0); c.scale(-1, Math.cos(hero.face) < 0 ? -1 : 1); drawWeapon(c, cell, 32, 32, special ? 1 : kind === "crossbow" ? 0.85 : 0.78);
+  } else if (kind === "mitts") { // one paw on each hand, and the front one swipes
+    const out = swinging ? Math.sin(part * Math.PI) * 40 : 0;
+    c.save(); c.translate(-side * 17, 8); drawWeapon(c, cell, 32, 32, 0.42); c.restore();
+    c.translate(side * 17 * (1 - out / 40) + Math.cos(hero.face) * out, 8 + Math.sin(hero.face) * out);
+    if (swinging) c.rotate(hero.face + Math.PI / 2);
+    drawWeapon(c, cell, 32, 32, 0.42 + out * 0.011);
+  } else if (kind === "sling") { // pull the rubber band back, and let go
+    const pull = swinging ? Math.max(0, 1 - part * 3) * 17 : 0;
+    c.translate(side * 20, 2); c.rotate(swinging ? Math.sin(hero.face) * 0.35 * side : 0.12 * side);
+    if (pull) { c.strokeStyle = "#ff5f6e"; c.lineWidth = 4; c.beginPath(); c.moveTo(-9, -23); c.lineTo(-Math.cos(hero.face) * pull, -20 - Math.sin(hero.face) * pull); c.lineTo(9, -23); c.stroke(); }
+    drawWeapon(c, cell, 32, 48, 0.78);
   } else {
     const wand = kind === "wand", size = wand ? 0.72 : 0.9;
     c.translate(side * 21, 0); c.rotate(swinging || special ? hero.face + 1.57 : 0.1 * side);

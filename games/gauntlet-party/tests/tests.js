@@ -609,7 +609,7 @@ test("levels go from 1 to 20 and stop", () => {
 });
 test("treasure always fits the class, and gear changes the numbers", () => {
   const dice = makeDice(9), seen = new Set(), rare = [0, 0, 0, 0, 0];
-  for (let i = 0; i < 6000; i++) { const cls = classOrder[i % 3], item = rollItem(dice, { cls, level: 1 }); check(goodItem(item, cls), "bad item " + JSON.stringify(item)); seen.add(item.b); rare[item.r]++; }
+  for (let i = 0; i < 6000; i++) { const cls = classOrder[i % classOrder.length], item = rollItem(dice, { cls, level: 1 }); check(goodItem(item, cls), "bad item " + JSON.stringify(item)); seen.add(item.b); rare[item.r]++; }
   check(seen.size === itemOrder.length, "never found " + itemOrder.filter((b) => !seen.has(b)));
   const plain = heroStats(somebody(), 1), dressed = heroStats(somebody("guardian", { worn: [{ b: "stormblade", r: 4, l: 5 }, { b: "tinVest", r: 2, l: 5 }] }), 1);
   check(dressed.damage > plain.damage && dressed.guard < 1 && dressed.effects.storm > 1, JSON.stringify(dressed));

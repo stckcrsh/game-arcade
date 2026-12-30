@@ -1,8 +1,9 @@
 # Ideas for Gauntlet Party
 
 ## Next
-- The next new class! The plan says Wildheart first: a hero with a cute pet (Ember the Fire Fox, Bramble the Guardian Bear or Blossom the Fairy Bunny) that wakes up when you tap the special button
-- Play all nine specials with people: which ones are the most fun, and is waiting about 30 seconds too long (`cooldown` in `data/specs.js`)?
+- The next new class from the plan: Warden, Engineer or Spiritbinder
+- Things for pets: a bow, a scarf or a crown, a name you pick from a list, and Pip the Baby Dragon
+- Play all twelve specials with people: which ones are the most fun, and is waiting about 30 seconds too long (`cooldown` in `data/specs.js`)?
 - Make the next place! The World Map has three clouds waiting (see "Adding a new place" in `CLAUDE.md`)
 - Play in the town with people: can the youngest find the Blacksmith and the board alone, is it fun to come back or just more steps, and are upgrades a good price (`tune.smith` and `tune.town` in `settings.js`)?
 - **Fix a bug:** when four friends tap Join in the same split second, one sometimes gets stuck on "Saying hello" (4 of 12 tries, and Trystero sometimes says `handshake-failed`). Maybe the game could notice and try again by itself. Look in `online/guest.js` and `online/transport.js`. Until then: join one after the other, or refresh and join again
@@ -34,6 +35,7 @@
 - Copy a hero to another phone
 
 ## Done
+- The Wildheart: a new class with a pet that follows you everywhere. Ember the Fox, Bramble the Bear and Blossom the Bunny, plus slingshots and paw mitts
 - Three specials and 21 talents each for the Ranger and the Elementalist, with a hawk, traps, a meteor and a blizzard
 - Levels up to 20, a special move at level 2, three Guardian specials, 21 talents, and a hero screen with Guided and Advanced
 - A World Map that opens at the gate, so everybody can see all the places and the host picks one

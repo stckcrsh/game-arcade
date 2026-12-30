@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 14;
+const gameVersion = 15;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules

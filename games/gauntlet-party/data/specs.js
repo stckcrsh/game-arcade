@@ -51,6 +51,21 @@ const specs = {
     about: "Lightning that jumps from monster to monster. One alone gets an extra big zap.",
     special: { kind: "chain", cooldown: 28, windup: 0.2, length: 0.4, aims: true, range: 380, power: 1.6, jumps: 4, jumpPower: 0.7, reach: 190, alone: 0.5 },
   },
+  foxbond: {
+    cls: "wildheart", name: "Ember the Fox", track: "Foxbond", role: "Fight", easy: "Easy",
+    about: "Ember glows and gets big! It runs from monster to monster and bites them.",
+    special: { kind: "fox", cooldown: 34, windup: 0.15, length: 0.4, aims: true, range: 420, seconds: 10, power: 0.5, every: 1, trail: 0.2 },
+  },
+  bearbond: {
+    cls: "wildheart", name: "Bramble the Bear", track: "Bearbond", role: "Protect", easy: "Easy",
+    about: "Bramble puts on armor! You get a shield, and monsters look at the bear first.",
+    special: { kind: "bear", cooldown: 38, windup: 0.15, length: 0.4, seconds: 10, power: 0.6, every: 1.5, shield: 0.08, reach: 230, distract: 2 },
+  },
+  bloombond: {
+    cls: "wildheart", name: "Blossom the Bunny", track: "Bloom Bond", role: "Heal", easy: "Easy",
+    about: "Blossom gets fairy wings! It flies to the friend who is hurt the most and heals them.",
+    special: { kind: "bunny", cooldown: 40, windup: 0.15, length: 0.4, seconds: 10, power: 0.3, every: 2, heal: 0.03, radius: 95 },
+  },
 };
 const specOrder = Object.keys(specs);
 
@@ -149,6 +164,33 @@ const talentLists = {
     g3: { name: "Surge", gives: ["hasteAfter", 4], about: "After your special, attack {n}% faster for 4 seconds.", cheer: "You attack faster after your special!" },
     s3: { name: "Focused Current", gives: ["aloneDamage", 30], about: "The extra zap for a monster that is alone is {n}% bigger.", cheer: "A monster alone gets a bigger zap!" },
     cap: { name: "Storm Seed", gives: ["stormSeed", 1], about: "One second later, lightning bursts out where it ended.", cheer: "Your lightning leaves a storm behind!" },
+  },
+  foxbond: {
+    g1: { name: "Quick Paws", gives: ["speed", 2], about: "Run {n}% faster.", cheer: "You run faster!" },
+    s1: { name: "More Playtime", gives: ["petSeconds", 1], about: "Ember stays big {n} seconds longer.", cheer: "Ember stays big longer!" },
+    g2: { name: "Brave Heart", gives: ["might", 4], about: "Normal attacks hit {n}% harder.", cheer: "Your attacks hit harder!" },
+    s2: { name: "Warm Tail", gives: ["petDamage", 12], about: "Ember bites {n}% harder.", cheer: "Ember bites harder!" },
+    g3: { name: "Heartwarming", gives: ["bestFriends", 0.5], about: "Your Best Friends hug heals {n}% more of your health.", cheer: "Your hugs heal more!" },
+    s3: { name: "Fire Trail", gives: ["trailDamage", 15], about: "The fire that Ember leaves is {n}% hotter.", cheer: "Ember's fire is hotter!" },
+    cap: { name: "Mighty Flame Fox", gives: ["petBig", 1], about: "Ember gets even bigger, and two of its bites go boom.", cheer: "Ember is a Mighty Flame Fox now!" },
+  },
+  bearbond: {
+    g1: { name: "Bear Hugs", gives: ["health", 3], about: "{n}% more health.", cheer: "You have more health!" },
+    s1: { name: "More Cuddle Time", gives: ["petSeconds", 1], about: "Bramble stays big {n} seconds longer.", cheer: "Bramble stays big longer!" },
+    g2: { name: "Helping Paws", gives: ["helpFaster", 4], about: "Help friends up {n}% faster.", cheer: "You help friends up faster!" },
+    s2: { name: "Protective Fur", gives: ["bearShield", 2], about: "The shield from Bramble is worth {n}% more of your health.", cheer: "Bramble brings a bigger shield!" },
+    g3: { name: "Steady Friend", gives: ["speedAfter", 4], about: "After your special, run {n}% faster for 4 seconds.", cheer: "You run faster after your special!" },
+    s3: { name: "Powerful Paw", gives: ["petDamage", 12], about: "Bramble hits {n}% harder.", cheer: "Bramble hits harder!" },
+    cap: { name: "Big Brave Bear", gives: ["petBig", 1], about: "Bramble gets even bigger, and slams the floor once. Friends close by get a shield.", cheer: "Bramble is a Big Brave Bear now!" },
+  },
+  bloombond: {
+    g1: { name: "Soft Landing", gives: ["health", 3], about: "{n}% more health.", cheer: "You have more health!" },
+    s1: { name: "Bunny Festival", gives: ["petSeconds", 1], about: "Blossom stays big {n} seconds longer.", cheer: "Blossom stays big longer!" },
+    g2: { name: "Sweet Carrot", gives: ["healedMore", 4], about: "Everything that heals you heals {n}% more.", cheer: "Healing works better on you!" },
+    s2: { name: "Big Blossoms", gives: ["bunnyHeal", 0.5], about: "Each heal from Blossom gives {n}% more health.", cheer: "Blossom heals more!" },
+    g3: { name: "Playful Friend", gives: ["hasteAfter", 3], about: "After your special, attack {n}% faster for 4 seconds.", cheer: "You attack faster after your special!" },
+    s3: { name: "Magic Pollen", gives: ["petDamage", 15], about: "Blossom's pollen hits {n}% harder.", cheer: "Blossom's pollen hits harder!" },
+    cap: { name: "Fairy Garden", gives: ["petBig", 1], about: "Blossom gets even bigger. Its first heal grows a garden that heals friends and slows monsters.", cheer: "Blossom can grow a garden now!" },
   },
 };
 // What the game picks when it chooses for you (Guided). One place for each point, from level 3 to 20.

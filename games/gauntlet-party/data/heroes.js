@@ -24,5 +24,11 @@ const classes = {
     passive: { id: "arcanePulse", name: "Arcane Pulse", about: "Every fourth hit makes a little burst of magic.", every: 4, power: 0.35, radius: 70, rest: 1 },
     attack: { kind: "shot", shot: "spark", damage: 14, range: 355, every: 0.58, windup: 0.12, speed: 440, homing: 6, splash: 55, push: 50 },
   },
+  wildheart: {
+    name: "Wildheart", icon: "🐾", about: "Has a pet that is your best friend! Slingshots and big paw mitts.",
+    health: 116, speed: 1.04,
+    passive: { id: "bestFriends", name: "Best Friends", about: "Every fifth hit gives you a little hug that heals you, if you're hurt.", every: 5, heal: 0.02, rest: 8 },
+    attack: { kind: "shot", shot: "acorn", damage: 12.5, range: 325, every: 0.55, windup: 0.1, speed: 620, push: 90 },
+  },
 };
 const classOrder = Object.keys(classes);

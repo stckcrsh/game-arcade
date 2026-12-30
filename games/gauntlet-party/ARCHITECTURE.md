@@ -86,7 +86,7 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 - Specials with `aims` need a monster close enough. If there is none, the tap does nothing and the special stays ready.
 - A Ranger's mark is `hero.mark`. Only that Ranger hits the marked monster harder. Passives count real attacks only (`attackTouched`), so a special or a bird can't start them.
 - There are two kinds of slow: `slow` (half speed, from gear) and `chillLeft` with `chillBy` (weaker, from a Blizzard or trap). They don't add up; the strongest counts.
-- `world.allies` are helpers like the Avenging Spirit and the hawk. They travel as `l` in a frame, and leave with the room.
+- `world.allies` are helpers like the Avenging Spirit, the hawk and a big pet. The little pet that follows a Wildheart is not in the world and is never sent: every phone draws its own. They travel as `l` in a frame, and leave with the room.
 - Old saves (version 1) are copied to `gauntlet-party-save-v1` once, before anything changes.
 
 ## Weapons and special gear

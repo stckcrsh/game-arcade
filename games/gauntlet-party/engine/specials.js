@@ -95,6 +95,7 @@ function stepAlly(world, ally) {
   const { hero } = ally, { special } = hero.stats;
   ally.time += tickSeconds;
   ally.wait -= tickSeconds;
+  if (petSteps[ally.kind]) { stepPet(world, ally); return; }
   if (ally.kind === "hawk") { stepHawk(world, ally); return; }
   if (ally.oath) stopShot(world, ally);
   if (ally.act) {

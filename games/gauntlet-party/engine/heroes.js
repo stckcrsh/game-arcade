@@ -211,7 +211,7 @@ function hurtHero(world, hero, amount, way, push = 170) {
 function healHero(world, hero, amount) {
   if (hero.state !== "up") return;
   const before = hero.hp;
-  hero.hp = Math.min(hero.stats.health, hero.hp + amount);
+  hero.hp = Math.min(hero.stats.health, hero.hp + amount * moreOf(hero, "healedMore"));
   if (hero.hp - before >= 1) tell(world, "heal", hero.x, hero.y, hero.hp - before, hero.slot);
 }
 function fallDown(world, hero) {

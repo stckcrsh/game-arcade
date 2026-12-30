@@ -63,7 +63,7 @@ function keepBuild(hero, words) { saveHero(hero); tellParty(); playTune([659, 88
 function drawHeroScreen() {
   const hero = myHero(), foot = $("heroFoot");
   drawHeroTabs($("heroTabs"), heroPage);
-  $("heroTitle").textContent = { hero: "My hero", special: "Pick a special", talents: "Talents" }[heroPage];
+  $("heroTitle").textContent = { hero: "My hero", special: hero.cls === "wildheart" ? "Pick your pet" : "Pick a special", talents: "Talents" }[heroPage];
   $("heroBody").innerHTML = ""; foot.innerHTML = ""; foot.hidden = true;
   ({ hero: drawHeroPage, special: drawSpecialPage, talents: drawTalentPage })[heroPage](hero, $("heroBody"), foot);
 }

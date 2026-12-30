@@ -56,6 +56,13 @@ const items = {
   ironrootArmor: { name: "Ironroot Armor", icon: "🌳", slot: "armor", main: { health: 6, guard: 3 }, mods: [["health", 6], ["guard", 4]], effect: "ironroot" },
   rescueCharm: { name: "Rescue Charm", icon: "🛟", slot: "charm", main: { health: 7 }, mods: [["speed", 3], ["guard", 4]], effect: "rescue" },
   treasureCompass: { name: "Adventurer's Compass", icon: "🗺️", slot: "relic", main: { speed: 3, power: 3 }, mods: [["speed", 3], ["haste", 5]], effect: "finder" },
+  // Weapons for the Wildheart
+  acornSling: { name: "Acorn Slingshot", icon: "🌰", slot: "weapon", kind: "sling", main: { power: 8 }, mods: [["haste", 6], ["speed", 4]] },
+  beeSling: { name: "Honeybee Slingshot", icon: "🐝", slot: "weapon", kind: "sling", main: { haste: 9 }, mods: [["health", 5], ["power", 5]] },
+  berrySling: { name: "Berry Blaster", icon: "🍓", slot: "weapon", kind: "sling", main: { power: 7 }, mods: [["cool", 6], ["power", 5]], effect: "boom" },
+  cozyMitts: { name: "Cozy Paw Mitts", icon: "🧤", slot: "weapon", kind: "mitts", main: { power: 6, health: 4 }, mods: [["guard", 4], ["haste", 6]] },
+  zappyMitts: { name: "Zappy Paws", icon: "⚡", slot: "weapon", kind: "mitts", main: { power: 7 }, mods: [["haste", 6], ["health", 5]], effect: "storm" },
+  campfireMitts: { name: "Campfire Mitts", icon: "🏕️", slot: "weapon", kind: "mitts", main: { power: 7 }, mods: [["health", 5], ["cool", 6]], effect: "cinder" },
 };
 for (const id in items) if (items[id].kind) items[id].cls = weaponKinds[items[id].kind].cls;
 const itemOrder = Object.keys(items);

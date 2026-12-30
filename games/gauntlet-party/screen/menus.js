@@ -20,6 +20,8 @@ function heroPicture(target, person, size = 96) {
   c.scale((dots * size) / 88, (dots * size) / 88);
   c.translate(44, 79);
   strides.delete("hpicture");
+  const pet = petOf(person);
+  if (pet) { c.save(); c.translate(27, 1); c.scale(0.86, 0.86); drawLittlePet(c, pet, { running: false, rest: 9, face: 3 }, 1); c.restore(); c.translate(-11, 0); } // its best friend is always in the picture
   drawHero(c, { id: "picture", x: 0, y: 0, face: 0.5, act: "", part: 0, down: 0 }, person, 0);
 }
 

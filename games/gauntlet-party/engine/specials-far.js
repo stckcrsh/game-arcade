@@ -7,6 +7,7 @@ function passiveLands(world, hero, foe) {
   const { passive } = classes[hero.person.cls];
   if (!passive.every || hero.hitCount % passive.every) return;
   if (passive.id === "keenEye") markFoe(world, hero, foe);
+  if (passive.id === "bestFriends") bestFriends(world, hero, passive);
   if (passive.id !== "arcanePulse" || !rested(world, hero, "arcanePulse", passive.rest)) return;
   const radius = passive.radius * moreOf(hero, "pulseSize");
   tell(world, "pulse", foe.x, foe.y, radius, hero.slot);
