@@ -22,7 +22,8 @@ function createWorld({ dungeon = "yard", difficulty = 0, seed = 1, run = 1 }) {
     step: 0, type: "battle", visited: [], // how far we are, what kind of room this is, and the maps we've seen
     objective: null, // how this room gets finished (engine/objectives.js)
     choice: null, choiceCount: 0, // the doors or powers we're picking from (engine/choices.js)
-    boons: [], growth: 0, frostWait: 0, // the party's powers (engine/boons.js)
+    boons: [], growth: 0, frostWait: 0, eliteDue: false, // the party's powers (engine/boons.js)
+    event: null, eventsSeen: [], eventOffered: 0, // the safe room we're in, and the ones we've been to (engine/events.js)
     phaseTime: 0, queue: [], waves: [], spawnWait: 0, size: 1, recipe: null, cooked: [], pay: 0,
     flows: {}, chest: null, coachStep: 0, coachTime: 0,
     grants: [], // rewards on their way to somebody: { pid, xp, coins, item }

@@ -30,7 +30,7 @@ function stepFoe(world, foe) {
   foe.moveY += (moveY - foe.moveY) * 0.25;
   if (foe.freeze > 0 || foe.stun > 0 || foe.act === "windup" || foe.act === "rush") foe.moveX = foe.moveY = 0;
   if (attacking(foe) && foe.attack.rush) foe.pushX = foe.pushY = 0; // braced, so it can't be pushed off its line
-  walkStep(world.room, foe, foe.moveX, foe.moveY, foe.about.speed * (foe.slow > 0 ? 0.5 : 1), foe.radius);
+  walkStep(world.room, foe, foe.moveX, foe.moveY, foe.about.speed * (foe.slow > 0 ? 0.5 : 1) * (hasBoon(world, "fleetPact") ? 1 + boons.fleetPact.foes : 1), foe.radius);
 }
 
 function pickTarget(world, foe) {

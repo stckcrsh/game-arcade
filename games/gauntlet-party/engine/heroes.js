@@ -29,6 +29,7 @@ function heroStats(person, level) {
     attack: attackFor(person, gear.effects, talent),
     health: Math.round(kind.health * (1 + up * tune.hero.levelHealth) * (1 + gear.health / 100)),
     damage: (1 + up * tune.hero.levelDamage) * (1 + gear.power / 100),
+    magic: 1, // specials and magic gear hit this much harder
     speed: tune.hero.speed * kind.speed * (1 + gear.speed / 100),
     hurry: 1 / (1 + gear.haste / 100), // smaller means faster attacks
     cooldown: 1 - gear.cool / 100, // smaller means your special comes back sooner
@@ -192,7 +193,7 @@ function specialLands(world, hero, special) {
     hero.pushY = Math.sin(hero.aim) * special.dash;
     hero.safe = Math.max(hero.safe, special.safe);
   }
-  if (special.kind === "pierce") shoot(world, hero, special, hero.aim);
+  if (special.kind === "pierce") shoot(world, hero, { ...special, damage: special.damage * hero.stats.magic }, hero.aim);
   if (special.kind === "frost") {
     const foe = world.foes.find((f) => f.id === hero.target);
     const x = foe ? foe.x : hero.x + Math.cos(hero.aim) * 170, y = foe ? foe.y : hero.y + Math.sin(hero.aim) * 170;
@@ -202,7 +203,7 @@ function specialLands(world, hero, special) {
     for (const other of [...world.foes]) {
       if (farApart(other, { x, y }) - other.radius > radius) continue;
       chillFoe(other, special.freeze + (talent === "deepFreeze" ? 1.2 : 0), special.slow);
-      hurtFoe(world, other, special.damage * hero.stats.damage, { hero, way: Math.atan2(other.y - y, other.x - x), push: 0, lucky: true });
+      hurtFoe(world, other, special.damage * hero.stats.damage * hero.stats.magic, { hero, way: Math.atan2(other.y - y, other.x - x), push: 0, lucky: true });
     }
   }
 }
@@ -212,7 +213,7 @@ function bumpWhileCharging(world, hero, special) {
     if (hero.chargeHit.has(foe.id) || farApart(hero, foe) > hero.radius + foe.radius + 26) continue;
     hero.chargeHit.add(foe.id);
     stunFoe(world, foe, special.stun);
-    hurtFoe(world, foe, special.damage * hero.stats.damage, { hero, way: Math.atan2(foe.y - hero.y, foe.x - hero.x), push: special.push, breaks: true, lucky: true });
+    hurtFoe(world, foe, special.damage * hero.stats.damage * hero.stats.magic, { hero, way: Math.atan2(foe.y - hero.y, foe.x - hero.x), push: special.push, breaks: true, lucky: true });
   }
 }
 

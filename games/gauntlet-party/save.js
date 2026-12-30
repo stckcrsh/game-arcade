@@ -87,6 +87,10 @@ function takeReward(hero, reward) {
   if (reward.pid !== hero.id || hero.got.includes(reward.id)) return null;
   hero.got.push(reward.id);
   if (hero.got.length > rememberRewards) hero.got.shift();
+  // From the shop: pay and get it in the same moment, or not at all.
+  const price = reward.price || 0;
+  if (price > hero.coins) return { ...reward, xp: 0, coins: 0, items: [], sold: [], opened: false, leveled: 0, refused: true };
+  hero.coins -= price;
   const before = hero.level, sold = [];
   hero.xp += reward.xp;
   hero.level = levelOf(hero.xp);
@@ -94,10 +98,11 @@ function takeReward(hero, reward) {
   const opened = (reward.beat || 0) > Math.max(hero.tier, bestTier(saved.heroes));
   hero.tier = Math.max(hero.tier, reward.beat || 0);
   for (const item of reward.items) {
-    hero.bag.push({ u: 1 + Math.max(0, ...hero.bag.map((i) => i.u)), ...item, fresh: true });
+    const mine = { u: 1 + Math.max(0, ...hero.bag.map((i) => i.u)), ...item, fresh: true };
+    hero.bag.push(mine);
     if (hero.bag.length <= bagSize) continue;
     // No room! The least useful thing you aren't wearing turns into coins.
-    const spare = hero.bag.filter((i) => !Object.values(hero.worn).includes(i.u)).sort((a, b) => itemScore(a) - itemScore(b))[0];
+    const spare = hero.bag.filter((i) => !Object.values(hero.worn).includes(i.u) && !(price && i === mine)).sort((a, b) => itemScore(a) - itemScore(b))[0];
     sellItem(hero, spare);
     sold.push(spare);
   }

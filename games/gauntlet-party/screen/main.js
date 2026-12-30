@@ -27,6 +27,7 @@ function hearSession(item) {
     return;
   }
   if (item.type === "reward") hearReward(item.reward);
+  if (item.type === "sorry") hearSorry(item.why);
   if (item.type === "start") { startTally(); enterMatch(); }
   if (item.type === "party") drawCamp();
   if (item.type === "joined") playTune([523, 784], 0.08);

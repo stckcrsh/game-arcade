@@ -19,7 +19,7 @@ function drawBoons(view) {
   put("boonRow", "hidden", !view.boons.length);
   put("boonRow", "text", view.boons.map((id) => boons[id].icon).join(" "));
   put("boonList", "hidden", !readingBoons || !view.boons.length);
-  put("boonList", "html", `<b>Our powers for this adventure</b>${view.boons.map((id) => `<p>${boons[id].icon} <b>${boons[id].name}</b> ${boons[id].about}</p>`).join("")}`);
+  put("boonList", "html", `<b>Our powers for this adventure</b>${view.boons.map((id) => `<p>${boons[id].icon} <b>${boons[id].name}</b> ${boons[id].about}${boons[id].cost ? ` <i>But: ${boons[id].cost}</i>` : ""}</p>`).join("")}`);
 }
 
 let bannerLeft = 0;
@@ -66,6 +66,7 @@ function drawHud(view, seconds) {
   put("bossBar", "hidden", !boss);
   if (boss) { put("bossName", "text", monsters[boss.kind].name); put("bossBar", "--part", Math.round(boss.hp * 100) + "%"); }
   put("goal", "text", goalText(view));
+  drawShop(view);
   drawClock(view);
   put("playing", "choosing", !!view.choice); // hides things that would cover the signs
   drawBoons(view);
@@ -93,15 +94,21 @@ function drawClock(view) {
 function goalText(view) {
   if (view.dungeon.yard) { const step = coachSteps[limit(view.coachStep, 0, coachSteps.length - 1)]; return (!onTouch && step.keys) || step.say; }
   if (view.phase === "clear") {
-    const { choice } = view;
+    const { choice, event } = view;
+    if (event && event.state === "wobble") return "What's inside?";
+    if (event && event.state === "teeth") return "😬 It's a Mimic! Step back!";
     if (choice && choice.winner >= 0) return `${aboutOption(choice.options[choice.winner]).icon} ${aboutOption(choice.options[choice.winner]).name} it is!`;
+    const leaving = event && choice && choice.kind === "room", ready = leaving ? choice.options.reduce((sum, o) => sum + o.inside, 0) : 0;
+    if (leaving && ready && ready < choice.need) return `🚪 Everybody has to stand at a door: ${ready} of ${choice.need}`;
     const near = optionNear(view, 40);
     if (near) { const job = jobOf(near); return `${aboutOption(near).icon} ${aboutOption(near).name}: ${(job && job.about) || aboutOption(near).about}`; }
+    if (leaving && view.me && offerNear(view)) return `🛒 You have ${myHero().coins} coins`;
     if (view.heroes.some((h) => h.down && h.id !== view.mySlot && !h.away)) return "✚ A friend needs help!";
     if (view.chest && !view.chest.open) return "All clear! Open the treasure chest ✨";
     if (!choice) return "All clear!";
     const together = choice.need > 1 ? " Together is faster!" : "";
-    if (choice.kind === "boon") return "Stand by the power you want." + together;
+    if (choice.kind === "boon") return (event ? "Stand by the one you want." : "Stand by the power you want.") + together;
+    if (leaving) return view.type === "merchant" ? "🛒 Look around! Then everybody goes to a door." : `Everybody stands at a door to go on.`;
     return (choice.options.length > 1 ? "Stand by the door you want." : "Stand by the boss's door.") + together;
   }
   if (view.phase !== "fight") return "";

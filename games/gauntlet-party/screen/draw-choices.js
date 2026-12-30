@@ -1,7 +1,10 @@
 // ===== DRAWING DOORS AND POWER STONES =====
 // Both have a circle on the floor that fills up, and a sign that says what you get.
 // These only draw what the host says. They never decide who wins.
-const aboutOption = (option) => (option.boon ? { color: "#d99bff", ...boons[option.boon] } : roomKinds[option.type]);
+// Safe things from a shrine are green and risky ones are orange, and they say so too.
+const tagColors = { SAFE: "#8fe36b", RISKY: "#ffb13d" };
+const aboutOption = (option) => (option.pick ? picks[option.pick] : option.boon ? { color: tagColors[boons[option.boon].tag] || "#d99bff", ...boons[option.boon] } : roomKinds[option.type]);
+const isStone = (option) => !!(option.boon || option.pick);
 const optionNear = (view, more = 0) => (view.choice && view.me && !view.me.down ? view.choice.options.find((o) => farApart(o, view.me) < tune.choice.reach + more) : null);
 
 // One circle that fills from the middle. Doors, powers and the stones to light all use it.
@@ -88,12 +91,13 @@ function linesOf(c, text, wide) { // break words into lines that fit
 const jobOf = (option) => (option.objective && option.type !== "boss" ? objectives[option.objective] : null);
 // The sign: a name, what you get, the job to do, a bar, and how many heroes are standing there.
 function drawSign(c, view, option, i) {
-  const { choice } = view, { name, about, color } = aboutOption(option), wide = 194, job = jobOf(option), lost = choice.winner >= 0 && choice.winner !== i;
+  const { choice } = view, { name, about, color, tag, cost } = aboutOption(option), wide = 194, job = jobOf(option), lost = choice.winner >= 0 && choice.winner !== i;
   c.save();
   if (lost) c.globalAlpha = 0.25;
   c.textAlign = "center"; c.textBaseline = "alphabetic";
   c.font = `700 15px ${letters}`;
-  const lines = linesOf(c, about, wide - 16), jobY = 34 + lines.length * 17, tall = 56 + lines.length * 17 + (job ? 25 : 0), bottom = option.boon ? option.y - 158 : -100, top = bottom - tall;
+  const lines = linesOf(c, about, wide - 16), bad = cost ? linesOf(c, cost, wide - 30) : [], jobY = 34 + lines.length * 17, badTall = bad.length ? bad.length * 17 + 9 : 0;
+  const tall = 56 + lines.length * 17 + (job ? 25 : 0) + badTall, bottom = isStone(option) ? option.y - 158 : -100, top = bottom - tall;
   c.translate(option.x, top);
   c.fillStyle = "rgba(74,44,150,.95)"; roundBox(c, -wide / 2, 0, wide, tall, 13); c.fill();
   c.strokeStyle = option.inside ? "#fff" : color; c.lineWidth = 3; c.stroke();
@@ -102,9 +106,19 @@ function drawSign(c, view, option, i) {
     c.fillStyle = option.objective === "clear" ? "rgba(255,255,255,.14)" : "#ffe14a"; roundBox(c, -wide / 2 + 9, jobY, wide - 18, 21, 8); c.fill();
     c.font = `900 15px ${letters}`; c.fillStyle = option.objective === "clear" ? "#fff" : "#2c1660"; c.fillText(`${job.icon} ${job.name}`, 0, jobY + 16);
   }
+  if (bad.length) { // the bad part has its own box, so nobody misses it
+    c.fillStyle = "#ffb13d"; roundBox(c, -wide / 2 + 9, jobY - 1, wide - 18, badTall - 3, 8); c.fill();
+    c.font = `700 15px ${letters}`; c.fillStyle = "#2c1660"; bad.forEach((line, n) => c.fillText(line, 0, jobY + 14 + n * 17));
+  }
+  if (tag) { // a little flag on top of the sign
+    c.font = `900 14px ${letters}`;
+    const flag = c.measureText(tag).width + 20;
+    c.fillStyle = color; roundBox(c, -flag / 2, -14, flag, 20, 8); c.fill(); c.strokeStyle = ink; c.lineWidth = 2; c.stroke();
+    c.fillStyle = "#2c1660"; c.fillText(tag, 0, 1);
+  }
   let size = 20; // long names get smaller letters
   do c.font = `900 ${size}px ${letters}`; while (c.measureText(name).width > wide - 14 && --size > 12);
-  c.fillStyle = color; c.fillText(name, 0, 22);
+  c.fillStyle = color; c.fillText(name, 0, tag ? 25 : 22);
   const barY = tall - 21, barWide = wide - 66;
   c.fillStyle = "#2c1660"; roundBox(c, -wide / 2 + 9, barY, barWide, 13, 6); c.fill();
   if (option.progress > 0.01) { c.fillStyle = option.progress > 0.75 ? "#fff3a0" : color; roundBox(c, -wide / 2 + 11, barY + 2, (barWide - 4) * option.progress, 9, 4); c.fill(); }

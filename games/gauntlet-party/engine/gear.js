@@ -22,7 +22,7 @@ function attackTouched(world, hero, foe, swing) {
 }
 
 // Everything gear does is "extra". Extra hits never count as attacks, so they can't start more of themselves.
-const gearHit = (world, hero, foe, damage, more = {}) => hurtFoe(world, foe, damage * hero.stats.damage, { hero, breaks: true, ...more });
+const gearHit = (world, hero, foe, damage, more = {}) => hurtFoe(world, foe, damage * hero.stats.damage * hero.stats.magic, { hero, breaks: true, ...more });
 const foesNear = (world, spot, reach, not = null) => world.foes.filter((f) => f !== not && !f.gone && f.spawning <= 0 && farApart(f, spot) < reach + f.radius);
 const awayFrom = (spot, thing) => Math.atan2(thing.y - spot.y, thing.x - spot.x);
 // Gear can stop a monster for a moment, but then it needs a rest. Champions and kings only get slow.

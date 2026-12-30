@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 9;
+const gameVersion = 10;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules
@@ -82,6 +82,31 @@ const tune = {
     share: 0.65, // how many of the monsters go for the crystal (the rest go for you)
     lure: 4, // when you hit one, it chases you for this many seconds instead
     coins: 20, // bonus for everybody if you save it
+  },
+
+  // Safe rooms: the shop, the shrine and the mystery chest
+  events: {
+    chance: 0.07, // grows by this much with every set of doors, until a safe room shows up. 0 is never
+    from: 2, // the earliest step of the adventure that can have one
+    most: 2, // how many the party can visit in one adventure. The same one never comes twice
+    leave: 3, // seconds to go through a door, once EVERYBODY is standing at one
+    notice: 2, // seconds of "Off we go!" before you leave
+    look: 3, // seconds to look around before the shrine and the chests wake up
+    mimic: 0.4, // how many of the Magic Chests are a Mimic
+    wobble: 1.6, // seconds the chest wobbles before it opens
+    teeth: 1.8, // seconds to step back when it turns out to be a Mimic
+    helpers: [1, 2, 3, 4, 5], // little monsters that help the Mimic, for 1 to 5 players
+    tougher: [1, 1.5, 2, 2.4, 2.8], // bigger parties meet a tougher Mimic, because there's only one
+    safe: { luck: 1.2, least: 0, coins: 0 }, // what the chests give. "least: 2" means at least Rare
+    magic: { luck: 0, least: 2, coins: 15 },
+  },
+  // The shop. Everybody has their own things to buy, and pays with their own coins.
+  shop: {
+    items: 3, // pieces of gear for each hero: 2, 3 or 4. There's always one Healing Juice too
+    luck: 1.5,
+    price: 4, // how many times more it costs than what you'd get for selling it
+    juice: 10, // what Healing Juice costs
+    reach: 58, // how close you stand to look at something
   },
 
   away: { grace: 20 }, // seconds a hero waits for a phone that lost its connection

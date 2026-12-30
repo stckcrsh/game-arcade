@@ -46,5 +46,6 @@ dungeons.wilds = {
       hazards: [["puffshroom", 720, 270], ["puffshroom", 720, 580], ["boomshroom", 1180, 610], ["web", 1190, 260]],
     },
     { name: "Heart of the Wilds", look: "heart", w: 1400, h: 920, blocks: [[250, 150, 100, 80, "hedge"], [250, 690, 100, 80, "hedge"], [1090, 150, 100, 80, "hedge"], [1090, 690, 100, 80, "hedge"]], hazards: [["boomshroom", 620, 200], ["boomshroom", 620, 720], ["pool", 300, 460]], waves: [[["titan", 1]]] },
+    { name: "The Sunny Clearing", look: "bloom", w: 1100, h: 660, safe: true, blocks: [], doors: [270, 550, 830], stones: [290, 550, 810], chest: [550, 330], stall: [410, 330] },
   ],
 };

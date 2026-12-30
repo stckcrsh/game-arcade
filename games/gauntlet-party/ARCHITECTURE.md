@@ -54,6 +54,15 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 - **Guard the crystal! (`crystal`):** `theCrystal(world)` is a list with the crystal in it, or empty when it's broken or there isn't one. The crystal has a place, a `radius` and a `slot`, so `pickTarget` can give it to a monster's brain just like a hero. Each monster rolls once whether it wants the crystal (`wantsCrystal`), and a hit from a hero sets `lured`. Painted zones, arrows and charges can all hurt it (`hurtCrystal`). When it breaks, all waves but one are skipped, and the room pays for them (`payFor`). The bonus coins are the only thing you can miss.
 - The only way to lose is still everybody being down.
 
+## Safe rooms (events)
+
+- A safe room is a kind of room with `event: true` in `roomKinds`. `pickEvent` in `engine/events.js` sometimes swaps one door for one (`tune.events`): never two in a row, never the same kind twice, two at most.
+- It uses the map marked `safe`, starts in the "clear" phase with no waves or hazards, and takes up one step of the adventure. `world.event` is how it's going, and it goes to phones in the frame (`packEvent`).
+- **Doors:** `needsEverybody` in `engine/choices.js`. The circles only fill while every hero who is still connected stands at some door, fallen ones too. If friends stand at different doors it's a race, like always.
+- **The shop:** `stockFor` rolls each hero's things once, when the room starts, so coming back shows the same things. Coins live on each phone, not on the host. So the phone asks (`buy`), the host marks the thing sold, and sends one reward with the thing and its `price` in it. `takeReward` in `save.js` pays and keeps it in one go, or does neither. Asking twice is fine. The host believes how many coins a friend says they have, but the phone checks again.
+- **The shrine:** its blessings and bargains are rows in `data/boons.js` with a `shrine` word, so they end with the adventure like every power. `cost` is the bad part, and the sign always shows it.
+- **The mystery chest:** the host rolls once, when the chest is picked. Phones aren't told about a Mimic until it shows its teeth. The Mimic is a normal fight, and a normal loss if everybody falls.
+
 ## Weapons and special gear
 
 - `attackFor` in `engine/heroes.js` builds a hero's attack once, in this order: class, weapon kind, special gear, talent. It's in `hero.stats.attack`. It is worked out from scratch each time, so taking gear off really takes it off.
@@ -68,7 +77,7 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 
 | Channel | From | What |
 |---|---|---|
-| `lobby` | both | hello, party list (also "I'm still here"), ready, hero changes, bye |
+| `lobby` | both | hello, party list (also "I'm still here"), ready, hero changes, buy, sorry (why you can't buy it), bye |
 | `input` | friend | `[run, order, x, y, switches, attack presses, special presses]`, 30 times a second |
 | `frame` | host | the whole match as short lists of numbers, 15 times a second |
 | `event` | host | news for sounds and sparkles |
@@ -89,6 +98,7 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 - **A place:** a new entry in `dungeons` with the next `tier`, its teams in `recipes`, and its colors in `roomLooks`.
 - **A room:** a row in `data/rooms.js`. It needs `doors`, `stones`, `chest` and `from` too. The tests check that they can be reached and don't touch.
 - **An objective:** a row at the end of `data/objectives.js`, its rules in `engine/objectives.js`, and what the top of the screen says in `screen/hud.js`. If it needs more than fighting, teach the robots in `tests/robots.js` too, or they get stuck.
+- **A safe room:** a row in `roomKinds` with `event: true`, its words for each place in `data/events.js`, its rules in `engine/events.js`, and its picture in `screen/draw-events.js`.
 - **A power:** a row in `data/boons.js`, and its code in `engine/boons.js`.
 - **An item:** a row at the end of `data/items.js`. A weapon also needs a `kind`, and a square in `images/weapons.png` listed in `itemCell`.
 - **A special effect:** a row in `gearEffects` (`data/items.js`) that says when it starts, and its code in `gearJobs` (`engine/gear.js`).
@@ -100,7 +110,7 @@ Then raise `gameVersion`, because all phones need the same lists.
 
 - Plain JavaScript with no build step, because of this workshop's rules.
 - Names come from a list. Nobody types a name, and there is no chat.
-- Coins upgrade gear, so they are useful before there are shops.
+- Coins upgrade gear, and buy things in the shop.
 - No second ability button yet, so each class has two buttons to learn.
 - Chests, doors and powers work by walking up to them, so HELP is the only extra button.
 - Smaller heroes fight as if they were at most 2 levels below the biggest one in the party.

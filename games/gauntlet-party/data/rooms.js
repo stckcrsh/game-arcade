@@ -25,7 +25,7 @@ const dungeons = {
 dungeons.keep = {
   name: "Forgotten Crypt", icon: "🏰", about: "Watch the floor for spikes. King Mudwhump moved in at the end!", biome: "crypt", tier: 1, champion: "champion",
   tip: "Spikes shake before they pop up!",
-  // You always start in the first map and end in the last. The party picks everything between.
+  // You always start in the first map and end in the boss's room. The party picks everything between.
   // How much fighting each step has. Maps get more or fewer monsters to match it.
   steps: [78, 72, 90, 95, 112, 112, 130, 165, 0],
   rooms: [
@@ -70,6 +70,8 @@ dungeons.keep = {
       hazards: [["spikes", 640, 600], ["spikes", 1060, 230], ["rubble", 1300, 400], ["keg", 1060, 620], ["keg", 1500, 230]],
     },
     { name: "Mudwhump's Throne", look: "throne", w: 1350, h: 900, blocks: [[260, 140, 80, 80, "wall"], [260, 680, 80, 80, "wall"], [1080, 140, 80, 80, "wall"], [1080, 680, 80, 80, "wall"]], waves: [[["mudwhump", 1]]] },
+    // The room for events comes after the boss's room, so all the other maps keep their numbers. "stall" is where the shop stands.
+    { name: "The Cozy Cellar", look: "gold", w: 1100, h: 660, safe: true, blocks: [], doors: [270, 550, 830], stones: [290, 550, 810], chest: [550, 330], stall: [410, 330] },
   ],
 };
 const adventures = ["keep", "wilds", "ambush"]; // the ones you can pick at camp
@@ -85,6 +87,10 @@ const roomKinds = {
   sanctuary: { name: "Sanctuary", icon: "💚", color: "#7ee787", about: "Easy fight, big heal", chance: 2, fight: 0.55, from: 1, alone: true, heal: 0.35 },
   // A champion, more XP, and treasure drops more often and is better.
   elite: { name: "Elite", icon: "💪", color: "#ff7a66", about: "Champion! More loot", chance: 2.2, fight: 0.8, from: 2, champions: [1, 1, 1, 2, 2], xp: 1.6, loot: 3, luck: 1.2 },
+  // Safe rooms. No "chance" here, because tune.events in settings.js says how often they come (data/events.js).
+  merchant: { name: "Shop", icon: "🛒", color: "#5ecbff", about: "Spend your own coins", chance: 0, fight: 0, from: 0, event: true },
+  shrine: { name: "Shrine", icon: "🕯️", color: "#d99bff", about: "A blessing or a bargain", chance: 0, fight: 0, from: 0, event: true },
+  mystery: { name: "Mystery Chest", icon: "❓", color: "#ffd24a", about: "Safe chest or risky chest?", chance: 0, fight: 0, from: 0, event: true },
   boss: { name: "The Boss", icon: "👑", color: "#ff8ac2", about: "The last fight!", chance: 0, fight: 1, from: 0 },
 };
 const kindOrder = Object.keys(roomKinds);

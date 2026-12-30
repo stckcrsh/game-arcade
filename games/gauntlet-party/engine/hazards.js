@@ -17,7 +17,10 @@ function setHazard(hazard, state, seconds) { Object.assign(hazard, { state, time
 // The first ones wait longer, so nobody gets poked while walking in. They don't all go at once either.
 function placeHazards(world, plan) {
   world.hazards = [];
-  (plan.hazards || []).forEach(([kind, x, y], i) => {
+  const list = [...(plan.hazards || [])];
+  // Wild Magic: one more thing to watch out for. Not where you have to stand still, and not at the boss.
+  if (hasBoon(world, "wildMagic") && list.length && world.type !== "boss" && world.objective.kind !== "ritual") list.push(["rubble", plan.w / 2, plan.h / 2]);
+  list.forEach(([kind, x, y], i) => {
     const hazard = addHazard(world, kind, x, y);
     if (hazard.state === "idle") hazard.total = 1.5 + (hazard.about.idle || 0) + (i % 3) * 1.1;
   });

@@ -56,11 +56,12 @@ const newsLooks = {
     if (!view || view.dungeon.yard) return;
     const kind = roomKinds[view.type];
     const job = objectives[view.objective.kind];
+    if (view.event) { const { title, hello } = eventLook(view); showBanner(`${kind.icon} ${title}`, hello, 2.6); return; }
     if (view.objective.kind !== "clear") { showBanner(`${job.icon} ${job.name}`, job.tip || job.about, 2.4); return; }
     showBanner(view.room.name, view.dungeon.steps ? `${kind.icon} ${kind.name} · room ${view.step + 1} of ${stepsIn(view.dungeon)}` : "Stop them all!", 1.7);
     if (view.dungeon.tip && view.step === 0) showBanner(view.room.name, view.dungeon.tip, 3.6);
   },
-  clear: (n, mine, view) => showBanner(objectives[!view || (view.objective.crystal && !view.objective.crystal.hp) ? "clear" : view.objective.kind].won, view && view.objective.crystal && view.objective.crystal.hp ? "Bonus coins! Now open the chest!" : view && view.chest ? "Open the chest!" : view && view.type === "blessing" ? "Pick a power together!" : "Pick a door together!", 1.6),
+  clear: (n, mine, view) => view && view.event ? showBanner("You beat the Mimic!", "The treasure is yours!", 2) : showBanner(objectives[!view || (view.objective.crystal && !view.objective.crystal.hp) ? "clear" : view.objective.kind].won, view && view.objective.crystal && view.objective.crystal.hp ? "Bonus coins! Now open the chest!" : view && view.chest ? "Open the chest!" : view && view.type === "blessing" ? "Pick a power together!" : "Pick a door together!", 1.6),
   nextWave: (n, mine, view) => showBanner(`Wave ${n.v}!`, view && n.v === view.objective.waves ? "The last one!" : "", 1.3),
   stoneLit: (n) => { ring(n.x, n.y, 200, "255,226,90", 0.8); burst(n.x, n.y - 90, 26, ["#ffe14a", "#fff", "#5ecbff"], 260, 7, 120); floatText(n.x, n.y - 120, "Lit!", "#ffe14a", 28); },
   crystalHit: (n) => { flashes.set("crystal", 1); burst(n.x, n.y - 50, 9, ["#7ff0ff", "#fff"], 200, 6); floatText(n.x, n.y - 104, "-" + n.v, "#ff8a7a", 20); },
@@ -68,8 +69,12 @@ const newsLooks = {
   runAway: (n) => { burst(n.x, n.y - 10, 10, ["#fff6d0", "#d8cdf0"], 150, 9, 40); floatText(n.x, n.y - 40, "Eek!", "#fff6d0", 18); },
   zoneOn: (n) => ring(n.x, n.y, tune.choice.reach, "255,255,255", 0.35),
   zoneTick: (n) => ring(n.x, n.y, tune.choice.reach, n.v >= 80 ? "255,243,160" : "255,255,255", 0.3),
-  zoneWon: (n) => { ring(n.x, n.y, 230, "255,243,160", 0.8); burst(n.x, n.y - 20, 30, ["#fff3a0", "#fff", ...slotColors], 300, 8, 150); },
+  zoneWon: (n, mine, view) => { if (view && view.event && view.choice && view.choice.kind === "room") showBanner("Off we go!", "", tune.events.notice); ring(n.x, n.y, 230, "255,243,160", 0.8); burst(n.x, n.y - 20, 30, ["#fff3a0", "#fff", ...slotColors], 300, 8, 150); },
   boon: (n) => { const { icon, name, about } = boons[boonOrder[n.v]]; showBanner(`${icon} ${name}`, about, 2.6); ring(n.x, n.y, 320, "217,155,255", 0.9); },
+  bought: (n, mine) => { ring(n.x, n.y, 90, "255,226,120", 0.6); burst(n.x, n.y - 40, 14, ["#ffd24a", "#fff", rarities[n.v].color], 190, 6, 110); if (!mine) floatText(n.x, n.y - 96, "Bought something!", "#ffe14a", 17); },
+  noThanks: (n) => ring(n.x, n.y, 120, "207,198,230", 0.6),
+  wobble: (n) => ring(n.x, n.y, 130, "255,226,120", 0.8),
+  mimic: (n) => { shake = Math.max(shake, 9); ring(n.x, n.y, 190, "255,107,90", 0.8); showBanner("😬 It's a Mimic!", "Step back, then bop it for the treasure!", 2.2); },
   lucky: (n) => floatText(n.x, n.y - 34, "Lucky!", "#8fe36b", 19),
   frostWave: (n) => ring(n.x, n.y, n.v, "170,230,255", 0.9),
   shieldWave: (n) => ring(n.x, n.y, n.v, "255,236,150", 0.8),

@@ -55,6 +55,7 @@ function createHost({ person, dungeon = "ambush" }) {
     if (!seat) return;
     if (data.say === "ready") { seat.ready = !!data.ready; host.sendParty(); }
     if (data.say === "person") host.changePerson(seat, data.person);
+    if (data.say === "buy") { const no = host.sell(seat, data); if (no) send("lobby", { say: "sorry", why: no, event: data.event, offer: data.offer }, peer); }
     if (data.say === "bye") host.removeSeat(seat);
   };
   host.onHello = (data, peer) => {
@@ -124,6 +125,21 @@ function createHost({ person, dungeon = "ambush" }) {
       if (g.item) { purse.items.push(g.item); host.purseWait = 0; }
     }
   };
+  // The shop. "coins" is what the phone says it has, because every phone keeps its own coins.
+  // The thing and its price travel together in one reward, so nobody can get one without the other.
+  // Rewards get sent until the phone answers, and phones never take the same one twice. So a lost or
+  // repeated message can't lose a coin. The id says which thing it was: this run, this shop, this offer.
+  host.sell = (seat, { run, event, offer: number, coins }) => {
+    if (host.phase !== "run" || run !== host.run || !isWhole(event, 0, 50) || !isWhole(number, 0, 9) || !isWhole(coins, 0, 1e9)) return "closed";
+    const { pid } = seat.person, owes = host.pending.reduce((sum, r) => sum + (r.pid === pid ? r.price || 0 : 0), 0);
+    const { offer, no } = sellTo(host.world, pid, { event, offer: number, coins: coins - owes });
+    if (!offer) return no || "";
+    const { item, price } = offer;
+    host.pending.push({ id: `${host.roomId}-r${run}-e${event}-o${number}`, pid, xp: 0, coins: 0, beat: 0, price, items: item ? [[itemOrder.indexOf(item.b), item.r, item.l]] : [], wait: 0 });
+    host.pushPending(0);
+    return "";
+  };
+  host.buy = (event, offer, coins) => { const why = host.sell(host.seats[0], { run: host.run, event, offer, coins }); if (why) shout({ type: "sorry", why }); };
   host.sendRewards = () => {
     host.purseWait = 1.2;
     for (const [pid, purse] of Object.entries(host.purses)) {
@@ -143,9 +159,9 @@ function createHost({ person, dungeon = "ambush" }) {
       reward.wait -= seconds;
       if (!seat || !seat.here || reward.wait > 0) continue;
       reward.wait = 2;
-      const { id, pid, xp, coins, beat, items: list } = reward;
-      if (seat.peer === "me") { host.pending = host.pending.filter((r) => r !== reward); shout({ type: "reward", reward: readReward({ id, pid, xp, coins, beat, items: list }) }); }
-      else send("reward", { id, pid, xp, coins, beat, items: list }, seat.peer);
+      const { id, pid, xp, coins, beat, price = 0, items: list } = reward;
+      if (seat.peer === "me") { host.pending = host.pending.filter((r) => r !== reward); shout({ type: "reward", reward: readReward({ id, pid, xp, coins, beat, price, items: list }) }); }
+      else send("reward", { id, pid, xp, coins, beat, price, items: list }, seat.peer);
     }
   };
 

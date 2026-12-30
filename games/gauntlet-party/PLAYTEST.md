@@ -2,6 +2,24 @@
 
 **No real phones and no real people have tried this yet.** Everything below comes from robots and from browsers pretending to be phones, all on one Mac.
 
+## Safe rooms: the shop, the shrine and the mystery chest
+
+**Robots and tests:**
+
+- Safe rooms were offered 1.2 times in each adventure. 9 in 100 adventures had none.
+- Buying was tested with five pretend phones on shaky internet, with double taps, with a phone that drops out in the middle, and with the party leaving in the middle. Every coin and item was right.
+- Family robots won 21 of 24 alone, 23 of 24 with two and 24 of 24 with three in the Crypt (Explorer, level 1), and 21 of 24 with three on Adventurer at level 5. In the Wilds at level 4 they won 24 of 24 alone and 16 of 16 with five. Winning runs took about 5 minutes. Robots don't shop.
+- Robots at levels that fit beat the Mimic 20 times out of 20 with 1, 3 and 5 players, in 10 to 16 seconds. **It may be too easy.**
+- The cheapest piece of gear is usually about 44 coins on Explorer and 88 on Adventurer. Robots had about 350 to 520 coins after their first adventure.
+
+**Real browsers (Chromium, one Mac):**
+
+- Alone at three sizes (phone sideways, phone upright, computer): bought something with real taps or the E key and it was saved, took a bargain, and opened a Mimic. The hero was moved around by the test, and the Mimic was made to happen and beaten by the test.
+- 2 and 5 browsers through real Trystero: everybody bought their own thing at the same moment, nobody left until the last friend was at a door, everybody got the same bargain, saw the Mimic, and got their own treasure. 53 to 61 pictures a second.
+- **Joining:** when four friends tapped Join in the same split second, one got stuck in 4 of 12 tries. The version before safe rooms did the same, 4 of 12. Joining a second apart worked 10 times out of 10. After getting stuck, a refresh and joining again worked 7 times out of 8.
+
+**Not checked:** real phones, real people, and a whole adventure in a browser with a safe room in the middle.
+
 ## Checked by the automatic tests
 
 Run `node games/gauntlet-party/tests/run.js`.

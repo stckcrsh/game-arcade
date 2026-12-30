@@ -127,6 +127,7 @@ const foeLooks = {
   treant: { cell: 3, size: 1, tall: 146 },
   titan: { cell: 4, size: 1.5, tall: 214 },
   mossback: { cell: 5, size: 1.45, tall: 116 },
+  mimic: { from: "events", cell: 4, bite: 5, size: 1.35, tall: 118, jumps: true }, // "bite" is the picture while it attacks
   slime: { jelly: 0, size: 1.05, tall: 62 },
   blob: { jelly: 1, size: 0.62, tall: 42 },
   dummy: { jelly: 2, size: 1.1, tall: 88, still: true },
@@ -213,9 +214,10 @@ function drawCreature(c, foe, look, { windup, bob, time, tint, step }) {
   if (left) c.scale(-1, 1);
   c.rotate(rush ? 0.12 : windup ? -0.07 * windup : Math.sin(step.walk) * 0.06 * step.moving);
   c.scale((2 - squash) * look.size, squash * look.size);
-  if (!art.creatures) return;
-  c.drawImage(art.creatures, look.cell * 176, 0, 176, 160, -88, -154, 176, 160);
-  if (tint) { c.globalAlpha *= tint[1]; c.drawImage(flatCopy(art.creatures, tint[0]), look.cell * 176, 0, 176, 160, -88, -154, 176, 160); }
+  const sheet = art[look.from || "creatures"], cell = look.bite && (windup || rush || hitNow) ? look.bite : look.cell;
+  if (!sheet) return;
+  c.drawImage(sheet, cell * 176, 0, 176, 160, -88, -154, 176, 160);
+  if (tint) { c.globalAlpha *= tint[1]; c.drawImage(flatCopy(sheet, tint[0]), cell * 176, 0, 176, 160, -88, -154, 176, 160); }
 }
 function drawKing(c, foe, look, { windup, bob, time, tint }) {
   const { way, flip } = lookWay(foe.face), dizzy = foe.act === "dizzy", slam = foe.act === "recover" && foe.part < 0.12;

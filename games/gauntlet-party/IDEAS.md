@@ -1,6 +1,8 @@
 # Ideas for Gauntlet Party
 
 ## Next
+- **Fix a bug:** when four friends tap Join in the same split second, one sometimes gets stuck on "Saying hello" (4 of 12 tries, and Trystero sometimes says `handshake-failed`). Maybe the game could notice and try again by itself. Look in `online/guest.js` and `online/transport.js`. Until then: join one after the other, or refresh and join again
+- Play the safe rooms with people: do they show up often enough, are the prices fair (`tune.shop`), and is it annoying to wait for everybody at the door (`tune.events`)?
 - Play it for real on phones, then change the numbers that feel wrong (see PLAYTEST.md)
 - Make "Hold on!" harder: it was too easy when a person tried it (`tune.survival` in `settings.js`)
 - "Guard the crystal!" was a little too easy too, but that was on Explorer. Try all three jobs on Adventurer before changing `tune.crystal` and `tune.ritual`
@@ -13,7 +15,6 @@
 - Surprise bonuses, so two of the same item can be different
 - Walking pictures for the Shieldbearer, Bomber, Shaman and King Mudwhump
 - Draw the game in 3D with Three.js (decided: later, not now)
-- Bargains: a power that also has something bad about it
 - Powers that team up with each other
 - More classes: Trickster (daggers and traps), Spiritkeeper (healing and animal friends), Tinkerer (robots and barricades)
 - Class teamwork, like a Guardian smashing a frozen monster into ice bits
@@ -22,12 +23,14 @@
 - Three more places: Frostbound Caverns (slippery ice), Molten Foundry (lava), Shattered Realm (a mix of everything)
 - Walking pictures for the Wilds monsters
 - Secret rooms and puzzles
+- More safe rooms, after trying the first three: a wishing well, a lost adventurer, a workshop, an ancient door, a caravan, a resting spirit
 - A town to walk around in, with shops and pets
 - Giving a friend one of your items
 - Carry on when the host's phone leaves
 - Copy a hero to another phone
 
 ## Done
+- Safe rooms: Boo's shop, a shrine with bargains, and a mystery chest that might be a Mimic
 - "Guard the crystal!" rooms, where you pull monsters away from a crystal
 - "Light the stones!" rooms, where somebody fills the circles while the others guard
 - Doors show the prize and the job, and "Hold on!" rooms where you stay up until the time runs out

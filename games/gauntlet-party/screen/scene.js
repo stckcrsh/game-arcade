@@ -27,8 +27,9 @@ function moveCamera(view, seconds) {
   const x = room.w + 340 < halfW * 2 ? room.w / 2 : limit(target.x + 45 + Math.cos(target.face) * 26, halfW - 190, room.w + 150 - halfW);
   // Doors and stones have tall signs, so look up while they're there. The message bar needs room too.
   const kind = view.choice && view.choice.kind, bar = (camera.wide < camera.tall ? 106 : 54) / camera.scale;
-  const above = kind === "room" ? 220 + bar : 130, lookUp = kind ? 120 : 0;
-  const y = room.h + above + 60 < halfH * 2 ? (room.h + 60 - above) / 2 : limit(target.y + 14 + Math.sin(target.face) * 16 - lookUp, halfH - above, room.h + 60 - halfH);
+  const above = kind === "room" ? 220 + bar : 130, lookUp = !kind || offerNear(view) ? 0 : view.event && kind === "boon" ? 195 : 120; // signs at a shrine are extra tall
+  const below = view.type === "merchant" && camera.wide < camera.tall ? 270 : 60; // upright phones: room for the shop card
+  const y = room.h + above + below < halfH * 2 ? (room.h + below - above) / 2 : limit(target.y + 14 + Math.sin(target.face) * 16 - lookUp, halfH - above, room.h + below - halfH);
   const jump = !camera.ready || Math.hypot(x - camera.x, y - camera.y) > 500, part = jump ? 1 : 1 - Math.exp(-7 * seconds);
   camera.x += (x - camera.x) * part;
   camera.y += (y - camera.y) * part;
@@ -164,6 +165,7 @@ function drawScene(view, time, seconds) {
     c.setLineDash([18, 12]); c.lineDashOffset = -time * 45; c.beginPath(); c.arc(coachSpot.x, coachSpot.y, coachSpot.r + Math.sin(time * 4) * 5, 0, 7); c.strokeStyle = ink; c.lineWidth = 13; c.stroke(); c.strokeStyle = "#ffe14a"; c.lineWidth = 7; c.stroke(); c.setLineDash([]);
   }
   view.hazards.forEach((h) => drawHazardFloor(c, h, time));
+  drawEventFloor(c, view, time);
   view.zones.forEach((z) => drawZone(c, z, time));
   drawRibbons(c, view.foes, time);
   drawLowEffects(c);
@@ -174,10 +176,11 @@ function drawScene(view, time, seconds) {
     ...view.foes.map((f) => ({ y: f.y, draw: () => { c.save(); c.translate(f.x, f.y); drawFoe(c, f, time, flashes.get("f" + f.id)); c.restore(); } })),
     ...view.heroes.map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); if (h.away) c.globalAlpha = 0.4; drawHero(c, h, personAt(view, h.id), time, flashes.get("h" + h.id)); c.restore(); } })),
     ...view.drops.filter((d) => d.owner < 0 || d.owner === view.mySlot).map((d) => ({ y: d.y, draw: () => drawDrop(c, d, time) })),
-    ...(choice && choice.kind === "boon" ? choice.options.map((o) => ({ y: o.y - 50, draw: () => drawStone(c, o, aboutOption(o), time, lit(o)) })) : []),
+    ...(choice && choice.kind === "boon" ? choice.options.map((o) => ({ y: o.y - 50, draw: () => (aboutOption(o).cell === undefined ? drawStone(c, o, aboutOption(o), time, lit(o)) : drawPickChest(c, o, time, lit(o))) })) : []),
     ...stones.map((s) => ({ y: s.y - 50, draw: () => drawStone(c, s, stoneLook(s), time, s.inside > 0 || s.progress >= 1) })),
     ...view.hazards.filter((h) => h.kind === "keg" || h.kind === "rubble" || mushroomCell[h.kind]).map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); drawHazardThing(c, h, time); c.restore(); } })),
     ...crystalToGuard(view).map((s) => ({ y: s.y, draw: () => drawCrystal(c, s, time, flashes.get("crystal")) })),
+    ...eventThings(view, time),
     ...(view.chest ? [{ y: view.chest.y, draw: () => drawChest(c, view.chest, time) }] : []),
   ].sort((a, b) => a.y - b.y);
   things.forEach((thing) => thing.draw());

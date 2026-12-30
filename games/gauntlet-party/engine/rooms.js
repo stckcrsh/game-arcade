@@ -1,15 +1,17 @@
 // ===== ROOMS: waves of monsters, and what happens when they are gone =====
 // "index" is which map, "step" is how far into the adventure we are, "type" is what the door promised,
 // and "objective" is what we have to do (data/objectives.js).
-function enterRoom(world, index, step = index, type = step === stepsIn(world.dungeon) - 1 && world.dungeon.steps ? "boss" : "battle", objective = "clear") {
+function enterRoom(world, index, step = index, type = step === stepsIn(world.dungeon) - 1 && world.dungeon.steps ? "boss" : "battle", objective = roomKinds[type].event ? "safe" : "clear") {
   for (const drop of world.drops) if (drop.kind === "item" && !drop.taken) takeItem(world, drop); // left behind? It's still yours.
-  const plan = world.dungeon.rooms[index];
-  Object.assign(world, { roomIndex: index, step, type, choice: null, room: { ...plan, open: null } });
+  const plan = world.dungeon.rooms[index], safe = !!roomKinds[type].event;
+  Object.assign(world, { roomIndex: index, step, type, event: null, choice: null, room: { ...plan, open: null } });
   world.visited.push(index);
   for (const person of world.joiners.splice(0)) if (!world.heroes.some((h) => h.slot === person.slot)) addHero(world, person);
-  Object.assign(world, { foes: [], shots: [], zones: [], drops: [], flows: {}, queue: [], phase: "fight", phaseTime: 0, spawnWait: 1.2, frostWait: boons.frost.every / 2 });
+  Object.assign(world, { foes: [], shots: [], zones: [], drops: [], flows: {}, queue: [], phase: safe ? "clear" : "fight", phaseTime: 0, spawnWait: 1.2, frostWait: boons.frost.every / 2 });
   world.size = limit(world.heroes.filter((h) => !h.away).length, 1, mostPlayers); // stays the same until the next room
-  world.waves = planWaves(world, plan, (objectives[objective].waves || [])[world.size - 1]);
+  world.waves = safe ? [] : planWaves(world, plan, (objectives[objective].waves || [])[world.size - 1]);
+  if (safe) Object.assign(world, { recipe: null, pay: 0 });
+  if (type === "elite") world.eliteDue = false;
   startObjective(world, objective);
   placeHazards(world, plan);
   world.chest = type === "treasure" ? { x: plan.chest[0], y: plan.chest[1], open: false } : null;
@@ -18,6 +20,7 @@ function enterRoom(world, index, step = index, type = step === stepsIn(world.dun
     Object.assign(hero, { x: 90 + (i % 2) * 60, y: plan.h / 2 + (i - (world.heroes.length - 1) / 2) * 55, face: 0, pushX: 0, pushY: 0, act: "", helping: -1 });
     keepInRoom(world.room, hero, hero.radius);
   });
+  if (safe) startEvent(world);
   tell(world, "room", 0, 0, index);
 }
 // Rooms in the Crypt and the Wilds pick a recipe (data/recipes.js). Rooms with their own "waves" use those.
@@ -43,6 +46,7 @@ function cookWaves(world, exactly = 0) {
   let waves = plan.map((wave) => [...wave.flatMap(([who, ...counts]) => Array(counts[world.size - 1]).fill(who)), ...crew.fill(recipe.extra)]);
   if (exactly) waves = waves.slice(-exactly);
   if (kind.fight < 0.7) waves = waves.slice(0, -1); // a Sanctuary skips the hardest wave
+  if (hasBoon(world, "treasurePact") && world.dice() < boons.treasurePact.chance) waves[waves.length - 1].push(eventFoes[dungeon.biome].extra);
   // Every room pays the same for the same step, however many monsters its team has.
   const worth = (who) => monsters[who].xp + (monsters[who].splits ? monsters[who].splits[1] * monsters[monsters[who].splits[0]].xp : 0);
   if (kind.champions) { // the champion takes the place of about half of the last wave
@@ -88,6 +92,7 @@ function stepRoom(world) {
     stepObjective(world);
   } else if (world.phase === "clear") {
     if (!world.heroes.some(stillStanding)) { world.choice = null; changePhase(world, "lost"); return; } // the last one standing lost their connection
+    if (world.event) stepEvent(world);
     if (world.choice) stepChoice(world); else stepChest(world);
   }
 }
@@ -126,6 +131,7 @@ function roomCleared(world) {
   if (last) { givePrize(world); return; }
   boonRoomDone(world);
   world.heroes.forEach((hero) => gearDo(world, hero, "cleared"));
+  if (world.event) { givePicked(world); return; } // the Mimic is beaten
   // First you get what the door promised. The next doors open after that.
   if (world.type === "blessing") offerBoons(world);
   else if (!world.chest) openDoors(world);

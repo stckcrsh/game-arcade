@@ -58,6 +58,15 @@ const monsters = {
     bombs: { shape: "circle", radius: 78, windup: 1.3, recover: 1.1, wait: 0.9, damage: 16, throws: 3, at: 420 },
   },
 
+  // A Magic Chest with teeth. It only fights a party that picked the risky chest.
+  mimic: {
+    name: "Mimic", brain: "mover", radius: 34, health: 340, speed: 96, xp: 30, coins: 12, heavy: 0.15, elite: true, soft: 1.3,
+    moves: ["chomp", "hop", "tongue"],
+    chomp: { shape: "cone", reach: 118, angle: 0.95, windup: 0.95, recover: 1.2, wait: 0.5, damage: 18, at: 76 },
+    hop: { shape: "circle", radius: 100, windup: 1.1, recover: 1.4, wait: 0.6, damage: 18, hop: true, leap: true, at: 420 },
+    tongue: { shape: "line", reach: 330, half: 24, windup: 1.15, recover: 1.5, wait: 0.6, damage: 16, push: 260, at: 270 },
+  },
+
   // ----- The Forgotten Crypt -----
   archer: {
     name: "Bone Archer", brain: "mover", radius: 19, health: 40, speed: 104, xp: 9, coins: 3, keep: 250, moves: ["shoot"],

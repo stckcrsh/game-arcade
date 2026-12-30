@@ -15,7 +15,7 @@ function createGuest({ code, person }) {
     isHost: false, code, transport: null, id: "", hostId: "", problem: "", person: cleanPerson(sendable(person)),
     phase: "finding", // finding, camp, run or lost
     run: 0, last: null, dungeon: "ambush", difficulty: 0, seats: [], mySlot: -1, wasIn: false,
-    frames: [], waitingNews: [], clockGap: null, now: 0, sinceHost: 0, findingFor: 0, helloWait: 0, leftover: 0,
+    frames: [], waitingNews: [], buying: null, clockGap: null, now: 0, sinceHost: 0, findingFor: 0, helloWait: 0, leftover: 0,
     input: noInput(), me: null, before: null, history: [], fixX: 0, fixY: 0, got: 0, listeners: [],
   };
   const shout = (item) => guest.listeners.forEach((listen) => listen(item));
@@ -38,6 +38,7 @@ function createGuest({ code, person }) {
     if (channel === "lobby") {
       if (data.say === "no" && (!guest.hostId || peer === guest.hostId)) { lose(noReasons[data.why] || "The host said no."); return; }
       if (data.say === "again" && peer === guest.hostId) sayHello(peer);
+      if (data.say === "sorry" && peer === guest.hostId && guest.buying && data.event === guest.buying.event && data.offer === guest.buying.offer) { guest.buying = null; shout({ type: "sorry", why: data.why }); }
       if (data.say === "party" && isWhole(data.you, 0, mostPlayers - 1)) guest.hearParty(data, peer);
       return;
     }
@@ -60,7 +61,7 @@ function createGuest({ code, person }) {
     const was = guest.phase, wasRun = guest.run;
     Object.assign(guest, party, { mySlot: data.you, wasIn: true });
     if (party.phase === "run" && (was !== "run" || wasRun !== party.run)) {
-      Object.assign(guest, { frames: [], waitingNews: [], clockGap: null, me: null, history: [], fixX: 0, fixY: 0 });
+      Object.assign(guest, { frames: [], waitingNews: [], buying: null, clockGap: null, me: null, history: [], fixX: 0, fixY: 0 });
       guest.input.order = 0;
       shout({ type: "start" });
     }
@@ -131,6 +132,20 @@ function createGuest({ code, person }) {
     guest.fixX *= fade;
     guest.fixY *= fade;
     guest.playNews();
+    guest.stepBuying(seconds);
+  };
+  // Buying something: ask, and ask again until the host answers. Asking twice is fine, because the
+  // host sells each thing only once. The price and the thing come back as one reward.
+  guest.buy = (event, offer, coins) => { if (!guest.buying) guest.buying = { event, offer, coins, wait: 0 }; };
+  guest.stepBuying = (seconds) => {
+    const { buying } = guest, latest = guest.frames[guest.frames.length - 1];
+    if (!buying || !latest) return;
+    const stock = latest.event && latest.event.id === buying.event && latest.event.stocks[guest.mySlot];
+    if (!stock || !stock[buying.offer] || stock[buying.offer].sold) { guest.buying = null; return; } // it worked, or we left the shop
+    buying.wait -= seconds;
+    if (buying.wait > 0) return;
+    buying.wait = 1.5;
+    guest.transport.send("lobby", { say: "buy", run: guest.run, event: buying.event, offer: buying.offer, coins: buying.coins }, guest.hostId);
   };
   guest.showingTick = () => {
     const latest = guest.frames[guest.frames.length - 1];

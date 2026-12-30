@@ -5,7 +5,10 @@ function robotInput(world, hero, style = "smart") {
   const go = (x, y, speed = 1) => { const far = Math.hypot(x, y) || 1; input.x = (x / far) * speed; input.y = (y / far) * speed; };
   const walkTo = (spot) => { const way = wayTo(world, hero, { ...spot, slot: "robot" + hero.slot }); go(Math.cos(way), Math.sin(way)); };
   delete world.flows["robot" + hero.slot];
-  if (hero.state === "down") return input;
+  if (hero.state === "down") { // in a safe room, everybody has to get to a door, so crawl there
+    if (world.event && world.choice && world.choice.kind === "room" && !world.heroes.some((h) => h.helping === hero.slot)) walkTo(world.choice.options[0]);
+    return input;
+  }
   if (world.phase === "clear") {
     const fallen = style !== "masher" && world.heroes.find((h) => h.state === "down" && !h.away);
     if (fallen) { if (farApart(hero, fallen) < 70) input.help = true; else walkTo(fallen); return input; }

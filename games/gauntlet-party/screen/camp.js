@@ -140,6 +140,7 @@ function hearReward(reward) {
   const hero = saved.heroes.find((h) => h.id === reward.pid), got = hero && takeReward(hero, reward);
   if (!got) return;
   saveHero(hero);
+  if (got.refused) { hearSorry("coins"); return; }
   tally.xp += got.xp;
   tally.coins += got.coins;
   tally.items.push(...got.items);

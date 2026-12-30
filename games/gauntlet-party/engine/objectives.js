@@ -20,6 +20,9 @@ const objectiveRules = {
   // Beat every monster in every wave.
   clear: { step: stepWaves, done: (world) => nobodyLeft(world) && !world.waves.length && world.phaseTime > 1 },
 
+  // The shop, the shrine and the chests. Those rooms are never in the "fight" phase like this, so there's nothing to do.
+  safe: { step: () => {}, done: () => false },
+
   // Waves come by the clock, ready or not. Beat a wave early, and the next one comes right away.
   // After the last wave, a few extra monsters keep coming until the time runs out.
   survival: {

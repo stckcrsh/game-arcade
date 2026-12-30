@@ -5,12 +5,12 @@ function shareReward(world, foe) {
   const { about } = foe;
   if (!about.xp || world.dungeon.yard) return;
   // Bigger parties meet more monsters, so each one is worth less. Together still pays a little better.
-  const kind = roomKinds[world.type], luck = kind.luck || 0;
-  const share = (world.difficulty.reward / tune.party.monsters[world.size - 1]) * (1 + 0.08 * (world.size - 1)) * (kind.xp || 1);
+  const kind = roomKinds[world.type], more = boonLoot(world), luck = (kind.luck || 0) + more.luck;
+  const share = (world.difficulty.reward / tune.party.monsters[world.size - 1]) * (1 + 0.08 * (world.size - 1)) * (kind.xp || 1) * more.xp;
   if (world.pay && foe.helper) return; // called by another monster, so it's not worth waiting for more
   // With a recipe, a room's pay is shared between its monsters. A champion pays its own, split if there are two.
   const pay = !world.pay ? 1 : tune.party.monsters[world.size - 1] * (about.elite ? 1 / kind.champions[world.size - 1] : world.pay), worth = world.pay && !about.elite ? (about.xp * pay) / 8 : pay;
-  const chance = (tune.loot.chance / tune.party.monsters[world.size - 1]) * 1.3 * worth * (kind.loot || 1) * (hasBoon(world, "hunters") ? boons.hunters.loot : 1);
+  const chance = (tune.loot.chance / tune.party.monsters[world.size - 1]) * 1.3 * worth * (kind.loot || 1) * more.loot;
   for (const hero of world.heroes) {
     world.grants.push({ pid: hero.person.pid, xp: about.xp * (about.boss ? world.difficulty.reward : share * pay), coins: about.coins * (about.boss ? world.difficulty.reward : share * pay) });
     if (!about.boss && about.xp > 2 && world.dice() < chance) dropItem(world, hero, foe.x, foe.y, { luck });

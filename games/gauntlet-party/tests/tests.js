@@ -353,7 +353,7 @@ function secondsToWin(world, most = 40) { const { id } = world.choice; let n = 0
 
 test("doors and stones stand apart, with nothing in the way", () => {
   const r = tune.choice.reach;
-  for (const room of [...dungeons.keep.rooms.slice(0, -1), ...dungeons.wilds.rooms.slice(0, -1)]) for (const kind of ["room", "boon"]) {
+  for (const room of [...dungeons.keep.rooms, ...dungeons.wilds.rooms].filter((r) => r.doors)) for (const kind of ["room", "boon"]) {
     const spots = choiceSpots(room, kind, 3);
     spots.forEach((a, i) => {
       for (const b of spots.slice(i + 1)) check(farApart(a, b) > r * 2 + 8, `${room.name}: ${kind} circles touch`);
@@ -445,7 +445,7 @@ test("every offer is different and possible, and the king's door comes at the en
       types.forEach((t) => { seen[t] = (seen[t] || 0) + 1; });
       const pick = plans[seed % 3];
       enterRoom(world, pick.room, step, pick.type);
-      check(world.waves.length && world.waves.every((w) => w.length), "an empty fight");
+      check(world.event || (world.waves.length && world.waves.every((w) => w.length)), "an empty fight");
       path.push(pick.type);
     }
   }
@@ -565,9 +565,10 @@ test("five phones see the same doors and go through together, over shaky interne
   host.start();
   const steps = guests.map(() => [0]), winners = guests.map(() => new Map()), truth = new Map();
   ticking(net, all, 1);
-  for (let i = 0; i < 60 * 45; i++) {
+  for (let i = 0; i < 60 * 90; i++) {
     const { world } = host;
-    if (world.phase === "fight") { world.waves = []; world.queue = []; world.foes = []; world.objective.time = world.objective.total; world.objective.stones.forEach((o) => { o.progress = 1; }); world.heroes.forEach((h) => { h.safe = 9; }); if (world.step >= 3) break; }
+    if (world.phase === "fight") { world.waves = []; world.queue = []; world.foes = []; world.objective.time = world.objective.total; world.objective.stones.forEach((o) => { o.progress = 1; }); world.heroes.forEach((h) => { h.safe = 9; }); }
+    if (world.step >= 3) break;
     robotsPlay(party);
     ticking(net, all, 1 / 60);
     if (world.choice && world.choice.winner >= 0) truth.set(world.choice.id, world.choice.winner);
@@ -1027,7 +1028,7 @@ test("puffshrooms, clouds, webs and pools do their jobs, and slows never add up"
   check(pool.hazard.gone && Math.abs(pool.hero.hp - 10 - pool.hero.stats.health * 0.3) < 2, "drank to " + pool.hero.hp);
 });
 test("a finished room is completely safe", () => {
-  for (const id of biomes) for (let map = 0; map < dungeons[id].rooms.length - 1; map++) {
+  for (const id of biomes) for (let map = 0; map < stepsIn(dungeons[id]) - 1; map++) {
     const world = createWorld({ dungeon: id, seed: map + 1 });
     addHero(world, { ...somebody(), slot: 0 }); enterRoom(world, map, 1, "battle");
     const [hero] = world.heroes, archer = put_(world, id === "keep" ? "archer" : "thornArcher", 700, 300);
@@ -1322,7 +1323,7 @@ const crystalWorld = (size = 1, more = {}) => holdWorld(size, { objective: "crys
 const itemsIn = (world) => world.grants.filter((g) => g.item).length + world.drops.filter((d) => d.kind === "item").length;
 test("the crystal stands in a free spot in every room, away from the chest", () => {
   for (const dungeon of biomes) dungeons[dungeon].rooms.forEach((room, map) => {
-    if (!room.doors) return;
+    if (!room.doors || room.safe) return;
     const world = crystalWorld(3, { dungeon, map }), { crystal } = world.objective;
     check(crystal && openSquares(world.room).free[squareOf(world.room, crystal.x, crystal.y)] && farApart(crystal, world.chest) > 125 && crystal.x > 300, room.name + " has a bad spot for it");
     check(world.waves.length === 3 && crystalWorld(1, { dungeon, map }).waves.length === 2, "wrong number of waves");
@@ -1429,4 +1430,330 @@ test("robots can guard the crystal in both places, alone and with friends", () =
     words.push(`${size}: saved ${saved_}/6 ${Math.round(seconds)}s`);
   }
   return words.join(", ");
+});
+
+// ----- Safe rooms: the shop, the shrine and the mystery chest -----
+const safeMap = (id) => dungeons[id].rooms.findIndex((r) => r.safe);
+function eventWorld(type, size = 1, { dungeon = "keep", seed = 3, step = 3, difficulty = 0 } = {}) {
+  const world = createWorld({ dungeon, seed, difficulty });
+  for (let i = 0; i < size; i++) addHero(world, { ...somebody(classOrder[i % 3], { pid: "visitor" + i }), slot: i });
+  enterRoom(world, safeMap(dungeon), step, type);
+  world.heroes.forEach((h) => { h.usedAttacks = 0; });
+  return world;
+}
+// Everybody walks to this thing, and the circle fills.
+function pickIt(world, which) {
+  const { id } = world.choice, option = world.choice.options.find((o) => o.pick === which || o.boon === which || o.type === which);
+  runFor(world, 15, () => { if (world.choice && world.choice.id === id) world.heroes.forEach((h) => standAt(h, option)); });
+}
+test("safe rooms show up about once or twice in an adventure, never twice in a row, and never the same one twice", () => {
+  let offers = 0, none = 0;
+  const runs = 400, seen = {};
+  for (let seed = 1; seed <= runs; seed++) {
+    const world = createWorld({ dungeon: seed % 2 ? "keep" : "wilds", seed });
+    addHero(world, { ...somebody(), slot: 0 });
+    enterRoom(world, 0);
+    let mine = 0;
+    while (world.step < 7) {
+      openDoors(world);
+      const doors = world.choice.options, event = doors.find((d) => roomKinds[d.type].event);
+      check(doors.length === 3 && doors.filter((d) => roomKinds[d.type].event).length <= 1, "too many safe rooms at once");
+      if (event) { mine++; seen[event.type] = (seen[event.type] || 0) + 1; check(!world.event && world.step + 1 >= tune.events.from && event.objective === "safe" && !world.eventsSeen.includes(event.type), "a safe room where it shouldn't be"); }
+      const pick = event && seed % 3 ? event : doors.find((d) => d !== event);
+      enterRoom(world, pick.room, world.step + 1, pick.type, pick.objective);
+      check(!!world.event === !!roomKinds[world.type].event && (world.phase === "clear") === !!world.event, "wrong phase");
+    }
+    check(world.eventsSeen.length <= tune.events.most && new Set(world.eventsSeen).size === world.eventsSeen.length, "went to " + world.eventsSeen);
+    openDoors(world);
+    check(world.choice.options.length === 1 && world.choice.options[0].type === "boss" && world.choice.options[0].room === 8, "no boss at the end");
+    offers += mine; if (!mine) none++;
+  }
+  check(offers / runs > 0.8 && offers / runs < 1.8 && eventOrder.every((k) => seen[k] > 30), `${offers / runs} each: ${JSON.stringify(seen)}`);
+  return `${(offers / runs).toFixed(2)} offers in each adventure, none in ${Math.round((none / runs) * 100)}%`;
+});
+test("a safe room is safe: no monsters, no hazards, and nobody gets healed for free", () => {
+  for (const dungeon of biomes) for (const type of eventOrder) {
+    const world = eventWorld(type, 2, { dungeon });
+    world.boons.push("wildMagic");
+    world.heroes[0].hp = 20;
+    runFor(world, 20);
+    check(!world.foes.length && !world.zones.length && !world.hazards.length && !world.waves.length && world.phase === "clear", type + " isn't safe");
+    check(world.heroes[0].hp === 20 && world.choice, type + " healed somebody or lost its doors");
+    fallDown(world, world.heroes[0]);
+    standAt(world.heroes[1], world.heroes[0]); world.heroes[1].input.help = true;
+    runFor(world, 3.2);
+    check(world.heroes[0].state === "up", "couldn't help a friend up in " + type);
+  }
+});
+test("everybody has to stand at a door to leave a safe room, but lost phones don't count", () => {
+  for (const type of ["merchant", "shrine"]) {
+    const world = eventWorld(type, 3), [a, b, c] = world.heroes;
+    if (type === "shrine") pickIt(world, "noThanks");
+    const { options } = world.choice, away = { x: 550, y: 600 };
+    awake(world);
+    [a, b, c].forEach((h) => standAt(h, away));
+    options.forEach((o) => { o.progress = 0; });
+    standAt(a, options[0]); standAt(b, options[0]);
+    runFor(world, 20);
+    check(world.step === 3 && options[0].progress === 0 && world.choice.need === 3, type + " left without somebody");
+    standAt(c, options[2]); // a different door is fine: then it's a race
+    const took = secondsToWin(world);
+    check(Math.abs(took - (tune.events.leave * 3) / 2) < 0.1 && world.choice.winner === 0, `${type}: took ${took}`);
+    runFor(world, tune.events.notice + 0.2);
+    check(world.step === 4 && !world.event, "didn't leave");
+  }
+  const world = eventWorld("merchant", 2);
+  awake(world); standAt(world.heroes[0], world.choice.options[1]); Object.assign(world.heroes[1], { away: true, awayFor: 3 });
+  check(Math.abs(secondsToWin(world) - tune.events.leave) < 0.1, "waited for a lost phone");
+  const crawl = eventWorld("merchant", 2);
+  awake(crawl); fallDown(crawl, crawl.heroes[1]); standAt(crawl.heroes[0], crawl.choice.options[1]); standAt(crawl.heroes[1], { x: 900, y: 600 });
+  runFor(crawl, 6);
+  check(crawl.choice.winner < 0, "left a fallen friend behind");
+  standAt(crawl.heroes[1], crawl.choice.options[1]);
+  check(secondsToWin(crawl) < tune.events.leave + 0.1, "a fallen friend at the door should count");
+  const gone = eventWorld("merchant");
+  Object.assign(gone.heroes[0], { away: true, awayFor: tune.away.grace + 1 });
+  runFor(gone, 0.2);
+  check(gone.phase === "lost", "nobody is left, but it goes on");
+});
+test("the shop has good things for each class, with fair prices and room to stand", () => {
+  let cheapest = 1e9, dearest = 0;
+  for (const dungeon of biomes) for (let seed = 1; seed < 60; seed++) {
+    const world = eventWorld("merchant", 5, { dungeon, seed, difficulty: seed % 3 });
+    for (const hero of world.heroes) {
+      const stock = world.event.stocks[hero.person.pid], gear = stock.filter((o) => o.item);
+      check(stock.length >= 3 && stock.length <= 5 && gear.length === tune.shop.items && stock.filter((o) => o.juice).length === 1, "odd shop");
+      check(gear.every((o) => goodItem(o.item, hero.person.cls) && o.price > sellPrice(o.item)) && new Set(gear.map((o) => items[o.item.b].slot)).size === gear.length, "something this hero can't use");
+      for (const { price } of gear) { cheapest = Math.min(cheapest, price); dearest = Math.max(dearest, price); }
+    }
+    const { room } = world, spots = wareSpots(room, 5);
+    for (const spot of spots) check(spot.x > 60 && spot.x < room.w - 60 && spot.y < room.h - 60 && choiceSpots(room, "room", 3).every((d) => farApart(d, spot) > tune.choice.reach + tune.shop.reach), "the shop is in the way of a door");
+    check(135 > tune.shop.reach * 2, "two things to buy are too close together");
+  }
+  return `gear costs ${cheapest} to ${dearest} coins`;
+});
+test("the shop sells each thing once, and only to somebody who can pay", () => {
+  const world = eventWorld("merchant", 2), [hero, friend] = world.heroes, pid = hero.person.pid, stock = world.event.stocks[pid], ask = (offer, coins, event = 3) => sellTo(world, pid, { event, offer, coins }), last = stock.length - 1;
+  check(ask(0, stock[0].price - 1).no === "coins" && !stock[0].sold, "sold it too cheap");
+  check(ask(0, 5000, 2).no === "closed" && ask(9, 5000).no === "closed" && sellTo(world, "stranger1", { event: 3, offer: 0, coins: 5000 }).no === "closed", "sold something strange");
+  check(ask(last, 5000).no === "full" && !stock[last].sold, "sold juice to a healthy hero");
+  hero.hp = 10;
+  check(ask(last, 5000).offer && hero.hp === hero.stats.health, "juice didn't work");
+  check(ask(0, stock[0].price).offer && ask(0, 5000).again, "sold it twice");
+  check(!world.event.stocks[friend.person.pid].some((o) => o.sold), "used up a friend's things");
+  enterRoom(world, 2, 4, "battle");
+  check(ask(1, 5000, 3).no === "closed" && ask(1, 5000, 4).no === "closed", "sold something after leaving");
+});
+test("paying and getting it happen together or not at all, once", () => {
+  const thing = { b: "trailBoots", r: 1, l: 1 }, buy = (price, id = "shop-1") => ({ id, pid: "savedhero", xp: 0, coins: 0, beat: 0, price, items: [{ ...thing }] });
+  const hero = savedHero({ coins: 100 });
+  takeReward(hero, buy(60)); check(!takeReward(hero, buy(60)), "took it twice");
+  check(hero.coins === 40 && hero.bag.length === 1, `${hero.coins} coins, ${hero.bag.length} items`);
+  const no = takeReward(hero, buy(60, "shop-2"));
+  check(no.refused && hero.coins === 40 && hero.bag.length === 1 && !takeReward(hero, buy(1, "shop-2")), "half a deal");
+  const full = savedHero({ coins: 100, bag: Array.from({ length: bagSize }, (_, i) => ({ u: i + 1, b: "ironrootArmor", r: 4, l: 9 })) });
+  takeReward(full, buy(50));
+  check(full.bag.length === bagSize && full.bag.some((i) => i.b === "trailBoots"), "a full bag sold what you just bought");
+  const good = { id: "abc-1", pid: "savedhero", xp: 0, coins: 0, items: [], price: 5 };
+  check(readReward(good).price === 5 && readReward({ ...good, price: undefined }).price === 0 && [-5, 1.5, "5", null].every((price) => !readReward({ ...good, price })), "took a strange price");
+});
+// Phones with real saves, so we can count every coin
+async function shoppers(count, options = {}) {
+  const party = await friends(count, options, "keep"), wallets = {};
+  for (const s of party.all) {
+    const person = s.isHost ? s.seats[0].person : s.person, hero = (wallets[person.pid] = tidyHero({ id: person.pid, cls: person.cls, coins: 3000 }));
+    s.hero = hero; s.said = [];
+    s.listeners.push((item) => { if (item.type === "reward") takeReward(hero, item.reward); if (item.type === "sorry") s.said.push(item.why); });
+  }
+  party.host.start();
+  ticking(party.net, party.all, 1);
+  enterRoom(party.host.world, safeMap("keep"), 3, "merchant");
+  ticking(party.net, party.all, 0.6);
+  return { ...party, wallets };
+}
+const mineIn = (s) => s.getView().event.stocks[s.mySlot];
+test("five friends shop at the same time over shaky internet: every coin and item is right", async () => {
+  const { net, host, all } = await shoppers(5, { delay: 0.08, shake: 0.06, repeat: 0.4 });
+  const before = JSON.stringify(host.world.event.stocks);
+  check(all.every((s) => mineIn(s).length === 4 && mineIn(s).filter((o) => o.item).every((o) => goodItem(o.item, s.hero.cls))), "somebody can't see their things");
+  const cost = new Map();
+  for (const n of [0, 2]) {
+    all.forEach((s) => { cost.set(s, (cost.get(s) || 0) + mineIn(s)[n].price); s.buy(3, n, s.hero.coins); s.buy(3, n, s.hero.coins); }); // a double tap
+    ticking(net, all, 1.5);
+  }
+  for (const s of all) check(s.hero.coins === 3000 - cost.get(s) && s.hero.bag.length === 2 && mineIn(s).filter((o) => o.sold).length === 2 && !s.said.length, `${s.hero.coins} coins, ${s.hero.bag.length} items, said ${s.said}`);
+  all.forEach((s) => s.buy(3, 1, 2)); // not enough coins
+  ticking(net, all, 1.5);
+  check(all.every((s) => s.said.join() === "coins" && s.hero.bag.length === 2), "sold it for 2 coins");
+  check(!host.pending.length, "still waiting: " + JSON.stringify(host.pending));
+  check(JSON.stringify(host.world.event.stocks).replace(/"sold":true/g, '"sold":false') === before, "the things changed");
+});
+test("a phone that drops out while buying gets it once, or not at all, and sees the same things again", async () => {
+  for (const wait of [0, 0.03, 0.07, 0.12, 0.17, 0.3]) {
+    const { net, host, guests: [guest] } = await shoppers(2), { price } = mineIn(guest)[0], seen = JSON.stringify(mineIn(guest).map((o) => o.item || 0)), { hero } = guest;
+    guest.buy(3, 0, hero.coins);
+    ticking(net, [host, guest], 0.02);
+    ticking(net, [host, guest], wait);
+    net.unplug("guest1");
+    ticking(net, [host], 1);
+    const back = createGuest({ code: "BCDFG", person: guest.person });
+    back.listeners.push((item) => { if (item.type === "reward") takeReward(hero, item.reward); });
+    back.join(net.open("guest1b")); await rest();
+    ticking(net, [host, back], 4);
+    const sold = host.world.event.stocks.guesthero1[0].sold;
+    check(hero.bag.length === (sold ? 1 : 0) && hero.coins === 3000 - (sold ? price : 0) && !host.pending.length, `after ${wait}: sold ${sold}, ${hero.bag.length} items, ${hero.coins} coins`);
+    check(JSON.stringify(mineIn(back).map((o) => o.item || 0)) === seen, "different things after coming back");
+    if (!sold) { back.buy(3, 0, hero.coins); ticking(net, [host, back], 1); check(hero.bag.length === 1, "couldn't buy after coming back"); }
+  }
+});
+test("leaving in the middle of buying still ends one way, and losing later keeps what you bought", async () => {
+  for (const wait of [0, 0.05, 0.1]) {
+    const { net, host, guests: [guest], all } = await shoppers(2), { hero } = guest, { price } = mineIn(guest)[0];
+    guest.buy(3, 0, hero.coins);
+    ticking(net, all, 0.02 + wait);
+    enterRoom(host.world, 2, 4, "battle");
+    ticking(net, all, 2, () => host.world.heroes.forEach((h) => { h.safe = 9; }));
+    check((hero.coins === 3000 && !hero.bag.length) || (hero.coins === 3000 - price && hero.bag.length === 1), `${hero.coins} coins and ${hero.bag.length} items`);
+    check(!guest.buying && !host.pending.length, "still waiting");
+    const kept = hero.bag.length;
+    host.world.heroes.forEach((h) => { h.safe = 0; fallDown(host.world, h); });
+    ticking(net, all, 6);
+    check(host.phase === "camp" && hero.bag.length >= kept, "lost something");
+  }
+});
+test("strange shop and event messages change nothing", async () => {
+  const { net, host, guests: [guest], all } = await shoppers(2), { hero } = guest;
+  for (const bad of [{}, { run: 1 }, { run: 99, event: 3, offer: 0, coins: 5000 }, { run: 1, event: 3, offer: -1, coins: 5000 }, { run: 1, event: 3, offer: 0, coins: "9999" }, { run: 1, event: 3, offer: 0, coins: Infinity }, { run: 1, event: "3", offer: 0, coins: 5000 }]) guest.transport.send("lobby", { say: "buy", ...bad }, guest.hostId);
+  ticking(net, all, 1);
+  check(hero.coins === 3000 && !hero.bag.length && !host.world.event.stocks.guesthero1.some((o) => o.sold), "bought something strange");
+  const good = JSON.parse(JSON.stringify(packFrame(host.world))), [id, state, part, picked, mimic, x, y, shop] = good.v;
+  check(readFrame(good).event.stocks[1].length === 4 && readFrame(good).type === "merchant", "lost the shop");
+  for (const v of [undefined, 5, [], [id, 99, part, picked, mimic, x, y, shop], [id, state, 500, picked, mimic, x, y, shop], [id, state, part, 77, mimic, x, y, shop], [id, state, part, picked, mimic, "x", y, shop], [id, state, part, picked, mimic, x, y, 3], [id, state, part, picked, mimic, x, y, [[0, [[9999, 0, 1, 5, 0]]]]], [id, state, part, picked, mimic, x, y, [[0, [[0, 0, 1, -5, 0]]]]], [id, state, part, picked, mimic, x, y, [[9, []]]]]) check(readFrame({ ...good, v }) === null, "took " + JSON.stringify(v));
+});
+test("the shrine offers something safe, something risky and no thanks, and the party gets one of them once", () => {
+  const offered = new Set();
+  for (let seed = 1; seed <= 60; seed++) {
+    const world = eventWorld("shrine", 1 + (seed % 5), { seed, step: 2 + (seed % 6), dungeon: biomes[seed % 2] }), [safe, risky, no] = world.choice.options;
+    check(boons[safe.boon].shrine === "safe" && boons[risky.boon].shrine === "bargain" && boons[risky.boon].cost && no.pick === "noThanks", "strange offer");
+    if (risky.boon === "championPact") check(world.step <= stepsIn(world.dungeon) - 4, "a dare with no time left");
+    offered.add(risky.boon); offered.add(safe.boon);
+  }
+  check(offered.size === 6, "never saw them all: " + [...offered]);
+  for (const which of ["mighty", "noThanks"]) {
+    let world, seed = 1;
+    do world = eventWorld("shrine", 3, { seed: seed++ }); while (which !== "noThanks" && !world.choice.options.some((o) => o.boon === which));
+    pickIt(world, which);
+    check(world.boons.join() === (which === "mighty" ? "mighty" : "") && world.choice && world.choice.kind === "room" && world.step === 3, `${which}: ${world.boons}`);
+  }
+  for (let seed = 1; seed < 40; seed++) check(!doorWorld(2, { step: 1, map: 1, type: "blessing", seed }).choice.options.some((o) => boons[o.boon].shrine), "a Blessing room gave away a bargain");
+  check(!boonsLeft(doorWorld(1, { boons: ["hunters"] }), 3, "bargain").includes("treasurePact") && !boonsLeft(doorWorld(1, { boons: ["treasurePact"] })).includes("hunters"), "the same power twice");
+});
+test("every blessing and bargain does what its sign says, the good and the bad", () => {
+  const start = (id) => { const world = testWorld(["guardian", "ranger"]); if (id) grantBoon(world, id, 0, 0); return world; }, stats = (id) => start(id).heroes[0].stats, plain = stats("");
+  check(stats("sturdy").health > plain.health * 1.1 && stats("mighty").damage > plain.damage * 1.05, "blessings");
+  check(stats("fleetPact").speed > plain.speed * 1.1 && stats("fleetPact").hurry < plain.hurry * 0.9, "Fleet Pact");
+  const walk = (id) => { const world = start(id), foe = put_(world, "goblin", 1100, 400); runFor(world, 2); return 1100 - foe.x; };
+  const faster = walk("fleetPact") / walk("");
+  check(faster > 1.08 && faster < 1.16, "monsters walk " + faster);
+  const zap = (id) => { const world = start(id), [hero] = world.heroes, foe = put_(world, "dummy", hero.x + 60, hero.y); foe.hp = 1e6; hero.input.specials = 1; runFor(world, 1); return 1e6 - foe.hp; };
+  check(Math.abs(zap("wildMagic") / zap("") - 1.4) < 0.01, "Wild Magic");
+  const wild = (type, objective, map) => { const world = createWorld({ dungeon: "wilds", seed: 3 }); addHero(world, { ...somebody(), slot: 0 }); world.boons.push("wildMagic"); enterRoom(world, map, 3, type, objective); return world.hazards.filter((h) => h.kind === "rubble").length; };
+  check(wild("battle", "clear", 2) === 1 && wild("blessing", "ritual", 2) === 0 && wild("boss", "clear", 8) === 0, "falling stones");
+  let extra = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const count = (list) => { const world = createWorld({ dungeon: "keep", seed }); addHero(world, { ...somebody(), slot: 0 }); world.boons.push(...list); enterRoom(world, 2, 3, "battle"); return [world.waves.flat().length, world.pay]; }, [a] = count([]), [b, pay] = count(["treasurePact"]);
+    check(b - a === 0 || b - a === 1, "extra " + (b - a)); check(pay > 0, "no pay"); extra += b - a;
+  }
+  check(extra > 15 && extra < 45, `an extra monster in ${extra} of 60 rooms`);
+  check(boonLoot(start("treasurePact")).loot === boons.treasurePact.loot, "no more treasure");
+});
+test("the Champion's Dare turns Battle doors into Elite ones until the party wins one", () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const world = eventWorld("shrine", 1, { seed, step: 2 });
+    grantBoon(world, "championPact", 0, 0);
+    let plans = nextRooms(world);
+    check(plans.length === 3 && plans.some((p) => p.type === "elite") && !plans.some((p) => p.type === "battle"), "" + plans.map((p) => p.type));
+    check(plans.filter((p) => p.type === "elite").every((p) => p.objective === "clear"), "a strange job");
+    const other = plans.find((p) => p.type !== "elite"), elite = plans.find((p) => p.type === "elite");
+    enterRoom(world, other.room, 3, other.type, other.objective);
+    check(world.eliteDue && nextRooms(world).some((p) => p.type === "elite"), "forgot the dare");
+    enterRoom(world, elite.room === world.roomIndex ? 5 : elite.room, 4, "elite");
+    check(!world.eliteDue && boonLoot(world).xp > 1, "still dared");
+  }
+  const battles = Array.from({ length: 40 }, (_, seed) => { const world = eventWorld("shrine", 1, { seed: seed + 1, step: 2 }); world.boons.push("championPact"); return nextRooms(world); }).flat();
+  check(battles.some((p) => p.type === "battle"), "never a Battle again");
+});
+test("the safe chest is always safe, and the magic one is better or bites", () => {
+  let mimics = 0;
+  const rarity = { safeChest: 0, magicChest: 0 }, runs = 120;
+  for (let seed = 1; seed <= runs; seed++) for (const pick of ["safeChest", "magicChest"]) {
+    const world = eventWorld("mystery", 1 + (seed % 5), { seed, dungeon: biomes[seed % 2] }), size = world.heroes.length;
+    pickIt_(world, pick);
+    if (world.event.mimic) {
+      check(pick === "magicChest", "the safe chest bit somebody");
+      check(world.phase === "clear" && !world.foes.length && packFrame(world).v[4] === (world.event.state === "wobble" ? 0 : 1), "it told us too early");
+      mimics++;
+      runFor(world, tune.events.wobble + tune.events.teeth + 0.1);
+      check(world.phase === "fight" && world.foes.some((f) => f.kind === "mimic") && !world.choice, "no Mimic: " + world.phase);
+      runFor(world, 14, () => { world.heroes.forEach((h) => { h.safe = 9; }); world.foes.forEach((f) => { if (f.spawning <= 0) hurtFoe(world, f, 1e6, { hero: world.heroes[0] }); }); });
+    } else runFor(world, tune.events.wobble + 0.1);
+    const got = [...world.drops.filter((d) => d.item).map((d) => d.item), ...world.grants.filter((g) => g.item).map((g) => g.item)];
+    check(got.length >= size && got.length <= size + 4 && world.event.state === "done" && world.choice && world.choice.kind === "room", `${pick}: ${got.length} items for ${size}, ${world.event.state}`);
+    rarity[pick] += got.slice(0, size).reduce((sum, i) => sum + i.r, 0) / size / runs;
+  }
+  check(mimics > runs * 0.25 && mimics < runs * 0.55 && rarity.magicChest > rarity.safeChest + 0.5, `${mimics} mimics, ${JSON.stringify(rarity)}`);
+  return `${mimics} of ${runs} were a Mimic. Rarity ${rarity.safeChest.toFixed(1)} and ${rarity.magicChest.toFixed(1)}`;
+});
+// Stops as soon as the chest is picked, so we can watch what happens next
+function pickIt_(world, pick) { const option = world.choice.options.find((o) => o.pick === pick); while (world.event.state === "open") { world.heroes.forEach((h) => standAt(h, option)); stepWorld(world); } }
+test("the Mimic warns before every move, and losing to it is a normal loss that keeps your things", () => {
+  const world = testWorld(["guardian"]), hero = world.heroes[0], foe = put_(world, "mimic", 700, 400), kinds = new Set();
+  standAt(hero, { x: 560, y: 400 });
+  runFor(world, 25, () => { hero.hp = 100; hero.safe = 9; for (const z of world.zones) { check(z.total > 0.8, "too quick"); kinds.add(z.shape); } });
+  check(kinds.size === 3, "only did " + [...kinds]);
+  let bite, seed = 1;
+  do { bite = eventWorld("mystery", 2, { seed: seed++ }); pickIt_(bite, "magicChest"); } while (!bite.event.mimic);
+  bite.grants.push({ pid: "visitor0", xp: 5 });
+  runFor(bite, tune.events.wobble + tune.events.teeth + 0.1);
+  bite.heroes.forEach((h) => fallDown(bite, h));
+  runFor(bite, 0.2);
+  check(bite.phase === "lost" && bite.grants.some((g) => g.xp === 5), "not lost: " + bite.phase);
+});
+test("robots can beat the Mimic in both places, alone and with friends", () => {
+  const words = [];
+  for (const dungeon of biomes) for (const size of [1, 2, 5]) {
+    let won = 0, seconds = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const world = eventWorld("mystery", size, { dungeon, seed });
+      world.heroes.forEach((h) => { h.person.level = dungeon === "wilds" ? 4 : 2; freshenStats(world, h); h.hp = h.stats.health; });
+      pickIt_(world, "magicChest"); world.event.mimic = true;
+      const from = world.time;
+      runFor(world, 3.6);
+      while (world.phase === "fight" && world.time < 200) { world.heroes.forEach((h) => { h.input = robotInput(world, h, "family"); }); stepWorld(world); }
+      check(world.phase !== "fight", "never finished");
+      if (world.phase === "clear") won++;
+      seconds += (world.time - from) / 8;
+    }
+    check(won >= 5, `${dungeon} with ${size}: won ${won} of 8`);
+    words.push(`${size}: ${won}/8 ${Math.round(seconds)}s`);
+  }
+  return words.join(", ");
+});
+test("five phones see the same shrine and chest, over shaky internet, and a new adventure starts fresh", async () => {
+  const party = await friends(5, { delay: 0.08, shake: 0.06, repeat: 0.3 }, "keep"), { net, host, guests, all } = party;
+  host.start(); ticking(net, all, 1);
+  enterRoom(host.world, safeMap("keep"), 3, "shrine"); ticking(net, all, 0.6);
+  const words = (s) => s.getView().choice.options.map((o) => o.boon || o.pick).join();
+  check(guests.every((g) => words(g) === words(host) && g.getView().event.kind === host.getView().event.kind), "different shrines");
+  grantBoon(host.world, "fleetPact", 0, 0);
+  enterRoom(host.world, safeMap("keep"), 4, "mystery"); ticking(net, all, 0.6);
+  host.world.heroes.forEach((h) => standAt(h, host.world.choice.options[1]));
+  ticking(net, all, tune.events.look + 5 + 0.9);
+  check(guests.every((g) => g.getView().event.picked === "magicChest"), "different chests");
+  host.world.event.mimic = true;
+  ticking(net, all, 3.5, () => host.world.heroes.forEach((h) => { h.safe = 9; }));
+  check(guests.every((g) => g.getView().phase === "fight" && g.getView().foes.some((f) => f.kind === "mimic") && g.getView().boons.join() === "fleetPact"), "somebody can't see the Mimic");
+  host.world.heroes.forEach((h) => { h.safe = 0; fallDown(host.world, h); }); ticking(net, all, 6);
+  host.start(); ticking(net, all, 1);
+  check(!host.world.boons.length && !host.world.eventsSeen.length && guests.every((g) => !g.getView().boons.length && !g.getView().event), "a bargain followed us home");
 });
