@@ -43,12 +43,13 @@ function updateCamera(seconds) {
     const view = views[viewNow];
     const parked = mode === "station";
     const extra = saved.extraCars;
-    camera.middle += ((buildOpen ? 10 : -extra * 2.4) - camera.middle) * ease;
+    camera.middle += ((aboard ? inside.far : buildOpen ? 10 : -extra * 2.4) - camera.middle) * ease;
     const spot = trackAt(trainSpot + camera.middle);
-    goal = [spot.x, spot.y + 3.6, spot.z];
+    goal = [spot.x, spot.y + (aboard ? 2.9 : 3.6), spot.z];
     yaw = spot.heading + dragTurn - (parked && viewNow === 0 ? 0 : view.behind);
     pitch = Math.max(0.08, Math.min(1.3, (parked && viewNow === 0 ? 0.2 : view.pitch) + dragTilt));
     far = buildOpen ? 40 : view.far + extra * 3;
+    if (aboard) far = viewNow === 3 ? 20 : 13; // come closer when you are inside
     if (buildOpen) { yaw = 0; pitch = 0.18; }
   }
   // When it switches between the train and the explorer, slide over instead of jumping.

@@ -85,6 +85,7 @@ let guests = [];
 function newGuests() {
   guests = guestSpots.map(([x, z], i) => ({
     x, z, seat: i, facing: Math.random() * 6,
+    look: makeLook(), standing: true,
     kind: Math.floor(Math.random() * riderKinds.length),
     scarf: pickOne(["#ff4f6d", "#ffd23f", "#4fc3ff", "#8dff9a", "#ff9a3c"]),
     mood: "resting", warmth: 1, given: pickOne(toppings).id, greeted: false, wordsLeft: 0, words: "",

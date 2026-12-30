@@ -10,10 +10,13 @@ const carPrices = [50, 90]; // what each extra train car costs
 const walkSpeed = 9;        // how fast your explorer walks
 const itemsPerPlace = 10;   // how many extra items hide close to where you hop off
 const itemsOnMap = 90;      // how many items are spread over the whole map
+const aboardSpeed = 4;      // how fast you walk inside the train
+const walkTip = 2;          // extra coins for serving someone in person
 const greetCoins = 3;       // coins for greeting a guest at the station
 const allGuestsCoins = 15;  // bonus for greeting every guest
 const powerSeconds = 10;    // how long the magic items work
 const chestCoins = 40;      // the treasure in the middle of the maze
+const animalRiders = false; // true turns everybody back into animals!
 const soundOn = true;
 const stationName = "MARSHMALLOW STOP";
 const skyColor = "#1b2358";
@@ -33,6 +36,8 @@ pen.scale(2, 2); // draw at double size so words look sharp; spots still go up t
 const wide = 800, tall = 500;
 setUp3D();
 addShape("drum", drumCorners(18));
+addShape("round", ballCorners(14, 24)); // a smoother ball, for faces
+addShape("limb", drumCorners(14));      // for arms and legs
 addShape("oval", roundCorners(72, 0)); // a smoother disc, for the big places on the map
 
 const engineSpot = 7.4;
@@ -110,6 +115,7 @@ function newRiders() {
   riders = seatSpots().map((x, seat) => ({
     x, seat,
     car: firstCarSpot - Math.round((firstCarSpot - x) / carGap) * carGap, // the middle of their car
+    look: makeLook(),
     kind: Math.floor(Math.random() * riderKinds.length),
     scarf: pickOne(["#ff4f6d", "#ffd23f", "#4fc3ff", "#8dff9a", "#ff9a3c"]),
     mood: "resting",                 // resting, wants, served or happy
@@ -153,7 +159,7 @@ function giveCocoa(seat) {
   if (teapotLeft <= 0) mugs--;
   rider.mood = "served";
   rider.given = toppings[picked].id;
-  flyingMugs.push({ rider, part: 0, rightTopping: picked === rider.order });
+  flyingMugs.push({ rider, part: 0, rightTopping: picked === rider.order, inPerson: closeTo(rider) });
   beep(500, 0.12);
 }
 
@@ -163,11 +169,12 @@ function pickTopping(number) {
   showButtons();
 }
 
-function mugLands(rider, rightTopping) {
+function mugLands(rider, rightTopping, inPerson = false) {
   // Being quick is worth more, and so is every amazing thing at your station.
   // The wrong topping still warms them up, but you only get the smallest tip.
   let tip = smallestTip;
   if (rightTopping) tip += Math.round(fastTip * rider.warmth) + toppingTip + saved.built.length;
+  if (inPerson) tip += walkTip;
   if (gumdropLeft > 0) tip *= 2;
   rider.mood = "happy";
   rider.wait = 4 + Math.random() * 3;
@@ -212,6 +219,7 @@ function startRide() {
 
 function toggleBuild() {
   if (mode !== "station") return;
+  if (aboard) walkAboard();
   buildOpen = !buildOpen;
   fillBuildPanel();
 }
@@ -270,7 +278,7 @@ function fillBuildPanel() {
 }
 
 const buttonJobs = { goButton: startRide, buildButton: toggleBuild, paintButton: changePaint, refillButton: refill, tootButton: toot,
-  hopButton: hopOffOrOn, backpackButton: toggleBackpack, viewButton: nextView,
+  hopButton: hopOffOrOn, backpackButton: toggleBackpack, viewButton: nextView, aboardButton: walkAboard,
   topping0: () => pickTopping(0), topping1: () => pickTopping(1), topping2: () => pickTopping(2) };
 for (const id in buttonJobs) {
   const button = document.getElementById(id);
@@ -293,6 +301,7 @@ toppings.forEach((topping, i) => {
 
 function showButtons() {
   const serving = !["station", "walking"].includes(mode);
+  document.getElementById("aboardButton").classList.toggle("picked", aboard);
   toppings.forEach((topping, i) => {
     const button = document.getElementById("topping" + i);
     button.hidden = !serving;
@@ -316,6 +325,7 @@ window.addEventListener("keydown", (event) => {
   if (backpackOpen) return; // the game is waiting
   keysDown[key] = true;
   if (key === "g") { hopOffOrOn(); return; }
+  if (key === "w") { walkAboard(); return; }
   if (key === "m") { mapIsBig = !mapIsBig; return; }
   if (mode === "walking") {
     if (key === " ") jump();
@@ -323,13 +333,13 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if (key === "c") nextView();
-  if (key === "arrowleft" || key === "arrowright") {
+  if (!aboard && (key === "arrowleft" || key === "arrowright")) {
     // If the camera is on the other side of the train, left and right swap over.
     const swapped = riderOnScreen(riders[0]).x > riderOnScreen(riders[riders.length - 1]).x;
     const step = (key === "arrowright") !== swapped ? 1 : -1;
     chosen = Math.max(0, Math.min(riders.length - 1, chosen + step));
   }
-  if (key === " ") mode === "station" ? startRide() : giveCocoa(chosen);
+  if (key === " ") mode === "station" ? startRide() : aboard ? spaceAboard() : giveCocoa(chosen);
   if (["1", "2", "3"].includes(key)) pickTopping(Number(key) - 1);
   if (key === "r") refill();
   if (key === "t") toot();
@@ -357,7 +367,7 @@ canvas.addEventListener("pointerdown", (event) => {
   const spot = findSpot(event);
   if (tappedMap(spot)) { mapIsBig = !mapIsBig; return; }
   if (mapIsBig) { mapIsBig = false; return; }
-  if (mode === "walking") touchSpot = spot;
+  if (mode === "walking" || aboard) { touchSpot = spot; touchStart = time; }
   else drag = { x: spot.x, y: spot.y, moved: 0 };
 });
 canvas.addEventListener("pointermove", (event) => {
@@ -374,6 +384,7 @@ canvas.addEventListener("pointermove", (event) => {
 });
 window.addEventListener("pointerup", () => {
   if (drag && drag.moved <= 12) tapTrain(drag);
+  if (aboard && touchSpot && time - touchStart <= 0.2) tapTrain(touchSpot);
   drag = touchSpot = null;
 });
 window.addEventListener("pointercancel", () => { drag = touchSpot = null; });
@@ -396,7 +407,8 @@ function onTrain(car, forward, up, side) {
   const c = Math.cos(spot.heading), s = Math.sin(spot.heading);
   return { x: spot.x + forward * c + side * s, y: spot.y + up + forward * Math.sin(spot.slope), z: spot.z - forward * s + side * c };
 }
-function riderSpot(rider, up) { return onTrain(rider.car, rider.x - rider.car, up, 0); }
+const seatSide = -0.65; // riders sit next to the walkway
+function riderSpot(rider, up) { return onTrain(rider.car, rider.x - rider.car, up, seatSide); }
 function riderOnScreen(rider) {
   const spot = riderSpot(rider, 2.6);
   return flatSpot(spot.x, spot.y, spot.z);
@@ -454,6 +466,7 @@ function update(seconds) {
   updateTrain(seconds);
   if (mode === "walking") updateWalking(seconds);
   else updateRiders(seconds); // riders wait nicely while you explore
+  if (aboard) updateAboard(seconds);
   updateGuests(seconds);
   updateCamera(seconds);
   updateFlyingItems(seconds);
@@ -475,7 +488,7 @@ function update(seconds) {
   }
   for (const mug of flyingMugs) {
     mug.part += seconds * 2.2;
-    if (mug.part >= 1) mugLands(mug.rider, mug.rightTopping);
+    if (mug.part >= 1) mugLands(mug.rider, mug.rightTopping, mug.inPerson);
   }
   flyingMugs = flyingMugs.filter((mug) => mug.part < 1);
 
@@ -507,14 +520,18 @@ function draw3D() {
   drawOnTrack(trainSpot + engineSpot, () => drawEngine(0, paint, traveled, time));
   for (const car of carSpots()) {
     drawOnTrack(trainSpot + car, () => {
-      drawCar(0, paint, traveled, time);
+      drawCar(0, paint, traveled, time, aboard && camera.pitch > 0.4); // no roof when you look from above
+      save3D();
+      move3D(0, animalRiders ? 0.1 : 0, seatSide);
       for (const rider of riders) if (Math.abs(rider.car - car) < 0.1) drawRider(rider, rider.x - car, time);
+      restore3D();
+      if (aboard && carYouAreIn() === car) drawAboard(car);
     });
   }
   for (const mug of flyingMugs) {
-    const from = onTrain(engineSpot, 0.8, 4, 0), to = riderSpot(mug.rider, 2);
+    const from = mug.inPerson && aboard ? insideSpot(2) : onTrain(engineSpot, 0.8, 4, 0), to = riderSpot(mug.rider, 2);
     const between = (a, b) => a + (b - a) * mug.part;
-    drawMug(between(from.x, to.x), between(from.y, to.y) + Math.sin(mug.part * Math.PI) * 3.5, between(from.z, to.z), 0.7, "#ff6b6b", mug.rider.given);
+    drawMug(between(from.x, to.x), between(from.y, to.y) + Math.sin(mug.part * Math.PI) * (mug.inPerson ? 0.4 : 3.5), between(from.z, to.z), 0.7, "#ff6b6b", mug.rider.given);
   }
   drawThingsInSnow();
   if (mode === "walking") drawExplorer();
@@ -619,6 +636,7 @@ function drawWords() {
   const atStation = mode === "station" || (mode === "walking" && walkFrom === "station");
   if (!atStation) drawRideWords();
   drawGuestWords();
+  drawAboardWords();
   if (!buildOpen) drawMap();
   drawFlyingItems();
   for (const word of popWords) {
@@ -627,7 +645,7 @@ function drawWords() {
     if (spot.deep > 1) write(word.words, spot.x, spot.y, 22, "#ffd166");
   }
   if (placeWordsLeft > 0 && placeNow) write(placeNow.name, wide / 2, 90, 34, "#ffffff");
-  const hint = mode === "riding" ? "Pick the topping in the bubble (1, 2, 3), then tap the rider (or ← → and Space)." : "";
+  const hint = mode === "riding" && aboard ? "Walk up to a bubble, pick the topping (1, 2, 3), then press Space or tap the rider!" : mode === "riding" ? "Pick the topping in the bubble (1, 2, 3), then tap the rider (or ← → and Space)." : "";
   write(message || hint, buildOpen ? 250 : wide / 2, tall - 24, buildOpen ? 15 : 18);
 }
 

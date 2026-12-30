@@ -28,6 +28,7 @@ function hopOffOrOn() {
 
 function startWalking(from) {
   if (buildOpen) toggleBuild();
+  aboard = false;
   walkFrom = from;
   mode = "walking";
   // Hop out next to the train. If it's on a bridge, that's a big jump!
@@ -86,7 +87,7 @@ function trainBoxes() {
   const boxes = [];
   for (const spot of [engineSpot, ...carSpots()]) {
     const { x, y, z, heading } = trackAt(trainSpot + spot);
-    if (y < 2.2) boxes.push({ x, z, heading, halfX: 2.5, halfZ: 1 }); // you can walk under a high bridge
+    if (y < 2.2) boxes.push({ x, z, heading, halfX: 2.5, halfZ: 1.35 }); // you can walk under a high bridge
   }
   return boxes;
 }
@@ -168,22 +169,22 @@ function updateFlyingItems(seconds) {
 
 // ----- Drawing -----
 function drawExplorer() {
-  const swing = Math.sin(explorer.steps) * 0.35;
   shape3D("disc", explorer.x, floorAt(explorer.x, explorer.z) + 0.12, explorer.z, 0.6, 1, 0.6, "#8fa3cf", 0, 0.5); // shadow
   save3D();
   move3D(explorer.x, explorer.jump, explorer.z);
   turnY(explorer.facing);
-  for (const side of [-1, 1]) {
-    shape3D("ball", side * 0.2, 0.18, side * swing, 0.18, 0.18, 0.26, "#3b2f6b");            // boots
-    shape3D("ball", side * 0.52, 0.85, -side * swing * 0.8, 0.17, 0.3, 0.17, "#ffb52e");     // arms
-    shape3D("ball", side * 0.16, 1.55, 0.39, 0.06, 0.08, 0.05, "#1a1a2e");                   // eyes
-  }
-  shape3D("ball", 0, 0.8, 0, 0.5, 0.55, 0.44, "#ffb52e");     // puffy coat
-  shape3D("box", 0, 0.9, -0.5, 0.62, 0.7, 0.34, "#e2405a");   // backpack
-  shape3D("box", 0, 0.76, -0.7, 0.4, 0.3, 0.12, "#ff7f92");
-  shape3D("ball", 0, 1.5, 0, 0.42, 0.4, 0.4, "#c98d62");      // head
-  shape3D("ball", 0, 1.72, -0.04, 0.46, 0.32, 0.44, "#1fb5a8"); // hat
-  shape3D("ball", 0, 2.1, -0.04, 0.16, 0.16, 0.16, "#ffffff");  // pompom
+  drawExplorerBody();
+  restore3D();
+}
+
+function drawExplorerBody() {
+  const walking = aboard ? inside.moving : explorer.moving;
+  save3D();
+  move3D(0, 0.84 * explorerLook.size, 0); // hips are above the ground
+  drawPerson(explorerLook, cheerTime > 0 ? "cheer" : walking ? "walk" : "stand", false, "#d8405a");
+  shape3D("round", 0, 0.42, -0.3, 0.24, 0.32, 0.16, "#c23a50");  // backpack
+  shape3D("round", 0, 0.28, -0.42, 0.17, 0.14, 0.08, "#e0697b");
+  for (const side of [-1, 1]) shape3D("box", side * 0.17, 0.48, 0.2, 0.05, 0.4, 0.04, "#8f2a3c"); // straps
   restore3D();
 }
 

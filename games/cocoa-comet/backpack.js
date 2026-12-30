@@ -2,7 +2,7 @@
 // "found" is the place where each item hides. "use" is what happens when you tap it.
 const items = [
   { id: "mitten",   icon: "🧤", name: "Lost mitten",   found: "station", about: "Give it back for 8 coins",
-    use() { saved.coins += 8; message = "Someone's paw is warm again! +8 coins."; } },
+    use() { saved.coins += 8; message = "Someone's hand is warm again! +8 coins."; } },
   { id: "chestnut", icon: "🌰", name: "Hot chestnut",  found: "hills",   about: "Warms up every waiting rider", rideOnly: true,
     use() { riders.forEach((rider) => { rider.warmth = 1; }); message = "Toasty! Every rider is warm."; } },
   { id: "crystal",  icon: "💎", name: "Time crystal",  found: "cave",    about: "Nobody gets colder for a while", rideOnly: true,

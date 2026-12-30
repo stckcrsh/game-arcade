@@ -21,3 +21,5 @@
 - Full 3D world with a long track, hills, bridges, a big map and camera views
 - A maze with treasure
 - A bigger station you can go inside, guests to greet, and lots more items
+- Walk through the train while it is moving, and serve people in person
+- Real-looking people instead of animals

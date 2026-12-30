@@ -14,11 +14,12 @@ const gl = view3D.getContext("webgl2", { antialias: true });
 const VERTEX_CODE = `#version 300 es
   in vec3 corner;
   uniform mat4 camera, shape;
+  uniform highp float rounded;
   out vec3 place;
   out vec3 bend;
   void main() {
     // Which way a ball's skin points here, so balls can look smooth instead of blocky.
-    bend = transpose(inverse(mat3(shape))) * corner;
+    bend = transpose(inverse(mat3(shape))) * (rounded > 1.5 ? vec3(corner.x, 0.0, corner.z) : corner); // arms and legs are only round sideways
     vec4 spot = shape * vec4(corner, 1.0);
     place = spot.xyz;
     gl_Position = camera * spot;
@@ -28,7 +29,7 @@ const PIXEL_CODE = `#version 300 es
   precision highp float;
   in vec3 place;
   in vec3 bend;
-  uniform float rounded;
+  uniform highp float rounded;
   uniform vec4 color;
   uniform vec3 eye, sky;
   uniform float glow;
@@ -92,9 +93,8 @@ function boxCorners() {
   }
   return list;
 }
-function ballCorners() {
+function ballCorners(rings = 8, slices = 14) { // more slices make a smoother ball
   const list = [];
-  const rings = 8, slices = 14;
   const spot = (r, s) => {
     const up = Math.PI * r / rings, around = 2 * Math.PI * s / slices;
     return [Math.sin(up) * Math.cos(around), Math.cos(up), Math.sin(up) * Math.sin(around)];
@@ -210,7 +210,7 @@ function sendShape(item) {
   gl.uniformMatrix4fv(drawInfo.shape, false, item.matrix);
   gl.uniform4f(drawInfo.color, item.color[0], item.color[1], item.color[2], item.alpha);
   gl.uniform1f(drawInfo.glow, item.glow);
-  gl.uniform1f(drawInfo.rounded, item.name === "ball" ? 1 : 0);
+  gl.uniform1f(drawInfo.rounded, item.name === "ball" || item.name === "round" ? 1 : item.name === "limb" ? 2 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, shape.count);
 }
 
