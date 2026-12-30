@@ -115,7 +115,18 @@ const foeLooks = {
   shieldbearer: { row: 4, size: 1.08, tall: 72, lid: true },
   bomber: { row: 5, size: 0.98, tall: 66, bomb: true },
   shaman: { row: 6, size: 1.04, tall: 70 },
-  champion: { champion: true, row: 0, size: 1.3, tall: 118, club: 1.35 },
+  champion: { sheet: "champion", size: 1.3, tall: 118, club: 1.35, jumps: true },
+  brute: { sheet: "brute", size: 1.2, tall: 108 },
+  archer: { sheet: "monsters2", row: 0, walk: 1, size: 0.95, tall: 62, bow: true },
+  thornArcher: { sheet: "monsters2", row: 2, walk: 3, size: 0.95, tall: 62, bow: true },
+  briar: { sheet: "monsters2", row: 4, size: 1.04, tall: 70 },
+  // These have one picture each, in images/creatures.png. "cell" says which.
+  spider: { cell: 0, size: 1.05, tall: 58, jumps: true },
+  sporeling: { cell: 1, size: 0.78, tall: 58 },
+  boar: { cell: 2, size: 0.95, tall: 78 },
+  treant: { cell: 3, size: 1, tall: 146 },
+  titan: { cell: 4, size: 1.5, tall: 214 },
+  mossback: { cell: 5, size: 1.45, tall: 116 },
   slime: { jelly: 0, size: 1.05, tall: 62 },
   blob: { jelly: 1, size: 0.62, tall: 42 },
   dummy: { jelly: 2, size: 1.1, tall: 88, still: true },
@@ -132,12 +143,14 @@ function drawFoe(c, foe, time, flash = 0) {
     c.fillStyle = "rgba(190,240,255,.55)"; c.beginPath(); c.ellipse(0, 2, about.radius * 1.35, about.radius * 0.6, 0, 0, 7); c.fill();
     c.strokeStyle = "#ffffff"; c.lineWidth = 2; c.stroke();
   }
+  if (spawning) { c.strokeStyle = "#ffffff"; c.lineWidth = 4; c.setLineDash([10, 8]); c.lineDashOffset = -time * 60; c.beginPath(); c.ellipse(0, 0, about.radius * 1.5, about.radius * 0.8, 0, 0, 7); c.stroke(); c.setLineDash([]); } // "somebody is coming!"
   c.save();
   if (spawning) c.globalAlpha = 0.55;
-  if (look.champion && windup > 0.65) c.translate(0, -Math.sin(((windup - 0.65) / 0.35) * Math.PI) * 45); // up it jumps!
+  if (look.jumps && windup > 0.65) c.translate(0, -Math.sin(((windup - 0.65) / 0.35) * Math.PI) * 45); // up it jumps!
   if (windup) c.translate(Math.sin(time * 60) * 1.5, 0); // a wiggle that says "watch out!"
   if (look.king) drawKing(c, foe, look, { windup, bob, time, tint });
   else if (look.jelly !== undefined) drawJelly(c, foe, look, { windup, time, tint });
+  else if (look.cell !== undefined) drawCreature(c, foe, look, { windup, bob, time, tint, step });
   else drawGoblin(c, foe, look, { windup, bob, time, step, tint });
   c.restore();
   const { tall } = look;
@@ -158,9 +171,10 @@ function drawGoblin(c, foe, look, { windup, bob, time, step, tint }) {
   if (!walking) c.rotate(Math.sin(step.walk) * 0.09 * step.moving); // a funny waddle for monsters without walking pictures
   c.scale(look.size * (1 + windup * 0.1), look.size * (1 - windup * 0.1));
   if (walking ? side < 0 : flip) c.scale(-1, 1);
-  if (walking) stamp(c, art.monsters, foeCell, stepFrame(step), look.walk, -foeCell / 2, -foeFeet, tint);
-  else if (look.champion) stamp(c, art.champion, 88, way, 0, -44, -84, tint);
-  else stamp(c, art.monsters, foeCell, way, look.row, -foeCell / 2, -foeFeet, tint);
+  const sheet = art[look.sheet || "monsters"];
+  if (walking) stamp(c, sheet, foeCell, stepFrame(step), look.walk, -foeCell / 2, -foeFeet, tint);
+  else if (look.row === undefined) stamp(c, sheet, 88, way, 0, -44, -84, tint);
+  else stamp(c, sheet, foeCell, way, look.row, -foeCell / 2, -foeFeet, tint);
   c.restore();
   if (!up) drawFoeTool(c, foe, look, { windup, side, time });
 }
@@ -171,6 +185,8 @@ function drawFoeTool(c, foe, look, { windup, side, time }) {
     c.translate(0, -20 * look.size);
     if (swing) { c.rotate(foe.face + swing + 1.57); drawWeapon(c, "club", 32, 68, look.club); } // a big swing
     else { c.translate(side * 20 * look.size, 2); c.rotate(side * 0.4); drawWeapon(c, "club", 32, 50, look.club); }
+  } else if (look.bow) { // it pulls the string back while the line is on the floor
+    c.translate(0, -24); c.rotate(foe.face); c.translate(20 - windup * 8, 0); c.scale(-1, Math.cos(foe.face) < 0 ? -1 : 1); drawWeapon(c, "bow", 32, 32, 0.7);
   } else if (look.lid) {
     const low = foe.act === "recover" || foe.mood & 3 ? 1 : 0; // the pot lid drops when it's safe to hit
     c.translate(Math.cos(foe.face) * 22, -22 + Math.sin(foe.face) * 14 + low * 18); if (low) c.scale(1, 0.55);
@@ -187,6 +203,18 @@ function drawJelly(c, foe, look, { windup, time, tint }) {
     c.drawImage(art.squishy, look.jelly * 72, 0, 72, 76, -36, -73, 72, 76);
     if (tint) { c.globalAlpha *= tint[1]; c.drawImage(flatCopy(art.squishy, tint[0]), look.jelly * 72, 0, 72, 76, -36, -73, 72, 76); }
   }
+}
+// One picture, looking right. We squash, stretch and tilt it to make it move.
+function drawCreature(c, foe, look, { windup, bob, time, tint, step }) {
+  const rush = foe.act === "rush", rest = foe.act === "recover" || foe.act === "dizzy", hitNow = rest && foe.part < 0.12, left = Math.cos(foe.face) < 0;
+  const squash = hitNow ? 0.82 : windup ? 1 - Math.sin(Math.min(1, windup * 1.4) * 1.57) * 0.12 : rest ? 0.94 + Math.sin(time * 5) * 0.025 : 1 + Math.sin(time * 2.6 + foe.id) * 0.02;
+  c.translate(0, -bob * (rush ? 1.6 : 1));
+  if (left) c.scale(-1, 1);
+  c.rotate(rush ? 0.12 : windup ? -0.07 * windup : Math.sin(step.walk) * 0.06 * step.moving);
+  c.scale((2 - squash) * look.size, squash * look.size);
+  if (!art.creatures) return;
+  c.drawImage(art.creatures, look.cell * 176, 0, 176, 160, -88, -154, 176, 160);
+  if (tint) { c.globalAlpha *= tint[1]; c.drawImage(flatCopy(art.creatures, tint[0]), look.cell * 176, 0, 176, 160, -88, -154, 176, 160); }
 }
 function drawKing(c, foe, look, { windup, bob, time, tint }) {
   const { way, flip } = lookWay(foe.face), dizzy = foe.act === "dizzy", slam = foe.act === "recover" && foe.part < 0.12;

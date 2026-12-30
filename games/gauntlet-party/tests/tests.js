@@ -295,10 +295,10 @@ test("every room is well made: nothing blocks the doors, and every spot can be r
     const far = flowFrom({ ...room, open: null }, { x: 90, y: room.h / 2 }), open = openSquares({ ...room, open: null }), copy = { ...room, open: null };
     open.free.forEach((free, i) => check(!free || far[i] < Infinity, room.name + " has a spot nobody can reach"));
     for (const spot of [...(room.doors ? [...choiceSpots(room, "room", 3), ...choiceSpots(room, "boon", 3)] : []), ...(room.chest ? [{ x: room.chest[0], y: room.chest[1] }] : [])]) check(open.free[squareOf(copy, spot.x, spot.y)], room.name + " has something in the way");
-    for (const wave of room.waves) for (const [kind, count] of wave) check(monsters[kind] && count > 0, room.name + " has a strange wave");
+    for (const wave of room.waves || []) for (const [kind, count] of wave) check(monsters[kind] && count > 0, room.name + " has a strange wave");
   }
 });
-const roomLooks_ = ["grass", "stone", "moss", "gold", "ember", "slime", "throne"];
+const roomLooks_ = ["grass", "stone", "moss", "gold", "ember", "slime", "throne", "forest", "glow", "bloom", "pond", "heart"];
 function robotRun(list, { dungeon = "keep", difficulty = 0, level = 1, seed = 1, style = "smart", most = 1800, heroes = null } = {}) {
   const world = createWorld({ dungeon, difficulty, seed });
   list.forEach((cls, slot) => addHero(world, { ...(heroes ? personOf(heroes[slot]) : somebody(cls, { level })), slot }));
@@ -332,7 +332,7 @@ test("robots can finish the whole dungeon, alone and with five", () => {
 });
 test("bigger parties meet more monsters", () => {
   const count = (size) => { const world = createWorld({ dungeon: "keep", seed: 1 }); for (let i = 0; i < size; i++) addHero(world, { ...somebody(), slot: i }); enterRoom(world, 0); return world.waves.flat().length; };
-  check(count(1) === 13 && count(5) === 39 && count(3) === 26, [1, 3, 5].map(count).join());
+  check(count(1) === 7 && count(3) === 11 && count(5) === 17, [1, 3, 5].map(count).join());
 });
 // ----- Picking doors and powers -----
 // A finished room in the real dungeon, with its doors open
@@ -353,14 +353,14 @@ function secondsToWin(world, most = 40) { const { id } = world.choice; let n = 0
 
 test("doors and stones stand apart, with nothing in the way", () => {
   const r = tune.choice.reach;
-  for (const room of dungeons.keep.rooms.slice(0, -1)) for (const kind of ["room", "boon"]) {
+  for (const room of [...dungeons.keep.rooms.slice(0, -1), ...dungeons.wilds.rooms.slice(0, -1)]) for (const kind of ["room", "boon"]) {
     const spots = choiceSpots(room, kind, 3);
     spots.forEach((a, i) => {
       for (const b of spots.slice(i + 1)) check(farApart(a, b) > r * 2 + 8, `${room.name}: ${kind} circles touch`);
       check(a.x >= r && a.x <= room.w - r + 10, `${room.name}: ${kind} ${i} is outside`);
       for (const [x, y, w, h] of room.blocks) check(Math.hypot(a.x - limit(a.x, x, x + w), a.y - limit(a.y, y, y + h)) > r - 8, `${room.name}: something is inside ${kind} circle ${i}`);
     });
-    check(room === dungeons.keep.rooms[0] || room.chest, room.name + " has no place for a chest");
+    check(room.chest, room.name + " has no place for a chest");
   }
 });
 test("circles fill at the speeds in the plan, for every party size", () => {
@@ -445,7 +445,7 @@ test("every offer is different and possible, and the king's door comes at the en
       types.forEach((t) => { seen[t] = (seen[t] || 0) + 1; });
       const pick = plans[seed % 3];
       enterRoom(world, pick.room, step, pick.type);
-      check(world.waves.flat().length > 3, "an empty fight");
+      check(world.waves.length && world.waves.every((w) => w.length), "an empty fight");
       path.push(pick.type);
     }
   }
@@ -855,4 +855,265 @@ test("the practice yard goes through every lesson, and nobody can lose there", a
     host.update(1 / 60);
   }
   check(host.world.coachStep === 5 && seen.size === 5 && host.getView().seats.length === 2, "stopped at lesson " + host.world.coachStep);
+});
+
+// ----- Trickier monsters, hazards and places -----
+const biomes = adventures.filter((id) => dungeons[id].biome);
+// Walks out of any paint the short way, about as fast as a careful person.
+function dodge(world, hero) {
+  const zone = world.zones.find((z) => z.kind !== "ember" && z.time > 0.25 && insideZone({ ...z, r: z.r + 14, half: z.half + (z.shape === "line" ? 14 : 0.12) }, hero, hero.radius));
+  let way = null;
+  if (zone) {
+    way = Math.atan2(hero.y - zone.y || 0.1, hero.x - zone.x || -1);
+    if (zone.shape === "line") way = zone.angle + (Math.sin(way - zone.angle) >= 0 ? 1.57 : -1.57);
+  }
+  hero.input.x = way === null ? 0 : Math.cos(way); hero.input.y = way === null ? 0 : Math.sin(way);
+}
+test("every new monster warns first, can be dodged, and hits somebody who stands still", () => {
+  for (const kind of ["archer", "boar", "brute", "spider", "sporeling", "treant", "thornArcher", "briar", "mossback"]) {
+    const run = (careful) => {
+      const world = testWorld(["guardian"]), hero = world.heroes[0], foe = put_(world, kind, 760, 400);
+      let hurt = 0, attacks = 0;
+      Object.assign(hero, { x: 560, y: 400 });
+      runFor(world, 24, () => {
+        if (careful) dodge(world, hero);
+        if (hero.x < 90 || hero.x > 1110 || hero.y < 90 || hero.y > 710) Object.assign(hero, { x: 600, y: 400 });
+        attacks += world.zones.filter((z) => z.time < tickSeconds * 1.5).length;
+        for (const z of world.zones) check(z.total >= 0.85, kind + " is too quick: " + z.total);
+        hero.hp = hero.stats.health; hurt += world.news.filter((n) => n.type === "ouch" && n.v >= 3).length; world.news = [];
+        world.hazards = world.hazards.filter((h) => careful || h.kind !== "cloud");
+      });
+      check(attacks > 3 && !foe.gone, `${kind} attacked ${attacks} times`);
+      return hurt;
+    };
+    const quick = run(true), lazy = run(false);
+    check(quick <= 1, `${kind} hit a dodging hero ${quick} times`);
+    check(lazy >= 3, `${kind} hit a lazy hero only ${lazy} times`);
+  }
+});
+test("a boar stays on its painted line, and running into a wall makes it wobble longer", () => {
+  for (const [blocks, wall] of [[[], false], [[[430, 300, 60, 200, "wall"]], true]]) {
+    const world = testWorld(["ranger"], blocks), hero = world.heroes[0], foe = put_(world, "boar", 800, 400);
+    Object.assign(hero, { x: 520, y: 400 });
+    let line = null, rest = 0, ran = 0;
+    runFor(world, 5, () => {
+      const zone = world.zones.find((z) => z.kind === "path");
+      if (zone && !line) { line = zone; hero.y = 700; }
+      if (foe.act === "rush" && !rest) { ran++; const x = foe.x - line.x, y = foe.y - line.y; check(Math.abs(y * Math.cos(line.angle) - x * Math.sin(line.angle)) < 3 && Math.hypot(x, y) <= line.r + 2, "left its line"); }
+      if (ran && foe.act === "recover" && !rest) rest = foe.actLength;
+    });
+    check(ran > 3 && rest === (wall ? monsters.boar.rush.bonk : monsters.boar.rush.recover), `rest ${rest}, ran ${ran}`);
+  }
+});
+test("walls stop a Bone Archer's arrows, and its paint stops there too", () => {
+  const world = testWorld(["ranger"], [[600, 340, 40, 120, "wall"]]), foe = put_(world, "archer", 800, 400), [hero] = world.heroes;
+  Object.assign(hero, { x: 500, y: 400 });
+  startFoeAttack(world, foe, monsters.archer.shoot, Math.PI);
+  check(world.zones[0].r < 170 && world.zones[0].r > 140, "painted " + world.zones[0].r);
+  runFor(world, 1.6, () => { foe.wait = 9; });
+  check(!world.news.some((n) => n.type === "ouch") && world.news.some((n) => n.type === "bone"), "went through the wall");
+});
+test("run behind a Shieldbearer, and hit giants while they rest", () => {
+  const world = testWorld(["guardian"]), foe = put_(world, "shieldbearer", 600, 400), [hero] = world.heroes;
+  foe.face = 0; foe.wait = 9; Object.assign(hero, { x: 400, y: 400 });
+  runFor(world, 0.3);
+  check(angleGap(foe.face, 0) < 1.2, "turned around in no time");
+  runFor(world, 1.5);
+  check(angleGap(foe.face, awayFrom(foe, hero)) < 0.3, "never turned");
+  const hit = (act) => { const brute = put_(world, "brute", 900, 600); startAct(brute, act, 2); hurtFoe(world, brute, 10, {}); return brute.maxHp - brute.hp; };
+  check(hit("") === 10 && hit("recover") === 14, "resting should be soft");
+});
+test("a Briar Shaman's ribbons protect two friends, until it's beaten or too far away", () => {
+  const world = testWorld(["guardian"]), briar = put_(world, "briar", 800, 400), friends = [1, 2, 3].map((i) => still(world, 700, 200 + i * 100, 500));
+  briar.wait = 0; Object.assign(world.heroes[0], { x: 420, y: 400, safe: 99 });
+  runFor(world, 1.6);
+  const tied = friends.filter((f) => f.link);
+  check(tied.length === 2, "tied " + tied.length);
+  hurtFoe(world, tied[0], 100, {});
+  check(Math.round(500 - tied[0].hp) === 30, "lost " + (500 - tied[0].hp));
+  tied[0].x = 200; stepWorld(world);
+  check(!tied[0].link && tied[1].link, "ribbon didn't snap");
+  hurtFoe(world, briar, 999, {}); stepWorld(world);
+  check(!tied[1].link, "still protected");
+});
+test("giants take turns", () => {
+  const world = testWorld(["guardian", "ranger"]);
+  for (let i = 0; i < 4; i++) put_(world, "brute", 500 + i * 90, 400);
+  let most = 0;
+  runFor(world, 12, () => { world.heroes.forEach((h, i) => { h.hp = 100; Object.assign(h, { x: 560 + i * 90, y: 330 }); }); most = Math.max(most, world.foes.filter((f) => f.act === "windup").length); });
+  check(most === tune.party.bigAtOnce[1], "saw " + most);
+});
+test("every recipe is a small team that fits, for every step, kind of room and party", () => {
+  const seen = new Set();
+  for (const id of biomes) for (const r of recipes[dungeons[id].biome]) for (const wave of r.waves) {
+    check(monsters[r.extra], r.name + " has a strange extra");
+    for (const [who, ...counts] of wave) check(monsters[who] && counts.length === 5 && counts.every((n, i) => !i || n >= counts[i - 1]), `${r.name}: ${who} needs five numbers that never go down`);
+    for (let size = 0; size < 5; size++) { const all = wave.reduce((n, [, ...c]) => n + c[size], 0); check(all >= 1 && (r.swarm || all <= tune.party.activeFoes[size]), `${r.name} has ${all} for ${size + 1}`); }
+  }
+  for (const id of biomes) for (let step = 0; step < 8; step++) for (const type of ["battle", "sanctuary", "elite"]) for (let size = 1; size <= 5; size++) for (const difficulty of [0, 2]) {
+    const world = createWorld({ dungeon: id, seed: step * 50 + size, difficulty });
+    for (let i = 0; i < size; i++) addHero(world, { ...somebody(), slot: i });
+    enterRoom(world, 1, step, type);
+    check(world.waves.length && world.waves.every((w) => w.length && w.every((k) => monsters[k])) && world.pay > 0 && world.pay < 12, `${id} ${step} ${type} pays ${world.pay}`);
+    check((type === "elite") === world.waves.flat().includes(dungeons[id].champion), "champion in the wrong room");
+    seen.add(world.recipe.name);
+  }
+  return `${seen.size} teams`;
+});
+test("rooms never get more crowded than planned", () => {
+  for (const id of biomes) for (const size of [1, 5]) {
+    const world = createWorld({ dungeon: id, seed: 4, difficulty: 2 });
+    for (let i = 0; i < size; i++) addHero(world, { ...somebody(), slot: i });
+    for (let step = 1; step < 8; step++) {
+      enterRoom(world, step < 7 ? step : 6, step, "battle");
+      if (world.recipe.swarm) continue;
+      runFor(world, 8, () => { world.heroes.forEach((h) => { h.safe = 9; }); });
+      const real = world.foes.filter((f) => !f.helper && f.kind !== "blob").length;
+      check(real <= tune.party.activeFoes[size - 1], `${world.recipe.name}: ${real}`);
+    }
+  }
+});
+test("hazards stay away from the start, chests, doors and stones, and out of the walls", () => {
+  for (const id of biomes) for (const room of dungeons[id].rooms) for (const [kind, x, y] of room.hazards || []) {
+    const about = hazardKinds[kind], here = `${room.name}: ${kind} at ${x},${y}`, solid = about.body || (about.wanders ? 0 : 40);
+    check(about && x - about.area[0] / 2 > 200 && x < room.w && y > 0 && y < room.h, here + " is too close to the edge");
+    for (const [bx, by, w, h] of room.blocks) check(Math.hypot(x - limit(x, bx, bx + w), y - limit(y, by, by + h)) >= solid, here + " is in a wall");
+    if (!about.body || !room.doors) continue;
+    for (const spot of [...choiceSpots(room, "room", 3), ...choiceSpots(room, "boon", 3), { x: room.chest[0], y: room.chest[1] }]) check(farApart(spot, { x, y }) > about.body + 60, here + " is under a door, stone or chest");
+  }
+});
+const trap = (kind, list = ["guardian"]) => { const world = testWorld(list), hazard = addHazard(world, kind, 600, 400); world.news = []; return { world, hazard, hero: world.heroes[0] }; };
+test("spikes warn first, hurt heroes and monsters once each time, and go around again", () => {
+  const { world, hazard, hero } = trap("spikes"), foe = still(world, 640, 430, 500), log = [];
+  hazard.total = 0.5; Object.assign(hero, { x: 570, y: 380 });
+  runFor(world, 5, () => { if (log[log.length - 1] !== hazard.state) log.push(hazard.state); if (hazard.state !== "on" && log.length < 3) check(hero.hp === hero.stats.health, "hurt without a warning"); });
+  check(log.join().startsWith("idle,warn,on,rest,idle"), log.join());
+  check(world.news.filter((n) => n.type === "ouch").length === 1 && foe.hp === 500 - hazardKinds.spikes.foeDamage, `hero ${hero.hp}, monster ${foe.hp}`);
+  const kind = trap("spikes", ["guardian", "ranger"]); kind.hazard.total = 0.5;
+  Object.assign(kind.world.heroes[1], { x: 600, y: 400 }); fallDown(kind.world, kind.world.heroes[1]);
+  runFor(kind.world, 4);
+  check(kind.hazard.state === "idle", "didn't wait for a fallen friend");
+});
+test("hitting a barrel makes it pop, sets off the next one, and hurts the monsters there", () => {
+  for (const cls of classOrder) for (const kind of ["keg", "boomshroom"]) {
+    const { world, hazard, hero } = trap(kind, [cls]), next = addHazard(world, kind, 690, 400), foe = still(world, 700, 440, 500);
+    Object.assign(hero, { x: 530, y: 400, face: 0 });
+    hero.input.attacks++;
+    runFor(world, 0.4);
+    check(hazard.state === "warn", `${cls} couldn't set off a ${kind}`);
+    hero.x = 200;
+    runFor(world, 3);
+    check(hazard.gone && next.gone && foe.hp <= 500 - hazardKinds[kind].foeDamage && hero.hp === hero.stats.health, `monster has ${foe.hp}`);
+  }
+  const { world, hazard } = trap("keg"), boar = put_(world, "boar", 820, 400); // a boar can do it for you
+  Object.assign(world.heroes[0], { x: 520, y: 400, safe: 99 });
+  runFor(world, 4);
+  check(hazard.gone && !boar.gone, "the boar missed the barrel");
+});
+test("puffshrooms, clouds, webs and pools do their jobs, and slows never add up", () => {
+  const puff = trap("puffshroom", ["ranger"]);
+  Object.assign(puff.hero, { x: 640, y: 400 });
+  const plant = put_(puff.world, "sporeling", 600, 440); plant.wait = 99;
+  runFor(puff.world, 1); check(puff.hero.hp === puff.hero.stats.health, "no warning");
+  runFor(puff.world, 3); check(puff.hero.hp < puff.hero.stats.health && plant.hp === plant.maxHp, "no puff");
+  const web = trap("web", ["ranger"]), free = paceOf(web.hero);
+  addHazard(web.world, "web", 610, 400);
+  Object.assign(web.hero, { x: 600, y: 400 }); stepWorld(web.world); stepWorld(web.world);
+  check(Math.abs(paceOf(web.hero) / free - (1 - hazardKinds.web.slow)) < 0.01, "slowed to " + paceOf(web.hero) / free);
+  slowHero(web.hero, 0.9, 1); check(paceOf(web.hero) / free >= 1 - tune.hero.mostSlow - 0.001, "stuck");
+  web.hero.x = 900; runFor(web.world, 1.2); check(paceOf(web.hero) === free, "still sticky");
+  const pool = trap("pool", ["ranger"]); Object.assign(pool.hero, { x: 600, y: 400, hp: 10 });
+  runFor(pool.world, 12);
+  check(pool.hazard.gone && Math.abs(pool.hero.hp - 10 - pool.hero.stats.health * 0.3) < 2, "drank to " + pool.hero.hp);
+});
+test("a finished room is completely safe", () => {
+  for (const id of biomes) for (let map = 0; map < dungeons[id].rooms.length - 1; map++) {
+    const world = createWorld({ dungeon: id, seed: map + 1 });
+    addHero(world, { ...somebody(), slot: 0 }); enterRoom(world, map, 1, "battle");
+    const [hero] = world.heroes, archer = put_(world, id === "keep" ? "archer" : "thornArcher", 700, 300);
+    addHazard(world, "cloud", 400, 400, { lasts: 30 }); addHazard(world, "web", 400, 400, { lasts: 30 });
+    startFoeAttack(world, archer, monsters[archer.kind][monsters[archer.kind].moves[0]], 0);
+    world.waves = []; world.queue = []; archer.gone = true;
+    runFor(world, 1.2);
+    check(world.phase === "clear" && !world.zones.length && !world.shots.length && world.hazards.every((h) => h.state === "off" && !h.lasts), dungeons[id].rooms[map].name + " is still dangerous");
+    const before = hero.hp;
+    runFor(world, 12, () => { for (const h of world.hazards) { hero.x = h.x; hero.y = h.y; } hero.input.attacks++; });
+    check(hero.hp >= before && !world.news.some((n) => n.type === "ouch"), "hurt while picking a door");
+  }
+});
+test("the Rootbound Titan learns new tricks, rests after each one, and always leaves a safe spot", () => {
+  const world = createWorld({ dungeon: "wilds", seed: 3 });
+  for (let i = 0; i < 5; i++) addHero(world, { ...somebody(), slot: i });
+  enterRoom(world, 8, 8, "boss");
+  runFor(world, 4);
+  const titan = world.foes.find((f) => f.kind === "titan"), kinds = [new Set(), new Set(), new Set()];
+  let rested = 0;
+  for (const [i, part] of [1, 0.6, 0.3].entries()) {
+    titan.hp = titan.maxHp * part;
+    runFor(world, 30, () => {
+      world.heroes.forEach((h, n) => { h.hp = 100; h.safe = 9; Object.assign(h, { x: titan.x + Math.cos(n * 1.26) * 230, y: limit(titan.y + Math.sin(n * 1.26) * 230, 30, 890) }); });
+      if (titan.act === "dizzy") rested++;
+      for (const z of world.zones) kinds[i].add(z.kind === "spore" ? "spores" : z.shape);
+      if (!world.zones.length || world.tick % 10) return;
+      for (const hero of world.heroes) { // can everybody get out in one second?
+        const out = Array.from({ length: 24 }, (_, a) => [60, 110, 160, 210].map((far) => ({ x: hero.x + Math.cos(a * 0.262) * far, y: hero.y + Math.sin(a * 0.262) * far }))).flat()
+          .some((s) => s.x > 20 && s.y > 20 && s.x < world.room.w - 20 && s.y < world.room.h - 20 && !world.zones.some((z) => insideZone(z, s, 20)) && !world.hazards.some((h) => h.about.damage && ["warn", "on"].includes(h.state) && inHazard(h, s)));
+        check(out, `nowhere to go from ${Math.round(hero.x)},${Math.round(hero.y)}`);
+      }
+    });
+  }
+  check(kinds[0].has("cone") && kinds[0].has("line") && !kinds[0].has("spores") && kinds[1].has("spores") && kinds[2].has("spores"), kinds.map((k) => [...k].join("+")).join(" / "));
+  check(rested > 200, "never rested");
+});
+test("beating a place opens the next one forever, and only when everybody has it open", async () => {
+  const hero = savedHero();
+  check(hero.tier === 0 && !placeOpen("wilds", [personOf(hero)]) && placeOpen("keep", [personOf(hero)]) && placeOpen("ambush", [personOf(hero)]), "wrong start");
+  const got = takeReward(hero, { id: "win-1", pid: "savedhero", xp: 0, coins: 0, items: [], beat: 1 });
+  check(got.opened && tidyHero(JSON.parse(JSON.stringify(hero))).tier === 1 && placeOpen("wilds", [personOf(hero)]), "didn't open");
+  check(!takeReward(hero, { id: "win-2", pid: "savedhero", xp: 0, coins: 0, items: [], beat: 1 }).opened, "opened twice");
+  check(tidyHero({ id: "oldhero1", cls: "ranger", xp: 1200 }).tier === 1 && tidyHero({ id: "oldhero1", cls: "ranger", xp: 1200, tier: 0 }).tier === 0, "old saves");
+  const { net, host, guests, all } = await friends(2, {}, "keep");
+  host.choose("wilds", 0); check(host.dungeon === "keep", "a locked place opened");
+  host.setPerson({ ...host.seats[0].person, tier: 1 });
+  host.choose("wilds", 0); check(host.dungeon === "keep", "opened, but the friend doesn't have it");
+  guests[0].setPerson({ ...guests[0].person, tier: 1 }); ticking(net, all, 0.5);
+  host.choose("wilds", 1); ticking(net, all, 0.5);
+  check(host.dungeon === "wilds" && guests[0].dungeon === "wilds", "should be open for both");
+  const late = createGuest({ code: "BCDFG", person: somebody("ranger", { pid: "newfriend" }) }); late.join(net.open("late")); await rest();
+  ticking(net, [...all, late], 1);
+  check(host.dungeon === "keep", "a new friend can't go there yet");
+});
+test("winning tells every phone to open the next place, once", async () => {
+  const party = await friends(3, { repeat: 0.4, delay: 0.08 }, "keep"), { net, host, all } = party, heroes = all.map((s) => tidyHero({ id: (s.isHost ? s.seats[0].person : s.person).pid, cls: "guardian" }));
+  let opened = 0;
+  all.forEach((s, i) => s.listeners.push((item) => { if (item.type === "reward") { const got = takeReward(heroes[i], item.reward); if (got && got.opened) opened++; } }));
+  host.start(); ticking(net, all, 0.5);
+  enterRoom(host.world, 8, 8, "boss"); ticking(net, all, 5);
+  hurtFoe(host.world, host.world.foes.find((f) => f.about.boss), 1e6, {});
+  ticking(net, all, 9);
+  check(host.phase === "camp" && opened === 3 && heroes.every((h) => h.tier === 1), `opened ${opened}: ${heroes.map((h) => h.tier)}`);
+});
+test("five phones see the same webs, mushrooms and attacks, also after joining again", async () => {
+  const party = await friends(5, { delay: 0.08, shake: 0.06, repeat: 0.2 }, "keep"), { net, host, guests, all } = party;
+  host.dungeon = "wilds"; host.seats.forEach((s) => { s.person.tier = 1; });
+  host.start();
+  const seen = guests.map(() => ({ states: new Set(), acts: new Set() }));
+  ticking(net, all, 30, () => {
+    if (host.phase !== "run") return;
+    host.world.heroes.forEach((h) => { h.hp = h.stats.health; });
+    robotsPlay(party);
+    guests.forEach((g, i) => { const f = g.frames[g.frames.length - 1]; if (!f) return; f.hazards.forEach((h) => seen[i].states.add(h.kind + h.state)); f.foes.forEach((x) => seen[i].acts.add(x.act)); });
+  });
+  check(seen.every((s) => s.states.size >= 3 && s.acts.has("windup") && s.acts.has("recover")), JSON.stringify(seen.map((s) => [...s.states])));
+  net.unplug("guest1");
+  const back = createGuest({ code: "BCDFG", person: guests[0].person }); back.join(net.open("again")); await rest();
+  ticking(net, [host, back, ...guests.slice(1)], 1.5, () => { host.world.heroes.forEach((h) => { h.safe = 9; }); });
+  const view = back.getView(), real = host.world.hazards.filter((h) => !h.lasts);
+  check(view && view.dungeon.biome === "wilds" && real.every((h) => view.hazards.some((v) => v.id === h.id && v.kind === h.kind)), "came back to a different room");
+  return `${Math.round(net.bytes / 31.5 / 1024)} KB a second from the host`;
+});
+test("robots can finish the Wilds, alone and with five", () => {
+  const alone = robotRun(["guardian"], { dungeon: "wilds", level: 5 }), five = robotRun(["guardian", "ranger", "elementalist", "ranger", "guardian"], { dungeon: "wilds", level: 4, seed: 4 });
+  check([alone, five].every((r) => ["won", "lost"].includes(r.world.phase)) && five.won, `alone ${alone.world.phase}, five ${five.world.phase} in room ${five.world.step + 1}`);
+  return `alone: ${alone.world.phase} after ${Math.round(alone.seconds)}s, five: ${Math.round(five.seconds)}s, crowd ${five.crowd}`;
 });

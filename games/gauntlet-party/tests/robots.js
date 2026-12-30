@@ -22,8 +22,10 @@ function robotInput(world, hero, style = "smart") {
   if (foe && hero.specialWait <= 0 && farApart(hero, foe) < 260) input.specials = hero.input.specials + 1;
   if (style !== "masher") {
     const family = style === "family";
-    const danger = world.zones.find((z) => z.kind !== "ember" && z.time > (family ? 0.42 : 0.22) && !(family && (z.id * 7919 + hero.slot * 31) % 10 < 4) && insideZone({ ...z, r: z.r + 22, half: z.half + 0.15 }, hero, hero.radius)); // about how quickly a person reacts
-    if (danger) { const x = hero.x - danger.x, y = hero.y - danger.y; if (danger.shape === "cone") { const side = Math.sin(Math.atan2(y, x) - danger.angle) >= 0 ? 1 : -1; go(Math.cos(danger.angle + side * 1.57), Math.sin(danger.angle + side * 1.57)); } else go(x || 1, y); return input; }
+    const danger = world.zones.find((z) => z.kind !== "ember" && z.time > (family ? 0.42 : 0.22) && !(family && (z.id * 7919 + hero.slot * 31) % 10 < 4) && insideZone({ ...z, r: z.r + 22, half: z.half + (z.shape === "line" ? 18 : 0.15) }, hero, hero.radius)); // about how quickly a person reacts
+    if (danger) { const x = hero.x - danger.x, y = hero.y - danger.y; if (danger.shape !== "circle") { const side = Math.sin(Math.atan2(y, x) - danger.angle) >= 0 ? 1 : -1; go(Math.cos(danger.angle + side * 1.57), Math.sin(danger.angle + side * 1.57)); } else go(x || 1, y); return input; }
+    const trap = world.hazards.find((h) => h.about.damage && ["warn", "on"].includes(h.state) && !(family && (h.id * 7919 + hero.slot * 31) % 10 < 4 && h.time < 1) && inHazard(h, hero, 20));
+    if (trap) { go(hero.x - trap.x || 1, hero.y - trap.y); return input; }
     const friend = world.heroes.filter((h) => h.state === "down").sort((a, b) => farApart(hero, a) - farApart(hero, b))[0];
     if (friend) { if (farApart(hero, friend) < 70) { input.help = true; input.attack = false; } else walkTo(friend); return input; }
     const heart = world.drops.find((d) => d.kind === "heart");

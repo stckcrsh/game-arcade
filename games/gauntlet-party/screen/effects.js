@@ -44,12 +44,19 @@ const newsLooks = {
   wave: (n) => { ring(n.x, n.y, n.v, "156,255,176", 0.8); burst(n.x, n.y - 20, 24, ["#9cffb0", "#fff"], 260, 7, 60); },
   levelUp: (n, mine) => { ring(n.x, n.y, 150, "255,226,120", 0.9); burst(n.x, n.y - 30, 34, ["#ffd24a", "#fff", "#ff8ac2"], 280, 7, 180); floatText(n.x, n.y - 100, `Level ${n.v}!`, "#ffd24a", mine ? 30 : 20); },
   loot: (n, mine) => { if (mine) burst(n.x, n.y - 16, 16, [rarities[n.v].color, "#fff"], 210, 6, 120); },
-  bossHurt: (n) => showBanner("The king is furious!", "Watch the floor!", 2),
+  bossHurt: (n, mine, view) => { const boss = view && view.foes.find((f) => monsters[f.kind].boss); showBanner(`${boss ? monsters[boss.kind].name : "The boss"} is furious!`, "Watch the floor!", 2); },
+  hazardOn: (n) => { const kind = hazardOrder[n.v]; if (kind === "rubble") { ring(n.x, n.y, 80, "255,255,255", 0.35); burst(n.x, n.y, 12, ["#cbbdff", "#8f7fc4", "#fff"], 220, 7); } if (kind === "puffshroom") burst(n.x, n.y - 30, 12, ["#dba6ff", "#a855d6"], 180, 7, 40); },
+  splat: (n) => { ring(n.x, n.y, n.v, "255,255,255", 0.3); burst(n.x, n.y, 8, ["#fff", "#dfeaf5"], 170, 5); },
+  guard: (n) => floatText(n.x, n.y - 14, "protected!", "#a8f07a", 15),
+  linked: (n) => { ring(n.x, n.y, 60, "168,240,122", 0.5); burst(n.x, n.y - 20, 8, ["#a8f07a", "#ff9ccb"], 120, 5, 60); },
+  rush: (n) => burst(n.x, n.y, 10, ["#fff6d0", "#d8cdf0"], 180, 8, 30),
+  bonk: (n) => { ring(n.x, n.y, n.v * 2, "255,226,90", 0.4); burst(n.x, n.y - 20, 12, ["#ffe14a", "#fff"], 230, 6); floatText(n.x, n.y - 60, "Bonk!", "#ffe14a", 24); shake = Math.max(shake, 4); },
   roar: (n) => { shake = Math.max(shake, 9); ring(n.x, n.y, 220, "255,170,120", 0.6); },
   room: (n, mine, view) => {
     if (!view || view.dungeon.yard) return;
     const kind = roomKinds[view.type];
     showBanner(view.room.name, view.dungeon.steps ? `${kind.icon} ${kind.name} · room ${view.step + 1} of ${stepsIn(view.dungeon)}` : "Stop them all!", 1.7);
+    if (view.dungeon.tip && view.step === 0) showBanner(view.room.name, view.dungeon.tip, 3.6);
   },
   clear: (n, mine, view) => showBanner("All clear!", view && view.chest ? "Open the chest!" : view && view.type === "blessing" ? "Pick a power together!" : "Pick a door together!", 1.6),
   zoneOn: (n) => ring(n.x, n.y, tune.choice.reach, "255,255,255", 0.35),

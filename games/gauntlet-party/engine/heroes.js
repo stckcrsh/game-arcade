@@ -6,7 +6,7 @@ function addHero(world, person) {
     slot: person.slot, person, x: 0, y: 0, face: 0, pushX: 0, pushY: 0, radius: tune.hero.radius,
     state: "up", away: false, awayFor: 0, hp: 1, stats: null,
     act: "", actTime: 0, actLength: 1, struck: false, aim: 0, chargeHit: null,
-    attackWait: 0, specialWait: 0, safe: 0, slowed: 0, revive: 0, helping: -1,
+    attackWait: 0, specialWait: 0, safe: 0, slowed: 0, slowBy: 0, revive: 0, helping: -1,
     input: noInput(), usedAttacks: null, usedSpecials: 0, target: 0, hitCount: 0, sinceHurt: 9, brave: 0, bark: 0, fleet: 0, gearRest: {},
   };
   world.heroes.push(hero);
@@ -49,7 +49,7 @@ function paceOf(hero) {
   if (hero.act === "special") pace *= 0.35;
   else if (hero.act === "swing") pace *= hero.stats.attack.pace || 0.65;
   if (hero.helping >= 0) pace *= 0.3;
-  if (hero.slowed > 0) pace *= 0.6;
+  if (hero.slowed > 0) pace *= 1 - hero.slowBy;
   if (hero.fleet > 0) pace *= 1.35;
   return pace;
 }
@@ -148,6 +148,7 @@ function swingLands(world, hero, attack) {
       hurtFoe(world, foe, attack.damage * crush * hero.stats.damage, { hero, way: awayFrom(hero, foe), push: attack.push, breaks: !!attack.crush, lucky: true });
     }
     reached.forEach((foe) => attackTouched(world, hero, foe, swing));
+    if (attack.kind !== "slam") pokeHazards(world, hero, attack.range, hero, (h) => angleGap(awayFrom(hero, h), hero.aim) <= attack.angle + 0.2);
     return;
   }
   tell(world, attack.shot, hero.x, hero.y, hero.aim * 100, hero.slot);
@@ -167,6 +168,7 @@ function slamReaches(world, hero, attack) {
   const foe = world.foes.find((f) => f.id === hero.target && !f.gone), far = Math.min(attack.reach, foe ? farApart(hero, foe) : attack.reach);
   const spot = { x: hero.x + Math.cos(hero.aim) * far, y: hero.y + Math.sin(hero.aim) * far };
   tell(world, "slam", spot.x, spot.y, attack.radius, hero.slot);
+  pokeHazards(world, spot, attack.radius, hero);
   return foesNear(world, spot, attack.radius).filter((f) => !lineBlocked(world.room, hero.x, hero.y, f.x, f.y));
 }
 function shoot(world, hero, move, angle, extra = {}) {
@@ -196,6 +198,7 @@ function specialLands(world, hero, special) {
     const x = foe ? foe.x : hero.x + Math.cos(hero.aim) * 170, y = foe ? foe.y : hero.y + Math.sin(hero.aim) * 170;
     const radius = special.radius * (talent === "bigBurst" ? 1.4 : 1);
     tell(world, "ice", x, y, radius, hero.slot);
+    pokeHazards(world, { x, y }, radius, hero);
     for (const other of [...world.foes]) {
       if (farApart(other, { x, y }) - other.radius > radius) continue;
       chillFoe(other, special.freeze + (talent === "deepFreeze" ? 1.2 : 0), special.slow);
@@ -204,6 +207,7 @@ function specialLands(world, hero, special) {
   }
 }
 function bumpWhileCharging(world, hero, special) {
+  pokeHazards(world, hero, hero.radius + 14, hero);
   for (const foe of [...world.foes]) {
     if (hero.chargeHit.has(foe.id) || farApart(hero, foe) > hero.radius + foe.radius + 26) continue;
     hero.chargeHit.add(foe.id);
@@ -213,14 +217,14 @@ function bumpWhileCharging(world, hero, special) {
 }
 
 // ----- Getting hurt, falling down, and helping a friend up -----
-function hurtHero(world, hero, amount, way) {
+function hurtHero(world, hero, amount, way, push = 170) {
   if (!isUp(hero) || hero.safe > 0 || hero.sinceHurt < tune.hero.hurtBreak || world.phase !== "fight") return false;
   const cover = hero.brave > 0 ? 0.5 : hero.bark > 0 ? 1 - gearEffects.ironroot.guard : 1; // the best one counts, not both
   const hurt = Math.max(1, Math.round(amount * hero.stats.guard * cover));
   hero.hp -= hurt;
   hero.sinceHurt = 0;
-  hero.pushX += Math.cos(way) * 170;
-  hero.pushY += Math.sin(way) * 170;
+  hero.pushX += Math.cos(way) * push;
+  hero.pushY += Math.sin(way) * push;
   world.stats.hits++;
   tell(world, "ouch", hero.x, hero.y, hurt, hero.slot);
   if (hero.hp <= 0) fallDown(world, hero);

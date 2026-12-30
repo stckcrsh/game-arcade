@@ -16,13 +16,17 @@
 - Class teamwork, like a Guardian smashing a frozen monster into ice bits
 - A dodge roll as a third button
 - Fallen heroes can point at dangerous monsters
-- New places with new monsters, secret rooms, puzzles and mini-bosses
+- Three more places: Frostbound Caverns (slippery ice), Molten Foundry (lava), Shattered Realm (a mix of everything)
+- Walking pictures for the Wilds monsters
+- Secret rooms and puzzles
 - A town to walk around in, with shops and pets
 - Giving a friend one of your items
 - Carry on when the host's phone leaves
 - Copy a hero to another phone
 
 ## Done
+- Two places: the Forgotten Crypt and the Overgrown Wilds with its Rootbound Titan. Beat one to open the next
+- Fewer monsters with smarter attacks, in planned teams, and hazards you can use against them
 - Colorful pixel art: walking heroes, new monsters, candy floors and a title picture
 - Practice yard with a coach, three classes and six kinds of monsters
 - Play together with a room code, and help fallen friends up

@@ -9,6 +9,12 @@ const roomLooks = {
   gold: { tile: 3, crack: "#b8811f", wall: "#eda24b", wallTop: "#ffd985", glow: "255,235,150", outside: "#8fd0f7", faces: true },
   ember: { tile: 4, crack: "#c07a3c", wall: "#ea8468", wallTop: "#ffb795", glow: "255,215,130", outside: "#ffb3a7" },
   slime: { tile: 5, crack: "#2f79b3", wall: "#5ea2ea", wallTop: "#a8d8ff", glow: "230,250,255", outside: "#8bb8ff", faces: true },
+  // The Overgrown Wilds. "wild" rooms get ferns and mushrooms instead of flags.
+  forest: { tile: 8, crack: "#3f8a55", wall: "#8a6a48", wallTop: "#6cc062", glow: "255,245,170", outside: "#8ed9b0", wild: true },
+  glow: { tile: 9, crack: "#2f8d86", wall: "#4d7f86", wallTop: "#6fd0b0", glow: "150,255,230", outside: "#7cc9d8", wild: true, faces: true },
+  bloom: { tile: 10, crack: "#4f9e42", wall: "#b98357", wallTop: "#a5dc6c", glow: "255,235,180", outside: "#a9e2f5", wild: true },
+  pond: { tile: 11, crack: "#5f9a48", wall: "#7f9a58", wallTop: "#c3e07c", glow: "235,255,190", outside: "#86dcd8", wild: true },
+  heart: { tile: 12, crack: "#5a9a58", wall: "#76a06a", wallTop: "#d4efa0", glow: "255,220,240", outside: "#a4dfc0", wild: true },
   throne: { tile: 6, crack: "#9a7fc4", wall: "#c874d8", wallTop: "#f0b2f5", glow: "255,220,245", outside: "#c9a4f5" },
 };
 const waterTile = 7;
@@ -29,7 +35,7 @@ function layTiles(c, tile, x, y, w, h) {
   c.restore();
 }
 function drawDecor(c, which, x, foot) { if (art.decor) c.drawImage(art.decor, which * 48, 0, 48, 48, x - 48, foot - 96, 96, 96); }
-const decor = { lantern: 0, starFlag: 1, crownFlag: 2, mushroom: 3, mushrooms: 4, flowers: 5, balloons: 6 };
+const decor = { lantern: 0, starFlag: 1, crownFlag: 2, mushroom: 3, mushrooms: 4, flowers: 5, balloons: 6, fern: 9, blueMushrooms: 10, leafPot: 11 };
 
 function paintFloor(room) {
   if (paintedRoom === room) return paintedFloor;
@@ -65,7 +71,7 @@ function paintFloor(room) {
     for (const [px, py, w, h] of [[24, 28, 4, 8], [40, 28, 4, 8], [26, 42, 4, 4], [30, 46, 8, 4], [38, 42, 4, 4]]) c.fillRect(x + px, y + py, w, h);
   }
   // Little flowers on the grass
-  if (room.look === "grass") for (let i = 0; i < 46; i++) {
+  if (room.look === "grass" || room.look === "bloom") for (let i = 0; i < 46; i++) {
     const x = Math.floor(dice() * (room.w - 20) / 2) * 2 + 8, y = Math.floor(dice() * (room.h - 20) / 2) * 2 + 8;
     c.fillStyle = ["#ffffff", "#ff9ccb", "#ffe14a", "#b9a4ff"][i % 4]; c.fillRect(x - 4, y, 12, 4); c.fillRect(x, y - 4, 4, 12);
     c.fillStyle = i % 4 === 2 ? "#ff9a3c" : "#ffd24a"; c.fillRect(x, y, 4, 4);
@@ -87,7 +93,7 @@ function paintFloor(room) {
     c.restore();
   }
   // Lanterns with their light, and party things between them
-  const flags = [decor.starFlag, decor.crownFlag], plants = room.look === "moss" ? [decor.mushrooms, decor.mushroom] : [decor.flowers, decor.balloons, decor.mushrooms];
+  const flags = look.wild ? [decor.fern, decor.blueMushrooms] : [decor.starFlag, decor.crownFlag], plants = look.wild ? [decor.leafPot, decor.mushroom, decor.fern] : room.look === "moss" ? [decor.mushrooms, decor.mushroom] : [decor.flowers, decor.balloons, decor.mushrooms];
   const free = (x) => !(room.doors || []).some((door) => Math.abs(door - x) < 96); // leave space for the doors
   for (let x = 130, i = 0; x < room.w; x += 260, i++) {
     if (free(x)) drawDecor(c, decor.lantern, x, -10);
@@ -109,7 +115,7 @@ function paintFloor(room) {
   return canvas;
 }
 
-const blockHeight = { crate: 34, wall: 48 };
+const blockHeight = { crate: 34, wall: 48, hedge: 42 };
 // Crates and walls come in many sizes, so we build them from small boxes, once, and keep the picture.
 const blockPictures = new Map();
 function blockPicture(w, h, kind, lookName) {
@@ -128,6 +134,14 @@ function blockPicture(w, h, kind, lookName) {
     for (const [x, y] of [[1, 1], [wide - 5, 1], [1, top - 4], [wide - 5, top - 4], [1, top + front - 5], [wide - 5, top + front - 5]]) { box("#b7852f", x, y, 4, 4); box("#fff1b8", x, y, 3, 3); }
     const mid = Math.floor(wide / 2), y = top + 4; // a yellow star, like the ones on the flags
     [[0, 1], [0, 1], [-1, 3], [-4, 9], [-3, 7], [-2, 5], [-2, 5], [-3, 2], [1, 2]].forEach(([x, w2], i) => box("#ffe14a", mid + x, y + Math.min(i, 7), w2, 1));
+  } else if (kind === "hedge") { // a leafy bush: lots of little leaves, darker at the bottom, with a few flowers
+    const dice = makeDice(w * 13 + h * 7);
+    box("#2f7d45", 1, 1, wide - 2, top + front - 2); box("#256339", 1, top + 4, wide - 2, front - 5);
+    for (let i = 0; i < (wide * (top + front)) / 14; i++) {
+      const x = 2 + Math.floor(dice() * (wide - 7)), y = 2 + Math.floor(dice() * (top + front - 7)), low = y > top;
+      box(low ? "#2f7d45" : "#48a857", x, y, 4, 3); box(low ? "#3f9450" : "#7fd36c", x, y, 3, 1);
+    }
+    for (let i = 0; i < Math.max(3, (wide * top) / 260); i++) { const x = 5 + Math.floor(dice() * (wide - 11)), y = 5 + Math.floor(dice() * (top - 8)), color = ["#ff9ccb", "#fff3a0", "#d9b8ff"][i % 3]; box(color, x - 1, y, 5, 3); box(color, x, y - 1, 3, 5); box("#ffb13c", x + 1, y + 1, 1, 1); }
   } else {
     box(look.wallTop, 1, 1, wide - 2, top - 1); box("rgba(255,255,255,.5)", 1, 1, wide - 2, 2);
     box("rgba(60,20,110,.12)", 5, 6, wide - 10, top - 11); box(shade(look.wallTop, 0.3), 6, 7, wide - 12, top - 13);

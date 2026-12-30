@@ -25,6 +25,7 @@ function createHost({ person, dungeon = "ambush" }) {
     shout({ type: "party" });
   };
   host.sendParty = () => {
+    if (host.phase === "camp" && !host.isOpen(host.dungeon)) host.dungeon = "keep"; // a new friend came, and this place isn't open for them yet
     host.partyWait = 2;
     const party = packParty(host);
     for (const seat of guests()) if (seat.here) send("lobby", { ...party, you: seat.slot }, seat.peer);
@@ -84,7 +85,7 @@ function createHost({ person, dungeon = "ambush" }) {
     if (!person || person.pid !== seat.person.pid) return;
     // In a dungeon you can level up, but you can't switch class or gear.
     const grew = person.level > seat.person.level;
-    if (host.phase === "run") seat.person = { ...seat.person, level: Math.max(seat.person.level, person.level), talent: seat.person.talent < 0 ? person.talent : seat.person.talent };
+    if (host.phase === "run") seat.person = { ...seat.person, level: Math.max(seat.person.level, person.level), talent: seat.person.talent < 0 ? person.talent : seat.person.talent, tier: person.tier };
     else seat.person = person;
     host.updateHero(seat);
     const hero = host.phase === "run" && host.world.heroes.find((h) => h.slot === seat.slot);
@@ -108,13 +109,16 @@ function createHost({ person, dungeon = "ambush" }) {
     host.sendParty();
   };
   host.kick = (slot) => { const seat = guests().find((s) => s.slot === slot); if (seat) { send("lobby", { say: "no", why: "closed" }, seat.peer); host.removeSeat(seat); } };
-  host.choose = (dungeon, difficulty) => { if (host.phase !== "camp") return; host.dungeon = dungeon; host.difficulty = difficulty; host.sendParty(); };
+  // Every place needs to be open for the whole party. The yard is always open.
+  host.isOpen = (id) => placeOpen(id, host.seats.map((s) => s.person));
+  host.choose = (dungeon, difficulty) => { if (host.phase !== "camp" || !host.isOpen(dungeon)) return; host.dungeon = dungeon; host.difficulty = difficulty; host.sendParty(); };
 
   // ----- Rewards -----
   // Little bits of XP add up in a purse, and go out together every second or so.
   host.collect = (grants) => {
     for (const g of grants) {
-      const purse = (host.purses[g.pid] = host.purses[g.pid] || { xp: 0, coins: 0, items: [] });
+      const purse = (host.purses[g.pid] = host.purses[g.pid] || { xp: 0, coins: 0, items: [], beat: 0 });
+      purse.beat = Math.max(purse.beat, g.beat || 0);
       purse.xp += g.xp || 0;
       purse.coins += g.coins || 0;
       if (g.item) { purse.items.push(g.item); host.purseWait = 0; }
@@ -124,10 +128,11 @@ function createHost({ person, dungeon = "ambush" }) {
     host.purseWait = 1.2;
     for (const [pid, purse] of Object.entries(host.purses)) {
       const xp = Math.floor(purse.xp), coins = Math.floor(purse.coins), list = purse.items.splice(0, 12);
-      if (!xp && !coins && !list.length) continue;
+      if (!xp && !coins && !list.length && !purse.beat) continue;
       purse.xp -= xp;
       purse.coins -= coins;
-      host.pending.push({ id: `${host.roomId}-${++host.rewardCount}`, pid, xp, coins, items: list.map((i) => [itemOrder.indexOf(i.b), i.r, i.l]), wait: 0 });
+      host.pending.push({ id: `${host.roomId}-${++host.rewardCount}`, pid, xp, coins, items: list.map((i) => [itemOrder.indexOf(i.b), i.r, i.l]), beat: purse.beat, wait: 0 });
+      purse.beat = 0;
     }
     host.pushPending(0);
   };
@@ -138,15 +143,16 @@ function createHost({ person, dungeon = "ambush" }) {
       reward.wait -= seconds;
       if (!seat || !seat.here || reward.wait > 0) continue;
       reward.wait = 2;
-      const { id, pid, xp, coins, items: list } = reward;
-      if (seat.peer === "me") { host.pending = host.pending.filter((r) => r !== reward); shout({ type: "reward", reward: readReward({ id, pid, xp, coins, items: list }) }); }
-      else send("reward", { id, pid, xp, coins, items: list }, seat.peer);
+      const { id, pid, xp, coins, beat, items: list } = reward;
+      if (seat.peer === "me") { host.pending = host.pending.filter((r) => r !== reward); shout({ type: "reward", reward: readReward({ id, pid, xp, coins, beat, items: list }) }); }
+      else send("reward", { id, pid, xp, coins, beat, items: list }, seat.peer);
     }
   };
 
   // ----- Starting and ending an adventure -----
   host.start = () => {
     if (host.phase === "run") return;
+    if (!host.isOpen(host.dungeon)) host.dungeon = "keep";
     host.run++;
     host.phase = "run";
     if (dungeons[host.dungeon].yard) host.seats.push({ slot: 4, person: coachPal, peer: "pal", here: true, ready: true, heard: 0, gone: 0 });

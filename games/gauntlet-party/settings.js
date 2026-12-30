@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 7;
+const gameVersion = 8;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules
@@ -14,6 +14,7 @@ const tune = {
     levelHealth: 0.08, // each level adds this much more health
     levelDamage: 0.07, // ...and this much more damage
     clearHeal: 0.3, // part of your health you get back when a room is finished
+    mostSlow: 0.4, // sticky things never add up. The strongest one counts, and never more than this much
   },
 
   revive: {
@@ -32,6 +33,8 @@ const tune = {
     bossHealth: [0.75, 1.6, 2.5, 3.2, 3.9],
     hurt: [0.65, 0.9, 1, 1, 1], // alone, nobody can help you up, so monsters hit softer
     mostAtOnce: 16, // the rest wait their turn, so phones stay fast
+    activeFoes: [4, 5, 6, 7, 9], // most monsters at once in the Crypt and the Wilds. Swarms and little helpers are extra
+    bigAtOnce: [1, 1, 2, 2, 2], // how many giants may wind up a big attack at the same time
     attackersEach: 2, // how many monsters may swing at one hero at the same time
     boost: 2, // smaller heroes fight as if they were at most this many levels below the biggest
   },
@@ -40,7 +43,7 @@ const tune = {
   levels: { first: 120, more: 200 },
   loot: {
     chance: 0.042, // how often a monster drops something for each hero
-    prize: { keep: { xp: 160, coins: 40, luck: 2.5, least: 1 }, ambush: { xp: 45, coins: 12, luck: 0.5, least: 0 } }, // for finishing
+    prize: { keep: { xp: 160, coins: 40, luck: 2.5, least: 1 }, wilds: { xp: 220, coins: 55, luck: 3, least: 1 }, ambush: { xp: 45, coins: 12, luck: 0.5, least: 0 } }, // for finishing
   },
   talentLevel: 5,
   gearCalm: 2.5, // after gear freezes or stuns a monster, seconds before gear can do it again
@@ -61,10 +64,12 @@ const tune = {
 const topLevel = 10;
 const tickSeconds = 1 / tune.ticksPerSecond;
 
+// "warn" stretches every red warning: bigger than 1 gives you more time to step away.
+// "extra" adds that many helpers to every wave, so harder also means trickier teams.
 const difficulties = [
-  { id: "cozy", name: "Cozy", icon: "🕯️", about: "For new heroes", health: 1, damage: 0.7, reward: 1, itemLevel: 1 },
-  { id: "brave", name: "Brave", icon: "🔥", about: "Good around level 4", health: 2, damage: 1.2, reward: 1.5, itemLevel: 4 },
-  { id: "heroic", name: "Heroic", icon: "⭐", about: "Good around level 8", health: 4, damage: 2.1, reward: 2.1, itemLevel: 8 },
+  { id: "cozy", name: "Explorer", icon: "🕯️", about: "More time to dodge", health: 1, damage: 0.7, reward: 1, itemLevel: 1, warn: 1.15, extra: 0 },
+  { id: "brave", name: "Adventurer", icon: "🔥", about: "Good around level 4", health: 1.7, damage: 1.1, reward: 1.5, itemLevel: 4, warn: 1, extra: 0 },
+  { id: "heroic", name: "Heroic", icon: "⭐", about: "Trickier teams, level 8", health: 2.8, damage: 1.7, reward: 2.1, itemLevel: 8, warn: 0.88, extra: 1 },
 ];
 
 // Every player gets a color AND a shape, so nobody has to rely on color.

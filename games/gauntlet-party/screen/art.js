@@ -1,8 +1,8 @@
 // ===== ART: loading the pixel pictures, and repainting heroes =====
 // Each file in images/ is a "sprite sheet": many small pictures in one big one, cut up as we draw.
-const artVersion = 8; // raise this when a picture changes, so phones don't keep the old one
+const artVersion = 9; // raise this when a picture changes, so phones don't keep the old one
 const art = {};
-const artFiles = ["guardian", "ranger", "elementalist", "monsters", "king", "champion", "squishy", "weapons", "chest", "decor", "floors"];
+const artFiles = ["guardian", "ranger", "elementalist", "monsters", "king", "champion", "squishy", "weapons", "chest", "decor", "floors", "creatures", "monsters2", "brute"];
 function loadArt() { // a missing picture must not stop the game, so we carry on either way
   return Promise.all(artFiles.map((name) => new Promise((done) => {
     const picture = new Image();
@@ -69,7 +69,7 @@ function paintedHero(cls, color, skin) {
 }
 
 // ----- Tiny pictures made of letters. Every letter is one pixel, so you can change them right here! -----
-const pixelColors = { k: "#26143c", r: "#ff4f7b", w: "#ffffff", v: "#5a4a8a", o: "#ff9a3c", y: "#ffe14a", b: "#b9793f", p: "#ff8ac2", s: "#dfeaf5", c: "#7fe0ff" };
+const pixelColors = { k: "#26143c", r: "#ff4f7b", w: "#ffffff", v: "#5a4a8a", o: "#ff9a3c", y: "#ffe14a", b: "#b9793f", p: "#ff8ac2", s: "#dfeaf5", c: "#7fe0ff", g: "#2f7a3a", G: "#7fd35f", u: "#a855d6", U: "#dba6ff" };
 const pixelArt = {
   heart: ["..kkk.kkk..", ".krrrkrrrk.", "krwwrrrrrrk", "krwrrrrrrrk", "krrrrrrrrrk", ".krrrrrrrk.", "..krrrrrk..", "...krrrk...", "....krk....", ".....k....."],
   bomb: ["........yo.", "......k.oy.", ".....k.....", "...kkkkk...", "..kvvvvvk..", ".kvwwvvvvk.", "kvvwwvvvvvk", "kvvvvvvvvvk", "kvvvvvvvvvk", ".kvvvvvvvk.", "..kvvvvvk..", "...kkkkk..."],
@@ -78,6 +78,12 @@ const pixelArt = {
   spark: ["....c....", "....c....", "...cwc...", "..cwwwc..", "ccwwwwwcc", "..cwwwc..", "...cwc...", "....c....", "....c...."],
   bolt: [".pp.............kkk..", "pppkkkkkkkkkkkkkssk.", "ppprrrrrrrrrrrrrsswsk", "pppkkkkkkkkkkkkkssk.", ".pp.............kkk.."].map((row) => row.padEnd(21, ".")),
   dart: ["...y...", "..yyy..", ".yywyy.", "yywwwyy", ".yywyy.", "..yyy..", "...y..."],
+  bone: [".ww.......ww.", "wwww.....wwww", "wwwwsssssswww", ".wwwwwwwwwww.", "wwwwsssssswww", "wwww.....wwww", ".ww.......ww."],
+  thorn: ["gg.........k..", "gGgkkkkkkkkgk.", ".gGGGGGGGGGGgk", "gGgkkkkkkkkgk.", "gg.........k.."],
+  web: ["..s.w.s..", ".s.www.s.", "s.wswsw.s", ".wswwwsw.", "wwwwswwww", ".wswwwsw.", "s.wswsw.s", ".s.www.s.", "..s.w.s.."],
+  spore: ["...kkk...", ".kkuuukk.", ".kuUUuuk.", "kuUUuuuuk", "kuuuuyuuk", "kuyuuuuuk", ".kuuuuyk.", ".kkuuukk.", "...kkk..."],
+  rock: ["...kkkkk....", "..ksssvvkk..", ".kssssssvvk.", "ksswsssssvvk", "kswsssssssvk", "kssssssvssvk", "kssssssssvvk", ".kvssssvvvk.", "..kkvvvvkk..", "....kkkk...."],
+  keg: [".......yo...", "......ko....", "...kkkkkk...", "..kbbbbbbk..", ".kbbbbbbbbk.", ".kkkkkkkkkk.", "kssssssssvvk", "krrwrrwrrvvk", "krrrrrrrrrvk", "kryyryyryyvk", "krrrrrrrrrvk", "krrrrrrrrrvk", "kssssssssvvk", ".krrrrrrrvk.", "..kkkkkkkk.."],
   mud: ["...kkkk...", "..kbbbbkk.", ".kbwbbbbbk", "kbbbbbbbbk", "kbbbbbbbbk", ".kbbbbbbk.", "..kkkkkk.."],
 };
 const pixelCopies = new Map();

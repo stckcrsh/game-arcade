@@ -33,7 +33,32 @@ Run `node games/gauntlet-party/tests/run.js`.
 - Gear can't keep a monster stopped even half of the time. It never freezes or stuns champions.
 - A save from before this update keeps every item, what was worn, coins and XP.
 
-## Robots playing Mudwhump's Keep
+### Places, hazards and smarter monsters
+
+- Charges keep to the painted line. A boar that misses bumps into things and gets dizzy. Shields and ribbons block what they should.
+- Hazards warn first, hurt monsters too, and are all asleep while the party picks a door. Slows never add up past the limit.
+- Beating a boss opens the next place once, even when the message repeats. A party can go only where everybody has it open.
+
+## Robots in the two places (newest numbers)
+
+"Family" robots, no gear. Each line is 16 to 24 runs.
+
+| Place | Difficulty | Level | Alone | 3 heroes | 5 heroes |
+|---|---|---|---|---|---|
+| Forgotten Crypt | Explorer | 1 | 23 of 24 | 24 of 24 | 16 of 16 |
+| Overgrown Wilds | Explorer | 4 | 72 of 72 | 24 of 24 | 16 of 16 |
+| Forgotten Crypt | Adventurer | 5 | 11 of 24 | 21 of 24 | not run |
+| Overgrown Wilds | Adventurer | 6 | 21 of 24 | 22 of 24 | not run |
+| Forgotten Crypt | Heroic | 9 | not run | 4 of 16 | not run |
+| Overgrown Wilds | Heroic | 9 | not run | 4 of 16 | not run |
+
+- Runs take robots 4 to 5 minutes on Explorer and 6 to 7 on Heroic. That is shorter than the plan's 10 to 15.
+- Three "mashers" who never dodge won 3 of 16 in the Crypt at level 1, but 15 of 16 in the Wilds at level 4. **The Wilds may be too easy on Explorer.** Try it with people first.
+
+## Older robot numbers, from Mudwhump's Keep before the two places
+
+Cozy is now called Explorer, and Brave is now called Adventurer.
+
 
 "Family" robots dodge slowly and miss 4 out of 10 warnings. "Mashers" walk up and hold attack.
 
@@ -48,6 +73,17 @@ Keeping levels and gear, family robots reached level 4 after one adventure, 5 or
 Runs took 4 to 9 minutes. Robots never stop to look around, so real people should take longer. The plan asks for 10 to 15 minutes. **Time a real run before making it longer.**
 
 ## Checked in real browsers (Chromium, phone size, one Mac)
+
+For the two places. A small program pressed the controls, looking only at what was on that phone's own screen.
+
+- **Alone:** two whole Crypt runs and one whole Wilds run, at 4 times normal speed, all won. An earlier run at normal speed was cut off at the boss when the Mac went to sleep. Six more boss fights afterwards had no trouble.
+- **Two browsers, real Trystero:** one whole Crypt run at normal speed, 4.8 minutes, won. The Wilds was locked because the friend hadn't opened it, and open for both after the win.
+- **Five browsers, real Trystero:** a shortened Wilds run, won. It had four of the nine rooms, and the Titan lost most of its health early on purpose. Everybody got the same XP and their own treasure, at about 60 pictures a second. **A whole run with five has not been done.**
+- Pictures of every new hazard, both bosses and nearly all the new monsters, and the camp held sideways and upright.
+- The Wilds was still open after refreshing the page.
+
+From before the two places:
+
 
 - 2 and 5 separate browsers joined one room through real Trystero in 2-4 seconds: 60 pictures a second, 15 updates a second, everybody in the same place on every screen.
 - Refreshing a friend's page in the middle of a fight and joining again gives the same hero back.
@@ -75,4 +111,5 @@ Runs took 4 to 9 minutes. Robots never stop to look around, so real people shoul
 5. Doors: can the youngest player tell what each door gives? Is 5 seconds together too long or too short? Do people argue in a fun way? Change `tune.choice` in `settings.js`.
 6. Weapons: does anybody want to try a new kind even when it isn't stronger? Does the hammer feel mighty, or just slow? Can you still see what's going on with five special weapons?
 7. Do powers change how you play? Does anybody ever pick a plain Battle?
-8. Write down how long a Cozy run takes, and where people fall down.
+8. The two places: can everybody tell what a red stripe, a white web and a purple cloud mean without being told? Does anybody lure a monster into a mushroom on purpose?
+9. Write down how long an Explorer run takes, and where people fall down.

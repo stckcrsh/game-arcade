@@ -22,14 +22,24 @@ The host calls `stepWorld` 30 times a second: heroes, monsters, shots, painted w
 
 Every monster attack is a painted zone on the floor with a `windup`. Heroes get hurt only when the time is up and they are still inside.
 
+A monster's attack goes: walk up, `windup` (paint is on the floor and the direction is locked), attack, `recover`. The "attack words" at the top of `data/monsters.js` (`shape`, `rush`, `shot`, `throws`, `leaves`...) say what each one does. Only a few big attacks may wind up at once (`bigAtOnce` in `settings.js`).
+
 Playing alone is a host with nobody to send to, so there is only one set of rules.
+
+## Places, hazards and monster teams
+
+- **Places** are in `dungeons` (`data/rooms.js` and `data/wilds.js`). `tier` is the order they open in. Beating a boss sends `beat` in the reward, and the phone saves the hero's `tier`. `placeOpen` checks that everybody in the party has it, and the host checks again before starting.
+- **Hazards** are rows in `data/hazards.js` that one engine file runs (`engine/hazards.js`). Each one goes idle, `warn`, `on`, `rest`. They hurt monsters too. `sleepHazards` turns them all off when a fight ends, so picking a door is always safe.
+- **Slows never add up.** Only the strongest counts, and `tune.hero.mostSlow` is the limit.
+- **Teams** (`data/recipes.js`) say which monsters belong together. `cookWaves` in `engine/rooms.js` picks one that fits the place, the step and the party size. `tune.party.activeFoes` is how many can fight at once.
+- XP for a room is the same whichever team came (`world.pay`), and helpers called by a monster pay nothing.
 
 ## Doors and powers
 
 `engine/choices.js` runs every choice. Doors and power stones are the same thing with different pictures: a list of options, each with a circle that fills. `finishChoice` throws the choice away before it does anything, so it can only happen once.
 
 - After a room: `roomCleared` gives what the door promised (heal, chest or power stones), and then `openDoors` shows the next doors.
-- `world.step` is how far the party is. `world.roomIndex` is which map. `world.type` is the kind of room. Any map can come at almost any step, so `planWaves` adds or takes away monsters to match `steps` in `data/rooms.js`.
+- `world.step` is how far the party is. `world.roomIndex` is which map. `world.type` is the kind of room. Any map can come at almost any step, so the teams of monsters are picked by step, not by map.
 - Powers are ids in `world.boons`. They live only in the match and are never saved. `boonStats` works out numbers from scratch each time, so nothing adds up twice.
 - Going through a door doesn't heal anybody or help them up. Fallen friends come along, still fallen.
 - The numbers to tune are in `tune.choice` (`settings.js`), `roomKinds` (`data/rooms.js`) and `data/boons.js`.
@@ -64,7 +74,9 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 
 ## Add things
 
-- **A monster:** a row in `data/monsters.js` with one of the brains (`melee`, `bomber`, `shaman`), a drawing in `drawKind` in `screen/draw-people.js`, and a place in a room's waves.
+- **A monster:** a row in `data/monsters.js` with one of the brains (`mover` does most things, or `melee`, `bomber`, `shaman`, `enchanter`), a row in `foeLooks` in `screen/draw-people.js`, and a place in a team in `data/recipes.js`.
+- **A hazard:** a row in `data/hazards.js`, a drawing in `screen/draw-hazards.js`, and a spot in a room's `hazards`.
+- **A place:** a new entry in `dungeons` with the next `tier`, its teams in `recipes`, and its colors in `roomLooks`.
 - **A room:** a row in `data/rooms.js`. It needs `doors`, `stones`, `chest` and `from` too. The tests check that they can be reached and don't touch.
 - **A power:** a row in `data/boons.js`, and its code in `engine/boons.js`.
 - **An item:** a row at the end of `data/items.js`. A weapon also needs a `kind`, and a square in `images/weapons.png` listed in `itemCell`.

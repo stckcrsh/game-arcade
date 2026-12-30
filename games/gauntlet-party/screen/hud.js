@@ -89,7 +89,7 @@ function goalText(view) {
     if (!choice) return "All clear!";
     const together = choice.need > 1 ? " Together is faster!" : "";
     if (choice.kind === "boon") return "Stand by the power you want." + together;
-    return (choice.options.length > 1 ? "Stand by the door you want." : "Stand by the king's door.") + together;
+    return (choice.options.length > 1 ? "Stand by the door you want." : "Stand by the boss's door.") + together;
   }
   if (view.phase !== "fight") return "";
   if (view.heroes.some((h) => h.down && h.id !== view.mySlot && !h.away)) return "✚ A friend needs help!";

@@ -9,6 +9,7 @@ function enterRoom(world, index, step = index, type = step === stepsIn(world.dun
   Object.assign(world, { foes: [], shots: [], zones: [], drops: [], flows: {}, queue: [], phase: "fight", phaseTime: 0, spawnWait: 1.2, frostWait: boons.frost.every / 2 });
   world.size = limit(world.heroes.filter((h) => !h.away).length, 1, mostPlayers); // stays the same until the next room
   world.waves = planWaves(world, plan);
+  placeHazards(world, plan);
   world.chest = type === "treasure" ? { x: plan.chest[0], y: plan.chest[1], open: false } : null;
   // Everybody comes along. Fallen friends are still fallen, and can be helped up in the new room.
   world.heroes.forEach((hero, i) => {
@@ -17,12 +18,35 @@ function enterRoom(world, index, step = index, type = step === stepsIn(world.dun
   });
   tell(world, "room", 0, 0, index);
 }
-// Any map can come at almost any step, so add or take away monsters until the fight is the right size.
+// Rooms in the Crypt and the Wilds pick a recipe (data/recipes.js). Rooms with their own "waves" use those.
 function planWaves(world, plan) {
+  world.recipe = null;
+  world.pay = 0;
+  if (!plan.waves) return cookWaves(world);
   const kind = roomKinds[world.type], { steps } = world.dungeon, worth = plan.waves.flat().reduce((sum, [who, count]) => sum + count * monsters[who].xp, 0);
   const size = (steps && steps[world.step] ? limit(steps[world.step] / worth, 0.5, 1.7) : 1) * kind.fight;
-  const waves = plan.waves.map((wave) => wave.flatMap(([who, count]) => Array(monsters[who].boss ? 1 : Math.max(1, Math.round(count * size * tune.party.monsters[world.size - 1]))).fill(who)));
-  if (kind.champions) waves[waves.length - 1].unshift(...Array(kind.champions[world.size - 1]).fill("champion"));
+  return plan.waves.map((wave) => wave.flatMap(([who, count]) => Array(monsters[who].boss ? 1 : Math.max(1, Math.round(count * size * tune.party.monsters[world.size - 1]))).fill(who)));
+}
+function cookWaves(world) {
+  const { dungeon, step, difficulty } = world, kind = roomKinds[world.type], crew = Array(difficulty.extra);
+  const fits = recipes[dungeon.biome].filter((r) => step >= r.from && step <= r.to);
+  // New teams come first. Crowds are a surprise, so they come less often.
+  const recipe = pickOne(world, fits, (r) => (world.cooked.includes(r.name) ? 0.03 : 1) * (r.swarm ? 0.6 : 1));
+  world.recipe = recipe;
+  world.cooked.push(recipe.name);
+  // Later rooms are longer: a different team comes first, as a warm-up.
+  const others = step >= 4 && recipe.waves.length < 3 && !recipe.swarm ? fits.filter((r) => r !== recipe && !r.swarm) : [];
+  const plan = [...(others.length ? [pickOne(world, others, () => 1).waves[0]] : []), ...recipe.waves];
+  let waves = plan.map((wave) => [...wave.flatMap(([who, ...counts]) => Array(counts[world.size - 1]).fill(who)), ...crew.fill(recipe.extra)]);
+  if (kind.fight < 0.7) waves = waves.slice(0, -1); // a Sanctuary skips the hardest wave
+  // Every room pays the same for the same step, however many monsters its team has.
+  const worth = (who) => monsters[who].xp + (monsters[who].splits ? monsters[who].splits[1] * monsters[monsters[who].splits[0]].xp : 0);
+  if (kind.champions) { // the champion takes the place of about half of the last wave
+    const last = waves.pop();
+    waves.push([...Array(kind.champions[world.size - 1]).fill(dungeon.champion), ...last.filter((who, i) => i % 2 && !monsters[who].big)]);
+  }
+  world.pay = (dungeon.steps[step] * kind.fight) / waves.flat().reduce((sum, who) => sum + (monsters[who].elite ? 0 : worth(who)), 0);
+  if (!Number.isFinite(world.pay)) world.pay = 1;
   return waves;
 }
 
@@ -34,14 +58,16 @@ function spawnSomewhere(world, kind) {
   for (let i = 0; i < 40; i++) {
     spot = { x: room.w * 0.3 + world.dice() * room.w * 0.64, y: 60 + world.dice() * (room.h - 120) };
     const free = openSquares(room).free[squareOf(room, spot.x, spot.y)];
-    if (free && world.heroes.every((h) => farApart(h, spot) > 260)) break;
+    if (free && world.heroes.every((h) => farApart(h, spot) > 260) && world.hazards.every((h) => h.about.slow || h.about.wanders || !inHazard(h, spot, radius))) break;
   }
   keepInRoom(room, spot, radius);
   return addFoe(world, kind, spot.x, spot.y);
 }
 
 function onFoeGone(world, foe) {
-  if (foe.about.xp && world.dice() < (world.foes.some((f) => f.about.boss) ? 0.3 : 0.07)) dropHeart(world, foe.x, foe.y);
+  // Fewer monsters means each one drops a heart more often.
+  const worth = world.pay ? (foe.about.xp * world.pay * tune.party.monsters[world.size - 1]) / 8 : 1;
+  if (foe.about.xp && !(world.pay && foe.helper) && world.dice() < (world.foes.some((f) => f.about.boss) ? 0.3 : 0.07 * worth)) dropHeart(world, foe.x, foe.y);
   shareReward(world, foe);
   if (foe.about.boss) for (const other of [...world.foes]) if (!other.gone) popFoe(world, other); // the rest give up too
 }
@@ -63,7 +89,8 @@ function stepRoom(world) {
   }
 }
 function changePhase(world, phase) {
-  Object.assign(world, { phase, phaseTime: 0, zones: [] });
+  Object.assign(world, { phase, phaseTime: 0, zones: [], shots: world.shots.filter((s) => !s.foe) });
+  sleepHazards(world);
   for (const drop of world.drops) if (drop.kind === "item" && !drop.taken) takeItem(world, drop); // nothing gets forgotten
   tell(world, phase, world.room.w / 2, world.room.h / 2, world.roomIndex);
 }
@@ -73,9 +100,16 @@ function stepWaves(world) {
   world.spawnWait -= tickSeconds;
   if (world.spawnWait > 0) return;
   if (!world.queue.length && world.waves.length && world.foes.length <= (world.size > 2 ? 2 : 1)) { world.queue = world.waves.shift(); world.spawnWait = 0.8; return; }
-  if (!world.queue.length || world.foes.length >= tune.party.mostAtOnce) return;
+  if (!world.queue.length || !roomForOne(world)) return;
   spawnSomewhere(world, world.queue.shift());
   world.spawnWait = 0.22;
+}
+
+// Little helpers and pieces of slime don't use up a place, but there's still a limit for everybody.
+function roomForOne(world) {
+  const { foes, recipe } = world, elites = foes.filter((f) => f.about.elite).length;
+  if (!recipe || recipe.swarm) return foes.length < tune.party.mostAtOnce;
+  return foes.length < tune.party.mostAtOnce && foes.filter((f) => !f.helper && f.kind !== "blob").length + elites < tune.party.activeFoes[world.size - 1];
 }
 
 function roomCleared(world) {

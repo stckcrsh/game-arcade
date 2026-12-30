@@ -1,6 +1,7 @@
 // ===== THINGS: shots in the air, painted warnings, and drops on the floor =====
 function stepShots(world) {
   for (const shot of world.shots) {
+    if (shot.foe) { stepFoeShot(world, shot); continue; }
     if (shot.homing) {
       const foe = world.foes.find((f) => f.id === shot.target && !f.gone);
       if (foe) {
@@ -15,6 +16,7 @@ function stepShots(world) {
       if (x < 0 || y < 0 || x > world.room.w || y > world.room.h || lineBlocked(world.room, shot.x, shot.y, x, y)) { shotEnds(world, shot, null); break; }
       shot.x = x;
       shot.y = y;
+      pokeHazards(world, shot, 4, shot.hero);
       const foe = world.foes.find((f) => !f.gone && f.spawning <= 0 && !shot.already.has(f.id) && farApart(f, shot) < f.radius + shot.wide);
       if (!foe) continue;
       shot.already.add(foe.id);
@@ -27,6 +29,21 @@ function stepShots(world) {
     shot.left -= tickSeconds;
   }
   world.shots = world.shots.filter((s) => s.left > 0);
+}
+// A monster's arrow flies straight along the line it painted. Walls stop it, so you can hide.
+function stepFoeShot(world, shot) {
+  const far = shot.speed * tickSeconds, steps = Math.ceil(far / 12);
+  shot.left -= tickSeconds;
+  for (let i = 0; i < steps && shot.left > 0; i++) {
+    const x = shot.x + (Math.cos(shot.angle) * far) / steps, y = shot.y + (Math.sin(shot.angle) * far) / steps;
+    if (x < 0 || y < 0 || x > world.room.w || y > world.room.h || lineBlocked(world.room, shot.x, shot.y, x, y)) { shotEnds(world, shot, null); return; }
+    shot.x = x;
+    shot.y = y;
+    const hero = heroesUp(world).find((h) => farApart(h, shot) < h.radius * 0.5 + shot.wide);
+    if (!hero) continue;
+    hurtHero(world, hero, shot.damage, shot.angle, 90);
+    shotEnds(world, shot, null);
+  }
 }
 function shotEnds(world, shot, foe) {
   shot.left = 0;
@@ -41,6 +58,10 @@ function shotEnds(world, shot, foe) {
 function insideZone(zone, thing, radius) {
   const far = Math.hypot(thing.x - zone.x, thing.y - zone.y);
   if (far > zone.r + radius * 0.4) return false; // be kind: only the middle of you has to escape
+  if (zone.shape === "line") { // how far along the line, and how far beside it
+    const x = thing.x - zone.x, y = thing.y - zone.y, along = x * Math.cos(zone.angle) + y * Math.sin(zone.angle), beside = Math.abs(y * Math.cos(zone.angle) - x * Math.sin(zone.angle));
+    return along > 0 && beside < zone.half + radius * 0.4;
+  }
   if (zone.shape === "circle" || far < radius) return true;
   return angleGap(Math.atan2(thing.y - zone.y, thing.x - zone.x), zone.angle) < zone.half + (radius * 0.4) / Math.max(far, 1);
 }
@@ -50,10 +71,15 @@ function stepZones(world) {
     if (zone.foe.freeze > 0 && !zone.thrown) continue;
     zone.time += tickSeconds;
     if (zone.time < zone.total) continue;
+    if (zone.kind === "path") { zone.done = zone.foe.gone || !["windup", "rush"].includes(zone.foe.act); continue; } // the monster itself does the hurting
     zone.done = true;
-    if (zone.thrown || zone.foe.about.boss) tell(world, "boom", zone.x, zone.y, zone.r);
+    if (zone.kind === "aim") continue;
+    if (zone.leaves) addHazard(world, zone.leaves, zone.x, zone.y, { lasts: hazardKinds[zone.leaves].lasts });
+    if (!zone.damage) { tell(world, "splat", zone.x, zone.y, zone.r); continue; }
+    if (zone.shape !== "line") pokeHazards(world, zone, zone.shape === "circle" ? zone.r : zone.r * 0.6);
+    if (zone.thrown || zone.thud || zone.foe.about.boss) tell(world, "boom", zone.x, zone.y, zone.r);
     for (const hero of world.heroes) if (insideZone(zone, hero, hero.radius)) {
-      const hurt = hurtHero(world, hero, zone.damage, Math.atan2(hero.y - zone.y, hero.x - zone.x));
+      const hurt = hurtHero(world, hero, zone.damage, Math.atan2(hero.y - zone.y, hero.x - zone.x), zone.push);
       if (hurt && !zone.thrown) gearDo(world, hero, "poked", zone.foe);
     }
   }

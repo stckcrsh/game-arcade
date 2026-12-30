@@ -15,19 +15,19 @@ function cleanPerson(p) {
   return {
     worn, talent: isWhole(p.talent, 0, 2) ? p.talent : -1,
     pid: p.pid, cls: p.cls, name: isWhole(p.name, 0, heroNames.length - 1) ? p.name : 0, color: isWhole(p.color, 0, heroColors.length - 1) ? p.color : 0,
-    face: isWhole(p.face, 0, heroFaces.length - 1) ? p.face : 0, level: isWhole(p.level, 1, topLevel) ? p.level : 1,
+    face: isWhole(p.face, 0, heroFaces.length - 1) ? p.face : 0, level: isWhole(p.level, 1, topLevel) ? p.level : 1, tier: isWhole(p.tier, 0, lastTier) ? p.tier : 0,
   };
 }
 
 // The other way: turn a cleaned person back into something small to send.
 const sendPerson = (p) => ({ ...p, worn: p.worn.map((i) => [itemOrder.indexOf(i.b), i.r, i.l]) });
 
-// ----- Rewards: { id, pid, xp, coins, items: [[which, rarity, level]] } -----
+// ----- Rewards: { id, pid, xp, coins, items: [[which, rarity, level]], beat: the place they just finished } -----
 function readReward(data) {
   if (!data || typeof data !== "object" || typeof data.id !== "string" || !/^[a-z0-9-]{3,30}$/.test(data.id) || typeof data.pid !== "string") return null;
   if (!isWhole(data.xp, 0, 5000) || !isWhole(data.coins, 0, 5000) || !Array.isArray(data.items) || data.items.length > 12) return null;
-  const list = data.items.map((i) => Array.isArray(i) && { b: itemOrder[i[0]], r: i[1], l: i[2] });
-  return list.every((i) => goodItem(i)) ? { id: data.id, pid: data.pid, xp: data.xp, coins: data.coins, items: list } : null;
+  const beat = isWhole(data.beat, 0, lastTier) ? data.beat : 0, list = data.items.map((i) => Array.isArray(i) && { b: itemOrder[i[0]], r: i[1], l: i[2] });
+  return list.every((i) => goodItem(i)) ? { id: data.id, pid: data.pid, xp: data.xp, coins: data.coins, items: list, beat } : null;
 }
 
 // ----- Buttons and joystick: [run, order, x, y, switches, attack presses, special presses] -----
@@ -44,8 +44,8 @@ function readInput(data) {
 }
 
 // ----- Frames: one picture of the match, squashed into lists of whole numbers -----
-const acts = ["", "swing", "special", "windup", "recover", "cast", "dizzy"];
-const shotKinds = ["arrow", "volley", "spark", "bolt", "dart"], zoneKinds = ["swipe", "bomb", "ember"], zoneShapes = ["circle", "cone"], dropKinds = ["heart", "item"], phases = ["fight", "clear", "won", "lost"];
+const acts = ["", "swing", "special", "windup", "recover", "cast", "dizzy", "rush"];
+const shotKinds = ["arrow", "volley", "spark", "bolt", "dart", "bone", "thorn"], zoneKinds = ["swipe", "bomb", "ember", "web", "spore", "aim", "path"], zoneShapes = ["circle", "cone", "line"], dropKinds = ["heart", "item"], phases = ["fight", "clear", "won", "lost"];
 const whole = Math.round, times100 = (n) => Math.round(n * 100), by100 = (n) => n / 100, times10 = (n) => Math.ceil(n * 10), by10 = (n) => n / 10, same = (n) => n;
 
 // [name, get the number from the world, turn it back]. Both sides use the same lists.
@@ -62,7 +62,11 @@ const foeParts = [
   ["id", (f) => f.id, same], ["kind", (f) => monsterOrder.indexOf(f.kind), (n) => monsterOrder[n]], ["x", (f) => whole(f.x), same], ["y", (f) => whole(f.y), same],
   ["face", (f) => times100(f.face), by100], ["hp", (f) => Math.ceil((f.hp / f.maxHp) * 100), by100], ["act", (f) => acts.indexOf(f.act), (n) => acts[n]],
   ["part", (f) => times100(limit(f.actTime / f.actLength, 0, 1)), by100],
-  ["mood", (f) => (f.freeze > 0 ? 1 : 0) + (f.stun > 0 ? 2 : 0) + (f.slow > 0 ? 4 : 0) + (f.spawning > 0 ? 8 : 0), same],
+  ["mood", (f) => (f.freeze > 0 ? 1 : 0) + (f.stun > 0 ? 2 : 0) + (f.slow > 0 ? 4 : 0) + (f.spawning > 0 ? 8 : 0), same], ["link", (f) => f.link, same],
+];
+const hazardParts = [
+  ["id", (h) => h.id, same], ["kind", (h) => hazardOrder.indexOf(h.kind), (n) => hazardOrder[n]], ["x", (h) => whole(h.x), same], ["y", (h) => whole(h.y), same],
+  ["state", (h) => hazardStates.indexOf(h.state), (n) => hazardStates[n]], ["part", (h) => (h.total ? times100(limit(h.time / h.total, 0, 1)) : 0), by100],
 ];
 const shotParts = [["id", (s) => s.id, same], ["kind", (s) => shotKinds.indexOf(s.kind), (n) => shotKinds[n]], ["x", (s) => whole(s.x), same], ["y", (s) => whole(s.y), same], ["angle", (s) => times100(s.angle), by100]];
 const zoneParts = [
@@ -103,7 +107,7 @@ function packFrame(world) {
   return {
     n: world.run, t: world.tick, r: world.roomIndex, p: phases.indexOf(world.phase), e: world.step, y: kindOrder.indexOf(world.type), k: packChoice(world.choice), g: world.boons.map((id) => boonOrder.indexOf(id)),
     q: world.queue.length + world.waves.length, c: world.coachStep, b: world.chest ? [world.chest.x, world.chest.y, world.chest.open ? 1 : 0] : 0,
-    h: packAll(heroParts, world.heroes), f: packAll(foeParts, world.foes), s: packAll(shotParts, world.shots), z: packAll(zoneParts, world.zones), i: packAll(dropParts, world.drops),
+    h: packAll(heroParts, world.heroes), f: packAll(foeParts, world.foes), s: packAll(shotParts, world.shots), z: packAll(zoneParts, world.zones), i: packAll(dropParts, world.drops), a: packAll(hazardParts, world.hazards),
   };
 }
 function readFrame(data) {
@@ -111,9 +115,9 @@ function readFrame(data) {
   const frame = {
     run: data.n, tick: data.t, roomIndex: data.r, phase: phases[data.p], step: data.e, type: kindOrder[data.y], choice: readChoice(data.k), boons: data.g.map((n) => boonOrder[n]),
     waiting: Number(data.q) || 0, coachStep: isWhole(data.c, 0, 50) ? data.c : 0, chest: Array.isArray(data.b) ? { x: Number(data.b[0]) || 0, y: Number(data.b[1]) || 0, open: !!data.b[2] } : null,
-    heroes: readAll(heroParts, data.h, mostPlayers + 1), foes: readAll(foeParts, data.f, 60), shots: readAll(shotParts, data.s, 120), zones: readAll(zoneParts, data.z, 80), drops: readAll(dropParts, data.i, 150),
+    heroes: readAll(heroParts, data.h, mostPlayers + 1), foes: readAll(foeParts, data.f, 60), shots: readAll(shotParts, data.s, 120), zones: readAll(zoneParts, data.z, 80), drops: readAll(dropParts, data.i, 150), hazards: readAll(hazardParts, data.a, mostHazards),
   };
-  return frame.choice !== undefined && frame.heroes && frame.foes && frame.shots && frame.zones && frame.drops ? frame : null;
+  return frame.choice !== undefined && frame.heroes && frame.foes && frame.shots && frame.zones && frame.drops && frame.hazards ? frame : null;
 }
 
 // ----- News: things to play a sound or sparkle for -----

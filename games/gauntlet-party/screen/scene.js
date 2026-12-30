@@ -49,23 +49,30 @@ function drawZone(c, zone, time) {
     return;
   }
   c.save();
-  if (zone.kind === "bomb" && zone.part < 0.85) { // the thing flying through the air
+  if (["bomb", "web", "spore"].includes(zone.kind) && zone.part < 0.85) { // the thing flying through the air
     const p = zone.part / 0.85, x = zone.fromX + (zone.x - zone.fromX) * p, y = zone.fromY + (zone.y - zone.fromY) * p - Math.sin(p * Math.PI) * 150;
     c.fillStyle = "rgba(20,10,30,.3)"; c.beginPath(); c.ellipse(x, zone.fromY + (zone.y - zone.fromY) * p, 11, 5, 0, 0, 7); c.fill();
     zone.flying = [x, y];
   }
   c.translate(zone.x, zone.y);
-  const outline = (r) => { c.beginPath(); if (zone.shape === "cone") { c.moveTo(0, 0); c.arc(0, 0, r, zone.angle - zone.half, zone.angle + zone.half); c.closePath(); } else c.arc(0, 0, r, 0, 7); };
+  const outline = (r) => { c.beginPath(); if (zone.shape === "cone") { c.moveTo(0, 0); c.arc(0, 0, r, zone.angle - zone.half, zone.angle + zone.half); c.closePath(); } else if (zone.shape === "line") { c.save(); c.rotate(zone.angle); c.rect(0, -zone.half, r, zone.half * 2); c.restore(); } else c.arc(0, 0, r, 0, 7); };
+  if (zone.kind === "web") { // sticky, but it doesn't hurt, so it isn't red
+    outline(zone.r); c.fillStyle = "rgba(255,255,255,.35)"; c.fill(); outline(zone.r * zone.part); c.fill();
+    outline(zone.r); c.setLineDash([12, 9]); c.lineDashOffset = -time * 40; c.strokeStyle = "#4b3a80"; c.lineWidth = 9; c.stroke(); c.strokeStyle = "#ffffff"; c.lineWidth = 5; c.stroke();
+    c.restore();
+    return;
+  }
   const urgent = zone.part > 0.75 && Math.sin(time * 40) > 0;
-  outline(zone.r); c.fillStyle = "rgba(255,40,70,.34)"; c.fill();
-  outline(zone.r * zone.part); c.fillStyle = urgent ? "rgba(255,225,140,.6)" : "rgba(255,40,70,.5)"; c.fill();
-  // Stripes, so it doesn't only depend on seeing red
-  c.save(); outline(zone.r); c.clip(); c.strokeStyle = "rgba(255,255,255,.42)"; c.lineWidth = 5; c.beginPath();
-  for (let i = -zone.r * 2; i < zone.r * 2; i += 26) { c.moveTo(i, -zone.r); c.lineTo(i + zone.r, zone.r); }
-  c.stroke(); c.restore();
+  outline(zone.r); c.fillStyle = "rgba(255,30,90,.42)"; c.fill();
+  outline(zone.r * zone.part); c.fillStyle = urgent ? "rgba(255,225,140,.6)" : "rgba(255,30,80,.55)"; c.fill();
+  stripes(c, () => outline(zone.r), 0, 0, zone.r);
   // A white edge outside the red one shows up on every floor color
   outline(zone.r); c.strokeStyle = "#ffffff"; c.lineWidth = 9; c.stroke();
   c.strokeStyle = urgent ? "#ffd24a" : "#f0264f"; c.lineWidth = 4; c.stroke();
+  if (zone.kind === "path") { // arrows that say "it's coming this way"
+    c.rotate(zone.angle);
+    for (let x = 30 + ((time * 160) % 60); x < zone.r - 14; x += 60) path(c, [[x - 9, -zone.half * 0.5], [x + 7, 0], [x - 9, zone.half * 0.5]], null, 9, false), c.strokeStyle = "#fff", c.lineWidth = 5, c.stroke();
+  }
   c.restore();
 }
 function drawShot(c, shot, time) {
@@ -76,6 +83,10 @@ function drawShot(c, shot, time) {
   } else if (shot.kind === "dart") {
     c.fillStyle = "rgba(255,240,170,.6)"; c.fillRect(-18, -2, 12, 4);
     c.rotate(time * 12); pixelPicture(c, "dart", 0, 0, 2.2);
+  } else if (shot.kind === "bone" || shot.kind === "thorn") { // from a monster: a red glow, so you can tell it from ours
+    c.fillStyle = "rgba(255,40,70,.4)"; c.beginPath(); c.ellipse(-4, 0, 27, 13, 0, 0, 7); c.fill();
+    if (shot.kind === "bone") c.rotate(time * 14);
+    pixelPicture(c, shot.kind, 0, 0, 2.4);
   } else if (shot.kind === "bolt") {
     c.fillStyle = "rgba(255,255,255,.5)"; c.fillRect(-46, -3, 28, 6);
     pixelPicture(c, "bolt", 0, 0, 2.4);
@@ -150,7 +161,9 @@ function drawScene(view, time, seconds) {
   if (view.dungeon.yard && view.coachStep === 0) {
     c.setLineDash([18, 12]); c.lineDashOffset = -time * 45; c.beginPath(); c.arc(coachSpot.x, coachSpot.y, coachSpot.r + Math.sin(time * 4) * 5, 0, 7); c.strokeStyle = ink; c.lineWidth = 13; c.stroke(); c.strokeStyle = "#ffe14a"; c.lineWidth = 7; c.stroke(); c.setLineDash([]);
   }
+  view.hazards.forEach((h) => drawHazardFloor(c, h, time));
   view.zones.forEach((z) => drawZone(c, z, time));
+  drawRibbons(c, view.foes, time);
   drawLowEffects(c);
   view.heroes.forEach((h) => drawGround(c, view, h, time));
   // Things lower on the screen are closer to us, so draw them last.
@@ -160,11 +173,13 @@ function drawScene(view, time, seconds) {
     ...view.heroes.map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); if (h.away) c.globalAlpha = 0.4; drawHero(c, h, personAt(view, h.id), time, flashes.get("h" + h.id)); c.restore(); } })),
     ...view.drops.filter((d) => d.owner < 0 || d.owner === view.mySlot).map((d) => ({ y: d.y, draw: () => drawDrop(c, d, time) })),
     ...(choice && choice.kind === "boon" ? choice.options.map((o) => ({ y: o.y - 50, draw: () => drawStone(c, o, time, lit(o)) })) : []),
+    ...view.hazards.filter((h) => h.kind === "keg" || h.kind === "rubble" || mushroomCell[h.kind]).map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); drawHazardThing(c, h, time); c.restore(); } })),
     ...(view.chest ? [{ y: view.chest.y, draw: () => drawChest(c, view.chest, time) }] : []),
   ].sort((a, b) => a.y - b.y);
   things.forEach((thing) => thing.draw());
+  view.hazards.filter((h) => h.kind === "cloud" || (h.kind === "puffshroom" && h.state === "on")).forEach((h) => drawCloud(c, h, time));
   view.shots.forEach((s) => drawShot(c, s, time));
-  view.zones.forEach((z) => { if (!z.flying) return; pixelPicture(c, room.look === "throne" ? "mud" : "bomb", z.flying[0], z.flying[1], room.look === "throne" ? 4 : 2.6); });
+  view.zones.forEach((z) => { if (!z.flying) return; if (z.kind !== "bomb") { pixelPicture(c, z.kind, z.flying[0], z.flying[1], 3); return; } pixelPicture(c, room.look === "throne" ? "mud" : "bomb", z.flying[0], z.flying[1], room.look === "throne" ? 4 : 2.6); });
   if (choice) choice.options.forEach((o, i) => drawSign(c, view, o, i));
   view.heroes.forEach((h) => drawAboveHero(c, view, h, time));
   drawHighEffects(c);
