@@ -16,7 +16,9 @@ function robotInput(world, hero, style = "smart") {
     if (farApart(hero, mine) > 40) walkTo(mine);
     return input;
   }
-  const foes = world.foes.filter((f) => !f.gone && f.spawning <= 0).sort((a, b) => farApart(hero, a) - farApart(hero, b)), foe = foes[0];
+  // Going for the crystal? Then it's more important, so it counts as closer.
+  const far_ = (f) => farApart(hero, f) - (f.target === "crystal" && style !== "masher" ? 250 : 0);
+  const foes = world.foes.filter((f) => !f.gone && f.spawning <= 0).sort((a, b) => far_(a) - far_(b)), foe = foes[0];
   const { attack } = hero.stats, { range } = attack;
   input.attack = !!foe && farApart(hero, foe) - foe.radius < range;
   if (foe && hero.specialWait <= 0 && farApart(hero, foe) < 260) input.specials = hero.input.specials + 1;

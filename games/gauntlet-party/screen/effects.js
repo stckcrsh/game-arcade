@@ -56,13 +56,15 @@ const newsLooks = {
     if (!view || view.dungeon.yard) return;
     const kind = roomKinds[view.type];
     const job = objectives[view.objective.kind];
-    if (view.objective.kind !== "clear") { showBanner(`${job.icon} ${job.name}`, job.about, 2.4); return; }
+    if (view.objective.kind !== "clear") { showBanner(`${job.icon} ${job.name}`, job.tip || job.about, 2.4); return; }
     showBanner(view.room.name, view.dungeon.steps ? `${kind.icon} ${kind.name} · room ${view.step + 1} of ${stepsIn(view.dungeon)}` : "Stop them all!", 1.7);
     if (view.dungeon.tip && view.step === 0) showBanner(view.room.name, view.dungeon.tip, 3.6);
   },
-  clear: (n, mine, view) => showBanner(objectives[view ? view.objective.kind : "clear"].won, view && view.chest ? "Open the chest!" : view && view.type === "blessing" ? "Pick a power together!" : "Pick a door together!", 1.6),
+  clear: (n, mine, view) => showBanner(objectives[!view || (view.objective.crystal && !view.objective.crystal.hp) ? "clear" : view.objective.kind].won, view && view.objective.crystal && view.objective.crystal.hp ? "Bonus coins! Now open the chest!" : view && view.chest ? "Open the chest!" : view && view.type === "blessing" ? "Pick a power together!" : "Pick a door together!", 1.6),
   nextWave: (n, mine, view) => showBanner(`Wave ${n.v}!`, view && n.v === view.objective.waves ? "The last one!" : "", 1.3),
   stoneLit: (n) => { ring(n.x, n.y, 200, "255,226,90", 0.8); burst(n.x, n.y - 90, 26, ["#ffe14a", "#fff", "#5ecbff"], 260, 7, 120); floatText(n.x, n.y - 120, "Lit!", "#ffe14a", 28); },
+  crystalHit: (n) => { flashes.set("crystal", 1); burst(n.x, n.y - 50, 9, ["#7ff0ff", "#fff"], 200, 6); floatText(n.x, n.y - 104, "-" + n.v, "#ff8a7a", 20); },
+  crystalBroke: (n) => { ring(n.x, n.y, 230, "127,240,255", 0.9); burst(n.x, n.y - 50, 40, ["#7ff0ff", "#36b6e8", "#fff"], 330, 9, 120); shake = Math.max(shake, 8); showBanner("The crystal broke!", "Beat the last ones. You still get treasure!", 2.8); },
   runAway: (n) => { burst(n.x, n.y - 10, 10, ["#fff6d0", "#d8cdf0"], 150, 9, 40); floatText(n.x, n.y - 40, "Eek!", "#fff6d0", 18); },
   zoneOn: (n) => ring(n.x, n.y, tune.choice.reach, "255,255,255", 0.35),
   zoneTick: (n) => ring(n.x, n.y, tune.choice.reach, n.v >= 80 ? "255,243,160" : "255,255,255", 0.3),

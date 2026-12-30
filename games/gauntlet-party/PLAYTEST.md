@@ -50,6 +50,10 @@ Run `node games/gauntlet-party/tests/run.js`.
 - One stone takes 6 seconds with the whole party on it, and about 13 with one hero out of five.
 - Family robots lit all the stones 60 of 60 times in each of the same 8 tries, in 26 to 33 seconds, and got hit about as often as in a normal fight. One robot lights and the others guard. **So this one is probably too easy too.** Change `tune.ritual`.
 - Five pretend phones on shaky internet saw the same stones.
+- "Guard the crystal!" comes only on Treasure doors. Every kind of monster that can want the crystal really hurts it, and paints the floor red first. Hitting one makes it chase you for 4 seconds. A hero in the way catches an arrow.
+- Saved or broken, the room pays the same XP and the chest gives the same. Only the bonus coins are different. Nobody gets stuck.
+- Family robots finished 60 of 60 in each of the same 8 tries, in 16 to 22 seconds. They saved the crystal 51 to 60 times on Explorer, and 44 to 55 on Adventurer. The robots know which monsters want the crystal, so people may find it harder. **A person tried it on Explorer: a little too easy.** Nobody has tried it on Adventurer yet.
+- Five pretend phones on shaky internet saw the same crystal, and saw it break.
 - Looked at in Chromium at three sizes: phone sideways, phone upright, and computer. Not tried on real phones, or with real friends over the internet.
 
 Whole adventures with these rooms in them, family robots, 24 runs each. They took 5 to 6 minutes:
@@ -58,7 +62,7 @@ Whole adventures with these rooms in them, family robots, 24 runs each. They too
 |---|---|---|---|---|---|
 | Forgotten Crypt | Explorer | 1 | 24 of 24 | 24 of 24 | not run |
 | Overgrown Wilds | Explorer | 4 | not run | 24 of 24 | not run |
-| Forgotten Crypt | Adventurer | 5 | 13 of 24 | 22 of 24 | not run |
+| Forgotten Crypt | Adventurer | 5 | 13 of 24 (before crystals) | 20 of 24 | not run |
 
 ## Robots in the two places (before rooms had jobs)
 

@@ -32,6 +32,7 @@ const onTouch = window.matchMedia("(pointer: coarse)").matches;
 function drawHud(view, seconds) {
   bannerLeft -= seconds;
   put("banner", "show", bannerLeft > 0);
+  put("playing", "talking", bannerLeft > 0); // hides the "turn your phone" hint behind big messages
   view.seats.forEach((seat) => {
     const hero = view.heroes.find((h) => h.id === seat.slot), id = "card" + seat.slot;
     if (!hero) return;
@@ -78,14 +79,16 @@ function toast(html, color = "#ffd24a") {
   while ($("toasts").children.length > 3) $("toasts").firstChild.remove();
   setTimeout(() => note.remove(), 3800);
 }
-// The big clock in "Hold on!" rooms. It turns gold for the last ten seconds.
+// The big bar under the message: the clock in "Hold on!" rooms, or how the crystal is doing.
+// It turns gold for the last ten seconds, and red when the crystal is nearly broken.
 function drawClock(view) {
-  const { left, total } = view.objective, ticking = view.phase === "fight" && total > 0;
-  put("clock", "hidden", !ticking);
-  if (!ticking) return;
-  put("clockLeft", "text", String(Math.ceil(left)));
-  put("clock", "--part", Math.round((left / total) * 100) + "%");
-  put("clock", "nearly", left <= 10);
+  const { left, total } = view.objective, fighting = view.phase === "fight", [crystal] = crystalToGuard(view), ticking = total > 0;
+  put("clock", "hidden", !fighting || !(ticking || crystal));
+  if (!fighting || !(ticking || crystal)) return;
+  put("clockLeft", "text", crystal ? "💎" : String(Math.ceil(left)));
+  put("clock", "--part", Math.round((crystal ? crystal.hp : left / total) * 100) + "%");
+  put("clock", "nearly", ticking && left <= 10);
+  put("clock", "breaking", !!crystal && crystal.hp <= 0.35);
 }
 function goalText(view) {
   if (view.dungeon.yard) { const step = coachSteps[limit(view.coachStep, 0, coachSteps.length - 1)]; return (!onTouch && step.keys) || step.say; }
@@ -105,6 +108,7 @@ function goalText(view) {
   if (view.heroes.some((h) => h.down && h.id !== view.mySlot && !h.away)) return "✚ A friend needs help!";
   const { kind, wave, waves, stones } = view.objective, left = view.foes.length + view.waiting;
   if (kind === "ritual") return `${objectives[kind].icon} ${objectives[kind].name} ${stones.filter((s) => s.progress >= 1).length} of ${stones.length}`;
+  if (kind === "crystal") return crystalToGuard(view).length ? `${objectives[kind].icon} ${objectives[kind].name}` : `${objectives.clear.icon} Beat the last ones for your treasure!`;
   if (kind === "survival") return `${objectives[kind].icon} ${objectives[kind].name} Wave ${Math.max(1, wave)} of ${waves}`;
   return `${view.dungeon.steps ? roomKinds[view.type].icon + " " : ""}${view.room.name}${stepsIn(view.dungeon) > 1 ? ` · room ${view.step + 1} of ${stepsIn(view.dungeon)}` : ""}${left ? "" : " ✓"}`;
 }

@@ -4,9 +4,10 @@
 // Nobody can lose because of an objective. The party loses only when everybody is down.
 function startObjective(world, kind) {
   const { waves, room, type } = world;
-  world.objective = { kind, time: 0, total: kind === "survival" ? tune.survival.seconds : 0, wave: 0, waves: waves.length, stones: [] };
+  world.objective = { kind, time: 0, total: kind === "survival" ? tune.survival.seconds : 0, wave: 0, waves: waves.length, stones: [], crystal: null };
   // The stones stand where power stones go, because those spots are always free and easy to reach.
   if (kind === "ritual") world.objective.stones = choiceSpots(room, "boon", type === "sanctuary" ? 2 : tune.ritual.stones).map((spot) => ({ ...spot, progress: 0, inside: 0 }));
+  if (kind === "crystal") world.objective.crystal = makeCrystal(world);
 }
 // Which job goes with this door?
 function pickObjective(world, type, step) {
@@ -49,6 +50,16 @@ const objectiveRules = {
     done: ({ objective }) => objective.stones.every(isLit),
     finish: runAway,
   },
+
+  // Beat every wave, like always, but most of the monsters want to break the crystal.
+  crystal: {
+    step: stepWaves,
+    done: (world) => objectiveRules.clear.done(world),
+    finish(world) { // the bonus is only for saving it. The treasure comes either way
+      if (!theCrystal(world).length) return;
+      for (const hero of world.heroes) world.grants.push({ pid: hero.person.pid, coins: tune.crystal.coins * world.difficulty.reward });
+    },
+  },
 };
 const isLit = (stone) => stone.progress >= 1;
 
@@ -81,16 +92,43 @@ function stepObjective(world) {
 // The monsters that are left give up and run home. The room still pays for them, so running and
 // hiding is fine, and nobody has to hunt for the last one.
 function runAway(world) {
-  const { room } = world, pay = (kind, x, y) => shareReward(world, { about: monsters[kind], x, y });
-  const payAll = (kind, x, y) => { pay(kind, x, y); const { splits } = monsters[kind]; if (splits) for (let i = 0; i < splits[1]; i++) pay(splits[0], x, y); };
   for (const foe of world.foes) {
     stopFoe(world, foe);
     foe.gone = true;
     tell(world, "runAway", foe.x, foe.y);
-    if (!foe.helper) payAll(foe.kind, foe.x, foe.y);
+    if (!foe.helper) payFor(world, foe.kind, foe);
   }
-  for (const kind of [...world.queue, ...world.waves.flat()]) payAll(kind, room.w / 2, room.h / 2); // the ones who never got here
+  for (const kind of [...world.queue, ...world.waves.flat()]) payFor(world, kind); // the ones who never got here
   world.foes = [];
   world.queue = [];
   world.waves = [];
+}
+// Pay for a monster nobody had to beat, and for the pieces it would have split into.
+function payFor(world, kind, { x, y } = { x: world.room.w / 2, y: world.room.h / 2 }) {
+  const { splits } = monsters[kind];
+  shareReward(world, { about: monsters[kind], x, y });
+  if (splits) for (let i = 0; i < splits[1]; i++) shareReward(world, { about: monsters[splits[0]], x, y });
+}
+
+// ----- The crystal -----
+// It stands on a power stone spot in the middle, but not on top of the treasure chest.
+// Monsters can chase it like a hero, so it has the things they look at: a place, a size and a slot.
+function makeCrystal(world) {
+  const { room } = world, chest = { x: room.chest[0], y: room.chest[1] }, spots = choiceSpots(room, "boon", 3).filter((s) => farApart(s, chest) > 125);
+  const spot = spots.sort((a, b) => Math.abs(a.x - room.w / 2) - Math.abs(b.x - room.w / 2))[0], hp = tune.crystal.health[world.size - 1] * world.difficulty.damage;
+  return { ...spot, slot: "crystal", radius: 24, hp, maxHp: hp };
+}
+// The crystal in a list, or an empty list when there isn't one (or it broke). That makes it easy to add to the heroes.
+const theCrystal = ({ objective }) => (objective && objective.crystal && objective.crystal.hp > 0 ? [objective.crystal] : []);
+// Drummers and ribbon shamans stay with their friends. The dice pick who else goes for it.
+const wantsCrystal = (world, about) => theCrystal(world).length > 0 && !["shaman", "enchanter"].includes(about.brain) && world.dice() < tune.crystal.share;
+
+function hurtCrystal(world, amount) {
+  const [crystal] = theCrystal(world);
+  if (!crystal || world.phase !== "fight") return;
+  crystal.hp = Math.max(0, crystal.hp - amount);
+  if (crystal.hp > 0) { tell(world, "crystalHit", crystal.x, crystal.y, amount); return; }
+  // Broken! Nobody loses. The monsters who are here stay, and at most one more wave comes.
+  tell(world, "crystalBroke", crystal.x, crystal.y);
+  for (const kind of world.waves.splice(1).flat()) payFor(world, kind);
 }

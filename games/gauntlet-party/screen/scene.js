@@ -177,6 +177,7 @@ function drawScene(view, time, seconds) {
     ...(choice && choice.kind === "boon" ? choice.options.map((o) => ({ y: o.y - 50, draw: () => drawStone(c, o, aboutOption(o), time, lit(o)) })) : []),
     ...stones.map((s) => ({ y: s.y - 50, draw: () => drawStone(c, s, stoneLook(s), time, s.inside > 0 || s.progress >= 1) })),
     ...view.hazards.filter((h) => h.kind === "keg" || h.kind === "rubble" || mushroomCell[h.kind]).map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); drawHazardThing(c, h, time); c.restore(); } })),
+    ...crystalToGuard(view).map((s) => ({ y: s.y, draw: () => drawCrystal(c, s, time, flashes.get("crystal")) })),
     ...(view.chest ? [{ y: view.chest.y, draw: () => drawChest(c, view.chest, time) }] : []),
   ].sort((a, b) => a.y - b.y);
   things.forEach((thing) => thing.draw());
@@ -207,5 +208,6 @@ function drawPointers(c, view, time) {
   for (const d of view.drops) if (d.kind === "item" && d.owner === view.mySlot) point(d.x, d.y, rarities[d.rarity].color, "🎁");
   if (view.chest && !view.chest.open && view.phase === "clear") point(view.chest.x, view.chest.y, "#ffd24a", "✨", true);
   stonesToLight(view).forEach((s, i) => { if (s.progress < 1) point(s.x, s.y, stoneLook(s).color, stoneLook(s).icon, true, i * 52); });
+  if (view.phase === "fight") crystalToGuard(view).forEach((s) => point(s.x, s.y, s.hp > 0.35 ? "#7ff0ff" : "#ff6f9f", "💎", true));
   if (view.choice && view.choice.winner < 0) view.choice.options.forEach((o, i) => point(o.x, o.y, aboutOption(o).color, aboutOption(o).icon, true, i * 52)); // side by side, never on top of each other
 }

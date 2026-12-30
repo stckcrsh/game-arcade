@@ -9,7 +9,7 @@ function enterRoom(world, index, step = index, type = step === stepsIn(world.dun
   for (const person of world.joiners.splice(0)) if (!world.heroes.some((h) => h.slot === person.slot)) addHero(world, person);
   Object.assign(world, { foes: [], shots: [], zones: [], drops: [], flows: {}, queue: [], phase: "fight", phaseTime: 0, spawnWait: 1.2, frostWait: boons.frost.every / 2 });
   world.size = limit(world.heroes.filter((h) => !h.away).length, 1, mostPlayers); // stays the same until the next room
-  world.waves = planWaves(world, plan, objectives[objective].waves);
+  world.waves = planWaves(world, plan, (objectives[objective].waves || [])[world.size - 1]);
   startObjective(world, objective);
   placeHazards(world, plan);
   world.chest = type === "treasure" ? { x: plan.chest[0], y: plan.chest[1], open: false } : null;
@@ -41,6 +41,7 @@ function cookWaves(world, exactly = 0) {
   const others = (step >= 4 || exactly > recipe.waves.length) && recipe.waves.length < 3 && !recipe.swarm ? fits.filter((r) => r !== recipe && !r.swarm) : [];
   const plan = [...(others.length ? [pickOne(world, others, () => 1).waves[0]] : []), ...recipe.waves];
   let waves = plan.map((wave) => [...wave.flatMap(([who, ...counts]) => Array(counts[world.size - 1]).fill(who)), ...crew.fill(recipe.extra)]);
+  if (exactly) waves = waves.slice(-exactly);
   if (kind.fight < 0.7) waves = waves.slice(0, -1); // a Sanctuary skips the hardest wave
   // Every room pays the same for the same step, however many monsters its team has.
   const worth = (who) => monsters[who].xp + (monsters[who].splits ? monsters[who].splits[1] * monsters[monsters[who].splits[0]].xp : 0);
@@ -61,7 +62,7 @@ function spawnSomewhere(world, kind) {
   for (let i = 0; i < 40; i++) {
     spot = { x: room.w * 0.3 + world.dice() * room.w * 0.64, y: 60 + world.dice() * (room.h - 120) };
     const free = openSquares(room).free[squareOf(room, spot.x, spot.y)];
-    if (free && world.heroes.every((h) => farApart(h, spot) > 260) && world.hazards.every((h) => h.about.slow || h.about.wanders || !inHazard(h, spot, radius))) break;
+    if (free && [...world.heroes, ...theCrystal(world)].every((h) => farApart(h, spot) > 260) && world.hazards.every((h) => h.about.slow || h.about.wanders || !inHazard(h, spot, radius))) break;
   }
   keepInRoom(room, spot, radius);
   return addFoe(world, kind, spot.x, spot.y);

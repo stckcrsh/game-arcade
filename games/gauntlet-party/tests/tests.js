@@ -1133,7 +1133,7 @@ test("doors only get jobs that fit them", () => {
     check(objectives[plan.objective].kinds.includes(plan.type) && step + 1 >= objectives[plan.objective].from, `${plan.type} wants ${plan.objective}`);
     seen[`${plan.type} ${plan.objective}`] = (seen[`${plan.type} ${plan.objective}`] || 0) + 1;
   }
-  for (const pair of ["battle survival", "battle clear", "blessing ritual", "blessing clear", "sanctuary ritual", "elite clear", "treasure clear"]) check(seen[pair], "never saw " + pair);
+  for (const pair of ["battle survival", "battle clear", "blessing ritual", "blessing clear", "sanctuary ritual", "elite clear", "treasure clear", "treasure crystal"]) check(seen[pair], "never saw " + pair);
   check(doorWorld(1, { step: 7, map: 1 }).choice.options[0].type === "boss" && nextRooms(doorWorld(1, { step: 7, map: 1 }))[0].objective === undefined, "the boss got a job");
   return JSON.stringify(seen);
 });
@@ -1197,7 +1197,7 @@ test("holding on is lost only when everybody is down, and one hero left can fini
 test("broken objective messages are ignored", () => {
   const good = JSON.parse(JSON.stringify(packFrame(holdWorld(1)))), door = JSON.parse(JSON.stringify(packFrame(doorWorld(2))));
   check(readFrame(good).objective.kind === "survival" && readFrame(good).objective.waves === 3, "lost the objective");
-  for (const o of [undefined, 0, [], [1, 5, 45, 1, 3], [9, 0, 0, 0, 0, []], [1, -5, 45, 1, 3, []], [1, 5, 45, 1.5, 3, []], [1, 5, "x", 1, 3, []], [2, 0, 0, 0, 2, [[1, 1, 2000, 0]]], [2, 0, 0, 0, 2, [5]], [2, 0, 0, 0, 2, Array(4).fill([1, 1, 0, 0])]]) check(readFrame({ ...good, o }) === null, "took " + JSON.stringify(o));
+  for (const o of [undefined, 0, [], [1, 5, 45, 1, 3], [9, 0, 0, 0, 0, [], 0], [1, -5, 45, 1, 3, [], 0], [1, 5, 45, 1.5, 3, [], 0], [1, 5, "x", 1, 3, [], 0], [2, 0, 0, 0, 2, [[1, 1, 2000, 0]], 0], [2, 0, 0, 0, 2, [5], 0], [2, 0, 0, 0, 2, Array(4).fill([1, 1, 0, 0]), 0], [3, 0, 0, 0, 2, [], 5], [3, 0, 0, 0, 2, [], [1, 1, 2000]]]) check(readFrame({ ...good, o }) === null, "took " + JSON.stringify(o));
   check(readFrame(door).choice.options.every((d) => objectives[d.objective]), "a door lost its job");
   door.k[4][0][6] = 77;
   check(readFrame(door) === null, "took a door with a strange job");
@@ -1315,6 +1315,118 @@ test("robots can light the stones in both places, alone and with friends", () =>
     }
     check(won >= 4, `${dungeon} with ${size}: lit them ${won} of 6`);
     words.push(`${size}: ${won}/6 ${Math.round(seconds)}s`);
+  }
+  return words.join(", ");
+});
+const crystalWorld = (size = 1, more = {}) => holdWorld(size, { objective: "crystal", type: "treasure", ...more });
+const itemsIn = (world) => world.grants.filter((g) => g.item).length + world.drops.filter((d) => d.kind === "item").length;
+test("the crystal stands in a free spot in every room, away from the chest", () => {
+  for (const dungeon of biomes) dungeons[dungeon].rooms.forEach((room, map) => {
+    if (!room.doors) return;
+    const world = crystalWorld(3, { dungeon, map }), { crystal } = world.objective;
+    check(crystal && openSquares(world.room).free[squareOf(world.room, crystal.x, crystal.y)] && farApart(crystal, world.chest) > 125 && crystal.x > 300, room.name + " has a bad spot for it");
+    check(world.waves.length === 3 && crystalWorld(1, { dungeon, map }).waves.length === 2, "wrong number of waves");
+  });
+});
+test("every kind of monster that wants the crystal walks up and hurts it", () => {
+  const slow = [];
+  for (const kind of monsterOrder) {
+    const about = monsters[kind];
+    if (["still", "shaman", "enchanter"].includes(about.brain) || about.boss || about.elite) continue;
+    const world = crystalWorld(1), { crystal } = world.objective, [hero] = world.heroes;
+    world.waves = [["goblin"]]; world.spawnWait = 999; world.hazards = [];
+    const foe = put_(world, kind, crystal.x + 230, crystal.y);
+    foe.wantsCrystal = true;
+    crystal.hp = crystal.maxHp = 9999;
+    let hits = 0, red = false;
+    runFor(world, 14, () => { standAt(hero, { x: 60, y: 60 }); hero.hp = 100; red = red || world.zones.some((z) => z.damage && z.time < 0.2); hits += world.news.filter((n) => n.type === "crystalHit").length; world.news = []; });
+    check(hits > 0 && red, `a ${kind} never hurt it`);
+    slow.push(`${kind} ${hits}`);
+  }
+  return slow.join(", ");
+});
+test("hit a monster and it leaves the crystal to chase you, for a while", () => {
+  const world = crystalWorld(1), [hero] = world.heroes, { crystal } = world.objective, foe = put_(world, "goblin", crystal.x + 150, crystal.y);
+  world.waves = [["goblin"]]; world.spawnWait = 999; world.hazards = [];
+  foe.wantsCrystal = true; foe.hp = foe.maxHp = 9999; crystal.hp = crystal.maxHp = 9999;
+  standAt(hero, { x: crystal.x + 420, y: crystal.y });
+  runFor(world, 0.2);
+  check(foe.target === "crystal", "it went for " + foe.target);
+  check(readFrame(packFrame(world)).foes.find((f) => f.id === foe.id).mood & 16, "phones can't see who wants the crystal");
+  hurtFoe(world, foe, 1, { hero });
+  runFor(world, 0.2);
+  check(foe.target === 0, "it didn't chase the hero");
+  runFor(world, tune.crystal.lure + 2, () => { hero.safe = 9; });
+  check(foe.target === "crystal", "it never went back");
+});
+test("saving the crystal pays bonus coins, and a broken one still gives the treasure and all the XP", () => {
+  const play = (broken) => {
+    const world = crystalWorld(2), coins = () => world.grants.filter((g) => g.pid === "holder0").reduce((n, g) => n + (g.coins || 0), 0);
+    let clears = 0, breaks = 0, after = 0;
+    runFor(world, 40, (i) => {
+      world.heroes.forEach((h) => { h.safe = 9; });
+      if (broken && i === 45) { hurtCrystal(world, 1e6); hurtCrystal(world, 1e6); }
+      clears += world.news.filter((n) => n.type === "clear").length; breaks += world.news.filter((n) => n.type === "crystalBroke").length; world.news = [];
+      if (world.phase !== "fight") return;
+      if (!broken) world.objective.crystal.hp = world.objective.crystal.maxHp;
+      if (i > 60) for (const foe of [...world.foes]) if (foe.spawning <= 0) { hurtFoe(world, foe, 1e6, { breaks: true }); after++; }
+    });
+    check(world.phase === "clear" && clears === 1 && breaks === (broken ? 1 : 0), `${world.phase}, cleared ${clears}, broke ${breaks}`);
+    check(world.chest && !world.chest.open, "no treasure");
+    const before = itemsIn(world);
+    standAt(world.heroes[0], world.chest);
+    runFor(world, 0.2);
+    check(itemsIn(world) === before + 2 && world.choice, "the chest gave " + (itemsIn(world) - before));
+    return { xp: xpOf(world), coins: coins(), after };
+  };
+  const saved_ = play(false), broke = play(true);
+  check(Math.abs(saved_.xp - broke.xp) < 0.01, `XP ${saved_.xp} and ${broke.xp}`);
+  check(Math.abs(saved_.coins - broke.coins - tune.crystal.coins) < 0.01, `coins ${saved_.coins} and ${broke.coins}`);
+  check(broke.after < saved_.after, "breaking it didn't make the fight shorter");
+});
+test("nobody is stuck with a broken crystal, and only a fallen party loses", () => {
+  const world = crystalWorld(2);
+  runFor(world, 2);
+  hurtCrystal(world, 1e6);
+  runFor(world, 3);
+  check(world.phase === "fight" && world.foes.every((f) => f.target !== "crystal"), "somebody still wants a broken crystal");
+  world.heroes.forEach((h) => fallDown(world, h));
+  runFor(world, 0.1);
+  check(world.phase === "lost", world.phase);
+});
+test("a hero in the way catches an arrow that was meant for the crystal", () => {
+  const shoot_ = (inTheWay) => { const world = crystalWorld(1), { crystal } = world.objective; world.waves = [["goblin"]]; world.spawnWait = 999; standAt(world.heroes[0], inTheWay ? { x: crystal.x - 60, y: crystal.y } : { x: 60, y: 60 }); world.shots.push({ id: 1, kind: "bone", foe: true, x: crystal.x - 130, y: crystal.y, angle: 0, speed: 400, left: 1, damage: 10, wide: 8 }); runFor(world, 0.6); return [crystal.maxHp - crystal.hp, world.stats.hits]; };
+  check(shoot_(false).join() === "10,0" && shoot_(true).join() === "0,1", shoot_(false) + " / " + shoot_(true));
+});
+test("five phones see the same crystal, over shaky internet", async () => {
+  const { net, host, guests, all } = await friends(5, { delay: 0.08, shake: 0.06, repeat: 0.3 }, "keep");
+  host.start();
+  ticking(net, all, 1);
+  enterRoom(host.world, 2, 3, "treasure", "crystal");
+  const { crystal } = host.world.objective, safe = () => host.world.heroes.forEach((h) => { h.safe = 9; });
+  ticking(net, all, 2, safe);
+  crystal.hp = crystal.maxHp * 0.6; host.world.foes = []; host.world.spawnWait = 99;
+  ticking(net, all, 0.6, safe);
+  check(guests.every((g) => Math.abs(g.getView().objective.crystal.hp - 0.6) < 0.01 && g.getView().objective.crystal.x === crystal.x), "different crystals");
+  hurtCrystal(host.world, 1e6);
+  ticking(net, all, 0.6, safe);
+  check(guests.every((g) => g.getView().objective.crystal.hp === 0), "somebody still sees it");
+});
+test("robots can guard the crystal in both places, alone and with friends", () => {
+  const words = [];
+  for (const dungeon of biomes) for (const size of [1, 2, 5]) {
+    let won = 0, saved_ = 0, seconds = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const world = crystalWorld(size, { dungeon, seed, step: seed, map: seed });
+      world.heroes.forEach((h) => { h.person.level = 4; freshenStats(world, h); h.hp = h.stats.health; });
+      while (world.phase === "fight" && world.time < 150) { world.heroes.forEach((h) => { h.input = robotInput(world, h, "smart"); }); stepWorld(world); }
+      check(world.phase !== "fight", `${dungeon} with ${size}: never finished ${world.room.name}`);
+      if (world.phase === "clear") won++;
+      if (world.objective.crystal.hp > 0) saved_++;
+      seconds += world.time / 6;
+    }
+    check(won >= 4, `${dungeon} with ${size}: finished ${won} of 6`);
+    words.push(`${size}: saved ${saved_}/6 ${Math.round(seconds)}s`);
   }
   return words.join(", ");
 });

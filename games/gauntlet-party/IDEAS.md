@@ -3,7 +3,7 @@
 ## Next
 - Play it for real on phones, then change the numbers that feel wrong (see PLAYTEST.md)
 - Make "Hold on!" harder: it was too easy when a person tried it (`tune.survival` in `settings.js`)
-- The next job for rooms: guard the crystal (Crystal Defense)
+- "Guard the crystal!" was a little too easy too, but that was on Explorer. Try all three jobs on Adventurer before changing `tune.crystal` and `tune.ritual`
 
 ## Someday
 - Even more jobs: hunt a champion, catch a treasure creature, rescue, ambush, puzzle, escort
@@ -28,6 +28,7 @@
 - Copy a hero to another phone
 
 ## Done
+- "Guard the crystal!" rooms, where you pull monsters away from a crystal
 - "Light the stones!" rooms, where somebody fills the circles while the others guard
 - Doors show the prize and the job, and "Hold on!" rooms where you stay up until the time runs out
 - Two places: the Forgotten Crypt and the Overgrown Wilds with its Rootbound Titan. Beat one to open the next

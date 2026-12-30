@@ -40,7 +40,12 @@ function stepFoeShot(world, shot) {
     shot.x = x;
     shot.y = y;
     const hero = heroesUp(world).find((h) => farApart(h, shot) < h.radius * 0.5 + shot.wide);
-    if (!hero) continue;
+    if (!hero) { // a hero in the way catches it first
+      if (!theCrystal(world).some((c) => farApart(c, shot) < c.radius + shot.wide)) continue;
+      hurtCrystal(world, shot.damage);
+      shotEnds(world, shot, null);
+      return;
+    }
     hurtHero(world, hero, shot.damage, shot.angle, 90);
     shotEnds(world, shot, null);
   }
@@ -78,6 +83,7 @@ function stepZones(world) {
     if (!zone.damage) { tell(world, "splat", zone.x, zone.y, zone.r); continue; }
     if (zone.shape !== "line") pokeHazards(world, zone, zone.shape === "circle" ? zone.r : zone.r * 0.6);
     if (zone.thrown || zone.thud || zone.foe.about.boss) tell(world, "boom", zone.x, zone.y, zone.r);
+    if (theCrystal(world).some((c) => insideZone(zone, c, c.radius))) hurtCrystal(world, zone.damage);
     for (const hero of world.heroes) if (insideZone(zone, hero, hero.radius)) {
       const hurt = hurtHero(world, hero, zone.damage, Math.atan2(hero.y - zone.y, hero.x - zone.x), zone.push);
       if (hurt && !zone.thrown) gearDo(world, hero, "poked", zone.foe);

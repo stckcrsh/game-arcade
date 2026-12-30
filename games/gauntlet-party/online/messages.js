@@ -62,7 +62,7 @@ const foeParts = [
   ["id", (f) => f.id, same], ["kind", (f) => monsterOrder.indexOf(f.kind), (n) => monsterOrder[n]], ["x", (f) => whole(f.x), same], ["y", (f) => whole(f.y), same],
   ["face", (f) => times100(f.face), by100], ["hp", (f) => Math.ceil((f.hp / f.maxHp) * 100), by100], ["act", (f) => acts.indexOf(f.act), (n) => acts[n]],
   ["part", (f) => times100(limit(f.actTime / f.actLength, 0, 1)), by100],
-  ["mood", (f) => (f.freeze > 0 ? 1 : 0) + (f.stun > 0 ? 2 : 0) + (f.slow > 0 ? 4 : 0) + (f.spawning > 0 ? 8 : 0), same], ["link", (f) => f.link, same],
+  ["mood", (f) => (f.freeze > 0 ? 1 : 0) + (f.stun > 0 ? 2 : 0) + (f.slow > 0 ? 4 : 0) + (f.spawning > 0 ? 8 : 0) + (f.target === "crystal" ? 16 : 0), same], ["link", (f) => f.link, same],
 ];
 const hazardParts = [
   ["id", (h) => h.id, same], ["kind", (h) => hazardOrder.indexOf(h.kind), (n) => hazardOrder[n]], ["x", (h) => whole(h.x), same], ["y", (h) => whole(h.y), same],
@@ -88,12 +88,14 @@ function readAll(parts, lists, most) {
   }
   return things;
 }
-// What we have to do in this room: [which one, seconds left (times 10), all the seconds, wave, how many waves, stones: [[x, y, filled, inside], ...]]
-const packObjective = ({ kind, time, total, wave, waves, stones }) => [objectiveOrder.indexOf(kind), times10(Math.max(0, total - time)), total, wave, waves, stones.map((s) => [whole(s.x), whole(s.y), Math.floor(s.progress * 1000), s.inside])];
+// What we have to do in this room: [which one, seconds left (times 10), all the seconds, wave, how many waves, stones: [[x, y, filled, inside], ...], crystal: [x, y, health] or 0]
+const packObjective = ({ kind, time, total, wave, waves, stones, crystal }) => [objectiveOrder.indexOf(kind), times10(Math.max(0, total - time)), total, wave, waves, stones.map((s) => [whole(s.x), whole(s.y), Math.floor(s.progress * 1000), s.inside]), crystal ? [whole(crystal.x), whole(crystal.y), Math.ceil((crystal.hp / crystal.maxHp) * 1000)] : 0];
 function readObjective(data) {
-  if (!Array.isArray(data) || data.length !== 6 || !objectiveOrder[data[0]] || !isWhole(data[1], 0, 9999) || !isNumber(data[2], 0, 999) || !isWhole(data[3], 0, 20) || !isWhole(data[4], 0, 20) || !Array.isArray(data[5]) || data[5].length > 3) return null;
+  if (!Array.isArray(data) || data.length !== 7 || !objectiveOrder[data[0]] || !isWhole(data[1], 0, 9999) || !isNumber(data[2], 0, 999) || !isWhole(data[3], 0, 20) || !isWhole(data[4], 0, 20) || !Array.isArray(data[5]) || data[5].length > 3) return null;
   if (!data[5].every((s) => Array.isArray(s) && isNumber(s[0], 0, 9999) && isNumber(s[1], 0, 9999) && isWhole(s[2], 0, 1000) && isWhole(s[3], 0, mostPlayers))) return null;
-  return { kind: objectiveOrder[data[0]], left: data[1] / 10, total: data[2], wave: data[3], waves: data[4], stones: data[5].map(([x, y, filled, inside]) => ({ x, y, progress: filled / 1000, inside })) };
+  const c = data[6];
+  if (c !== 0 && !(Array.isArray(c) && isNumber(c[0], 0, 9999) && isNumber(c[1], 0, 9999) && isWhole(c[2], 0, 1000))) return null;
+  return { kind: objectiveOrder[data[0]], crystal: c ? { x: c[0], y: c[1], hp: c[2] / 1000 } : null, left: data[1] / 10, total: data[2], wave: data[3], waves: data[4], stones: data[5].map(([x, y, filled, inside]) => ({ x, y, progress: filled / 1000, inside })) };
 }
 // Doors and powers to pick from: [id, kind, need, winner, [[x, y, which one, map, filled, inside, objective], ...]]
 function packChoice(choice) {

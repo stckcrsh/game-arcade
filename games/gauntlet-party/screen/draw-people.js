@@ -157,6 +157,7 @@ function drawFoe(c, foe, time, flash = 0) {
   if (frozen) { c.fillStyle = "rgba(190,240,255,.3)"; roundBox(c, -about.radius - 9, -tall + 6, about.radius * 2 + 18, tall, 9); c.fill(); c.strokeStyle = "#f2fcff"; c.lineWidth = 3; c.stroke(); }
   if (stunned) for (let i = 0; i < 3; i++) { c.fillStyle = "#ffe14a"; star(c, Math.cos(time * 5 + i * 2.1) * about.radius, -tall + 4 + Math.sin(time * 5 + i * 2.1) * 6, about.boss ? 12 : 6); }
   if (windup || foe.act === "cast") { c.font = `900 ${about.boss ? 40 : 26}px ${letters}`; c.textAlign = "center"; c.lineWidth = 6; c.lineJoin = "round"; c.strokeStyle = ink; c.fillStyle = foe.act === "cast" ? "#ffb3f5" : "#ffe14a"; const mark = foe.act === "cast" ? "♪" : "!"; c.strokeText(mark, 0, -tall - 2); c.fillText(mark, 0, -tall - 2); }
+  if (foe.mood & 16 && !windup && !spawning) { c.font = `22px ${letters}`; c.textAlign = "center"; c.fillStyle = "#fff"; c.fillText("💎", 0, -tall - 6 + Math.sin(time * 7) * 3); } // "I'm going for the crystal!"
   if (foe.hp < 1 && !about.boss && !spawning) {
     c.fillStyle = ink; roundBox(c, -20, -tall, 40, 8, 4); c.fill();
     c.fillStyle = "#ff6f8f"; roundBox(c, -18, -tall + 2, 36 * foe.hp, 4, 2); c.fill();

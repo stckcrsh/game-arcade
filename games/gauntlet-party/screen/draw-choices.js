@@ -57,6 +57,25 @@ function drawStone(c, option, { color, icon }, time, lit) {
   c.font = `38px ${letters}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fff"; c.fillText(icon, 0, y - 65 + float);
   c.restore();
 }
+// The crystal we guard. It gets cracks when it's hurt, and it's gone when it breaks.
+const crystalToGuard = (view) => (view.objective.crystal && view.objective.crystal.hp > 0 ? [view.objective.crystal] : []);
+function drawCrystal(c, crystal, time, flash = 0) {
+  const { hp } = crystal, wobble = flash > 0 ? Math.sin(time * 70) * 4 * flash : 0;
+  c.save();
+  c.translate(crystal.x + wobble, crystal.y);
+  shadow(c, 36);
+  c.lineWidth = 3; c.strokeStyle = ink;
+  c.fillStyle = "#9d88ec"; roundBox(c, -28, -14, 56, 20, 6); c.fill(); c.stroke();
+  c.fillStyle = `rgba(120,240,255,${0.22 + Math.sin(time * 3) * 0.08})`; c.beginPath(); c.arc(0, -52, 50, 0, 7); c.fill();
+  const light = flash > 0.3 ? "#ffffff" : hp > 0.35 ? "#7ff0ff" : "#ffb3d1", dark = hp > 0.35 ? "#36b6e8" : "#ff6f9f"; // it blushes when it's nearly broken
+  path(c, [[0, -98], [25, -68], [18, -18], [-18, -18], [-25, -68]], dark, 4);
+  path(c, [[0, -98], [8, -66], [5, -18], [-18, -18], [-25, -68]], light, 0);
+  path(c, [[-6, -84], [-16, -67], [-12, -48], [-7, -66]], "#ffffff", 0);
+  c.strokeStyle = ink; c.lineWidth = 3;
+  if (hp < 0.7) { path(c, [[24, -66], [10, -58], [14, -46], [4, -38]], null, 0, false); c.stroke(); }
+  if (hp < 0.35) { path(c, [[-22, -56], [-10, -50], [-14, -36], [-2, -28]], null, 0, false); c.stroke(); }
+  c.restore();
+}
 function linesOf(c, text, wide) { // break words into lines that fit
   const lines = [""];
   for (const word of text.split(" ")) {

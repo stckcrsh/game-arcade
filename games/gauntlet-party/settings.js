@@ -75,6 +75,14 @@ const tune = {
     every: 3, // seconds between those extra monsters
     look: 3, // seconds to look around before the power stones wake up, because you're already standing there
   },
+  // "Guard the crystal!" rooms: beat the monsters before they break it
+  crystal: {
+    chance: 0.6, // how many of the Treasure doors are "Guard the crystal!"
+    health: [40, 48, 55, 65, 75], // how much the crystal can take, for 1 to 5 players
+    share: 0.65, // how many of the monsters go for the crystal (the rest go for you)
+    lure: 4, // when you hit one, it chases you for this many seconds instead
+    coins: 20, // bonus for everybody if you save it
+  },
 
   away: { grace: 20 }, // seconds a hero waits for a phone that lost its connection
 };
