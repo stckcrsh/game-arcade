@@ -112,7 +112,7 @@ function openSpot(view) {
 }
 press("townBoard", () => { letGoOfEverything(); showCamp(); });
 press("townCode", () => { letGoOfEverything(); showCamp(); });
-press("townGear", () => { letGoOfEverything(); openGear(); });
+press("townGear", () => { letGoOfEverything(); openHero(!myHero().guided && freePoints(myHero()) ? "talents" : "hero"); });
 
 // A message you can see on every screen, also when a menu is open
 let noteTimer = 0;

@@ -39,7 +39,7 @@ function lookWay(face) {
 
 // ----- Heroes -----
 const heroCell = 88, heroFeet = 73;
-function drawHero(c, hero, person, time, flash = 0) {
+function drawHero(c, hero, person, time, flash = 0, tint = "#ff4a5a") {
   const step = strideOf("h" + hero.id, hero.x, hero.y), cls = person.cls, sheet = paintedHero(cls, heroColors[person.color], heroFaces[person.face]);
   const { tilt, way, flip } = lookWay(hero.down ? 1.57 : hero.face), side = Math.cos(hero.face) < 0 ? -1 : 1, back = way > 2;
   c.imageSmoothingEnabled = false;
@@ -53,11 +53,20 @@ function drawHero(c, hero, person, time, flash = 0) {
   c.save();
   if (flip && row !== 2) c.scale(-1, 1);
   if (row === 3 && !hero.down) c.scale(1, 1 + Math.sin(time * 2.6 + hero.id) * 0.015); // breathing
-  stamp(c, sheet, heroCell, frame, row, -heroCell / 2, -heroFeet, ["#ff4a5a", flash * 0.7]);
+  stamp(c, sheet, heroCell, frame, row, -heroCell / 2, -heroFeet, [tint, flash * 0.7]);
   c.restore();
   if (!back) drawHeroWeapon(c, hero, person, side, time);
   c.restore();
   if (hero.down) for (let i = 0; i < 3; i++) { c.fillStyle = "#ffe14a"; star(c, -side * 34 + Math.cos(time * 4 + i * 2.1) * 17, -30 + Math.sin(time * 4 + i * 2.1) * 6, 5); }
+}
+// The Avenging Spirit: the same knight as its owner, but see-through, pale blue and floating.
+function drawAlly(c, ally, person, time) {
+  const bob = Math.sin(time * 3 + ally.id) * 4 - 8, leaving = ally.left < 0.12 && Math.sin(time * 24) > 0;
+  c.fillStyle = "rgba(150,230,255,.35)"; c.beginPath(); c.ellipse(0, 2, 30, 14, 0, 0, 7); c.fill();
+  c.strokeStyle = "#a8f4ff"; c.lineWidth = 3; c.setLineDash([7, 6]); c.beginPath(); c.ellipse(0, 2, 30, 14, 0, 0, 7); c.stroke(); c.setLineDash([]);
+  c.globalAlpha = leaving ? 0.3 : 0.72;
+  c.translate(0, bob);
+  drawHero(c, { id: "ally" + ally.id, x: ally.x, y: ally.y, face: ally.face, act: ally.act, part: ally.part, down: 0 }, { ...person, worn: [] }, time, 1, "#7fe3ff");
 }
 // Which square of images/weapons.png each thing is. Staffs and wands also have a glow color.
 const weaponCell = { sword: 0, shield: 1, bow: 2, staff: 3, potLid: 4, club: 5, hammer: 6, spear: 7, crossbow: 8, wand: 9 };

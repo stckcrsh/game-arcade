@@ -70,7 +70,7 @@ function createHost({ person, dungeon = "ambush" }) {
     if (seat) { // welcome back! The newest phone wins, because the old one is probably a lost connection.
       if (seat.peer !== peer) send("lobby", { say: "no", why: "moved" }, seat.peer);
       Object.assign(seat, { peer, here: true, heard: host.now, gone: 0 });
-      host.changePerson(seat, person);
+      host.changePerson(seat, person, true);
       const hero = host.world && host.world.heroes.find((h) => h.slot === seat.slot);
       if (hero) { hero.input = noInput(); hero.usedAttacks = null; } else host.bring(seat);
     } else {
@@ -90,16 +90,27 @@ function createHost({ person, dungeon = "ambush" }) {
     if ([...heroes, ...joiners].some((h) => h.slot === slot)) return;
     if (host.phase === "run") joiners.push({ ...person, slot }); else arriveInTown(host.world, addHero(host.world, { ...person, slot }));
   };
-  host.changePerson = (seat, next) => {
+  // "rev" goes up every time somebody changes their build, so an old message that arrives late changes nothing.
+  // "back" means the phone just (re)joined, and then we believe what it has now.
+  host.changePerson = (seat, next, back = false) => {
     const person = cleanPerson(next);
-    if (!person || person.pid !== seat.person.pid) return;
-    // In a dungeon you can level up, but you can't switch class or gear.
-    const grew = person.level > seat.person.level;
-    if (host.phase === "run") seat.person = { ...seat.person, level: Math.max(seat.person.level, person.level), talent: seat.person.talent < 0 ? person.talent : seat.person.talent, tier: person.tier };
-    else seat.person = person;
+    if (!person || person.pid !== seat.person.pid || (!back && person.rev < seat.person.rev)) return;
+    seat.wants = person; // what they'll be like when we're back in town
+    if (host.phase === "run") { host.growUp(seat); return; }
+    seat.person = person;
     host.updateHero(seat);
-    const hero = host.phase === "run" && host.world.heroes.find((h) => h.slot === seat.slot);
-    if (grew && hero) { healHero(host.world, hero, hero.stats.health * 0.3); tell(host.world, "levelUp", hero.x, hero.y, person.level, hero.slot); }
+    host.sendParty();
+  };
+  // In a dungeon you can level up, but you can't switch class, gear or talents. New levels, the special move
+  // and new talents all start together, and never in the middle of a fight.
+  host.growUp = (seat) => {
+    const { wants, person } = seat;
+    if (!wants || wants.level <= person.level || host.world.phase === "fight") return;
+    const spec = person.spec || wants.spec, more = Object.keys(person.ranks).every((id) => (wants.ranks[id] || 0) >= person.ranks[id]);
+    seat.person = { ...person, level: wants.level, spec, ranks: spec === wants.spec && more ? wants.ranks : person.ranks, rev: wants.rev, talent: person.talent < 0 ? wants.talent : person.talent, tier: wants.tier };
+    host.updateHero(seat);
+    const hero = host.world.heroes.find((h) => h.slot === seat.slot);
+    if (hero) { healHero(host.world, hero, hero.stats.health * 0.3); tell(host.world, "levelUp", hero.x, hero.y, wants.level, hero.slot); }
     host.sendParty();
   };
   host.setPerson = (person) => host.changePerson(host.seats[0], sendable(person));
@@ -178,6 +189,7 @@ function createHost({ person, dungeon = "ambush" }) {
   // The town is a world too. Every visit gets its own number, so late messages from a dungeon can't mix with it.
   host.openTown = () => {
     host.phase = "camp";
+    for (const seat of host.seats) if (seat.wants) seat.person = seat.wants;
     host.world = createWorld({ dungeon: "town", seed: Math.floor(Math.random() * 1e9), run: host.run });
     for (const seat of host.seats) if (seat.peer !== "pal") addHero(host.world, { ...seat.person, slot: seat.slot });
     enterRoom(host.world, 0);
@@ -253,6 +265,8 @@ function createHost({ person, dungeon = "ambush" }) {
     if (news.some((n) => n.type === "map")) { host.seats.forEach((s) => { if (s.here) s.ready = true; }); host.sendParty(); } // standing at the gate means "I'm ready"
     news.forEach((n) => shout({ ...n, news: true }));
     host.outNews.push(...news);
+    if (news.some((n) => n.type === "clear" || n.type === "won")) host.purseWait = 0; // pay right away, so a new level starts before the next room
+    if (host.phase === "run" && world.phase !== "fight") host.seats.forEach(host.growUp);
     host.sendWait -= tickSeconds;
     if (host.sendWait <= 0.001) { host.sendWait += 1 / tune.framesPerSecond; host.sendFrame(packed); }
     const ended = world.phase === "won" ? 5 : world.phase === "lost" ? 3.5 : 0;

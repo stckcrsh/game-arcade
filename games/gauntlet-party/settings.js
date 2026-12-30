@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 12;
+const gameVersion = 13;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules
@@ -13,6 +13,8 @@ const tune = {
     hurtBreak: 0.45, // seconds after a hit when nothing else can hurt you
     levelHealth: 0.08, // each level adds this much more health
     levelDamage: 0.07, // ...and this much more damage
+    laterLevels: 0.5, // levels after 10 add only this much of that, because talents make you stronger too
+    mostShield: 0.25, // a shield is never bigger than this part of your health
     clearHeal: 0.3, // part of your health you get back when a room is finished
     mostSlow: 0.4, // sticky things never add up. The strongest one counts, and never more than this much
   },
@@ -40,12 +42,20 @@ const tune = {
   },
 
   // How much XP each level needs: "first" to reach level 2, then "more" extra every time.
-  levels: { first: 120, more: 200 },
+  // The first room pays 78, so everybody gets their special move right after it.
+  levels: { first: 70, more: 200 },
+  talents: {
+    special: 2, // the level when you get your special move
+    from: 3, // from this level on, every level gives one talent point...
+    most: 18, // ...until you have this many
+    after: 4, // talents that say "after your special" work for this many seconds
+    mostFaster: 0.4, // gear and powers can make your special come back sooner, but never by more than this
+  },
   loot: {
     chance: 0.042, // how often a monster drops something for each hero
     prize: { keep: { xp: 160, coins: 40, luck: 2.5, least: 1 }, wilds: { xp: 220, coins: 55, luck: 3, least: 1 }, ambush: { xp: 45, coins: 12, luck: 0.5, least: 0 } }, // for finishing
   },
-  talentLevel: 5,
+  talentLevel: 5, // Rangers and Elementalists pick one of their old talents at this level, until they get new ones
   gearCalm: 2.5, // after gear freezes or stuns a monster, seconds before gear can do it again
 
   // Picking a door or a power by standing next to it
@@ -132,7 +142,8 @@ const tune = {
   away: { grace: 20 }, // seconds a hero waits for a phone that lost its connection
 };
 
-const topLevel = 10;
+const topLevel = 20;
+const topPower = 10; // the most power an item can have. It has nothing to do with your level
 const tickSeconds = 1 / tune.ticksPerSecond;
 
 // "warn" stretches every red warning: bigger than 1 gives you more time to step away.

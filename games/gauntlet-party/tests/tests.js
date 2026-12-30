@@ -98,9 +98,9 @@ test("a shield stops hits from the front but not from behind", () => {
   check(hit(0) === 2 && hit(Math.PI) === 10, `front ${hit(0)}, back ${hit(Math.PI)}`);
 });
 test("each special does its own thing", () => {
-  const cast = (cls) => { const world = testWorld([cls]), hero = world.heroes[0]; const foes = [1, 2, 3].map((i) => put_(world, "dummy", hero.x + 40 + i * 50, hero.y)); hero.input.specials = 1; const x = hero.x; runFor(world, 1); return { world, hero, foes, moved: hero.x - x }; };
-  const g = cast("guardian"), r = cast("ranger"), e = cast("elementalist");
-  check(g.moved > 100 && g.foes.some((f) => f.hp < f.maxHp), "charge moved " + g.moved);
+  const cast = (cls) => { const world = testWorld([cls]), hero = world.heroes[0]; hero.person.level = 2; freshenStats(world, hero); const foes = [1, 2, 3].map((i) => put_(world, "dummy", hero.x + 40 + i * 50, hero.y)); hero.input.specials = 1; runFor(world, 1); return { world, hero, foes }; };
+  const g = cast("guardian"), r = cast("ranger"), e = cast("elementalist"); // the other two for Guardians are in progress-tests.js
+  check(g.world.zones.some((z) => z.kind === "bastion"), "no Bastion");
   check(r.foes.every((f) => f.hp < f.maxHp), "volley should go through everybody");
   check(e.foes.every((f) => f.freeze > 0), "frost should freeze everybody close");
 });
@@ -299,9 +299,9 @@ test("every room is well made: nothing blocks the doors, and every spot can be r
   }
 });
 const roomLooks_ = ["grass", "stone", "moss", "gold", "ember", "slime", "throne", "forest", "glow", "bloom", "pond", "heart"];
-function robotRun(list, { dungeon = "keep", difficulty = 0, level = 1, seed = 1, style = "smart", most = 1800, heroes = null } = {}) {
+function robotRun(list, { dungeon = "keep", difficulty = 0, level = 1, seed = 1, style = "smart", most = 1800, heroes = null, spec = "" } = {}) {
   const world = createWorld({ dungeon, difficulty, seed });
-  list.forEach((cls, slot) => addHero(world, { ...(heroes ? personOf(heroes[slot]) : somebody(cls, { level })), slot }));
+  list.forEach((cls, slot) => addHero(world, { ...(heroes ? personOf(heroes[slot]) : somebody(cls, { level, spec, ranks: guidedRanks(specIdOf({ cls, level, spec }), level) })), slot }));
   enterRoom(world, 0);
   const times = [];
   let crowd = 0, room = 0, since = 0;
@@ -314,7 +314,7 @@ function robotRun(list, { dungeon = "keep", difficulty = 0, level = 1, seed = 1,
       const xp = Math.floor(hero.part);
       hero.part -= xp;
       const got = takeReward(hero, { id: "r" + Math.random(), pid: hero.id, xp, coins: Math.round(g.coins || 0), items: g.item ? [g.item] : [] });
-      if (got.leveled) { world.heroes[slot].person.level = hero.level; world.heroes.forEach((h) => freshenStats(world, h)); }
+      if (got.leveled) { Object.assign(world.heroes[slot].person, { level: hero.level, spec: hero.spec, ranks: hero.ranks }); world.heroes.forEach((h) => freshenStats(world, h)); }
     }
     world.news = [];
     crowd = Math.max(crowd, world.foes.length);
@@ -610,9 +610,9 @@ test("the same reward is never paid twice", () => {
   check(again.xp === 130 && again.level === 2 && again.coins === 5 && again.bag.length === 1, JSON.stringify(again));
   check(!takeReward(savedHero({ id: "somebodyelse" }), reward), "took somebody else's");
 });
-test("levels go from 1 to 10 and stop", () => {
-  check(levelOf(0) === 1 && levelOf(xpForLevel(5)) === 5 && levelOf(xpForLevel(5) - 1) === 4 && levelOf(1e9) === 10, "wrong level");
-  return "XP for each level: " + Array.from({ length: 10 }, (_, i) => xpForLevel(i + 1)).join(" ");
+test("levels go from 1 to 20 and stop", () => {
+  check(levelOf(0) === 1 && levelOf(xpForLevel(5)) === 5 && levelOf(xpForLevel(5) - 1) === 4 && levelOf(1e9) === 20, "wrong level");
+  return "XP for each level: " + Array.from({ length: 20 }, (_, i) => xpForLevel(i + 1)).join(" ");
 });
 test("treasure always fits the class, and gear changes the numbers", () => {
   const dice = makeDice(9), seen = new Set(), rare = [0, 0, 0, 0, 0];
@@ -629,12 +629,13 @@ test("strange gear from a friend's phone is thrown out", () => {
 test("every gear effect and talent does something, and nothing breaks", () => {
   const run = (cls, worn, talent = -1, level = 1) => { const world = testWorld([cls, "ranger"]); world.heroes[0].person = { ...somebody(cls, { worn, talent, level }), slot: 0 }; freshenStats(world, world.heroes[0]); return world; };
   for (const b of itemOrder.filter((k) => items[k].effect)) {
-    const cls = items[b].cls || "guardian", kinds = {}, world = run(cls, [{ b, r: 4, l: 3 }]), [hero, friend] = world.heroes;
+    const cls = items[b].cls || "guardian", kinds = {}, world = run(cls, [{ b, r: 4, l: 3 }], -1, gearEffects[items[b].effect].when === "special" ? 2 : 1), [hero, friend] = world.heroes;
     runFor(world, 26, (i) => {
       if (i % 90 === 0) for (let n = 0; n < 4; n++) put_(world, "goblin", hero.x + 60 + n * 22, hero.y + n * 14);
-      if (i === 300) { friend.x = hero.x + 30; friend.y = hero.y; fallDown(world, friend); }
+      if (i === 300) fallDown(world, friend);
+      if (i >= 300 && i < 420) Object.assign(friend, { x: hero.x + 30, y: hero.y }); // goblins push
       hero.hp = Math.max(hero.hp, 40); hero.input.attack = i < 300 || i > 420; hero.input.help = i >= 300 && i < 420; hero.input.x = i < 300 ? Math.sin(i / 20) * 0.6 : 0;
-      if (i % 40 === 0) hero.input.specials++;
+      if (i % 40 === 0 && hero.input.attack) { hero.specialWait = 0; hero.input.specials++; }
       world.news.forEach((n) => { kinds[n.type] = (kinds[n.type] || 0) + 1; }); world.news = [];
       if (world.zones.some((z) => z.kind === "ember")) kinds.embers = 1;
       if (world.foes.some((f) => f.slow > 0)) kinds.slowed = 1;
@@ -648,7 +649,7 @@ test("every gear effect and talent does something, and nothing breaks", () => {
       crack: "wobbly", quake: "quake", briar: "slowed", rail: "hit", twin: "hit", cinder: "embers", sparkler: "dart", frostglass: "frostPop", fleetstep: "fleet", ironroot: "bark", rescue: "up", finder: "hit" }[items[b].effect];
     check(kinds[sign], `${b} never did ${sign}`);
   }
-  for (const cls of classOrder) for (let t = 0; t < 3; t++) { const world = run(cls, [], t, 5); check(world.heroes[0].stats.talent === talents[cls][t].id, "no talent"); for (let n = 0; n < 4; n++) put_(world, "dummy", 250 + n * 40, 400); runFor(world, 8, () => { world.heroes[0].input.attack = true; world.heroes[0].input.specials++; }); }
+  for (const cls in oldTalents) for (let t = 0; t < 3; t++) { const world = run(cls, [], t, 5); check(world.heroes[0].stats.talent === oldTalents[cls][t].id, "no talent"); for (let n = 0; n < 4; n++) put_(world, "dummy", 250 + n * 40, 400); runFor(world, 8, () => { world.heroes[0].input.attack = true; world.heroes[0].input.specials++; }); }
 });
 // ----- Weapon kinds and special gear -----
 const holding = (b, r = items[b].effect ? 3 : 0) => [{ b, r, l: 1 }];
@@ -842,7 +843,7 @@ test("a full bag sells the weakest thing, never the new Legendary or what you we
   check(hero.bag.length === bagSize && hero.bag.some((i) => i.b === "stormblade") && hero.bag.some((i) => i.u === 1) && hero.coins > 0, "sold the wrong thing");
 });
 test("the practice yard goes through every lesson, and nobody can lose there", async () => {
-  const host = createHost({ person: somebody(), dungeon: "yard" }), seen = new Set();
+  const host = createHost({ person: somebody("guardian", { level: 2 }), dungeon: "yard" }), seen = new Set();
   host.start();
   for (let i = 0; i < 60 * 90 && host.world.coachStep < 5; i++) {
     const { world } = host, me = world.heroes[0], step = world.coachStep, foe = world.foes[0];
@@ -1649,7 +1650,7 @@ test("the shrine offers something safe, something risky and no thanks, and the p
   check(!boonsLeft(doorWorld(1, { boons: ["hunters"] }), 3, "bargain").includes("treasurePact") && !boonsLeft(doorWorld(1, { boons: ["treasurePact"] })).includes("hunters"), "the same power twice");
 });
 test("every blessing and bargain does what its sign says, the good and the bad", () => {
-  const start = (id) => { const world = testWorld(["guardian", "ranger"]); if (id) grantBoon(world, id, 0, 0); return world; }, stats = (id) => start(id).heroes[0].stats, plain = stats("");
+  const start = (id) => { const world = testWorld(["guardian", "ranger"]); Object.assign(world.heroes[0].person, { level: 2, spec: "juggernaut" }); freshenStats(world, world.heroes[0]); if (id) grantBoon(world, id, 0, 0); return world; }, stats = (id) => start(id).heroes[0].stats, plain = stats("");
   check(stats("sturdy").health > plain.health * 1.1 && stats("mighty").damage > plain.damage * 1.05, "blessings");
   check(stats("fleetPact").speed > plain.speed * 1.1 && stats("fleetPact").hurry < plain.hurry * 0.9, "Fleet Pact");
   const walk = (id) => { const world = start(id), foe = put_(world, "goblin", 1100, 400); runFor(world, 2); return 1100 - foe.x; };

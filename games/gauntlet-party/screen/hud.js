@@ -27,6 +27,8 @@ function showBanner(text, small = "", seconds = 2.2) {
   put("banner", "html", `<b>${text}</b>${small ? `<span>${small}</span>` : ""}`);
   bannerLeft = seconds;
 }
+// Talent points you haven't spent yet. Guided heroes never have any.
+const spareTalents = () => { const h = myHero(); return h && !h.guided && hasTalents(h.cls) ? freePoints(h) : 0; };
 const onTouch = window.matchMedia("(pointer: coarse)").matches;
 
 function drawHud(view, seconds) {
@@ -37,9 +39,10 @@ function drawHud(view, seconds) {
     const hero = view.heroes.find((h) => h.id === seat.slot), id = "card" + seat.slot;
     if (!hero) return;
     const part = Math.round((hero.hp / hero.maxHp) * 100), state = hero.away ? "📶 Lost signal" : hero.down ? "✚ Needs help!" : `${hero.hp} / ${hero.maxHp}`;
-    put(id, "html", `<i>${slotShapes[seat.slot]}</i><div><b>${heroNames[seat.person.name]} <small>Lv ${hero.level}</small></b><div class="bar"><u></u><em></em></div>${seat.slot === view.mySlot ? '<div class="xp"><u></u></div>' : ""}</div>`);
-    if (seat.slot === view.mySlot && myHero()) { const h = myHero(), from = xpForLevel(h.level); put(id, "--xp", (h.level >= topLevel ? 100 : Math.round(((h.xp - from) / (xpForLevel(h.level + 1) - from)) * 100)) + "%"); }
+    put(id, "html", `<i>${slotShapes[seat.slot]}</i><div><b>${heroNames[seat.person.name]} <small>Lv ${hero.level}${seat.slot === view.mySlot && spareTalents() ? ` <i class="spare">★${spareTalents()}</i>` : ""}</small></b><div class="bar"><u></u><s></s><em></em></div>${seat.slot === view.mySlot ? '<div class="xp"><u></u></div>' : ""}</div>`);
+    if (seat.slot === view.mySlot && myHero()) { const h = myHero(), from = xpForLevel(h.level); put(id, "--xp", (h.level >= topLevel || h.level > hero.level ? 100 : Math.round(((h.xp - from) / (xpForLevel(h.level + 1) - from)) * 100)) + "%"); }
     put(id, "--part", part + "%");
+    put(id, "--shield", Math.min(100, Math.round((hero.shield / hero.maxHp) * 100)) + "%");
     put(id, "friend", seat.slot !== view.mySlot);
     put(id, "low", part <= 30 && !hero.down);
     put(id, "fallen", !!hero.down);
@@ -51,9 +54,15 @@ function drawHud(view, seconds) {
   put("waitNote", "hidden", !!view.me);
   const { me } = view;
   if (me) {
-    const { special } = classes[personAt(view, me.id).cls], wait = me.specialWait;
+    const spec = specIdOf(personAt(view, me.id)), special = spec ? specs[spec].special : { cooldown: 1 }, wait = me.specialWait, ready = !!spec && wait <= 0 && !me.down && view.phase === "fight";
+    freshSpecial = Math.max(0, freshSpecial - seconds);
+    tellLevelNews(view);
     put("attackIcon", "--weapon", heldWeapon(personAt(view, me.id)).cell);
-    put("specialIcon", "text", special.icon);
+    put("specialIcon", "--icon", iconOf(spec || "lock"));
+    put("specialButton", "locked", !spec); // level 1: the button is there, so nothing moves later, but it's asleep
+    put("specialButton", "ready", ready);
+    put("specialButton", "fresh", freshSpecial > 0);
+    put("specialWord", "text", !spec ? `Level ${tune.talents.special}` : ready ? "Ready!" : "");
     put("specialButton", "waiting", wait > 0);
     put("specialButton", "--left", Math.round(limit(wait / special.cooldown, 0, 1) * 100) + "%");
     put("specialWait", "text", wait > 0 ? String(Math.ceil(wait)) : "");
@@ -67,6 +76,8 @@ function drawHud(view, seconds) {
   if (boss) { put("bossName", "text", monsters[boss.kind].name); put("bossBar", "--part", Math.round(boss.hp * 100) + "%"); }
   put("goal", "text", goalText(view));
   put("playing", "town", inTown(view));
+  put("townPoints", "hidden", !spareTalents());
+  put("townPoints", "text", String(spareTalents()));
   put("townCode", "text", session.transport ? `Code ${session.code}` : "📡 Invite");
   drawShop(view);
   drawClock(view);

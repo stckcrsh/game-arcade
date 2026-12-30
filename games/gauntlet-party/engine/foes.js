@@ -7,7 +7,7 @@ function addFoe(world, kind, x, y) {
     id: world.nextId++, kind, about, x, y, face: Math.PI, pushX: 0, pushY: 0, radius: about.radius,
     hp, maxHp: hp, act: "", actTime: 0, actLength: 1, wait: 0.5 + world.dice() * 0.8, zones: [], link: 0, linkLeft: 0, helper: false,
     stun: 0, freeze: 0, slow: 0, calm: 0, spawning: about.boss ? 1.5 : 0.7, target: -1, thinkWait: 0,
-    moveX: 0, moveY: 0, side: world.dice() < 0.5 ? 1 : -1, callWait: about.callEvery || 0, wantsCrystal: wantsCrystal(world, about), lured: 0, lastMove: "", moveCount: 0, gone: false,
+    moveX: 0, moveY: 0, side: world.dice() < 0.5 ? 1 : -1, callWait: about.callEvery || 0, wantsCrystal: wantsCrystal(world, about), lured: 0, decoy: null, decoyLeft: 0, lastMove: "", moveCount: 0, gone: false,
   };
   world.foes.push(foe);
   tell(world, about.boss ? "bossHere" : "poof", x, y, foe.radius);
@@ -16,7 +16,7 @@ function addFoe(world, kind, x, y) {
 
 function stepFoe(world, foe) {
   if (foe.gone) return;
-  for (const wait of ["stun", "freeze", "slow", "wait", "calm", "lured"]) foe[wait] = Math.max(0, foe[wait] - tickSeconds);
+  for (const wait of ["stun", "freeze", "slow", "wait", "calm", "lured", "decoyLeft"]) foe[wait] = Math.max(0, foe[wait] - tickSeconds);
   if (foe.spawning > 0) { foe.spawning -= tickSeconds; return; }
   stepLink(world, foe);
   let moveX = 0, moveY = 0;
@@ -35,6 +35,7 @@ function stepFoe(world, foe) {
 
 function pickTarget(world, foe) {
   const up = heroesUp(world), [crystal] = theCrystal(world);
+  if (foe.decoyLeft > 0 && up.length && world.allies.includes(foe.decoy)) { foe.target = foe.decoy.slot; return foe.decoy; } // "look, a ghost!"
   if (crystal && foe.wantsCrystal && foe.lured <= 0 && up.length) { foe.target = crystal.slot; return crystal; }
   foe.thinkWait -= tickSeconds;
   const now = up.find((h) => h.slot === foe.target);

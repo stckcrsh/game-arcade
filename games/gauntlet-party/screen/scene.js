@@ -36,7 +36,26 @@ function moveCamera(view, seconds) {
   camera.ready = true;
 }
 
+// Good circles are blue and gold with a slow edge, so nobody mixes them up with the red ones.
+function drawBastion(c, zone, time) {
+  const leaving = zone.part > 0.85 && Math.sin(time * 20) > 0;
+  c.save(); c.translate(zone.x, zone.y); c.globalAlpha = leaving ? 0.45 : 1;
+  c.fillStyle = "rgba(94,203,255,.24)"; c.beginPath(); c.arc(0, 0, zone.r, 0, 7); c.fill();
+  c.strokeStyle = ink; c.lineWidth = 9; c.beginPath(); c.arc(0, 0, zone.r, 0, 7); c.stroke();
+  c.strokeStyle = "#ffd24a"; c.lineWidth = 5; c.stroke();
+  c.strokeStyle = "#bfeaff"; c.lineWidth = 3; c.setLineDash([16, 14]); c.lineDashOffset = -time * 14; c.beginPath(); c.arc(0, 0, zone.r - 11, 0, 7); c.stroke(); c.setLineDash([]);
+  for (let i = 0; i < 4; i++) { // four little shields on the edge
+    const way = i * 1.5708 + time * 0.25, x = Math.cos(way) * zone.r, y = Math.sin(way) * zone.r;
+    path(c, [[x - 11, y - 12], [x + 11, y - 12], [x + 11, y + 1], [x, y + 13], [x - 11, y + 1]], "#5ecbff", 3);
+  }
+  c.restore();
+}
 function drawZone(c, zone, time) {
+  if (zone.kind === "bastion") { drawBastion(c, zone, time); return; }
+  if (zone.kind === "shock") { // Aftershock: gold cracks that pop in a moment
+    c.strokeStyle = "rgba(255,210,74,.9)"; c.lineWidth = 5; c.beginPath(); c.arc(zone.x, zone.y, zone.r * (0.5 + zone.part * 0.5), 0, 7); c.stroke();
+    return;
+  }
   if (zone.kind === "ember") { // friendly flames
     c.globalAlpha = 1 - zone.part * 0.7;
     if (zone.r > 40) { // a fire from a staff: a warm patch with a ring of flames
@@ -123,6 +142,7 @@ function drawGround(c, view, hero, time) { // the ring under each hero shows who
 function drawAboveHero(c, view, hero, time) {
   const person = personAt(view, hero.id), mine = hero.id === view.mySlot, x = hero.x, y = hero.y - 84;
   if (hero.safe > 0 && !hero.down) { c.strokeStyle = `rgba(255,236,150,${0.5 + Math.sin(time * 12) * 0.25})`; c.lineWidth = 4; c.beginPath(); c.ellipse(x, hero.y - 32, 34, 45, 0, 0, 7); c.stroke(); }
+  if (hero.shield > 0 && !hero.down) { c.strokeStyle = "rgba(140,220,255,.9)"; c.lineWidth = 5; c.beginPath(); c.ellipse(x, hero.y - 30, 31, 42, 0, -2.6 + time, -0.6 + time); c.stroke(); c.beginPath(); c.ellipse(x, hero.y - 30, 31, 42, 0, 0.5 + time, 2.5 + time); c.stroke(); }
   if (hero.down) { // the big marker that says "come and help!"
     const jump = Math.abs(Math.sin(time * 4)) * 6, cy = hero.y - 66 - jump;
     c.fillStyle = ink; c.beginPath(); c.arc(x, cy, 23, 0, 7); c.fill();
@@ -177,6 +197,7 @@ function drawScene(view, time, seconds) {
     ...room.blocks.filter((b) => blockHeight[b[4]]).map((b) => ({ y: b[1] + b[3], draw: () => drawBlock(c, b, room.look) })),
     ...view.foes.map((f) => ({ y: f.y, draw: () => { c.save(); c.translate(f.x, f.y); drawFoe(c, f, time, flashes.get("f" + f.id)); c.restore(); } })),
     ...view.heroes.map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); if (h.away) c.globalAlpha = 0.4; drawHero(c, h, personAt(view, h.id), time, flashes.get("h" + h.id)); c.restore(); } })),
+    ...view.allies.map((a) => ({ y: a.y, draw: () => { c.save(); c.translate(a.x, a.y); drawAlly(c, a, personAt(view, a.owner), time); c.restore(); } })),
     ...view.drops.filter((d) => d.owner < 0 || d.owner === view.mySlot).map((d) => ({ y: d.y, draw: () => drawDrop(c, d, time) })),
     ...(choice && choice.kind === "boon" ? choice.options.map((o) => ({ y: o.y - 50, draw: () => (aboutOption(o).cell === undefined ? drawStone(c, o, aboutOption(o), time, lit(o)) : drawPickChest(c, o, time, lit(o))) })) : []),
     ...stones.map((s) => ({ y: s.y - 50, draw: () => drawStone(c, s, stoneLook(s), time, s.inside > 0 || s.progress >= 1) })),

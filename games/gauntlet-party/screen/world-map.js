@@ -74,7 +74,7 @@ function drawMap() {
   const place = dungeons[shown], locked = whyLocked(shown), level = difficulties[session.difficulty];
   put("placeWords", "html", `<b>${locked ? "🔒" : place.icon} ${place.name}</b><small>${locked || place.about}</small>${!locked && shown !== session.dungeon ? "<small>👑 The host picks where to go.</small>" : ""}`);
   fillButtons($("levelList"), difficulties.map((d, i) => ({ look: "pick" + (session.difficulty === i ? " chosen" : ""), words: `<b>${d.icon} ${d.name}</b><small>${d.about}</small>`, off: !isHost, run: ["level", i] })));
-  put("boardWords", "html", `Treasure with power ${level.itemLevel} to ${Math.min(topLevel, level.itemLevel + 2)}${level.reward > 1 ? `, and ${level.reward} times the XP and coins` : ""}`);
+  put("boardWords", "html", `Treasure with power ${level.itemLevel} to ${Math.min(topPower, level.itemLevel + 2)}${level.reward > 1 ? `, and ${level.reward} times the XP and coins` : ""}`);
   $("startButton").disabled = !!locked;
 }
 

@@ -5,9 +5,10 @@ function addHero(world, person) {
   const hero = {
     slot: person.slot, person, x: 0, y: 0, face: 0, pushX: 0, pushY: 0, radius: tune.hero.radius,
     state: "up", away: false, awayFor: 0, hp: 1, stats: null,
-    act: "", actTime: 0, actLength: 1, struck: false, aim: 0, chargeHit: null,
+    act: "", actTime: 0, actLength: 1, struck: false, aim: 0,
     attackWait: 0, specialWait: 0, safe: 0, slowed: 0, slowBy: 0, revive: 0, helping: -1,
     input: noInput(), usedAttacks: null, usedSpecials: 0, target: 0, hitCount: 0, sinceHurt: 9, brave: 0, bark: 0, fleet: 0, gearRest: {},
+    shield: 0, shieldLeft: 0, afterSpecial: 0, glow: 0, // a shield soaks up hits, "glow" is the rest between heals from a Bastion
   };
   world.heroes.push(hero);
   freshenStats(world, hero);
@@ -20,18 +21,23 @@ function freshenStats(world, hero) {
   const level = Math.max(hero.person.level, biggest - tune.party.boost); // a little help for smaller heroes
   const before = hero.stats ? hero.hp / hero.stats.health : 1;
   hero.stats = boonStats(world, heroStats(hero.person, level));
+  hero.stats.cooldown = Math.max(hero.stats.cooldown, 1 - tune.talents.mostFaster);
   if (hero.state === "up") hero.hp = Math.max(1, hero.stats.health * before);
 }
 function heroStats(person, level) {
-  const kind = classes[person.cls], up = level - 1, gear = gearStats(person.worn || []);
-  const talent = person.level >= tune.talentLevel && person.talent >= 0 ? talents[person.cls][person.talent].id : "";
+  const kind = classes[person.cls], up = Math.min(level, 10) - 1 + Math.max(0, level - 10) * tune.hero.laterLevels, gear = gearStats(person.worn || []);
+  const old = oldTalents[person.cls], talent = old && person.level >= tune.talentLevel && person.talent >= 0 ? old[person.talent].id : "";
+  const bonus = talentBonus(person), spec = specIdOf(person), attack = attackFor(person, gear.effects, talent);
+  attack.damage *= 1 + (bonus.might || 0) / 100;
   return {
-    attack: attackFor(person, gear.effects, talent),
-    health: Math.round(kind.health * (1 + up * tune.hero.levelHealth) * (1 + gear.health / 100)),
+    attack, bonus, // bonus: everything the talents add (engine/progress.js)
+    special: spec ? specs[spec].special : null, // nothing at level 1
+    punch: kind.attack.damage / kind.attack.every, // one second of this class's normal attacks, whatever weapon you hold
+    health: Math.round(kind.health * (1 + up * tune.hero.levelHealth) * (1 + gear.health / 100) * (1 + (bonus.health || 0) / 100)),
     damage: (1 + up * tune.hero.levelDamage) * (1 + gear.power / 100),
     magic: 1, // specials and magic gear hit this much harder
     speed: tune.hero.speed * kind.speed * (1 + gear.speed / 100),
-    hurry: 1 / (1 + gear.haste / 100), // smaller means faster attacks
+    hurry: 1 / (1 + (gear.haste + (bonus.haste || 0)) / 100), // smaller means faster attacks
     cooldown: 1 - gear.cool / 100, // smaller means your special comes back sooner
     guard: 1 - gear.guard / 100, // smaller means hits hurt less
     effects: gear.effects,
@@ -52,12 +58,16 @@ function paceOf(hero) {
   if (hero.helping >= 0) pace *= 0.3;
   if (hero.slowed > 0) pace *= 1 - hero.slowBy;
   if (hero.fleet > 0) pace *= 1.35;
+  if (hero.afterSpecial > 0) pace *= 1 + (hero.stats.bonus.speedAfter || 0) / 100;
   return pace;
 }
 
 function stepHero(world, hero) {
   const { input } = hero;
-  for (const wait of ["attackWait", "specialWait", "safe", "slowed", "brave", "bark", "fleet"]) hero[wait] = Math.max(0, hero[wait] - tickSeconds);
+  // The special only gets ready while there is a fight. Waiting in a safe room doesn't help.
+  if (world.phase === "fight") hero.specialWait = Math.max(0, hero.specialWait - tickSeconds);
+  if (hero.shieldLeft <= 0) hero.shield = 0;
+  for (const wait of ["attackWait", "safe", "slowed", "brave", "bark", "fleet", "shieldLeft", "afterSpecial", "glow"]) hero[wait] = Math.max(0, hero[wait] - tickSeconds);
   hero.sinceHurt += tickSeconds;
   // The first message tells us how many presses came before this match. Those don't count.
   if (hero.usedAttacks === null) { if (!input.order) return; hero.usedAttacks = input.attacks; hero.usedSpecials = input.specials; }
@@ -76,7 +86,7 @@ function stepHero(world, hero) {
   stepHelping(world, hero, pushing);
   if (hero.act) stepAct(world, hero);
   if (hero.act || hero.helping >= 0) return;
-  if (wantsSpecial && hero.specialWait <= 0) { startSpecial(world, hero); return; }
+  if (wantsSpecial && hero.stats.special && hero.specialWait <= 0 && world.phase === "fight") { startSpecial(world, hero); return; }
   const wants = input.attack || tapped || (input.auto && findTarget(world, hero, hero.stats.attack.range));
   if (wants && hero.attackWait <= 0) { hero.usedAttacks = input.attacks; startSwing(world, hero); }
 }
@@ -120,32 +130,30 @@ function startSwing(world, hero) {
   Object.assign(hero, { act: "swing", actTime: 0, actLength: Math.min(attack.length || 0.3, every * 0.8), struck: false, aim: hero.face, attackWait: every });
 }
 function startSpecial(world, hero) {
-  const { special } = classes[hero.person.cls];
-  const foe = findTarget(world, hero, special.range || 260);
-  // Charging goes where you steer. The other two aim at a monster for you.
-  const steering = Math.hypot(hero.input.x, hero.input.y) > 0.15;
-  if (foe && !(special.kind === "charge" && steering)) hero.face = Math.atan2(foe.y - hero.y, foe.x - hero.x);
+  const { special } = hero.stats, foe = findTarget(world, hero, special.range || 260);
+  if (foe) hero.face = Math.atan2(foe.y - hero.y, foe.x - hero.x);
   hero.target = foe ? foe.id : 0;
-  Object.assign(hero, { act: "special", actTime: 0, actLength: special.length, struck: false, aim: hero.face, specialWait: special.cooldown * hero.stats.cooldown, chargeHit: new Set() });
+  Object.assign(hero, { act: "special", actTime: 0, actLength: special.length, struck: false, aim: hero.face, specialWait: special.cooldown * hero.stats.cooldown });
 }
 
 function stepAct(world, hero) {
-  const move = hero.act === "swing" ? hero.stats.attack : classes[hero.person.cls].special;
+  const move = hero.act === "swing" ? hero.stats.attack : hero.stats.special;
   hero.actTime += tickSeconds;
   if (!hero.struck && hero.actTime >= move.windup) {
     hero.struck = true;
     if (hero.act === "swing") swingLands(world, hero, move); else specialLands(world, hero, move);
   }
-  if (hero.act === "special" && move.kind === "charge") bumpWhileCharging(world, hero, move);
   if (hero.actTime >= hero.actLength) hero.act = "";
 }
 
 function swingLands(world, hero, attack) {
-  const swing = { landed: false }; // three arrows at once are still one attack
+  const swing = { landed: false }, { bonus } = hero.stats; // three arrows at once are still one attack
+  const fresh = hero.afterSpecial > 0 ? 1 + (bonus.mightAfter || 0) / 100 : 1;
+  if (fresh > 1) attack = { ...attack, damage: attack.damage * fresh };
   if (attack.kind !== "shot") {
     const reached = attack.kind === "slam" ? slamReaches(world, hero, attack) : swingReaches(world, hero, attack);
     for (const foe of reached) {
-      const crush = foe.about.shield && attack.crush ? attack.crush : 1;
+      const crush = foe.about.shield ? (attack.crush || 1) * (1 + (bonus.crackShields || 0) / 100) : 1;
       hurtFoe(world, foe, attack.damage * crush * hero.stats.damage, { hero, way: awayFrom(hero, foe), push: attack.push, breaks: !!attack.crush, lucky: true });
     }
     reached.forEach((foe) => attackTouched(world, hero, foe, swing));
@@ -181,54 +189,22 @@ function shoot(world, hero, move, angle, extra = {}) {
   });
 }
 
-function specialLands(world, hero, special) {
-  tell(world, special.kind, hero.x, hero.y, hero.aim * 100, hero.slot);
-  const { talent } = hero.stats, near = (far) => heroesUp(world).filter((h) => farApart(h, hero) < far);
-  if (talent === "protector") near(230).forEach((h) => { h.safe = Math.max(h.safe, 1.5); });
-  if (talent === "fleet") hero.fleet = 3;
-  if (talent === "kindFrost") near(270).forEach((h) => healHero(world, h, h.stats.health * 0.12));
-  gearDo(world, hero, "special");
-  if (special.kind === "charge") {
-    hero.pushX = Math.cos(hero.aim) * special.dash;
-    hero.pushY = Math.sin(hero.aim) * special.dash;
-    hero.safe = Math.max(hero.safe, special.safe);
-  }
-  if (special.kind === "pierce") shoot(world, hero, { ...special, damage: special.damage * hero.stats.magic }, hero.aim);
-  if (special.kind === "frost") {
-    const foe = world.foes.find((f) => f.id === hero.target);
-    const x = foe ? foe.x : hero.x + Math.cos(hero.aim) * 170, y = foe ? foe.y : hero.y + Math.sin(hero.aim) * 170;
-    const radius = special.radius * (talent === "bigBurst" ? 1.4 : 1);
-    tell(world, "ice", x, y, radius, hero.slot);
-    pokeHazards(world, { x, y }, radius, hero);
-    for (const other of [...world.foes]) {
-      if (farApart(other, { x, y }) - other.radius > radius) continue;
-      chillFoe(other, special.freeze + (talent === "deepFreeze" ? 1.2 : 0), special.slow);
-      hurtFoe(world, other, special.damage * hero.stats.damage * hero.stats.magic, { hero, way: Math.atan2(other.y - y, other.x - x), push: 0, lucky: true });
-    }
-  }
-}
-function bumpWhileCharging(world, hero, special) {
-  pokeHazards(world, hero, hero.radius + 14, hero);
-  for (const foe of [...world.foes]) {
-    if (hero.chargeHit.has(foe.id) || farApart(hero, foe) > hero.radius + foe.radius + 26) continue;
-    hero.chargeHit.add(foe.id);
-    stunFoe(world, foe, special.stun);
-    hurtFoe(world, foe, special.damage * hero.stats.damage * hero.stats.magic, { hero, way: Math.atan2(foe.y - hero.y, foe.x - hero.x), push: special.push, breaks: true, lucky: true });
-  }
-}
-
 // ----- Getting hurt, falling down, and helping a friend up -----
 function hurtHero(world, hero, amount, way, push = 170) {
   if (!isUp(hero) || hero.safe > 0 || hero.sinceHurt < tune.hero.hurtBreak || world.phase !== "fight" || world.dungeon.town) return false;
-  const cover = hero.brave > 0 ? 0.5 : hero.bark > 0 ? 1 - gearEffects.ironroot.guard : 1; // the best one counts, not both
-  const hurt = Math.max(1, Math.round(amount * hero.stats.guard * cover));
+  // The best cover counts, never two at once.
+  const cover = Math.min(hero.brave > 0 ? 0.5 : 1, hero.bark > 0 ? 1 - gearEffects.ironroot.guard : 1, 1 - bastionGuard(world, hero));
+  const hit = Math.max(1, Math.round(amount * hero.stats.guard * cover)), soaked = Math.min(Math.ceil(hero.shield), hit), hurt = hit - soaked;
+  hero.shield = Math.max(0, hero.shield - soaked);
   hero.hp -= hurt;
   hero.sinceHurt = 0;
   hero.pushX += Math.cos(way) * push;
   hero.pushY += Math.sin(way) * push;
   world.stats.hits++;
-  tell(world, "ouch", hero.x, hero.y, hurt, hero.slot);
+  if (soaked) tell(world, "soak", hero.x, hero.y, soaked, hero.slot);
+  if (hurt) tell(world, "ouch", hero.x, hero.y, hurt, hero.slot);
   if (hero.hp <= 0) fallDown(world, hero);
+  steadfast(world, hero);
   gearDo(world, hero, "hurt", null, hurt);
   return true;
 }
@@ -239,7 +215,7 @@ function healHero(world, hero, amount) {
   if (hero.hp - before >= 1) tell(world, "heal", hero.x, hero.y, hero.hp - before, hero.slot);
 }
 function fallDown(world, hero) {
-  Object.assign(hero, { hp: 0, state: "down", act: "", revive: 0, helping: -1 });
+  Object.assign(hero, { hp: 0, state: "down", act: "", revive: 0, helping: -1, shield: 0 });
   world.stats.downs++;
   tell(world, "down", hero.x, hero.y, 0, hero.slot);
 }
@@ -282,7 +258,7 @@ function stepRevives(world) {
     helper.helping = -1;
     world.stats.revives++;
     getUp(world, friend);
-    helpedUp(world, helper);
+    helpedUp(world, helper, friend);
     boonHelpedUp(world, helper);
   }
 }

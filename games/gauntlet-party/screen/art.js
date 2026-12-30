@@ -1,8 +1,11 @@
 // ===== ART: loading the pixel pictures, and repainting heroes =====
 // Each file in images/ is a "sprite sheet": many small pictures in one big one, cut up as we draw.
-const artVersion = 11; // raise this when a picture changes, so phones don't keep the old one
+const artVersion = 12; // raise this when a picture changes, so phones don't keep the old one
 const art = {};
-const artFiles = ["guardian", "ranger", "elementalist", "monsters", "king", "champion", "squishy", "weapons", "chest", "decor", "floors", "creatures", "monsters2", "brute", "events", "town"];
+const artFiles = ["guardian", "ranger", "elementalist", "monsters", "king", "champion", "squishy", "weapons", "chest", "decor", "floors", "creatures", "monsters2", "brute", "events", "town", "talents"];
+// images/talents.png is one row of 24 by 24 pictures, in this order: a lock, the specials, passives, then talents.
+const iconOrder = ["lock", ...specOrder, "steadfast", ...talentOrder];
+const iconOf = (name) => Math.max(0, iconOrder.indexOf(name));
 function loadArt() { // a missing picture must not stop the game, so we carry on either way
   return Promise.all(artFiles.map((name) => new Promise((done) => {
     const picture = new Image();

@@ -72,7 +72,7 @@ function insideZone(zone, thing, radius) {
 }
 function stepZones(world) {
   for (const zone of [...world.zones]) {
-    if (zone.kind === "ember") { stepFire(world, zone); continue; }
+    if (friendlyZones[zone.kind]) { friendlyZones[zone.kind](world, zone); continue; }
     if (zone.foe.freeze > 0 && !zone.thrown) continue;
     zone.time += tickSeconds;
     if (zone.time < zone.total) continue;

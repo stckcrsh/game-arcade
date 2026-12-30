@@ -75,6 +75,17 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 - **Scarecrows** (`target` and `runner` in `data/monsters.js`) give no XP or loot, and `hurtHero` does nothing in town.
 - The town belongs to nobody: it's the same for everybody and nothing in it is saved. If it ever gets decorations, show the host's town, and never lock a shop because of it.
 
+## Levels, specials and talents
+
+- `data/specs.js` is the list: which specials a class has, and seven talents for each. `engine/progress.js` is the rules: points, tiers, what's allowed, and the Guided plan. The screens, the save and the host all ask the same rules.
+- A hero saves `guided`, `want` (the special you like at level 1), `spec`, `ranks` (`{ "protector-s1": 3 }`) and `rev`, which goes up with every change. The host ignores a build with an older `rev`.
+- A tier opens with a level and with points in the tiers above it **in the same track**. Talents marked `only` need their own special.
+- **When a level counts:** the phone gets its XP right away, but the host waits until no fight is going on, and then gives the level, the special and the talents together. Switching a special or moving points in a dungeon waits for the town.
+- `useBuild` in `save.js` is the only door for a new build. It takes the whole build or nothing. The talent screen works on a copy (`draft`) until you press "Use this build".
+- Specials get ready only while there is a fight, and the wait goes along to the next room. All bonuses together can take off 40% at most.
+- `world.allies` are helpers like the Avenging Spirit. They travel as `l` in a frame, and leave with the room.
+- Old saves (version 1) are copied to `gauntlet-party-save-v1` once, before anything changes.
+
 ## Weapons and special gear
 
 - `attackFor` in `engine/heroes.js` builds a hero's attack once, in this order: class, weapon kind, special gear, talent. It's in `hero.stats.attack`. It is worked out from scratch each time, so taking gear off really takes it off.

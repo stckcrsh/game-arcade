@@ -12,10 +12,12 @@ function cleanPerson(p) {
     used.add(items[b].slot);
     worn.push({ b, r, l, up });
   }
+  // The special and the talents have to be allowed for this level. If not, only the parts that fit are kept.
+  const level = isWhole(p.level, 1, topLevel) ? p.level : 1, spec = specIdOf({ cls: p.cls, level, spec: p.spec });
   return {
-    worn, talent: isWhole(p.talent, 0, 2) ? p.talent : -1,
+    worn, talent: isWhole(p.talent, 0, 2) ? p.talent : -1, spec, ranks: repairRanks({ cls: p.cls, level, spec, ranks: p.ranks }), rev: isWhole(p.rev, 0, 1e9) ? p.rev : 0,
     pid: p.pid, cls: p.cls, name: isWhole(p.name, 0, heroNames.length - 1) ? p.name : 0, color: isWhole(p.color, 0, heroColors.length - 1) ? p.color : 0,
-    face: isWhole(p.face, 0, heroFaces.length - 1) ? p.face : 0, level: isWhole(p.level, 1, topLevel) ? p.level : 1, tier: isWhole(p.tier, 0, lastTier) ? p.tier : 0,
+    face: isWhole(p.face, 0, heroFaces.length - 1) ? p.face : 0, level, tier: isWhole(p.tier, 0, lastTier) ? p.tier : 0,
   };
 }
 
@@ -47,7 +49,7 @@ function readInput(data) {
 
 // ----- Frames: one picture of the match, squashed into lists of whole numbers -----
 const acts = ["", "swing", "special", "windup", "recover", "cast", "dizzy", "rush"];
-const shotKinds = ["arrow", "volley", "spark", "bolt", "dart", "bone", "thorn"], zoneKinds = ["swipe", "bomb", "ember", "web", "spore", "aim", "path"], zoneShapes = ["circle", "cone", "line"], dropKinds = ["heart", "item"], phases = ["fight", "clear", "won", "lost"];
+const shotKinds = ["arrow", "volley", "spark", "bolt", "dart", "bone", "thorn"], zoneKinds = ["swipe", "bomb", "ember", "web", "spore", "aim", "path", "bastion", "shock"], zoneShapes = ["circle", "cone", "line"], dropKinds = ["heart", "item"], phases = ["fight", "clear", "won", "lost"];
 const whole = Math.round, times100 = (n) => Math.round(n * 100), by100 = (n) => n / 100, times10 = (n) => Math.ceil(n * 10), by10 = (n) => n / 10, same = (n) => n;
 
 // [name, get the number from the world, turn it back]. Both sides use the same lists.
@@ -59,6 +61,12 @@ const heroParts = [
   ["specialWait", (h) => times10(h.specialWait), by10], ["safe", (h) => times10(h.safe), by10], ["revive", (h) => times100(h.revive / tune.revive.seconds), by100],
   ["helping", (h) => h.helping, same], ["level", (h) => h.person.level, same], ["order", (h) => h.input.order, same],
   ["canHelp", (h) => { const friend = isUp(h) ? friendToHelp(h.world, h) : null; return friend ? friend.slot : -1; }, same], ["busy", (h) => (h.input.busy ? 1 : 0), same],
+  ["shield", (h) => Math.ceil(h.shield), same],
+];
+const allyKinds = ["knight"];
+const allyParts = [ // helpers that fight next to a hero. "left" is how much of their time is left
+  ["id", (a) => a.id, same], ["kind", (a) => allyKinds.indexOf(a.kind), (n) => allyKinds[n]], ["x", (a) => whole(a.x), same], ["y", (a) => whole(a.y), same], ["face", (a) => times100(a.face), by100],
+  ["act", (a) => acts.indexOf(a.act), (n) => acts[n]], ["part", (a) => times100(limit(a.actTime / a.actLength, 0, 1)), by100], ["left", (a) => times100(limit(1 - a.time / a.total, 0, 1)), by100], ["owner", (a) => a.hero.slot, same],
 ];
 const foeParts = [
   ["id", (f) => f.id, same], ["kind", (f) => monsterOrder.indexOf(f.kind), (n) => monsterOrder[n]], ["x", (f) => whole(f.x), same], ["y", (f) => whole(f.y), same],
@@ -141,7 +149,7 @@ function packFrame(world) {
   return {
     n: world.run, t: world.tick, r: world.roomIndex, p: phases.indexOf(world.phase), e: world.step, y: kindOrder.indexOf(world.type), k: packChoice(world.choice), o: packObjective(world.objective), v: packEvent(world), g: world.boons.map((id) => boonOrder.indexOf(id)),
     q: world.queue.length + world.waves.length, c: world.coachStep, b: world.chest ? [world.chest.x, world.chest.y, world.chest.open ? 1 : 0] : 0,
-    h: packAll(heroParts, world.heroes), f: packAll(foeParts, world.foes), s: packAll(shotParts, world.shots), z: packAll(zoneParts, world.zones), i: packAll(dropParts, world.drops), a: packAll(hazardParts, world.hazards),
+    h: packAll(heroParts, world.heroes), l: packAll(allyParts, world.allies), f: packAll(foeParts, world.foes), s: packAll(shotParts, world.shots), z: packAll(zoneParts, world.zones), i: packAll(dropParts, world.drops), a: packAll(hazardParts, world.hazards),
   };
 }
 function readFrame(data) {
@@ -149,9 +157,9 @@ function readFrame(data) {
   const frame = {
     run: data.n, tick: data.t, roomIndex: data.r, phase: phases[data.p], step: data.e, type: kindOrder[data.y], choice: readChoice(data.k), objective: readObjective(data.o), event: readEvent(data.v), boons: data.g.map((n) => boonOrder[n]),
     waiting: Number(data.q) || 0, coachStep: isWhole(data.c, 0, 50) ? data.c : 0, chest: Array.isArray(data.b) ? { x: Number(data.b[0]) || 0, y: Number(data.b[1]) || 0, open: !!data.b[2] } : null,
-    heroes: readAll(heroParts, data.h, mostPlayers + 1), foes: readAll(foeParts, data.f, 60), shots: readAll(shotParts, data.s, 120), zones: readAll(zoneParts, data.z, 80), drops: readAll(dropParts, data.i, 150), hazards: readAll(hazardParts, data.a, mostHazards),
+    heroes: readAll(heroParts, data.h, mostPlayers + 1), allies: readAll(allyParts, data.l, mostPlayers), foes: readAll(foeParts, data.f, 60), shots: readAll(shotParts, data.s, 120), zones: readAll(zoneParts, data.z, 80), drops: readAll(dropParts, data.i, 150), hazards: readAll(hazardParts, data.a, mostHazards),
   };
-  return frame.choice !== undefined && frame.event !== undefined && frame.objective && frame.heroes && frame.foes && frame.shots && frame.zones && frame.drops && frame.hazards ? frame : null;
+  return frame.choice !== undefined && frame.event !== undefined && frame.objective && frame.heroes && frame.allies && frame.foes && frame.shots && frame.zones && frame.drops && frame.hazards ? frame : null;
 }
 
 // ----- News: things to play a sound or sparkle for -----
@@ -176,7 +184,7 @@ function blendFrames(frames, tick) {
     return moved;
   });
   const old = b.choice && a.choice && a.choice.id === b.choice.id && a.choice, choice = old ? { ...b.choice, options: b.choice.options.map((o, i) => ({ ...o, progress: old.options[i].progress + (o.progress - old.options[i].progress) * part })) } : b.choice;
-  return { ...b, choice, heroes: blend(b.heroes, a.heroes), foes: blend(b.foes, a.foes), shots: blend(b.shots, a.shots), showing: tick };
+  return { ...b, choice, heroes: blend(b.heroes, a.heroes), allies: blend(b.allies, a.allies), zones: blend(b.zones, a.zones), foes: blend(b.foes, a.foes), shots: blend(b.shots, a.shots), showing: tick };
 }
 
 // ----- The party list, from the host -----

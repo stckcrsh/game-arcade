@@ -2,6 +2,15 @@
 
 **No real phones and no real people have tried this yet.** Everything below comes from robots and from browsers pretending to be phones, all on one Mac.
 
+## Levels, specials and talents
+
+- **Tests:** the Guided plan is allowed at every level for every special, and spends every point. Builds that break a rule are refused with a reason, also after thousands of random taps. Each of the 21 talents and three specials does what it says. A level waits for the end of a fight, a switch waits for the town, and old or repeated messages change nothing. Five pretend phones agree about everybody's build. Old saves keep their XP, coins and gear.
+- **Browser (Chromium pretending to be a phone, one Mac):** 360x640, 390x844 and 768x1024. No sideways scrolling, nothing cut off, every button on the new screens is at least 44 wide and tall, and no errors. The way from level 1 to a new special works, and the button stays in the same place.
+- **Robots, Crypt, Guardians.** Alone on Explorer at level 1: 24 of 24 with every special (24 before). Alone on Adventurer at level 5: 23 or 24 of 24 (24 before). Three together on Adventurer at level 5: 9 or 10 of 12 (12 before), so **three Guardians together got a little weaker**. Mixed parties won every time.
+- **Heroic is still very hard** for Guardians at level 8: alone 2 or 3 of 24 (4 before).
+- **How fast:** level 2 after the first room, level 4 after the first adventure, 10 after six, 15 after twelve and 20 after about 22.
+- **Not tried yet:** real phones, real people, the new screens through real Trystero, and iPhone Safari. Do people notice the new button? Is about 30 seconds a long wait? Can you find your ghost in a crowd?
+
 ## The World Map
 
 - **Tests:** the gate opens the map once, only when everybody is there, and "Go!" starts the adventure. Every place on the map can be picked and everybody lands there. Places on the map don't overlap, and a locked place stays locked.

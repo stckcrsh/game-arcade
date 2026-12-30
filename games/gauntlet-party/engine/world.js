@@ -16,7 +16,7 @@ function createWorld({ dungeon = "yard", difficulty = 0, seed = 1, run = 1 }) {
   const world = {
     dungeonId: dungeon, dungeon: dungeons[dungeon], difficulty: difficulties[difficulty] || difficulties[0],
     run, tick: 0, time: 0, dice: makeDice(seed), nextId: 1,
-    heroes: [], foes: [], shots: [], zones: [], drops: [], hazards: [],
+    heroes: [], allies: [], foes: [], shots: [], zones: [], drops: [], hazards: [],
     news: [], // things that just happened, for sounds and sparkles
     roomIndex: 0, room: null, phase: "fight", // fight, clear, won or lost
     step: 0, type: "battle", visited: [], // how far we are, what kind of room this is, and the maps we've seen
@@ -41,6 +41,7 @@ function stepWorld(world) {
   world.time += tickSeconds;
   world.phaseTime += tickSeconds;
   for (const hero of world.heroes) stepHero(world, hero);
+  stepAllies(world);
   for (const foe of world.foes) stepFoe(world, foe);
   spreadFoes(world);
   stepShots(world);

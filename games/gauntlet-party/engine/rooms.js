@@ -7,7 +7,7 @@ function enterRoom(world, index, step = index, type = step === stepsIn(world.dun
   Object.assign(world, { roomIndex: index, step, type, event: null, choice: null, room: { ...plan, open: null } });
   world.visited.push(index);
   for (const person of world.joiners.splice(0)) if (!world.heroes.some((h) => h.slot === person.slot)) addHero(world, person);
-  Object.assign(world, { foes: [], shots: [], zones: [], drops: [], flows: {}, queue: [], phase: safe ? "clear" : "fight", phaseTime: 0, spawnWait: 1.2, frostWait: boons.frost.every / 2 });
+  Object.assign(world, { foes: [], allies: [], shots: [], zones: [], drops: [], flows: {}, queue: [], phase: safe ? "clear" : "fight", phaseTime: 0, spawnWait: 1.2, frostWait: boons.frost.every / 2 });
   world.size = limit(world.heroes.filter((h) => !h.away).length, 1, mostPlayers); // stays the same until the next room
   world.waves = safe ? [] : planWaves(world, plan, (objectives[objective].waves || [])[world.size - 1]);
   if (safe) Object.assign(world, { recipe: null, pay: 0 });
@@ -17,7 +17,7 @@ function enterRoom(world, index, step = index, type = step === stepsIn(world.dun
   world.chest = type === "treasure" ? { x: plan.chest[0], y: plan.chest[1], open: false } : null;
   // Everybody comes along. Fallen friends are still fallen, and can be helped up in the new room.
   world.heroes.forEach((hero, i) => {
-    Object.assign(hero, { x: 90 + (i % 2) * 60, y: plan.h / 2 + (i - (world.heroes.length - 1) / 2) * 55, face: 0, pushX: 0, pushY: 0, act: "", helping: -1 });
+    Object.assign(hero, { x: 90 + (i % 2) * 60, y: plan.h / 2 + (i - (world.heroes.length - 1) / 2) * 55, face: 0, pushX: 0, pushY: 0, act: "", helping: -1, shield: 0, afterSpecial: 0 });
     keepInRoom(world.room, hero, hero.radius);
   });
   if (safe) startEvent(world);
@@ -99,7 +99,7 @@ function stepRoom(world) {
   }
 }
 function changePhase(world, phase) {
-  Object.assign(world, { phase, phaseTime: 0, zones: [], shots: world.shots.filter((s) => !s.foe) });
+  Object.assign(world, { phase, phaseTime: 0, zones: [], allies: [], shots: world.shots.filter((s) => !s.foe) });
   sleepHazards(world);
   for (const drop of world.drops) if (drop.kind === "item" && !drop.taken) takeItem(world, drop); // nothing gets forgotten
   tell(world, phase, world.room.w / 2, world.room.h / 2, world.roomIndex);
@@ -165,6 +165,7 @@ function nextLesson(world) {
   world.coachStep++;
   world.coachTime = 0;
   tell(world, "lesson", coachSpot.x, coachSpot.y);
+  if (world.coachStep === 2 && !world.heroes[0].stats.special) world.coachStep++; // no special move yet at level 1
   if (world.coachStep === 1) addFoe(world, "dummy", 480, 380);
   if (world.coachStep === 2) for (let i = 0; i < 3; i++) addFoe(world, "dummy", 700, 300 + i * 70);
   if (world.coachStep === 4) { // a pretend friend who needs help

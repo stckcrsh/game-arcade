@@ -119,7 +119,7 @@ function gearStats(worn) { // everything you wear, added together
 }
 // Is this a real item that this class can wear?
 function goodItem(item, cls) {
-  if (!item || !Object.hasOwn(items, item.b) || !Number.isInteger(item.r) || !rarities[item.r] || !Number.isInteger(item.l) || item.l < 1 || item.l > topLevel || !Number.isInteger(rankOf(item)) || rankOf(item) < 0 || rankOf(item) > tune.smith.most) return false;
+  if (!item || !Object.hasOwn(items, item.b) || !Number.isInteger(item.r) || !rarities[item.r] || !Number.isInteger(item.l) || item.l < 1 || item.l > topPower || !Number.isInteger(rankOf(item)) || rankOf(item) < 0 || rankOf(item) > tune.smith.most) return false;
   const about = items[item.b];
   return !(about.effect ? item.r < 3 : item.r > 2) && (!cls || !about.cls || about.cls === cls);
 }
@@ -129,7 +129,7 @@ function rollItem(dice, { cls, level = 1, luck = 0, least = 0 }) {
   let roll = dice() * chances.reduce((a, b) => a + b, 0), r = 0;
   while (r < chances.length - 1 && (roll -= chances[r]) > 0) r++;
   const choices = itemOrder.filter((b) => goodItem({ b, r, l: 1 }, cls));
-  return { b: choices[Math.floor(dice() * choices.length)], r, l: limit(level + Math.floor(dice() * 3), 1, topLevel) };
+  return { b: choices[Math.floor(dice() * choices.length)], r, l: limit(level + Math.floor(dice() * 3), 1, topPower) };
 }
 const itemName = (item) => items[item.b].name + (rankOf(item) ? ` +${item.up}` : "");
 // What the next upgrade costs, and how many coins all the upgrades so far have cost

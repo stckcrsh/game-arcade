@@ -1,16 +1,16 @@
-// ===== GEAR: what your hero wears, the bag, and talents =====
+// ===== GEAR: what your hero wears, and the bag =====
 // Only open at home or in town, so nobody has to wait in the middle of a fight.
-let gearFrom = "homeScreen", gearSlot = "weapon", gearPick = 0;
+let gearSlot = "weapon", gearPick = 0;
 // Weapons have their own pixel pictures. Everything else has an emoji.
 const itemPicture = (item) => (items[item.b].kind ? `<span class="pic" style="--weapon:${cellOf(item.b)}"></span>` : items[item.b].icon);
 const itemChip = (item) => `<span class="chip" style="border-color:${rarities[item.r].color}">${itemPicture(item)} ${items[item.b].name}<small style="color:${rarities[item.r].color}">${rarities[item.r].mark} ${rarities[item.r].name}</small></span>`;
 
-function openGear() { gearFrom = nowShowing; gearPick = 0; asking = ""; drawGear(); }
+function openGear() { gearPick = 0; asking = ""; drawGear(); }
 function drawGear() {
   const hero = myHero(), stats = heroStats(personOf(hero), hero.level);
   if (nowShowing !== "gearScreen") showScreen("gearScreen");
-  $("gearHero").innerHTML = `<b>${heroNames[hero.name]}</b> level ${hero.level} · 🪙 ${hero.coins}<br><small>❤️ ${stats.health} · ⚔️ ${Math.round(stats.attack.damage * stats.damage)} · 👟 ${Math.round(stats.speed)}${hero.level < topLevel ? ` · next level in ${xpForLevel(hero.level + 1) - hero.xp} XP` : " · top level!"}</small>`;
-  drawTalents(hero);
+  $("gearHero").innerHTML = `<b>${heroNames[hero.name]}</b> · 🪙 ${hero.coins} <br><small>❤️ ${stats.health} · ⚔️ ${Math.round(stats.attack.damage * stats.damage)} · 👟 ${Math.round(stats.speed)}</small>`;
+  drawHeroTabs($("gearTabs"), "gear");
   $("slotList").innerHTML = "";
   for (const slot of slotOrder) {
     const button = document.createElement("button"), item = hero.bag.find((i) => i.u === hero.worn[slot]), fresh = hero.bag.some((i) => i.fresh && items[i.b].slot === slot && goodItem(i, hero.cls));
@@ -87,20 +87,6 @@ function drawBag(hero) {
     box.append(row);
   }
 }
-function drawTalents(hero) {
-  const box = $("talentRow");
-  box.innerHTML = "";
-  if (hero.level < tune.talentLevel) { box.innerHTML = `<p class="small">Reach level ${tune.talentLevel} to pick a talent.</p>`; return; }
-  talents[hero.cls].forEach((talent, i) => {
-    const button = document.createElement("button");
-    button.className = "pick" + (hero.talent === i ? " chosen" : "");
-    button.innerHTML = `<b>${talent.icon} ${talent.name}</b><small>${talent.about}</small>`;
-    button.addEventListener("click", () => { hero.talent = i; saveHero(hero); tellParty(); playTune([659, 988], 0.07); drawGear(); });
-    box.append(button);
-  });
-}
 function tellParty() { if (session) session.setPerson(personOf(myHero())); }
-press("homeGear", openGear);
-press("campGear", openGear);
 press("bestButton", () => { const hero = myHero(); wearBest(hero); saveHero(hero); tellParty(); drawGear(); });
-press("gearBack", () => { if (!session) showHome(); else if (gearFrom === "campScreen") showCamp(); else showScreen(""); });
+press("gearBack", () => closeHero());
