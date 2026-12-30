@@ -7,6 +7,8 @@ const items = [
     use() { riders.forEach((rider) => { rider.warmth = 1; }); message = "Toasty! Every rider is warm."; } },
   { id: "crystal",  icon: "💎", name: "Time crystal",  found: "cave",    about: "Nobody gets colder for a while", rideOnly: true,
     use() { crystalLeft = powerSeconds; message = "Time crystal! Nobody gets colder."; } },
+  { id: "teapot",   icon: "🫖", name: "Endless teapot", found: "lake",  about: "Your tray never runs out for a while", rideOnly: true,
+    use() { teapotLeft = powerSeconds; mugs = mugsOnTray; refillLeft = 0; message = "Endless teapot! Serve as fast as you can!"; } },
   { id: "gumdrop",  icon: "🍬", name: "Magic gumdrop", found: "candy",   about: "Double tips for a while", rideOnly: true,
     use() { gumdropLeft = powerSeconds; message = "Magic gumdrop! Double tips!"; } },
 ];
@@ -14,6 +16,7 @@ const items = [
 let backpackOpen = false; // the game waits while you look inside
 let crystalLeft = 0;      // seconds of power left
 let gumdropLeft = 0;
+let teapotLeft = 0;
 const backpackButton = document.getElementById("backpackButton");
 const backpackPanel = document.getElementById("backpackPanel");
 
@@ -91,6 +94,13 @@ const itemDrawings = {
   crystal() {
     shape3D("cone", 0, 0, 0, 0.34, 0.55, 0.34, "#7ff0ff", 0.6);
     shape3D("cone", 0, 0, 0, 0.34, -0.55, 0.34, "#5fb8ff", 0.6);
+  },
+  teapot() {
+    shape3D("ball", 0, 0, 0, 0.42, 0.36, 0.42, "#4fb8c9");
+    shape3D("drum", 0, 0.3, 0, 0.2, 0.08, 0.2, gold);
+    shape3D("ball", 0, 0.45, 0, 0.09, 0.09, 0.09, gold);
+    shape3D("ball", 0.48, 0.1, 0, 0.2, 0.09, 0.09, "#4fb8c9");
+    shape3D("box", -0.5, 0.05, 0, 0.1, 0.4, 0.1, gold);
   },
   gumdrop() {
     shape3D("ball", 0, 0, 0, 0.36, 0.42, 0.36, "#ff5fc0", 0.4);

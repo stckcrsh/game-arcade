@@ -6,7 +6,6 @@
 
 ## Someday
 
-- More places, like a bridge over a frozen lake
 - Name your own train and station
 - A bigger tray to buy, for long trains
 - Special riders who tip a lot
@@ -19,3 +18,6 @@
 - Buy a longer train, up to 5 cars
 - New places: Glimmer Cave and Sugarpuff Forest
 - Get off the train and find items that go in your backpack
+- Full 3D world with a long track, hills, bridges, a big map and camera views
+- A maze with treasure
+- A bigger station you can go inside, guests to greet, and lots more items
