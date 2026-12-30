@@ -27,3 +27,4 @@
 - Lots of buildings: Lantern Town, villages, a toy shop, a hotel, a Ferris wheel and an ice palace
 - A longer train, up to 10 cars
 - Spend coins on a better station, with 5 levels
+- A Get out button for the train, the maze and the station

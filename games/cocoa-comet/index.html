@@ -29,6 +29,8 @@
     #buttons .needed { background: #ff5f5f; color: white; animation: flash 0.5s infinite alternate; }
     @keyframes flash { to { transform: scale(1.12); background: #ffd166; color: #14213d; } }
     .icon { float: left; font-size: 1.7rem; margin-right: 8px; }
+    #outButton { position: absolute; right: 1.5%; bottom: 12%; z-index: 1; padding: 12px 16px; font: inherit; font-weight: bold; border: 3px solid #ffd166;
+                 border-radius: 16px; background: #e2405a; color: white; cursor: pointer; touch-action: manipulation; }
     #aboardButton { bottom: 42%; }
     #aboardButton.picked { background: #35c46a; }
     #viewButton { bottom: 27%; }
@@ -48,6 +50,7 @@
       .card { padding: 5px 8px; font-size: 0.8rem; }
       #viewButton { bottom: 31%; }
       #aboardButton { bottom: 50%; }
+      #outButton { padding: 8px 10px; font-size: 0.85rem; }
       #backpackButton, #viewButton, #aboardButton { width: 46px; height: 46px; font-size: 25px; }
     }
   </style>
@@ -59,6 +62,7 @@
     <canvas id="game" width="1600" height="1000"></canvas>
     <div id="buildPanel" hidden></div>
     <button id="backpackButton" aria-label="Backpack">🎒<span id="backpackCount">0</span></button>
+    <button id="outButton" hidden>🚪 Get out<span class="key"> (X)</span></button>
     <button id="aboardButton" aria-label="Walk inside the train">🚶</button>
     <button id="viewButton" aria-label="Change the view">🎥</button>
     <div id="backpackPanel" hidden></div>
@@ -90,6 +94,7 @@
   <script src="upgrades.js"></script>
   <script src="camera.js"></script>
   <script src="map.js"></script>
+  <script src="getout.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
