@@ -1786,15 +1786,20 @@ test("the town is safe, and scarecrows pay nothing, come back, and get mended", 
     check(world.foes.length === 4 && world.foes.every((f) => f.hp === f.maxHp), "scarecrows aren't like new");
   }
 });
-test("one hero walks out of the gate, and nothing else starts an adventure", () => {
+test("the gate opens the map, and only “Go!” starts an adventure", () => {
   const host = createHost({ person: somebody(), dungeon: "keep" }), hero = townHero(host), go = (seconds) => { for (let i = 0; i < seconds * 60; i++) host.update(1 / 60); };
   for (const spot of Object.values(townSpots)) { Object.assign(hero, { x: spot.x, y: spot.y }); go(8); check(inTheTown(host), "left from the " + spot.name); }
   atGate(hero); host.input.busy = true; go(8);
-  check(inTheTown(host) && !host.world.choice.options[0].progress, "left with a menu open");
-  host.input.busy = false; go(tune.events.leave + tune.events.notice + 0.6);
+  check(inTheTown(host) && !host.world.choice.options[0].progress, "opened with a menu open");
+  let maps = 0; host.listeners.push((item) => { if (item.type === "map") maps++; });
+  host.input.busy = false; go(tune.town.gate + 1);
+  check(maps === 1 && inTheTown(host), "the map didn't open");
+  go(8); check(maps === 1, "the map came back while standing still");
+  atGate(hero, 200); go(0.5); atGate(hero); go(tune.town.gate + 1); check(maps === 2, "walking away and back should open it again");
+  host.launch();
   check(host.phase === "run" && host.world.dungeon === dungeons.keep && !host.world.shots.length && host.world.heroes.length === 1, "didn't go");
 });
-test("five friends meet in town, see each other, and leave only when everybody is at the gate", async () => {
+test("five friends meet in town, see each other, and the map opens only when everybody is at the gate", async () => {
   const { net, host, guests, all } = await friends(5, { delay: 0.08, shake: 0.06, repeat: 0.2 }, "keep");
   check(inTheTown(host) && host.world.heroes.length === 5 && guests.every((g) => g.getView().me && g.getView().heroes.length === 5 && g.getView().dungeon.town), "somebody is missing");
   guests[0].input.x = 1; ticking(net, all, 0.7); guests[0].input.x = 0; ticking(net, all, 0.6);
@@ -1804,7 +1809,10 @@ test("five friends meet in town, see each other, and leave only when everybody i
   check(inTheTown(host) && guests[3].getView().choice.options[0].inside === 4, "left a friend behind");
   atGate(townHero(host, 4), -30); guests[3].input.busy = true; ticking(net, all, 7);
   check(inTheTown(host) && guests[0].getView().heroes.find((h) => h.id === 4).busy, "didn't wait for a friend with a menu open");
-  guests[3].input.busy = false; ticking(net, all, 6);
+  const saw = new Set(); all.forEach((s, i) => s.listeners.push((item) => { if (item.type === "map") { check(!saw.has(i), "twice"); saw.add(i); } }));
+  guests[3].input.busy = false; ticking(net, all, 4);
+  check(inTheTown(host) && saw.size === 5 && host.seats.every((s) => s.ready), "somebody didn't see the map: " + [...saw]);
+  host.launch(); check(host.phase === "run", "everybody is here, so it should go right away"); ticking(net, all, 1);
   check(host.phase === "run" && guests.every((g) => g.phase === "run" && g.run === host.run && g.getView().dungeon === dungeons.keep), "somebody didn't come along");
 });
 test("winning and losing both lead back to town, healthy and without powers, again and again", async () => {
@@ -1819,7 +1827,7 @@ test("winning and losing both lead back to town, healthy and without powers, aga
   }
   check(over.join() === "false,true,false" && numbers.size === 6, "over: " + over);
 });
-test("“Go!” on the board gives friends a moment, and alone it goes right away", async () => {
+test("“Go!” on the map gives friends a moment, and alone it goes right away", async () => {
   const alone = createHost({ person: somebody() }); alone.launch(); check(alone.phase === "run", "waited for nobody");
   const { net, host, guests, all } = await friends(2), heard = [];
   guests[0].listeners.push((item) => { if (item.type === "leaving") heard.push(item.v); });
@@ -1831,8 +1839,9 @@ test("phones can drop out of town, come back, fall asleep or arrive late, and no
   const { net, host, guests, all } = await friends(3, {}, "keep");
   net.unplug("guest1"); ticking(net, [host, guests[1]], 1);
   check(townHero(host, 1).away && !host.seats[1].here, "should look lost");
-  [0, 2].forEach((slot) => atGate(townHero(host, slot), slot * 15)); ticking(net, [host, guests[1]], 6);
-  check(host.phase === "run" && host.world.heroes.length === 2, "a lost phone blocked the gate");
+  [0, 2].forEach((slot) => atGate(townHero(host, slot), slot * 15)); ticking(net, [host, guests[1]], 4);
+  check(host.world.mapShown, "a lost phone blocked the gate"); host.launch();
+  check(host.phase === "run" && host.world.heroes.length === 2, "a lost phone blocked the way out");
   const back = createGuest({ code: "BCDFG", person: guests[0].person }); back.join(net.open("guest1b")); await rest();
   ticking(net, [host, guests[1], back], 2, () => host.world.heroes.forEach((h) => { h.safe = 9; }));
   check(host.world.joiners.length === 1, "won't get in at the next room");
@@ -1913,4 +1922,29 @@ test("a full bag never sells what you keep safe, even if that means no deal", ()
   check(found.sold.length === 1 && full.bag.length === bagSize && full.bag.every((i) => i.fav) && full.coins > 900, "the new thing should turn into coins");
   const one = savedHero({ coins: 900, bag: bag((i) => i !== 30) }); stockInTown(one);
   check(!buyInTown(one, 0).refused && one.bag.length === bagSize && !one.bag.some((i) => i.u === 31), "should sell the only one that isn't safe");
+});
+
+// ----- The World Map -----
+test("every place is on the map, nothing overlaps, and the path visits them from easy to hard", () => {
+  const { town, places, clouds } = worldMap, spots = [["town", town], ...Object.entries(places), ...clouds.map((c, i) => ["cloud " + i, c])];
+  check(Object.keys(places).sort().join() === [...adventures].sort().join(), "the map and the list of places are different");
+  for (const [name, { x, y }] of spots) check(x >= 9 && x <= 91 && y >= 13 && y <= 80, name + " is too close to the edge");
+  // On a small upright phone the map is about 330 wide and 206 tall. Circles are 38, with a name under them.
+  spots.forEach(([a, p], i) => spots.slice(i + 1).forEach(([b, q]) => check(Math.abs(p.x - q.x) * 3.3 > 74 || Math.abs(p.y - q.y) * 2.06 > 42, `${a} and ${b} are too close`)));
+  const tiers = adventures.map((id) => dungeons[id].tier).filter(Boolean).sort();
+  check(tiers.every((t, i) => t === i + 1) && tiers.length === lastTier, "every place needs the next tier, and lastTier has to match");
+  check(mapRoad()[1] === places.keep && mapRoad()[2] === places.wilds && mapRoad().length === 1 + tiers.length + clouds.length, "strange path");
+});
+test("the host picks any open place on the map, friends see it, and everybody lands there", async () => {
+  for (const id of adventures) {
+    const { net, host, guests, all } = await friends(3, { delay: 0.08, shake: 0.06, repeat: 0.2 }, "keep"), tier = dungeons[id].tier || 0;
+    host.seats.forEach((s) => { s.person.tier = Math.max(0, tier - 1); });
+    host.choose(id, 1); ticking(net, all, 0.5);
+    check(guests.every((g) => g.dungeon === id && g.difficulty === 1), "friends don't see " + id);
+    host.launch(); ticking(net, all, tune.town.notice + 1);
+    check(host.world.dungeon === dungeons[id] && guests.every((g) => g.phase === "run" && g.getView().dungeon === dungeons[id]), "didn't land in " + id);
+    if (tier < 2) continue;
+    const shut = await friends(2, {}, "keep"); shut.host.seats[0].person.tier = 9; shut.host.seats[1].person.tier = 0; shut.host.choose(id, 0);
+    check(shut.host.dungeon === "keep", "a friend hasn't opened " + id);
+  }
 });

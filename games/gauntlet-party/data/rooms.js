@@ -74,7 +74,7 @@ dungeons.keep = {
     { name: "The Cozy Cellar", look: "gold", w: 1100, h: 660, safe: true, blocks: [], doors: [270, 550, 830], stones: [290, 550, 810], chest: [550, 330], stall: [410, 330] },
   ],
 };
-const adventures = ["keep", "wilds", "ambush"]; // the ones you can pick at camp
+const adventures = ["keep", "wilds", "ambush"]; // the ones on the map. data/map.js says where they are
 
 // ===== KINDS OF ROOM: what the doors promise =====
 // Keep "about" short enough for one line, or the sign hides behind the message bar on phones.
@@ -91,7 +91,7 @@ const roomKinds = {
   merchant: { name: "Shop", icon: "🛒", color: "#5ecbff", about: "Spend your own coins", chance: 0, fight: 0, from: 0, event: true },
   shrine: { name: "Shrine", icon: "🕯️", color: "#d99bff", about: "A blessing or a bargain", chance: 0, fight: 0, from: 0, event: true },
   mystery: { name: "Mystery Chest", icon: "❓", color: "#ffd24a", about: "Safe chest or risky chest?", chance: 0, fight: 0, from: 0, event: true },
-  gate: { name: "The Gate", icon: "🚪", color: "#ffd24a", about: "Off to an adventure", chance: 0, fight: 0, from: 0 }, // only in town
+  gate: { name: "World Gate", icon: "🌍", color: "#ffd24a", about: "Stand here to pick a place!", chance: 0, fight: 0, from: 0 }, // only in town
   boss: { name: "The Boss", icon: "👑", color: "#ff8ac2", about: "The last fight!", chance: 0, fight: 1, from: 0 },
 };
 const kindOrder = Object.keys(roomKinds);

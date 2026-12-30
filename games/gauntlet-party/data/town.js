@@ -1,7 +1,7 @@
 // ===== THE TOWN: where the party meets between adventures =====
 // It's a room like any other, so walking and drawing work the same way. The rules are in engine/town.js.
 // Nothing here can hurt anybody, and the practice targets give no XP and no treasure.
-//   gate: where everybody stands to go on an adventure     arrive: where heroes appear
+//   gate: where everybody stands to open the World Map     arrive: where heroes appear
 //   clear: keep wall decorations away from here            paths: stone paths [x, y, width, height]
 //   yard: the training grounds                             targets: scarecrows that stand still
 //   runner: [from x, to x, y] for the scarecrow that runs
@@ -20,6 +20,6 @@ dungeons.town = {
 // Walk up to one of these and a card opens. "x, y" is where you stand, and "reach" is how close.
 const townSpots = {
   smith: { name: "Blacksmith", icon: "🔨", color: "#ff9a4d", about: "Make your gear stronger, or take it apart.", button: "Go in", x: 170, y: 238, reach: 74, top: 28 },
-  board: { name: "Adventure Board", icon: "🗺️", color: "#ffe14a", about: "Pick where to go, and invite friends.", button: "Look", x: 400, y: 168, reach: 66, top: -18 },
+  board: { name: "Adventure Board", icon: "🗺️", color: "#ffe14a", about: "Look at the World Map, and invite friends.", button: "Look", x: 400, y: 168, reach: 66, top: -18 },
   shop: { name: "Boo's Shop", icon: "🛒", color: "#5ecbff", about: "Buy new gear, or sell old gear.", button: "Go in", x: 1050, y: 238, reach: 74, top: 28 },
 };

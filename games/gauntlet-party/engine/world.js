@@ -29,7 +29,7 @@ function createWorld({ dungeon = "yard", difficulty = 0, seed = 1, run = 1 }) {
     grants: [], // rewards on their way to somebody: { pid, xp, coins, item }
     joiners: [], // friends who arrived in the middle, and start at the next room
     stats: { hits: 0, downs: 0, revives: 0 },
-    targets: [], leaving: 0, depart: false, // only in town (engine/town.js)
+    targets: [], leaving: 0, depart: false, mapShown: false, // only in town (engine/town.js)
   };
   return world;
 }

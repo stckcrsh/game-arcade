@@ -185,10 +185,10 @@ function createHost({ person, dungeon = "ambush" }) {
     Object.assign(host, { leftover: 0, outNews: [], sendWait: 0 });
     host.input.order = 0;
   };
-  // "Go!" on the Adventure Board. Friends get a moment to finish what they're doing.
+  // "Go!" on the map. If somebody isn't at the gate, they get a moment to finish what they're doing.
   host.launch = () => {
     if (host.phase !== "camp" || host.world.leaving > 0) return;
-    if (!guests().some((s) => s.here)) { host.start(); return; }
+    if (!guests().some((s) => s.here) || allAtGate(host.world)) { host.start(); return; }
     host.world.leaving = tune.town.notice;
     tell(host.world, "leaving", 0, 0, tune.town.notice);
   };
@@ -250,6 +250,7 @@ function createHost({ person, dungeon = "ambush" }) {
     if (host.frames.length > 4) host.frames.shift();
     const news = world.news;
     world.news = [];
+    if (news.some((n) => n.type === "map")) { host.seats.forEach((s) => { if (s.here) s.ready = true; }); host.sendParty(); } // standing at the gate means "I'm ready"
     news.forEach((n) => shout({ ...n, news: true }));
     host.outNews.push(...news);
     host.sendWait -= tickSeconds;

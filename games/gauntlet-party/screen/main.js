@@ -66,6 +66,7 @@ function loop(now) {
   moveEffects(seconds);
   if (!session) return;
   if (nowShowing === "findingScreen") drawFinding();
+  followHostMap(seconds);
   const quiet = !session.isHost && session.phase !== "finding" && session.sinceHost > guestTune.worry;
   put("signal", "hidden", !quiet);
   if (quiet) put("signal", "text", `📶 Waiting for the host's phone... ${Math.max(0, Math.ceil(guestTune.giveUp - session.sinceHost))}`);

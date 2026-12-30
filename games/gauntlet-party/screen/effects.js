@@ -54,7 +54,7 @@ const newsLooks = {
   roar: (n) => { shake = Math.max(shake, 9); ring(n.x, n.y, 220, "255,170,120", 0.6); },
   room: (n, mine, view) => {
     if (!view || view.dungeon.yard) return;
-    if (inTown(view)) { showBanner(`${view.dungeon.icon} ${view.dungeon.name}`, "Walk up to a building, or go to the gate!", 2.6); return; }
+    if (inTown(view)) { showBanner(`${view.dungeon.icon} ${view.dungeon.name}`, "Shop and practice, or go to the gate!", 2.6); return; }
     const kind = roomKinds[view.type];
     const job = objectives[view.objective.kind];
     if (view.event) { const { title, hello } = eventLook(view); showBanner(`${kind.icon} ${title}`, hello, 2.6); return; }
@@ -70,7 +70,7 @@ const newsLooks = {
   runAway: (n) => { burst(n.x, n.y - 10, 10, ["#fff6d0", "#d8cdf0"], 150, 9, 40); floatText(n.x, n.y - 40, "Eek!", "#fff6d0", 18); },
   zoneOn: (n) => ring(n.x, n.y, tune.choice.reach, "255,255,255", 0.35),
   zoneTick: (n) => ring(n.x, n.y, tune.choice.reach, n.v >= 80 ? "255,243,160" : "255,255,255", 0.3),
-  zoneWon: (n, mine, view) => { if (view && (view.event || inTown(view)) && view.choice && view.choice.kind === "room") showBanner("Off we go!", "", tune.events.notice); ring(n.x, n.y, 230, "255,243,160", 0.8); burst(n.x, n.y - 20, 30, ["#fff3a0", "#fff", ...slotColors], 300, 8, 150); },
+  zoneWon: (n, mine, view) => { if (view && view.event && view.choice && view.choice.kind === "room") showBanner("Off we go!", "", tune.events.notice); ring(n.x, n.y, 230, "255,243,160", 0.8); burst(n.x, n.y - 20, 30, ["#fff3a0", "#fff", ...slotColors], 300, 8, 150); },
   boon: (n) => { const { icon, name, about } = boons[boonOrder[n.v]]; showBanner(`${icon} ${name}`, about, 2.6); ring(n.x, n.y, 320, "217,155,255", 0.9); },
   bought: (n, mine) => { ring(n.x, n.y, 90, "255,226,120", 0.6); burst(n.x, n.y - 40, 14, ["#ffd24a", "#fff", rarities[n.v].color], 190, 6, 110); if (!mine) floatText(n.x, n.y - 96, "Bought something!", "#ffe14a", 17); },
   noThanks: (n) => ring(n.x, n.y, 120, "207,198,230", 0.6),
@@ -82,6 +82,7 @@ const newsLooks = {
   chest: (n) => { ring(n.x, n.y - 20, 170, "255,226,120", 0.7); burst(n.x, n.y - 30, 34, ["#ffd24a", "#fff6d0", "#ff8ac2", "#5ecbff"], 300, 8, 160); },
   won: (n) => { showBanner("You did it!", "The whole party wins!", 5); for (let i = 0; i < 8; i++) setTimeout(() => burst(camera.x + (Math.random() - 0.5) * 500, camera.y - 80 + (Math.random() - 0.5) * 160, 20, slotColors, 300, 8, 140), i * 260); },
   lost: () => showBanner("Everybody is down!", "Back to town. You keep everything you earned.", 4),
+  map: (n, mine, view) => { if (view && inTown(view)) openMapTogether(); },
   leaving: (n) => smallNote(`🚪 The host is leaving in ${n.v} seconds!`, n.v),
   lesson: (n) => ring(n.x, n.y, 120, "156,255,176", 0.6),
 };

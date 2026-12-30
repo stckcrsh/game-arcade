@@ -95,11 +95,14 @@ function drawClock(view) {
 }
 function townText(view) {
   const { choice, me } = view, gate = choice && choice.options[0], friends = view.seats.length > 1;
-  if (!choice || choice.winner >= 0) return "Off we go!";
-  if (gate.inside && gate.inside < choice.need) return `🚪 At the gate: ${gate.inside} of ${choice.need}. Everybody has to be here!`;
-  if (gate.inside) return "🚪 Stay here to go...";
+  if (!choice || choice.winner >= 0) return "🗺️ Opening the map!";
+  const host = view.heroes.find((h) => h.id === 0);
+  if (!session.isHost && host && host.busy && farApart(host, gate) < tune.choice.reach) return "👑 The host is looking at the map.";
+  if (gate.inside && gate.inside < choice.need) return `🌍 At the gate: ${gate.inside} of ${choice.need}. Everybody has to be here!`;
+  if (gate.inside && !gate.progress) return session.isHost ? "Tap 🗺️ to open the map again." : "👑 The host can open the map now.";
+  if (gate.inside) return "🌍 Stay here to open the map...";
   if (me && inYard(view, me)) return "🎯 Practice! The circle shows how far you reach.";
-  return friends ? "🚪 Go to the gate together when you're ready." : "🚪 Walk to the gate to go on an adventure.";
+  return friends ? "🌍 Go to the gate together to pick a place." : "🌍 Walk to the gate to pick an adventure.";
 }
 function goalText(view) {
   if (view.dungeon.yard) { const step = coachSteps[limit(view.coachStep, 0, coachSteps.length - 1)]; return (!onTouch && step.keys) || step.say; }

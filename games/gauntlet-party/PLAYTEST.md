@@ -2,6 +2,12 @@
 
 **No real phones and no real people have tried this yet.** Everything below comes from robots and from browsers pretending to be phones, all on one Mac.
 
+## The World Map
+
+- **Tests:** the gate opens the map once, only when everybody is there, and "Go!" starts the adventure. Every place on the map can be picked and everybody lands there. Places on the map don't overlap, and a locked place stays locked.
+- **Real browsers (Chromium, one Mac):** alone at three sizes, and 2 and 5 browsers through real Trystero. Everybody walked to the gate, the map opened on every phone, the host closed it and opened it again, picked the Overgrown Wilds, and everybody arrived.
+- **Not tried:** real phones and real people.
+
 ## The town: gate, Blacksmith, Boo's Shop and training grounds
 
 **Robots and tests:**

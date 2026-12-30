@@ -17,11 +17,24 @@ function arriveInTown(world, hero) { // side by side, so nobody stands on top of
 
 function stepTown(world) {
   stepTargets(world);
-  if (world.leaving > 0) { // the host pressed "Go!" on the board
+  if (world.mapShown && !hostAtGate(world)) world.mapShown = false; // the host walked away, so the gate works again
+  if (world.leaving > 0) { // the host pressed "Go!" on the map
     world.leaving -= tickSeconds;
     if (world.leaving <= 0) world.depart = true;
   }
   if (world.choice) stepChoice(world);
+}
+const isAtGate = (world, hero) => farApart(hero, world.choice.options[0]) < tune.choice.reach;
+const hostAtGate = (world) => world.heroes.some((h) => h.slot === 0 && isAtGate(world, h));
+const allAtGate = (world) => world.heroes.every((h) => h.away || isAtGate(world, h));
+// Everybody stood at the gate long enough, so the map opens on every phone. The gate stays, but it
+// rests until the host steps away. Or else the map would pop up again right after you close it.
+function openGate(world, choice) {
+  world.mapShown = true;
+  Object.assign(choice, { winner: -1, hold: 0 });
+  choice.options[0].progress = 0;
+  world.choice = choice;
+  tell(world, "map", choice.options[0].x, choice.options[0].y);
 }
 // Broken scarecrows come back, and hurt ones get mended when nobody hits them for a while.
 function stepTargets(world) {

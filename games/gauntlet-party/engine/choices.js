@@ -33,7 +33,7 @@ function circleNews(world, circle, before) {
 }
 // You can only leave a safe room together: everybody has to stand at a door, any door. Then the
 // doors race like always. Fallen friends can crawl there, or get helped up. Lost phones don't count.
-// The gate in town works the same way, and somebody who is looking at a menu isn't ready to go yet.
+// The gate in town works the same way, but it opens the World Map. Somebody who is looking at a menu isn't ready yet.
 const needsEverybody = (world) => (!!world.event || !!world.dungeon.town) && world.choice.kind === "room";
 function stepChoice(world) {
   const { choice } = world, { options } = choice;
@@ -48,8 +48,8 @@ function stepChoice(world) {
   countInside(options, world.dungeon.town ? voters.filter((h) => !h.input.busy) : voters);
   choice.wake -= tickSeconds;
   if (choice.wake > 0 || !voters.length) return;
-  const missing = together && options.reduce((sum, o) => sum + o.inside, 0) < voters.length;
-  const seconds = together ? tune.events.leave : tune.choice.seconds;
+  const missing = world.mapShown || together && options.reduce((sum, o) => sum + o.inside, 0) < voters.length;
+  const seconds = world.dungeon.town ? tune.town.gate : together ? tune.events.leave : tune.choice.seconds;
   let best = Infinity, winners = [];
   options.forEach((option, i) => {
     const before = option.progress, speed = !option.inside ? -tune.choice.decay : missing ? 0 : option.inside / voters.length / seconds;
@@ -62,7 +62,7 @@ function stepChoice(world) {
   });
   if (!winners.length) return;
   choice.winner = winners[winners.length > 1 ? Math.floor(world.dice() * winners.length) : 0];
-  choice.hold = together ? tune.events.notice : tune.choice.hold;
+  choice.hold = world.dungeon.town ? 0.3 : together ? tune.events.notice : tune.choice.hold;
   options[choice.winner].progress = 1;
   tell(world, "zoneWon", options[choice.winner].x, options[choice.winner].y, choice.winner);
 }
@@ -70,7 +70,7 @@ function stepChoice(world) {
 function finishChoice(world) {
   const { choice } = world, won = choice.options[choice.winner];
   world.choice = null;
-  if (won.type === "gate") world.depart = true; // the host starts the adventure (online/host.js)
+  if (won.type === "gate") openGate(world, choice);
   else if (won.pick) pickedThing(world, won);
   else if (choice.kind === "boon") { grantBoon(world, won.boon, won.x, won.y); openDoors(world); } else enterRoom(world, won.room, world.step + 1, won.type, won.objective);
 }

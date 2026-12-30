@@ -1,5 +1,5 @@
-// ===== THE ADVENTURE BOARD: getting a party together, picking a place, and what you see after an adventure =====
-// The code calls this "camp". On the screen, it's the board in town.
+// ===== THE WORLD MAP SCREEN: getting a party together, picking a place, and what you see after an adventure =====
+// The code calls this "camp". The gate, the board in town and the 🗺️ button all open it. screen/world-map.js draws the map.
 let campNews = "";
 const waitForTrystero = () => new Promise((done) => {
   if (window.trysteroStatus) { done(window.trysteroStatus); return; }
@@ -36,7 +36,7 @@ press("readyButton", () => { const me = session.seats.find((s) => s.slot === ses
 press("campLeave", () => showScreen(""));
 
 function showTown() { enterMatch(); }
-function showCamp() { showScreen("campScreen"); drawCamp(); }
+function showCamp() { mapTogether = false; mapLook = ""; showScreen("campScreen"); drawCamp(); }
 function drawCamp() {
   if (!session || (nowShowing !== "campScreen" && nowShowing !== "findingScreen")) return;
   if (nowShowing === "findingScreen") { if (session.phase === "camp") showTown(); return; }
@@ -60,33 +60,13 @@ function drawCamp() {
     }
     $("roster").append(card);
   }
-  const pick = (box, items, chosen, choose) => {
-    $(box).innerHTML = "";
-    items.forEach((item, i) => {
-      const button = document.createElement("button");
-      button.className = "pick" + (chosen === item.key ? " chosen" : "");
-      button.innerHTML = `<b>${item.icon} ${item.name}</b><small>${item.about}</small>`;
-      button.disabled = !isHost || !!item.locked;
-      button.classList.toggle("locked", !!item.locked);
-      button.addEventListener("click", () => choose(item.key));
-      $(box).append(button);
-    });
-  };
-  pick("adventureList", adventures.map((id) => {
-    const place = dungeons[id], people = seats.map((s) => s.person);
-    if (placeOpen(id, people)) return { key: id, ...place };
-    const before = Object.values(dungeons).find((d) => d.tier === place.tier - 1), mine = people[seats.findIndex((s) => s.slot === session.mySlot)];
-    return { key: id, ...place, icon: "🔒", locked: true, about: mine && placeOpen(id, [mine]) ? `A friend still has to finish the ${before.name}. Go there together!` : `Finish the ${before.name} to open this place.` };
-  }), session.dungeon, (id) => session.choose(id, session.difficulty));
-  pick("levelList", difficulties.map((d, i) => ({ ...d, key: i })), session.difficulty, (i) => session.choose(session.dungeon, i));
+  drawMap();
   const waiting = seats.filter((s) => s.here && !s.ready).length, me = seats.find((s) => s.slot === session.mySlot);
   $("startButton").hidden = !isHost;
   $("startButton").textContent = waiting ? `Start anyway (${waiting} not ready)` : seats.length > 1 ? "Go together!" : "Go!";
   $("readyButton").hidden = isHost;
   $("readyButton").textContent = me && me.ready ? "Ready! (tap to change)" : "I'm ready!";
-  const level = difficulties[session.difficulty];
-  $("boardWords").innerHTML = `<b>${dungeons[session.dungeon].icon} ${dungeons[session.dungeon].name}</b> ${level.icon} ${level.name}<br>Treasure with power ${level.itemLevel} to ${Math.min(topLevel, level.itemLevel + 2)}${level.reward > 1 ? `, and ${level.reward} times the XP and coins` : ""}`;
-  $("campNote").textContent = campNews || (online && seats.length < 2 ? "Friends tap “Join a friend” and type the code. In the car, use one hotspot for everybody." : !isHost ? "The host picks where to go." : "");
+  $("campNote").textContent = campNews || (online && seats.length < 2 ? "Friends tap “Join a friend” and type the code. In the car, use one hotspot for everybody." : !isHost ? "The host picks where to go. You can tap a place to read about it." : "");
 }
 
 // ----- Joining a friend -----
@@ -150,7 +130,8 @@ function hearReward(reward) {
   tally.items.push(...got.items);
   for (const item of got.items) toast(`${itemPicture(item)} ${items[item.b].name} <small>${rarities[item.r].mark} ${rarities[item.r].name}</small>`, rarities[item.r].color);
   if (got.sold.length) toast(`Bag full! Sold ${got.sold.map(itemName).join(", ")}`);
-  if (got.opened && dungeons.wilds.tier === got.beat + 1) { tally.opened = dungeons.wilds; toast(`${dungeons.wilds.icon} New place: ${dungeons.wilds.name}!`, "#8fe36b"); }
+  const next = got.opened && Object.values(dungeons).find((d) => d.tier === got.beat + 1);
+  if (next) { tally.opened = next; toast(`${next.icon} New place on the map: ${next.name}!`, "#8fe36b"); }
   if (got.opened && !got.leveled) session.setPerson(personOf(hero));
   if (got.leveled) { session.setPerson(personOf(hero)); if (nowShowing) playTune([523, 659, 784, 1046], 0.09); else if (got.leveled === tune.talentLevel) showBanner(`Level ${got.leveled}!`, "Pick a talent when you're back in town", 3); }
   if (nowShowing === "resultScreen") drawTally();

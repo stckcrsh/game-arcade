@@ -117,7 +117,7 @@ h2 { margin: 0 0 8px; font-size: 18px; } .sub { margin: -4px 0 10px; color: #fff
 /* Phones held sideways are very short, so squeeze the menus a little */
 @media (max-height: 430px) {
   h1 { font-size: 25px; margin-bottom: 6px; } .panel { padding: 9px; } .big { min-height: 46px; margin-bottom: 8px; font-size: 18px; }
-  #campTop { margin-bottom: 5px; } #adventureList .pick { padding: 4px 8px; margin-bottom: 5px; } #adventureList .pick small { font-size: 11px; } #levelList .pick { padding: 4px 2px; margin-bottom: 6px; } #campScreen .note { margin: 4px 0; } #roster .heroCard { min-height: 74px; }
+  #campTop { margin-bottom: 5px; } #placeWords { margin-bottom: 6px; } #levelList .pick { padding: 4px 2px; margin-bottom: 6px; } #campScreen .note { margin: 4px 0; } #roster .heroCard { min-height: 74px; }
 }
 
 /* Buttons that sit right on the title picture need their own edge to stay easy to read */
@@ -136,10 +136,18 @@ h2 { margin: 0 0 8px; font-size: 18px; } .sub { margin: -4px 0 10px; color: #fff
 #townBoard, #townGear, #townCode { display: none; } .town #townBoard, .town #townGear, .town #townCode { display: block; }
 #townCode { position: absolute; right: calc(10px + var(--r)); top: calc(60px + var(--t)); min-height: 40px; padding: 6px 14px; border-radius: 13px; background: rgba(74,44,150,.82); font-size: 15px; } .town #toasts { top: calc(108px + var(--t)); }
 .town #goal { max-width: min(42vw, 480px); }
-#startButton, #readyButton { position: sticky; bottom: 0; } #boardWords { margin: 10px 0 0; font-size: 13px; color: var(--soft); } #boardWords b { color: var(--gold); font-size: 15px; }
+#startButton, #readyButton { position: sticky; bottom: 0; } #boardWords { margin: 2px 0 8px; font-size: 13px; color: var(--soft); } #boardWords b { color: var(--gold); font-size: 15px; }
 #serviceTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; } #serviceTop h1 { margin: 0; } #serviceTop .plain { border: 3px solid #fff; background: var(--plum); } #serviceCoins { padding: 8px 14px; border-radius: 14px; background: rgba(78,50,160,.95); color: var(--gold); font-size: 19px; white-space: nowrap; }
 #serviceTabs { display: flex; gap: 6px; } #serviceTabs .pick { flex: 1; min-height: 44px; padding: 6px 2px; font-size: 14px; }
 .item .plain { font-size: 15px; } .item .main { background: var(--gold); color: var(--ink); } .item .sure { background: #8fe36b; color: var(--ink); } .item.sold { opacity: .6; } .pips { color: var(--gold); letter-spacing: 2px; }
 #smallNote { position: fixed; left: 50%; bottom: calc(14px + var(--b)); transform: translateX(-50%); z-index: 5; max-width: 90vw; padding: 10px 20px; border-radius: 16px; border: 3px solid #fff; background: #2f7d45; font-size: 17px; text-align: center; pointer-events: none; }
 @media (max-width: 640px) { .gear { align-items: stretch; } #slotList { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #slotList .slot { margin: 0; } #serviceTop h1 { font-size: 21px; } #serviceTabs .pick { font-size: 12px; } }
 @media (orientation: portrait) and (pointer: coarse) { .town #goal { max-width: 92vw; } .town #townCode { top: calc(112px + var(--t)); right: auto; left: calc(10px + var(--l)); } .town #toasts { top: calc(160px + var(--t)); } }
+
+/* ----- The World Map: a tiny painting, stretched, with the places as buttons on top ----- */
+#mapBox { position: relative; aspect-ratio: 16 / 10; margin-bottom: 9px; border-radius: 14px; overflow: hidden; border: 3px solid var(--ink); } #mapPicture { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.spot { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; min-width: 48px; min-height: 48px; padding: 0; background: none; } .spot i { font-style: normal; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--plum2); border: 3px solid #fff; font-size: 23px; box-shadow: 0 3px 0 var(--ink); }
+.spot b { margin-top: 1px; padding: 1px 7px; border-radius: 8px; background: rgba(28,20,48,.88); font-size: 12px; line-height: 15px; white-space: nowrap; } .spot.shown i { border-color: var(--gold); box-shadow: 0 0 0 4px var(--gold), 0 6px 0 var(--ink); } .spot.going i { background: #e0559a; } .spot.locked i { background: #6d6590; } .spot.home i { background: #35b36b; } .spot.cloud i { background: transparent; border-color: transparent; box-shadow: none; }
+.spot u { position: absolute; top: -24px; font-size: 25px; text-decoration: none; z-index: 1; pointer-events: none; animation: hop .7s ease-in-out infinite alternate; } @keyframes hop { to { transform: translateY(-6px); } }
+#placeWords { margin-bottom: 10px; } #placeWords b { display: block; font-size: 19px; color: var(--gold); } #placeWords small { display: block; margin-top: 3px; font-size: 13px; }
+@media (max-width: 460px) { .spot i { width: 38px; height: 38px; font-size: 20px; } .spot b { font-size: 10px; padding: 0 5px; } .spot u { top: -21px; font-size: 21px; } }

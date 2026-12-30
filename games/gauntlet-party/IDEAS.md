@@ -1,6 +1,7 @@
 # Ideas for Gauntlet Party
 
 ## Next
+- Make the next place! The World Map has three clouds waiting (see "Adding a new place" in `CLAUDE.md`)
 - Play in the town with people: can the youngest find the Blacksmith and the board alone, is it fun to come back or just more steps, and are upgrades a good price (`tune.smith` and `tune.town` in `settings.js`)?
 - **Fix a bug:** when four friends tap Join in the same split second, one sometimes gets stuck on "Saying hello" (4 of 12 tries, and Trystero sometimes says `handshake-failed`). Maybe the game could notice and try again by itself. Look in `online/guest.js` and `online/transport.js`. Until then: join one after the other, or refresh and join again
 - Play the safe rooms with people: do they show up often enough, are the prices fair (`tune.shop`), and is it annoying to wait for everybody at the door (`tune.events`)?
@@ -31,6 +32,7 @@
 - Copy a hero to another phone
 
 ## Done
+- A World Map that opens at the gate, so everybody can see all the places and the host picks one
 - A town called Biscuit Hollow, with a gate, an Adventure Board, a Blacksmith, Boo's Shop and scarecrows to practice on
 - Safe rooms: Boo's shop, a shrine with bargains, and a mystery chest that might be a Mimic
 - "Guard the crystal!" rooms, where you pull monsters away from a crystal

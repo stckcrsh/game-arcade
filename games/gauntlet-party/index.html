@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#6a48c8">
   <title>Gauntlet Party</title>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <canvas id="game"></canvas>
@@ -17,7 +17,7 @@
     <div id="goal"></div>
     <div id="clock" hidden><b id="clockLeft"></b><div class="bar"><u></u></div></div>
     <div id="bossBar" hidden><b id="bossName"></b><div class="bar"><u></u></div></div>
-    <div id="corner"><button id="townBoard" class="tap" aria-label="Adventure Board">🗺️</button><button id="townGear" class="tap" aria-label="Gear">🎒</button><button id="gameOptions" class="tap" aria-label="Settings">⚙</button><button id="leaveButton" class="tap" aria-label="Leave">✕</button></div>
+    <div id="corner"><button id="townBoard" class="tap" aria-label="World Map">🗺️</button><button id="townGear" class="tap" aria-label="Gear">🎒</button><button id="gameOptions" class="tap" aria-label="Settings">⚙</button><button id="leaveButton" class="tap" aria-label="Leave">✕</button></div>
     <button id="townCode" class="tap"></button>
     <button id="boonRow" class="tap" aria-label="Our powers" hidden></button>
     <div id="boonList" hidden></div>
@@ -86,14 +86,15 @@
     <section id="campScreen" hidden>
       <div id="campTop">
         <button id="campLeave" class="plain">← Town</button>
-        <h1>Adventure Board</h1>
+        <h1>🗺️ World Map</h1>
         <div id="roomLine"><button id="inviteButton" class="plain">📡 Invite friends</button><span id="codeLine" hidden>Code <b id="roomCode"></b> <button id="shareButton" class="plain">Send link</button></span></div>
       </div>
       <div class="columns">
-        <div class="panel wide"><div id="roster"></div><p id="boardWords"></p><p class="note" id="campNote"></p><button id="campGear" class="plain">🎒 Gear and talents</button></div>
+        <div class="panel wide"><div id="mapBox"><canvas id="mapPicture" width="320" height="200"></canvas><div id="mapSpots"></div></div><div id="roster"></div><p class="note" id="campNote"></p><button id="campGear" class="plain">🎒 Gear and talents</button></div>
         <div class="panel">
-          <div id="adventureList"></div>
+          <div id="placeWords"></div>
           <div id="levelList"></div>
+          <p id="boardWords"></p>
           <button id="startButton" class="big">Go!</button>
           <button id="readyButton" class="big third" hidden>I'm ready!</button>
         </div>
@@ -139,56 +140,58 @@
   </main>
   <div id="smallNote" hidden></div>
 
-  <script src="settings.js?v=12"></script>
-  <script src="data/heroes.js?v=12"></script>
-  <script src="data/monsters.js?v=12"></script>
-  <script src="data/hazards.js?v=12"></script>
-  <script src="data/rooms.js?v=12"></script>
-  <script src="data/wilds.js?v=12"></script>
-  <script src="data/town.js?v=12"></script>
-  <script src="data/recipes.js?v=12"></script>
-  <script src="data/weapons.js?v=12"></script>
-  <script src="data/items.js?v=12"></script>
-  <script src="data/boons.js?v=12"></script>
-  <script src="data/objectives.js?v=12"></script>
-  <script src="data/events.js?v=12"></script>
-  <script src="engine/moving.js?v=12"></script>
-  <script src="engine/world.js?v=12"></script>
-  <script src="engine/heroes.js?v=12"></script>
-  <script src="engine/foes.js?v=12"></script>
-  <script src="engine/things.js?v=12"></script>
-  <script src="engine/hazards.js?v=12"></script>
-  <script src="engine/rooms.js?v=12"></script>
-  <script src="engine/choices.js?v=12"></script>
-  <script src="engine/objectives.js?v=12"></script>
-  <script src="engine/events.js?v=12"></script>
-  <script src="engine/town.js?v=12"></script>
-  <script src="engine/boons.js?v=12"></script>
-  <script src="engine/rewards.js?v=12"></script>
-  <script src="engine/gear.js?v=12"></script>
-  <script src="save.js?v=12"></script>
-  <script src="online/messages.js?v=12"></script>
-  <script src="online/transport.js?v=12"></script>
-  <script src="online/host.js?v=12"></script>
-  <script src="online/guest.js?v=12"></script>
-  <script src="screen/controls.js?v=12"></script>
-  <script src="screen/art.js?v=12"></script>
-  <script src="screen/draw-room.js?v=12"></script>
-  <script src="screen/draw-people.js?v=12"></script>
-  <script src="screen/draw-hazards.js?v=12"></script>
-  <script src="screen/draw-choices.js?v=12"></script>
-  <script src="screen/draw-events.js?v=12"></script>
-  <script src="screen/draw-town.js?v=12"></script>
-  <script src="screen/effects.js?v=12"></script>
-  <script src="screen/sounds.js?v=12"></script>
-  <script src="screen/scene.js?v=12"></script>
-  <script src="screen/hud.js?v=12"></script>
-  <script src="screen/menus.js?v=12"></script>
-  <script src="screen/gear.js?v=12"></script>
-  <script src="screen/services.js?v=12"></script>
-  <script src="screen/camp.js?v=12"></script>
-  <script src="screen/shop.js?v=12"></script>
-  <script src="screen/main.js?v=12"></script>
+  <script src="settings.js?v=13"></script>
+  <script src="data/heroes.js?v=13"></script>
+  <script src="data/monsters.js?v=13"></script>
+  <script src="data/hazards.js?v=13"></script>
+  <script src="data/rooms.js?v=13"></script>
+  <script src="data/wilds.js?v=13"></script>
+  <script src="data/town.js?v=13"></script>
+  <script src="data/map.js?v=13"></script>
+  <script src="data/recipes.js?v=13"></script>
+  <script src="data/weapons.js?v=13"></script>
+  <script src="data/items.js?v=13"></script>
+  <script src="data/boons.js?v=13"></script>
+  <script src="data/objectives.js?v=13"></script>
+  <script src="data/events.js?v=13"></script>
+  <script src="engine/moving.js?v=13"></script>
+  <script src="engine/world.js?v=13"></script>
+  <script src="engine/heroes.js?v=13"></script>
+  <script src="engine/foes.js?v=13"></script>
+  <script src="engine/things.js?v=13"></script>
+  <script src="engine/hazards.js?v=13"></script>
+  <script src="engine/rooms.js?v=13"></script>
+  <script src="engine/choices.js?v=13"></script>
+  <script src="engine/objectives.js?v=13"></script>
+  <script src="engine/events.js?v=13"></script>
+  <script src="engine/town.js?v=13"></script>
+  <script src="engine/boons.js?v=13"></script>
+  <script src="engine/rewards.js?v=13"></script>
+  <script src="engine/gear.js?v=13"></script>
+  <script src="save.js?v=13"></script>
+  <script src="online/messages.js?v=13"></script>
+  <script src="online/transport.js?v=13"></script>
+  <script src="online/host.js?v=13"></script>
+  <script src="online/guest.js?v=13"></script>
+  <script src="screen/controls.js?v=13"></script>
+  <script src="screen/art.js?v=13"></script>
+  <script src="screen/draw-room.js?v=13"></script>
+  <script src="screen/draw-people.js?v=13"></script>
+  <script src="screen/draw-hazards.js?v=13"></script>
+  <script src="screen/draw-choices.js?v=13"></script>
+  <script src="screen/draw-events.js?v=13"></script>
+  <script src="screen/draw-town.js?v=13"></script>
+  <script src="screen/effects.js?v=13"></script>
+  <script src="screen/sounds.js?v=13"></script>
+  <script src="screen/scene.js?v=13"></script>
+  <script src="screen/hud.js?v=13"></script>
+  <script src="screen/menus.js?v=13"></script>
+  <script src="screen/gear.js?v=13"></script>
+  <script src="screen/services.js?v=13"></script>
+  <script src="screen/world-map.js?v=13"></script>
+  <script src="screen/camp.js?v=13"></script>
+  <script src="screen/shop.js?v=13"></script>
+  <script src="screen/main.js?v=13"></script>
   <!-- Trystero connects players' browsers. The version number is pinned so an update can't break the game. -->
   <script type="module">
     try {

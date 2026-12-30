@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 11;
+const gameVersion = 12;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules
@@ -111,7 +111,8 @@ const tune = {
 
   // The town. The gate fills like the doors of a safe room, so "leave" and "notice" in events count here too.
   town: {
-    notice: 4, // seconds friends get to finish up when the host presses "Go!" on the board
+    gate: 1.5, // seconds at the gate until the map opens, once EVERYBODY is standing there
+    notice: 4, // seconds friends get to finish up when the host presses "Go!" and somebody isn't at the gate
     back: 1.5, // seconds until a broken scarecrow comes back
     mend: 3, // a scarecrow nobody hits for this many seconds is like new again
     offers: 4, // things to buy in Boo's Shop. They are new after every adventure
