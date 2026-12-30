@@ -26,15 +26,15 @@ function drawPine(x, z, size) {
 // One drawing for each thing in the list. "time" makes them move and twinkle.
 const stationDrawings = {
   lights(time) {
-    for (const x of [-12, -6, 0, 6, 12]) shape3D("drum", x, 0.5, -3, 0.1, 5.6, 0.1, "#6b4b9a");
-    for (let i = 0; i <= 48; i++) {
-      const x = -12 + i * 0.5;
+    for (const x of [-24, -18, -12, -6, 6, 12, 18, 24]) shape3D("drum", x, 0.5, -3, 0.1, 5.6, 0.1, "#6b4b9a");
+    for (let i = 0; i <= 96; i++) {
+      const x = -24 + i * 0.5;
       const sag = Math.sin((i % 12) / 12 * Math.PI) * 0.9; // the string hangs down in the middle
       shape3D("ball", x, 6 - sag, -3, 0.15, 0.18, 0.15, bulbColors[i % 5], 0.6 + Math.sin(time * 4 + i) * 0.4);
     }
   },
   lamps(time) {
-    for (const x of [-10.5, -3.4, 3.4, 10.5]) {
+    for (const x of [-21, -8, 8, 21]) {
       shape3D("drum", x, 0.5, -4, 0.12, 4.4, 0.12, "#2b2350");
       shape3D("ball", x, 5.1, -4, 0.8, 0.8, 0.8, "#ffe9a0", 1, 0.18); // a soft glow
       drawStar(x, 5.1, -4, 0.5, time * 0.5);
@@ -114,45 +114,50 @@ const stationDrawings = {
   },
   arch(time) {
     for (let ring = 0; ring < 4; ring++) {
-      for (let i = 0; i <= 40; i++) {
-        const around = i / 40 * Math.PI;
-        const out = 6.2 + ring * 0.42;
+      for (let i = 0; i <= 64; i++) {
+        const around = i / 64 * Math.PI;
+        const out = 13 + ring * 0.45;
         const wave = 0.65 + Math.sin(time * 5 - i * 0.4) * 0.35; // the shine runs along the arch
-        shape3D("ball", Math.cos(around) * out, 2 + Math.sin(around) * out, -12, 0.2, 0.2, 0.2, bulbColors[ring], wave);
+        shape3D("ball", Math.cos(around) * out, 2 + Math.sin(around) * out, -22, 0.24, 0.24, 0.24, bulbColors[ring], wave);
       }
     }
   },
   aurora() {}, // this one is up in the sky, so game.js draws it even on the ride
 };
 
+// Ribbons of light in a big circle around the camera, so you see them everywhere.
 function drawAurora(time) {
   const ribbonColors = ["#5dffb0", "#6bd5ff", "#c58bff"];
   for (let ribbon = 0; ribbon < 3; ribbon++) {
-    for (let i = 0; i < 60; i++) {
-      const wave = Math.sin(i * 0.3 + time * 0.6 + ribbon * 2);
-      shape3D("box", -62 + i * 2, 14 + ribbon * 2.2 + wave * 1.3, -44 - ribbon, 2, 4 + wave, 0.1, ribbonColors[ribbon], 1, 0.28);
+    for (let i = 0; i < 72; i++) {
+      const turn = i / 72 * Math.PI * 2;
+      const x = camera.eye[0] + Math.sin(turn) * 400, z = camera.eye[2] + Math.cos(turn) * 400;
+      if (!canSee(x, z, 20, 700)) continue;
+      const wave = Math.sin(turn * 9 + time * 0.6 + ribbon * 2);
+      save3D();
+      move3D(x, 78 + ribbon * 18 + wave * 9, z);
+      turnY(turn);
+      shape3D("box", 0, 0, 0, 35, 32 + wave * 8, 1, ribbonColors[ribbon], 1, 0.28);
+      restore3D();
     }
   }
 }
 
 // popping goes from 0 to 1 while a brand new thing grows out of the ground.
-function drawStation(x, built, newest, popping, time) {
-  save3D();
-  move3D(x, 0, 0);
-  shape3D("box", 0, 0.25, -6, 27, 0.5, 7, "#8b7bb0");       // the platform
-  shape3D("box", 0, 0.52, -2.7, 27, 0.08, 0.4, gold);       // stay behind the gold line!
-  // The little ticket house everyone starts with.
-  shape3D("box", 0, 2.6, -9, 6.5, 4.4, 3, "#b8577a");
-  shape3D("box", 0, 5, -9, 7.4, 0.4, 3.8, "#4b3a86");
-  shape3D("box", 0, 5.6, -9, 5.4, 0.9, 2.8, "#4b3a86");
-  shape3D("box", 0, 6.12, -9, 5.6, 0.2, 3, "#ffffff");
-  for (const side of [-2.1, 0, 2.1]) shape3D("box", side, 3.4, -7.47, 1.2, 1.4, 0.08, "#ffe9a0", 0.9);
+// The first numbers in stationSpots move a thing sideways and back, to its place on the big platform.
+const stationSpots = { tree: [-10, -4], clock: [10, -4], fountain: [-6.7, -0.5], globe: [6.7, -0.5] };
+
+function drawStation(built, newest, popping, time) {
+  shape3D("box", 0, 0.25, -14.25, 48, 0.5, 23.5, "#8b7bb0");  // the platform
+  shape3D("box", 0, 0.52, -2.7, 48, 0.08, 0.4, gold);         // stay behind the gold line!
+  drawHall();
   for (const thing of thingsToBuild) {
     if (!built.includes(thing.id)) continue;
+    const [side, back] = stationSpots[thing.id] || [0, 0];
     save3D();
+    move3D(side, 0, back);
     if (thing.id === newest) stretch3D(1, Math.max(0.02, popping), 1);
     stationDrawings[thing.id](time);
     restore3D();
   }
-  restore3D();
 }

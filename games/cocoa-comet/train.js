@@ -46,9 +46,9 @@ function drawMug(x, y, z, size, color, topping = "marshmallow") {
   restore3D();
 }
 
-function drawWheel(x, radius, rolled) {
+function drawWheel(x, radius, rolled, side = 0.8) {
   save3D();
-  move3D(x, radius + 0.1, 0.8);
+  move3D(x, radius + 0.1, side);
   turnZ(-rolled / radius); // a bigger wheel turns more slowly
   save3D();
   turnX(Math.PI / 2);      // lay the drum on its side
@@ -83,25 +83,29 @@ function drawEngine(x, paint, rolled, time) {
   restore3D();
 }
 
-function drawCar(x, paint, rolled, time) {
+function drawCar(x, paint, rolled, time, hideRoof = false) {
   save3D();
   move3D(x, 0, 0);
-  shape3D("box", 2.55, 0.9, 0, 0.8, 0.15, 0.2, "#2b2350");  // the hook to the next car
-  shape3D("box", 0, 0.95, 0, 4.4, 0.3, 1.8, "#2b2350");
-  shape3D("box", 0, 1.4, 0.88, 4.4, 0.7, 0.12, paint.main);
-  shape3D("box", 0, 1.8, 0.9, 4.5, 0.12, 0.16, gold);
-  shape3D("box", 0, 1.7, -0.88, 4.4, 1.3, 0.12, paint.second);
+  shape3D("box", 2.5, 0.95, 0.55, 0.9, 0.3, 1.2, "#8a5a36"); // a little bridge to the next car
+  shape3D("box", 0, 0.95, 0, 4.4, 0.3, 2.6, "#2b2350");
+  shape3D("box", 0, 1.1, 0.55, 4.4, 0.04, 1.2, "#b8344f");   // the carpet you walk on
+  shape3D("box", 0, 1.3, -0.75, 4.1, 0.4, 0.9, "#8a5a36");   // the bench
+  shape3D("box", 0, 1.4, 1.28, 4.4, 0.7, 0.12, paint.main);
+  shape3D("box", 0, 1.8, 1.3, 4.5, 0.12, 0.16, gold);
+  shape3D("box", 0, 1.7, -1.28, 4.4, 1.3, 0.12, paint.second);
   for (const side of [-2.15, 2.15]) {
-    shape3D("box", side, 1.4, 0, 0.12, 0.7, 1.8, paint.main);
-    for (const z of [-0.85, 0.85]) shape3D("box", side, 2.6, z, 0.12, 2.9, 0.12, gold);
+    shape3D("box", side, 1.4, -0.68, 0.12, 0.7, 1.2, paint.main); // the wall stops here to leave a doorway
+    for (const z of [-1.25, -0.08, 1.25]) shape3D("box", side, 2.6, z, 0.12, 2.9, 0.12, gold);
   }
-  shape3D("box", 0, 4.05, 0, 4.7, 0.16, 2.1, paint.second);
-  shape3D("box", 0, 4.18, 0, 4.4, 0.14, 1.8, "#ffffff");   // snow on the roof
+  if (!hideRoof) {
+    shape3D("box", 0, 4.05, 0, 4.7, 0.16, 2.9, paint.second);
+    shape3D("box", 0, 4.18, 0, 4.4, 0.14, 2.6, "#ffffff"); // snow on the roof
+  }
   for (let i = 0; i < 9; i++) {                            // twinkling bulbs along the roof
     const glow = 0.65 + Math.sin(time * 4 + i * 2) * 0.35;
-    shape3D("ball", -2 + i * 0.5, 3.9 - Math.sin((i % 4) / 4 * Math.PI) * 0.14, 1.05, 0.1, 0.12, 0.1, bulbColors[i % 5], glow);
+    shape3D("ball", -2 + i * 0.5, 3.9 - Math.sin((i % 4) / 4 * Math.PI) * 0.14, 1.45, 0.1, 0.12, 0.1, bulbColors[i % 5], glow);
   }
-  for (const wheel of [-1.4, 1.4]) drawWheel(wheel, 0.42, rolled);
+  for (const wheel of [-1.4, 1.4]) drawWheel(wheel, 0.42, rolled, 1.1);
   restore3D();
 }
 
@@ -115,6 +119,7 @@ const riderKinds = [
 ];
 
 function drawRider(rider, x, time) {
+  if (!animalRiders) { drawPersonRider(rider, x); return; }
   const kind = riderKinds[rider.kind];
   const cold = rider.mood === "wants" && rider.warmth <= 0;
   const shiver = cold ? Math.sin(time * 45) * 0.05 : 0;
