@@ -638,12 +638,148 @@ test("every gear effect and talent does something, and nothing breaks", () => {
       if (world.zones.some((z) => z.kind === "ember")) kinds.embers = 1;
       if (world.foes.some((f) => f.slow > 0)) kinds.slowed = 1;
       if (hero.brave > 0) kinds.brave = 1;
+      if (hero.fleet > 0) kinds.fleet = 1;
+      if (world.foes.some((f) => f.stun > 0)) kinds.wobbly = 1;
+      if (world.shots.some((x) => x.extra && x.kind === "dart")) kinds.dart = 1;
       check(readFrame(JSON.parse(JSON.stringify(packFrame(world)))), "broke the pictures");
     });
-    const sign = { storm: "zap", winter: "slowed", boom: "boom", thorns: "hit", ember: "embers", echo: "echo", stoneheart: "brave", lifebinder: "wave", mend: "heal" }[items[b].effect];
+    const sign = { storm: "zap", winter: "slowed", boom: "boom", thorns: "hit", ember: "embers", echo: "echo", stoneheart: "brave", lifebinder: "wave", mend: "heal",
+      crack: "wobbly", quake: "quake", briar: "slowed", rail: "hit", twin: "hit", cinder: "embers", sparkler: "dart", frostglass: "frostPop", fleetstep: "fleet", ironroot: "bark", rescue: "up", finder: "hit" }[items[b].effect];
     check(kinds[sign], `${b} never did ${sign}`);
   }
   for (const cls of classOrder) for (let t = 0; t < 3; t++) { const world = run(cls, [], t, 5); check(world.heroes[0].stats.talent === talents[cls][t].id, "no talent"); for (let n = 0; n < 4; n++) put_(world, "dummy", 250 + n * 40, 400); runFor(world, 8, () => { world.heroes[0].input.attack = true; world.heroes[0].input.specials++; }); }
+});
+// ----- Weapon kinds and special gear -----
+const holding = (b, r = items[b].effect ? 3 : 0) => [{ b, r, l: 1 }];
+function weaponWorld(b, more = {}, friends = []) {
+  const world = testWorld([items[b].cls || "guardian", ...friends]), [hero] = world.heroes;
+  hero.person = { ...hero.person, worn: holding(b), ...more };
+  freshenStats(world, hero);
+  Object.assign(hero, { x: 300, y: 400, face: 0 });
+  return { world, hero };
+}
+const still = (world, x, y, hp = 9999) => Object.assign(put_(world, "dummy", x, y), { hp, maxHp: hp });
+const attackOnce = (world, hero) => { hero.attackWait = 0; hero.act = ""; hero.input.attacks++; runFor(world, 1); };
+test("every class has different kinds of weapons, and each kind attacks its own way", () => {
+  for (const cls of classOrder) check(kindsFor(cls).length >= 2 && kindsFor(cls).every((k) => itemOrder.some((b) => items[b].kind === k && !items[b].effect)), cls + " has too few kinds");
+  const attack = (b) => heroStats(somebody(items[b].cls, { worn: holding(b) }), 1).attack;
+  check(attack("bonkHammer").every > attack("trustySword").every * 1.3 && attack("bonkHammer").damage > attack("trustySword").damage * 1.3, "the hammer isn't slow and mighty");
+  check(attack("broomSpear").range > attack("trustySword").range * 1.4 && attack("sparkWand").every < attack("owlStaff").every, "spear or wand");
+  for (const cls of classOrder) { const bare = heroStats(somebody(cls), 1).attack, old = classes[cls].attack; check(bare.every === old.every && bare.damage === old.damage && bare.range === old.range, "bare hands changed for " + cls); }
+});
+test("a spear pokes two in a line, and a hammer bonks everybody around one spot", () => {
+  const spear = weaponWorld("broomSpear"), line = [0, 1, 2].map((i) => still(spear.world, 370 + i * 40, 400)), side = still(spear.world, 300, 330);
+  spear.hero.target = line[0].id;
+  attackOnce(spear.world, spear.hero);
+  check([...line, side].map((f) => (f.hp < 9999 ? 1 : 0)).join("") === "1100", "spear hit " + [...line, side].map((f) => f.hp));
+  const hammer = weaponWorld("bonkHammer"), group = [[380, 400], [400, 340], [400, 460]].map(([x, y]) => still(hammer.world, x, y)), behind = still(hammer.world, 215, 400);
+  hammer.hero.target = group[0].id;
+  attackOnce(hammer.world, hammer.hero);
+  check(group.every((f) => f.hp < 9999) && behind.hp === 9999, "hammer hit " + [...group, behind].map((f) => f.hp));
+});
+test("crossbow bolts go through one monster and get weaker, and Railthorn goes through more", () => {
+  const count = (b) => { const { world, hero } = weaponWorld(b), row = [0, 1, 2, 3, 4].map((i) => still(world, 380 + i * 55, 400)); attackOnce(world, hero); return row.map((f) => 9999 - f.hp).filter(Boolean); };
+  const plain = count("clickyCrossbow"), rail = count("railthorn");
+  check(plain.length === 2 && plain[1] < plain[0] && rail.length === 4 && rail[3] < rail[0], JSON.stringify([plain, rail]));
+});
+test("every weapon works with holding, tapping and attack-by-itself", () => {
+  for (const b of itemOrder.filter((k) => items[k].slot === "weapon")) for (const way of ["attack", "auto", "tap"]) {
+    const { world, hero } = weaponWorld(b), foe = still(world, 390, 430);
+    if (way === "tap") hero.input.attacks++; else hero.input[way] = true;
+    runFor(world, 1.2);
+    check(foe.hp < foe.maxHp, `${b} missed with ${way}`);
+  }
+});
+test("one attack counts once, however many it hits, and a miss doesn't count", () => {
+  for (const b of ["stormblade", "thundermaul", "railthorn", "cinderstaff"]) {
+    const { world, hero } = weaponWorld(b);
+    attackOnce(world, hero);
+    check(hero.hitCount === 0, b + " counted a miss");
+    for (let i = 0; i < 4; i++) still(world, 370 + i * 12, 380 + i * 14);
+    attackOnce(world, hero);
+    check(hero.hitCount === 1, `${b} counted ${hero.hitCount}`);
+  }
+  const { world, hero } = weaponWorld("twinflightBow", { level: 5, talent: 1 }); // three arrows at once
+  hero.shotCount = 3; still(world, 340, 400);
+  attackOnce(world, hero);
+  check(hero.hitCount === 1, "three arrows counted " + hero.hitCount);
+});
+test("special gear never starts itself again, and stays small with five heroes", () => {
+  // A crowd of weak monsters: one pop hurts its neighbors, and their pops stop there.
+  const pop = weaponWorld("popcornStaff"), row = [0, 1, 2, 3].map((i) => put_(pop.world, "goblin", 500 + i * 85, 400));
+  row.forEach((f) => { f.hp = 1; });
+  pop.world.news = [];
+  hurtFoe(pop.world, row[0], 5, { hero: pop.hero });
+  check(row[1].gone && !row[3].gone && pop.world.news.filter((n) => n.type === "boom").length === 1, "popcorn kept popping");
+  for (const b of ["cinderstaff", "sparklerWand", "twinflightBow", "thundermaul", "frostglassWand"]) {
+    const { cls } = items[b], world = testWorld([cls, cls, cls, cls, cls]);
+    let zones = 0, shots = 0;
+    world.heroes.forEach((h) => { h.person = { ...h.person, worn: [{ b, r: 4, l: 10 }, { b: "emberBoots", r: 4, l: 10 }, { b: "luckyButton", r: 2, l: 10 }] }; freshenStats(world, h); });
+    for (let i = 0; i < 10; i++) still(world, 500 + (i % 5) * 60, 350 + Math.floor(i / 5) * 80);
+    runFor(world, 15, (i) => { world.heroes.forEach((h, n) => { h.input.attack = true; h.input.x = Math.sin(i / 15 + n) * 0.8; }); zones = Math.max(zones, world.zones.length); shots = Math.max(shots, world.shots.length); if (i % 10 === 0) check(readFrame(packFrame(world)), b + " made a picture too big to send"); world.news = []; });
+    check(zones <= 5 * (gearEffects.ember.most + gearEffects.cinder.most + 1) && shots < 90, `${b}: ${zones} fires, ${shots} shots`);
+  }
+  const fire = weaponWorld("cinderstaff"); lightFire(fire.world, fire.hero, { x: 500, y: 400 }, "cinder", 1, gearEffects.cinder);
+  enterRoom(fire.world, 0);
+  check(!fire.world.zones.length, "fire followed us to the next room");
+});
+test("gear can't keep a monster frozen or wobbly forever, and champions only slow down", () => {
+  for (const [b, state] of [["frostglassWand", "freeze"], ["stonebreaker", "stun"], ["wintersWhisper", "freeze"]]) {
+    const { world, hero } = weaponWorld(b, {}, [items[b].cls]), foe = put_(world, "goblin", 380, 400);
+    world.heroes[1].person = { ...world.heroes[1].person, worn: [{ b, r: 4, l: 10 }] }; freshenStats(world, world.heroes[1]); Object.assign(world.heroes[1], { x: 300, y: 450 });
+    foe.hp = foe.maxHp = 1e6;
+    let stopped = 0, ticks = 0;
+    runFor(world, 20, () => { world.heroes.forEach((h) => { h.input.attack = true; h.hp = 100; }); ticks++; if (foe[state] > 0) stopped++; });
+    check(stopped > 0 && stopped < ticks * 0.5, `${b} stopped it ${Math.round((stopped / ticks) * 100)}% of the time`);
+    const champ = put_(world, "champion", 380, 400); champ.hp = champ.maxHp = 1e6;
+    let caught = false;
+    runFor(world, 8, () => { foe.gone = true; if (champ[state] > 0) caught = true; });
+    check(!caught, b + " stopped a champion");
+  }
+});
+test("Stonebreaker breaks shields, Ironroot needs a rest, and Rescue Charm helps faster but not too fast", () => {
+  const hit = (b) => { const { world, hero } = weaponWorld(b), foe = put_(world, "shieldbearer", 380, 400); foe.face = Math.PI; foe.hp = foe.maxHp = 9999; foe.act = ""; hero.target = foe.id; swingLands(world, hero, hero.stats.attack); return 9999 - foe.hp; };
+  check(hit("stonebreaker") > hit("bonkHammer") * 4, "shield still worked");
+  const iron = weaponWorld("ironrootArmor"), { hero, world } = iron;
+  hurtHero(world, hero, 40, 0);
+  const plain = Math.round(40 * hero.stats.guard), before = hero.hp;
+  hero.sinceHurt = 9; hurtHero(world, hero, 40, 0);
+  check(before - hero.hp < plain * 0.75, "no bark");
+  runFor(world, 5); hero.sinceHurt = 9; hero.hp = hero.stats.health; hurtHero(world, hero, 40, 0);
+  check(hero.bark === 0, "bark came back without a rest");
+  const seconds = (r) => { const w = weaponWorld("rescueCharm", { worn: r ? [{ b: "rescueCharm", r, l: 1 }] : [] }, ["ranger"]), [me, friend] = w.world.heroes; Object.assign(friend, { x: 340, y: 400 }); fallDown(w.world, friend); me.input.help = true; let t = 0; while (friend.state === "down" && t < 200) { stepWorld(w.world); t++; } return t / tune.ticksPerSecond; };
+  const [none, epic, legend] = [0, 3, 4].map(seconds);
+  check(none >= 3 && epic < 2.5 && legend < epic && legend >= gearEffects.rescue.least, [none, epic, legend].join());
+});
+test("the Adventurer's Compass finds at most one thing in a room, only for its owner", () => {
+  let found = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const world = createWorld({ dungeon: "keep", seed });
+    addHero(world, { ...somebody("guardian", { pid: "finder1", worn: [{ b: "treasureCompass", r: 4, l: 1 }] }), slot: 0 }); addHero(world, { ...somebody("ranger", { pid: "friend1" }), slot: 1 });
+    enterRoom(world, 0);
+    Object.assign(world, { waves: [], queue: [] });
+    runFor(world, 4);
+    const mine = world.grants.filter((g) => g.item);
+    check(world.phase === "clear" && mine.length <= 1 && mine.every((g) => g.pid === "finder1"), "wrong treasure");
+    found += mine.length;
+  }
+  check(found > 35 && found < 85, "found " + found);
+});
+test("taking off gear stops what it does, and old saves keep all their things", () => {
+  const { world, hero } = weaponWorld("thundermaul");
+  hero.person.worn = []; freshenStats(world, hero);
+  check(!Object.keys(hero.stats.effects).length && hero.stats.attack.kind === "arc", "still a hammer");
+  // Everything somebody could own before this update, exactly as it was saved
+  const old = ["trustySword", "wideCleaver", "stormblade", "willowBow", "quickBow", "wintersWhisper", "sparkWand", "owlStaff", "popcornStaff", "paddedCoat", "tinVest", "hedgehogMail", "trailBoots", "bunnySlippers", "emberBoots", "luckyButton", "brassWhistle", "echoRing", "oldCompass", "stoneheart", "lifebinder", "mendingLantern"];
+  check(old.every((b, i) => itemOrder[i] === b), "the old items moved in the list");
+  const raw = { version: 1, current: "oldhero1", heroes: [{ id: "oldhero1", name: 3, color: 2, face: 1, cls: "elementalist", xp: 900, coins: 77, talent: 1, bag: old.map((b, i) => ({ u: i + 1, b, r: items[b].effect ? 3 : 1, l: 4, fresh: false })), worn: { weapon: 7, boots: 15 }, got: ["a-1"] }], options: { auto: true } };
+  const [back] = tidySave(JSON.parse(JSON.stringify(raw))).heroes;
+  check(back.bag.length === old.length && back.worn.weapon === 7 && back.worn.boots === 15 && back.coins === 77 && back.xp === 900, "lost something");
+});
+test("“Wear the best” keeps the kind of weapon you like", () => {
+  const hero = savedHero({ bag: [{ u: 1, b: "bonkHammer", r: 0, l: 1 }, { u: 2, b: "stormblade", r: 4, l: 9 }, { u: 3, b: "bonkHammer", r: 2, l: 3 }], worn: { weapon: 1 } });
+  wearBest(hero);
+  check(hero.worn.weapon === 3, "wore " + hero.worn.weapon);
 });
 test("everybody earns the same XP and their own treasure, over shaky internet, with nothing doubled", async () => {
   const party = await friends(3, { delay: 0.08, shake: 0.06, repeat: 0.35 }, "ambush"), { net, host, guests, all } = party, heroes = {};

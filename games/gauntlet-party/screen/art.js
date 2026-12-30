@@ -1,6 +1,6 @@
 // ===== ART: loading the pixel pictures, and repainting heroes =====
 // Each file in images/ is a "sprite sheet": many small pictures in one big one, cut up as we draw.
-const artVersion = 7; // raise this when a picture changes, so phones don't keep the old one
+const artVersion = 8; // raise this when a picture changes, so phones don't keep the old one
 const art = {};
 const artFiles = ["guardian", "ranger", "elementalist", "monsters", "king", "champion", "squishy", "weapons", "chest", "decor", "floors"];
 function loadArt() { // a missing picture must not stop the game, so we carry on either way
@@ -76,6 +76,8 @@ const pixelArt = {
   gift: ["...kk..kk...", "..kyykkyyk..", "...kkyykk...", "kkkkkyykkkkk", "kpppkyykpppk", "kpppkyykpppk", "kkkkkyykkkkk", ".kppkyykppk.", ".kppkyykppk.", ".kppkyykppk.", ".kkkkkkkkkk."],
   arrow: [".rr.......kk..", "..rkkkkkkkksk.", "rrrbbbbbbbkswk", "..rkkkkkkkksk.", ".rr.......kk.."],
   spark: ["....c....", "....c....", "...cwc...", "..cwwwc..", "ccwwwwwcc", "..cwwwc..", "...cwc...", "....c....", "....c...."],
+  bolt: [".pp.............kkk..", "pppkkkkkkkkkkkkkssk.", "ppprrrrrrrrrrrrrsswsk", "pppkkkkkkkkkkkkkssk.", ".pp.............kkk.."].map((row) => row.padEnd(21, ".")),
+  dart: ["...y...", "..yyy..", ".yywyy.", "yywwwyy", ".yywyy.", "..yyy..", "...y..."],
   mud: ["...kkkk...", "..kbbbbkk.", ".kbwbbbbbk", "kbbbbbbbbk", "kbbbbbbbbk", ".kbbbbbbk.", "..kkkkkk.."],
 };
 const pixelCopies = new Map();

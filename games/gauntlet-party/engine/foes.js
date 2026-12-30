@@ -6,7 +6,7 @@ function addFoe(world, kind, x, y) {
   const foe = {
     id: world.nextId++, kind, about, x, y, face: Math.PI, pushX: 0, pushY: 0, radius: about.radius,
     hp, maxHp: hp, act: "", actTime: 0, actLength: 1, wait: 0.5 + world.dice() * 0.8, zone: null,
-    stun: 0, freeze: 0, slow: 0, spawning: about.boss ? 1.5 : 0.7, target: -1, thinkWait: 0,
+    stun: 0, freeze: 0, slow: 0, calm: 0, spawning: about.boss ? 1.5 : 0.7, target: -1, thinkWait: 0,
     moveX: 0, moveY: 0, side: world.dice() < 0.5 ? 1 : -1, callWait: about.callEvery || 0, lastMove: "", moveCount: 0, gone: false,
   };
   world.foes.push(foe);
@@ -16,7 +16,7 @@ function addFoe(world, kind, x, y) {
 
 function stepFoe(world, foe) {
   if (foe.gone) return;
-  for (const wait of ["stun", "freeze", "slow", "wait"]) foe[wait] = Math.max(0, foe[wait] - tickSeconds);
+  for (const wait of ["stun", "freeze", "slow", "wait", "calm"]) foe[wait] = Math.max(0, foe[wait] - tickSeconds);
   if (foe.spawning > 0) { foe.spawning -= tickSeconds; return; }
   let moveX = 0, moveY = 0;
   if (foe.stun <= 0 && foe.freeze <= 0 && world.phase === "fight") {
@@ -248,7 +248,7 @@ function popFoe(world, foe, hero, blast = false) {
       small.pushY = Math.sin(way) * 260;
     }
   }
-  if (hero) poppedOne(world, hero, foe);
+  if (hero) gearDo(world, hero, "popped", foe, blast);
   boonPopped(world, hero, foe, blast);
   onFoeGone(world, foe);
 }

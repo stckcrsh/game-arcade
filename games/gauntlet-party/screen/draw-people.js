@@ -47,7 +47,7 @@ function drawHero(c, hero, person, time, flash = 0) {
   c.save();
   if (hero.down) { c.translate(0, -8); c.rotate(-1.45 * side); c.translate(0, 26 + Math.sin(time * 3) * 1.5); }
   else if (hero.act === "swing") { const lunge = Math.sin(Math.min(1, hero.part) * Math.PI) * 7; c.translate(Math.cos(hero.face) * lunge, Math.sin(hero.face) * lunge * 0.6); } // lean into the hit
-  if (back) drawHeroWeapon(c, hero, cls, side, time);
+  if (back) drawHeroWeapon(c, hero, person, side, time);
   let row = 3, frame = way; // standing still
   if (step.moving > 0.4 && !hero.down) { row = way === 0 ? 0 : way === 4 ? 2 : 1; frame = stepFrame(step); if (way === 3 && tilt < -0.8) row = 2; }
   c.save();
@@ -55,36 +55,53 @@ function drawHero(c, hero, person, time, flash = 0) {
   if (row === 3 && !hero.down) c.scale(1, 1 + Math.sin(time * 2.6 + hero.id) * 0.015); // breathing
   stamp(c, sheet, heroCell, frame, row, -heroCell / 2, -heroFeet, ["#ff4a5a", flash * 0.7]);
   c.restore();
-  if (!back) drawHeroWeapon(c, hero, cls, side, time);
+  if (!back) drawHeroWeapon(c, hero, person, side, time);
   c.restore();
   if (hero.down) for (let i = 0; i < 3; i++) { c.fillStyle = "#ffe14a"; star(c, -side * 34 + Math.cos(time * 4 + i * 2.1) * 17, -30 + Math.sin(time * 4 + i * 2.1) * 6, 5); }
 }
-const weaponCell = { sword: 0, shield: 1, bow: 2, staff: 3, potLid: 4, club: 5 };
+// Which square of images/weapons.png each thing is. Staffs and wands also have a glow color.
+const weaponCell = { sword: 0, shield: 1, bow: 2, staff: 3, potLid: 4, club: 5, hammer: 6, spear: 7, crossbow: 8, wand: 9 };
+const itemCell = {
+  stormblade: 10, wideCleaver: 11, quickBow: 12, wintersWhisper: 13, twinflightBow: 14, owlStaff: 15, popcornStaff: 16, cinderstaff: 17,
+  stonebreaker: 18, thundermaul: 19, briarPike: 20, railthorn: 21, sparklerWand: 22, frostglassWand: 23,
+};
+const itemGlow = { popcornStaff: "255,240,170", cinderstaff: "255,150,70", owlStaff: "255,210,140", sparkWand: "255,235,130", sparklerWand: "255,150,210" };
+const cellOf = (b) => (itemCell[b] === undefined ? weaponCell[items[b].kind] : itemCell[b]);
+function heldWeapon(person) { // before you find a weapon, you hold the first kind for your class
+  const item = (person.worn || []).find((i) => items[i.b].slot === "weapon"), kind = item ? items[item.b].kind : kindsFor(person.cls)[0];
+  return { kind, cell: item ? cellOf(item.b) : weaponCell[kind], glow: (item && itemGlow[item.b]) || "140,230,255" };
+}
 // (gripX, gripY) is the spot on the weapon picture that sits in the hand.
 function drawWeapon(c, name, gripX, gripY, size) {
-  c.save(); c.scale(size, size); stamp(c, art.weapons, 64, weaponCell[name], 0, -gripX, -gripY); c.restore();
+  c.save(); c.scale(size, size); stamp(c, art.weapons, 64, typeof name === "number" ? name : weaponCell[name], 0, -gripX, -gripY); c.restore();
 }
-function drawHeroWeapon(c, hero, cls, side, time) {
+function drawHeroWeapon(c, hero, person, side, time) {
   if (hero.down) return;
   c.save();
   c.translate(0, -24);
-  const swinging = hero.act === "swing", special = hero.act === "special";
-  if (cls === "guardian") {
+  const { kind, cell, glow } = heldWeapon(person), swinging = hero.act === "swing", special = hero.act === "special", part = Math.min(1, hero.part);
+  if (person.cls === "guardian") {
     c.save();
-    if (swinging) { c.rotate(hero.face - 1.5 + Math.min(1, hero.part * 1.7) * 3 + Math.PI / 2); drawWeapon(c, "sword", 32, 66, 1); }
-    else { c.translate(side * 21, 2); c.rotate(side * 0.35); drawWeapon(c, "sword", 32, 52, 0.8); }
+    if (swinging && kind === "hammer") { // up over the shoulder, then BONK
+      const lift = part < 0.34 ? Math.sin((part / 0.34) * 1.57) : Math.max(0, 1 - (part - 0.34) / 0.14); // down exactly when it hits
+      c.rotate(hero.face + Math.PI / 2 - side * 2.1 * lift); drawWeapon(c, cell, 32, 62, 1.25);
+    } else if (swinging && kind === "spear") {
+      const poke = Math.sin(part * Math.PI) * 46;
+      c.rotate(hero.face + Math.PI / 2); c.translate(0, -poke); drawWeapon(c, cell, 32, 44, 1.25);
+    } else if (swinging) { c.rotate(hero.face - 1.5 + Math.min(1, hero.part * 1.7) * 3 + Math.PI / 2); drawWeapon(c, cell, 32, 66, 1); }
+    else { c.translate(side * 21, 2); c.rotate(side * (kind === "spear" ? 0.12 : 0.35)); drawWeapon(c, cell, 32, kind === "sword" ? 52 : 46, kind === "sword" ? 0.8 : 0.9); }
     c.restore();
     // the shield faces forward while charging
     if (special) { c.translate(Math.cos(hero.face) * 24, Math.sin(hero.face) * 14); drawWeapon(c, "shield", 32, 32, 0.95); }
     else { c.translate(-side * 18, 6); drawWeapon(c, "shield", 32, 32, 0.6); }
-  } else if (cls === "ranger") {
-    const pull = swinging || special ? Math.max(0, 1 - hero.part * 2) * 8 : 0;
-    c.rotate(hero.face); c.translate(20 - pull, 0); c.scale(-1, 1); drawWeapon(c, "bow", 32, 32, special ? 1 : 0.78);
+  } else if (person.cls === "ranger") {
+    const pull = swinging || special ? Math.max(0, 1 - hero.part * 2) * (kind === "crossbow" ? 13 : 8) : 0;
+    c.rotate(hero.face); c.translate(20 - pull, 0); c.scale(-1, Math.cos(hero.face) < 0 ? -1 : 1); drawWeapon(c, cell, 32, 32, special ? 1 : kind === "crossbow" ? 0.85 : 0.78);
   } else {
+    const wand = kind === "wand", size = wand ? 0.72 : 0.9;
     c.translate(side * 21, 0); c.rotate(swinging || special ? hero.face + 1.57 : 0.1 * side);
-    const glow = swinging || special ? 19 : 12 + Math.sin(time * 4) * 2;
-    c.fillStyle = "rgba(140,230,255,.4)"; c.beginPath(); c.arc(2, -34, glow, 0, 7); c.fill();
-    drawWeapon(c, "staff", 30, 46, 0.9);
+    c.fillStyle = `rgba(${glow},.4)`; c.beginPath(); c.arc(2, wand ? -26 : -34, (swinging || special ? 19 : 12 + Math.sin(time * 4) * 2) * (wand ? 0.8 : 1), 0, 7); c.fill();
+    drawWeapon(c, cell, wand ? 32 : 30, wand ? 48 : 46, size);
   }
   c.restore();
 }
@@ -111,6 +128,10 @@ function drawFoe(c, foe, time, flash = 0) {
   const tint = flash > 0 ? ["#ffffff", flash * 0.8] : frozen ? ["#9fe4ff", 0.6] : null;
   c.imageSmoothingEnabled = false;
   shadow(c, about.radius * 1.05);
+  if (foe.mood & 4 && !frozen) { // slowed: a puddle of ice at its feet
+    c.fillStyle = "rgba(190,240,255,.55)"; c.beginPath(); c.ellipse(0, 2, about.radius * 1.35, about.radius * 0.6, 0, 0, 7); c.fill();
+    c.strokeStyle = "#ffffff"; c.lineWidth = 2; c.stroke();
+  }
   c.save();
   if (spawning) c.globalAlpha = 0.55;
   if (look.champion && windup > 0.65) c.translate(0, -Math.sin(((windup - 0.65) / 0.35) * Math.PI) * 45); // up it jumps!

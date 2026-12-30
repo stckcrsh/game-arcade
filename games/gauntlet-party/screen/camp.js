@@ -137,7 +137,7 @@ function hearReward(reward) {
   tally.xp += got.xp;
   tally.coins += got.coins;
   tally.items.push(...got.items);
-  for (const item of got.items) toast(`${items[item.b].icon} ${items[item.b].name} <small>${rarities[item.r].mark} ${rarities[item.r].name}</small>`, rarities[item.r].color);
+  for (const item of got.items) toast(`${itemPicture(item)} ${items[item.b].name} <small>${rarities[item.r].mark} ${rarities[item.r].name}</small>`, rarities[item.r].color);
   if (got.sold.length) toast(`Bag full! Sold ${got.sold.map((i) => items[i.b].name).join(", ")}`);
   if (got.leveled) { session.setPerson(personOf(hero)); if (nowShowing) playTune([523, 659, 784, 1046], 0.09); else if (got.leveled === tune.talentLevel) showBanner(`Level ${got.leveled}!`, "Pick a talent when you're back at camp", 3); }
   if (nowShowing === "resultScreen") drawTally();

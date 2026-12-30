@@ -17,7 +17,7 @@ function robotInput(world, hero, style = "smart") {
     return input;
   }
   const foes = world.foes.filter((f) => !f.gone && f.spawning <= 0).sort((a, b) => farApart(hero, a) - farApart(hero, b)), foe = foes[0];
-  const kind = classes[hero.person.cls], range = kind.attack.range;
+  const { attack } = hero.stats, { range } = attack;
   input.attack = !!foe && farApart(hero, foe) - foe.radius < range;
   if (foe && hero.specialWait <= 0 && farApart(hero, foe) < 260) input.specials = hero.input.specials + 1;
   if (style !== "masher") {
@@ -30,7 +30,7 @@ function robotInput(world, hero, style = "smart") {
     if (heart && hero.hp < hero.stats.health * 0.6) { walkTo(heart); return input; }
   }
   if (!foe) { go(world.room.w * 0.4 - hero.x, world.room.h / 2 - hero.y, 0.6); return input; }
-  const far = farApart(hero, foe) - foe.radius, keep = kind.attack.kind === "arc" ? 60 : 230;
+  const far = farApart(hero, foe) - foe.radius, keep = attack.kind === "shot" ? 230 : Math.max(60, range - 60);
   if (far > Math.min(range * 0.85, keep + 60) || lineBlocked(world.room, hero.x, hero.y, foe.x, foe.y)) walkTo(foe);
   else if (style !== "masher" && far < keep * 0.6) go(hero.x - foe.x + (world.room.w / 2 - hero.x) * 0.4, hero.y - foe.y + (world.room.h / 2 - hero.y) * 0.4, 0.8);
   return input;

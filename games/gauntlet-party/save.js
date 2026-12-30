@@ -113,8 +113,9 @@ function upgradeItem(hero, item) {
 // A rough guess of how useful an item is, for the "Wear the best" button.
 const itemScore = (item) => { const s = itemStats(item), worth = { power: 1.2, health: 1, speed: 1.4, haste: 1.1, cool: 0.8, guard: 1.3 }; return Object.keys(s).reduce((sum, k) => sum + s[k] * worth[k], 0) + (rarities[item.r].effect || 0) * 15; };
 function wearBest(hero) {
+  const holds = hero.bag.find((i) => i.u === hero.worn.weapon), kind = holds && items[holds.b].kind; // if you like hammers, you keep a hammer
   for (const slot of slotOrder) {
-    const best = hero.bag.filter((i) => items[i.b].slot === slot && goodItem(i, hero.cls)).sort((a, b) => itemScore(b) - itemScore(a))[0];
+    const best = hero.bag.filter((i) => items[i.b].slot === slot && goodItem(i, hero.cls) && (slot !== "weapon" || !kind || items[i.b].kind === kind)).sort((a, b) => itemScore(b) - itemScore(a))[0];
     if (best) wearItem(hero, best);
   }
 }

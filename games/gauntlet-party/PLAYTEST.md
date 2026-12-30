@@ -25,6 +25,14 @@ Run `node games/gauntlet-party/tests/run.js`.
 - Every kind of room gives what its door promised. Every power does its job, reaches late friends, and is gone in the next adventure.
 - Five pretend phones on shaky internet saw the same winners and rooms.
 
+### Weapons and special gear
+
+- Every weapon hits with holding, tapping and attack-by-itself.
+- One attack counts once for "every third hit". Misses don't count. Extra damage never starts itself again.
+- Five heroes with the flashiest Legendary gear stay under the limits for fires, shots and message size.
+- Gear can't keep a monster stopped even half of the time. It never freezes or stuns champions.
+- A save from before this update keeps every item, what was worn, coins and XP.
+
 ## Robots playing Mudwhump's Keep
 
 "Family" robots dodge slowly and miss 4 out of 10 warnings. "Mashers" walk up and hold attack.
@@ -35,6 +43,8 @@ Keeping levels and gear, family robots reached level 4 after one adventure, 5 or
 
 **With doors and powers** (level 1, Cozy): alone, Guardians won 18 of 18, Rangers 14, Elementalists 10. Before the change it was 18, 13 and 11. Parties of 2, 3 and 5 won every time. On Brave at level 4, three robots won 4 of 8 (it was 5). On Heroic at level 8 with no gear they won 0 of 8, the same as before. Runs are about half a minute longer. A run finds about two powers.
 
+**With weapon kinds** (40 lone runs for each weapon, one common or better weapon and nothing else): on Cozy at level 1 all kinds were close. Guardians won 40 of 40 with everything, Rangers 34 to 40, Elementalists 26 to 36. Spears and Stonebreaker got hit least, because they reach far or stop swings. On Brave at level 5, Guardians won 38 to 40, Rangers 7 to 17 and Elementalists 2 to 12, so Guardians still have the easiest time alone. Heroes with no gear did the same as before the update, and adventures still give about 8 to 15 items.
+
 Runs took 4 to 9 minutes. Robots never stop to look around, so real people should take longer. The plan asks for 10 to 15 minutes. **Time a real run before making it longer.**
 
 ## Checked in real browsers (Chromium, phone size, one Mac)
@@ -44,6 +54,8 @@ Runs took 4 to 9 minutes. Robots never stop to look around, so real people shoul
 - When the host's page closes, everybody else is told, and can start over.
 - 3 browsers beat the king together. Each one saved the same XP and coins and its own treasure, and still had them after a refresh.
 - 5 separate browsers joined through real Trystero, walked to doors with the keys, and agreed about four choices and three new rooms. Two had the easier-play settings on. The fights were skipped in this test.
+- 5 separate browsers joined through real Trystero with five different special weapons: everybody saw the same weapons, about 60 pictures a second. Each got one treasure, and one still had it after refreshing and joining again.
+- Pictures of 12 weapons in the middle of an attack, and the gear screen held sideways and upright.
 - Signs, circles and power stones were looked at in pictures of a phone held sideways and upright.
 - Walking and attacking with two thumbs at once. Nothing stays stuck after letting go.
 
@@ -61,5 +73,6 @@ Runs took 4 to 9 minutes. Robots never stop to look around, so real people shoul
 3. Watch for: thumbs covering monsters, red floor that is hard to see in sunlight, and whether the youngest player likes "Attack by itself".
 4. Lock a friend's phone for 10 seconds in a fight, then come back.
 5. Doors: can the youngest player tell what each door gives? Is 5 seconds together too long or too short? Do people argue in a fun way? Change `tune.choice` in `settings.js`.
-6. Do powers change how you play? Does anybody ever pick a plain Battle?
-7. Write down how long a Cozy run takes, and where people fall down.
+6. Weapons: does anybody want to try a new kind even when it isn't stronger? Does the hammer feel mighty, or just slow? Can you still see what's going on with five special weapons?
+7. Do powers change how you play? Does anybody ever pick a plain Battle?
+8. Write down how long a Cozy run takes, and where people fall down.

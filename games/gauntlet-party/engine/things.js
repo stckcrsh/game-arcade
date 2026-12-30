@@ -18,10 +18,10 @@ function stepShots(world) {
       const foe = world.foes.find((f) => !f.gone && f.spawning <= 0 && !shot.already.has(f.id) && farApart(f, shot) < f.radius + shot.wide);
       if (!foe) continue;
       shot.already.add(foe.id);
-      hurtFoe(world, foe, shot.damage, { hero: shot.hero, way: shot.angle, push: shot.push, lucky: true });
-      if (shot.basic) basicLanded(world, shot.hero, foe);
+      hurtFoe(world, foe, shot.damage, { hero: shot.hero, way: shot.angle, push: shot.push, lucky: !shot.extra });
+      if (shot.swing) attackTouched(world, shot.hero, foe, shot.swing);
       if (shot.pierce) continue;
-      if (shot.through-- > 0) continue;
+      if (shot.through-- > 0) { shot.damage *= shot.fade; continue; }
       shotEnds(world, shot, foe);
     }
     shot.left -= tickSeconds;
@@ -46,7 +46,7 @@ function insideZone(zone, thing, radius) {
 }
 function stepZones(world) {
   for (const zone of [...world.zones]) {
-    if (zone.kind === "ember") { stepEmber(world, zone); continue; }
+    if (zone.kind === "ember") { stepFire(world, zone); continue; }
     if (zone.foe.freeze > 0 && !zone.thrown) continue;
     zone.time += tickSeconds;
     if (zone.time < zone.total) continue;
@@ -54,7 +54,7 @@ function stepZones(world) {
     if (zone.thrown || zone.foe.about.boss) tell(world, "boom", zone.x, zone.y, zone.r);
     for (const hero of world.heroes) if (insideZone(zone, hero, hero.radius)) {
       const hurt = hurtHero(world, hero, zone.damage, Math.atan2(hero.y - zone.y, hero.x - zone.x));
-      if (hurt && !zone.thrown) pokeBack(world, hero, zone.foe);
+      if (hurt && !zone.thrown) gearDo(world, hero, "poked", zone.foe);
     }
   }
   world.zones = world.zones.filter((z) => !z.done);
