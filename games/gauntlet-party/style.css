@@ -44,6 +44,9 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .card.low u { background: #ff6b5a; } .card.fallen { background: rgba(140,30,50,.88); }
 #goal { position: absolute; left: 50%; top: calc(10px + var(--t)); transform: translateX(-50%); max-width: min(48vw, 480px); padding: 7px 16px; border-radius: 16px; background: rgba(74,44,150,.82); text-align: center; font-size: 15px; pointer-events: none; }
 #goal:empty { display: none; }
+#clock { position: absolute; left: 50%; top: calc(50px + var(--t)); transform: translateX(-50%); display: flex; align-items: center; gap: 9px; width: min(34vw, 300px); pointer-events: none; text-shadow: 0 2px 4px #000; }
+#clock b { width: 44px; font-size: 32px; line-height: 1; text-align: right; } #clock .bar { flex: 1; height: 15px; margin: 0; border: 3px solid var(--ink); } #clock .bar u { background: #5ecbff; }
+#clock.nearly b { color: var(--gold); } #clock.nearly .bar u { background: var(--gold); }
 #bossBar { position: absolute; left: 50%; bottom: calc(60px + var(--b)); transform: translateX(-50%); width: min(36vw, 420px); text-align: center; pointer-events: none; text-shadow: 0 2px 4px #000; }
 #bossBar .bar { height: 17px; border: 3px solid var(--ink); } #bossBar u { background: #ff6b5a; }
 #corner { position: absolute; right: calc(10px + var(--r)); top: calc(8px + var(--t)); display: flex; gap: 8px; }
@@ -53,7 +56,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 #banner b, #banner span { -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; } #banner b { display: block; font-size: clamp(26px, 5vw, 46px); color: var(--gold); } #banner span { font-size: 18px; }
 #fallenNote { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); padding: 9px 20px; border-radius: 16px; background: rgba(150,30,50,.9); font-size: 18px; pointer-events: none; white-space: nowrap; }
 #turnPhone { display: none; position: absolute; left: 50%; top: 21%; transform: translateX(-50%); white-space: nowrap; font-size: 13px; color: var(--soft); pointer-events: none; }
-@media (orientation: portrait) and (pointer: coarse) { #turnPhone { display: block; } #goal { top: calc(66px + var(--t)); max-width: 92vw; width: max-content; } .card { width: 146px; } #bossBar { bottom: 240px; width: 70vw; } #boonRow { bottom: calc(180px + var(--b)); left: 50%; } }
+@media (orientation: portrait) and (pointer: coarse) { #turnPhone { display: block; } #goal { top: calc(66px + var(--t)); max-width: 92vw; width: max-content; } #clock { top: calc(106px + var(--t)); width: 62vw; } .card { width: 146px; } #bossBar { bottom: 240px; width: 70vw; } #boonRow { bottom: calc(180px + var(--b)); left: 50%; } }
 
 /* ----- Menus ----- */
 #menu { position: fixed; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: calc(10px + var(--t)) calc(16px + var(--r)) calc(18px + var(--b)) calc(16px + var(--l)); background: #7ccbf5 url(images/title.png?v=8) center bottom / cover fixed; image-rendering: pixelated; }

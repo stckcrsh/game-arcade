@@ -20,6 +20,7 @@ function createWorld({ dungeon = "yard", difficulty = 0, seed = 1, run = 1 }) {
     news: [], // things that just happened, for sounds and sparkles
     roomIndex: 0, room: null, phase: "fight", // fight, clear, won or lost
     step: 0, type: "battle", visited: [], // how far we are, what kind of room this is, and the maps we've seen
+    objective: null, // how this room gets finished (engine/objectives.js)
     choice: null, choiceCount: 0, // the doors or powers we're picking from (engine/choices.js)
     boons: [], growth: 0, frostWait: 0, // the party's powers (engine/boons.js)
     phaseTime: 0, queue: [], waves: [], spawnWait: 0, size: 1, recipe: null, cooked: [], pay: 0,

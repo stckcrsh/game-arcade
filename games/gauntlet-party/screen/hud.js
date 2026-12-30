@@ -65,6 +65,7 @@ function drawHud(view, seconds) {
   put("bossBar", "hidden", !boss);
   if (boss) { put("bossName", "text", monsters[boss.kind].name); put("bossBar", "--part", Math.round(boss.hp * 100) + "%"); }
   put("goal", "text", goalText(view));
+  drawClock(view);
   put("playing", "choosing", !!view.choice); // hides things that would cover the signs
   drawBoons(view);
 }
@@ -77,13 +78,22 @@ function toast(html, color = "#ffd24a") {
   while ($("toasts").children.length > 3) $("toasts").firstChild.remove();
   setTimeout(() => note.remove(), 3800);
 }
+// The big clock in "Hold on!" rooms. It turns gold for the last ten seconds.
+function drawClock(view) {
+  const { left, total } = view.objective, ticking = view.phase === "fight" && total > 0;
+  put("clock", "hidden", !ticking);
+  if (!ticking) return;
+  put("clockLeft", "text", String(Math.ceil(left)));
+  put("clock", "--part", Math.round((left / total) * 100) + "%");
+  put("clock", "nearly", left <= 10);
+}
 function goalText(view) {
   if (view.dungeon.yard) { const step = coachSteps[limit(view.coachStep, 0, coachSteps.length - 1)]; return (!onTouch && step.keys) || step.say; }
   if (view.phase === "clear") {
     const { choice } = view;
     if (choice && choice.winner >= 0) return `${aboutOption(choice.options[choice.winner]).icon} ${aboutOption(choice.options[choice.winner]).name} it is!`;
     const near = optionNear(view, 40);
-    if (near) return `${aboutOption(near).icon} ${aboutOption(near).name}: ${aboutOption(near).about}`;
+    if (near) { const job = jobOf(near); return `${aboutOption(near).icon} ${aboutOption(near).name}: ${(job && job.about) || aboutOption(near).about}`; }
     if (view.heroes.some((h) => h.down && h.id !== view.mySlot && !h.away)) return "✚ A friend needs help!";
     if (view.chest && !view.chest.open) return "All clear! Open the treasure chest ✨";
     if (!choice) return "All clear!";
@@ -93,6 +103,8 @@ function goalText(view) {
   }
   if (view.phase !== "fight") return "";
   if (view.heroes.some((h) => h.down && h.id !== view.mySlot && !h.away)) return "✚ A friend needs help!";
-  const left = view.foes.length + view.waiting;
+  const { kind, wave, waves, stones } = view.objective, left = view.foes.length + view.waiting;
+  if (kind === "ritual") return `${objectives[kind].icon} ${objectives[kind].name} ${stones.filter((s) => s.progress >= 1).length} of ${stones.length}`;
+  if (kind === "survival") return `${objectives[kind].icon} ${objectives[kind].name} Wave ${Math.max(1, wave)} of ${waves}`;
   return `${view.dungeon.steps ? roomKinds[view.type].icon + " " : ""}${view.room.name}${stepsIn(view.dungeon) > 1 ? ` · room ${view.step + 1} of ${stepsIn(view.dungeon)}` : ""}${left ? "" : " ✓"}`;
 }

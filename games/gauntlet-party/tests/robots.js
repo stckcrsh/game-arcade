@@ -31,6 +31,9 @@ function robotInput(world, hero, style = "smart") {
     const heart = world.drops.find((d) => d.kind === "heart");
     if (heart && hero.hp < hero.stats.health * 0.6) { walkTo(heart); return input; }
   }
+  // The first hero who is up lights the stones, and still swings at anybody close. The others guard.
+  const stones = world.objective.stones.filter((s) => s.progress < 1).sort((a, b) => b.progress - a.progress || farApart(hero, a) - farApart(hero, b));
+  if (stones.length && (!foe || heroesUp(world)[0] === hero)) { if (farApart(hero, stones[0]) > 40) walkTo(stones[0]); return input; }
   if (!foe) { go(world.room.w * 0.4 - hero.x, world.room.h / 2 - hero.y, 0.6); return input; }
   const far = farApart(hero, foe) - foe.radius, keep = attack.kind === "shot" ? 230 : Math.max(60, range - 60);
   if (far > Math.min(range * 0.85, keep + 60) || lineBlocked(world.room, hero.x, hero.y, foe.x, foe.y)) walkTo(foe);

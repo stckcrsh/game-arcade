@@ -2,8 +2,11 @@
 
 ## Next
 - Play it for real on phones, then change the numbers that feel wrong (see PLAYTEST.md)
+- Make "Hold on!" harder: it was too easy when a person tried it (`tune.survival` in `settings.js`)
+- The next job for rooms: guard the crystal (Crystal Defense)
 
 ## Someday
+- Even more jobs: hunt a champion, catch a treasure creature, rescue, ambush, puzzle, escort
 - Pixel pictures for armor, boots, accessories and relics, instead of emoji
 - Gear sets: two pieces that do something extra together (Stormforged, Trailblazer, Lifewarden)
 - More weapons: Riftcleaver (sword waves), Bloomstaff (healing flowers)
@@ -25,6 +28,8 @@
 - Copy a hero to another phone
 
 ## Done
+- "Light the stones!" rooms, where somebody fills the circles while the others guard
+- Doors show the prize and the job, and "Hold on!" rooms where you stay up until the time runs out
 - Two places: the Forgotten Crypt and the Overgrown Wilds with its Rootbound Titan. Beat one to open the next
 - Fewer monsters with smarter attacks, in planned teams, and hazards you can use against them
 - Colorful pixel art: walking heroes, new monsters, candy floors and a title picture

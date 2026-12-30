@@ -352,6 +352,7 @@ function popFoe(world, foe, hero, blast = false) {
     for (let i = 0; i < count; i++) {
       const way = world.dice() * 6.28 + i * 3.14, small = addFoe(world, kind, foe.x + Math.cos(way) * 14, foe.y + Math.sin(way) * 14);
       small.spawning = 0.25;
+      small.helper = foe.helper; // pieces of a helper pay nothing too
       small.pushX = Math.cos(way) * 260;
       small.pushY = Math.sin(way) * 260;
     }

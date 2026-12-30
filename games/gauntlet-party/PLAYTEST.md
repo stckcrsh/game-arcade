@@ -39,7 +39,28 @@ Run `node games/gauntlet-party/tests/run.js`.
 - Hazards warn first, hurt monsters too, and are all asleep while the party picks a door. Slows never add up past the limit.
 - Beating a boss opens the next place once, even when the message repeats. A party can go only where everybody has it open.
 
-## Robots in the two places (newest numbers)
+### Doors with a job, and "Hold on!" rooms
+
+- Only Battle doors get "Hold on!". It always has three waves, and never more monsters at once than planned.
+- Hiding the whole time and beating everybody pay the same XP. Extra monsters pay nothing. The room finishes once, and is safe afterwards.
+- One hero left standing can finish it. If everybody is down when the time runs out, the party loses.
+- Five pretend phones on shaky internet saw the same clock and waves, also after one joined again.
+- Family robots held on 60 of 60 times in each of 8 tries: both places on Explorer with 1, 3 and 5 heroes, and on Adventurer with 3. They got hit about two or three times as often as in a normal fight, which takes them about 18 seconds. **A person tried it: it looks good, but it's too easy.** Change `tune.survival` in `settings.js`.
+- "Light the stones!" comes only on Blessing and Sanctuary doors. One hero can do it alone, one stone after another. Fallen heroes and lost phones don't count, and can't get anybody stuck. It pays the same XP as beating everybody.
+- One stone takes 6 seconds with the whole party on it, and about 13 with one hero out of five.
+- Family robots lit all the stones 60 of 60 times in each of the same 8 tries, in 26 to 33 seconds, and got hit about as often as in a normal fight. One robot lights and the others guard. **So this one is probably too easy too.** Change `tune.ritual`.
+- Five pretend phones on shaky internet saw the same stones.
+- Looked at in Chromium at three sizes: phone sideways, phone upright, and computer. Not tried on real phones, or with real friends over the internet.
+
+Whole adventures with these rooms in them, family robots, 24 runs each. They took 5 to 6 minutes:
+
+| Place | Difficulty | Level | Alone | 3 heroes | 5 heroes |
+|---|---|---|---|---|---|
+| Forgotten Crypt | Explorer | 1 | 24 of 24 | 24 of 24 | not run |
+| Overgrown Wilds | Explorer | 4 | not run | 24 of 24 | not run |
+| Forgotten Crypt | Adventurer | 5 | 13 of 24 | 22 of 24 | not run |
+
+## Robots in the two places (before rooms had jobs)
 
 "Family" robots, no gear. Each line is 16 to 24 runs.
 

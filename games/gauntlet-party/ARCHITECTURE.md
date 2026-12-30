@@ -44,6 +44,15 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 - Going through a door doesn't heal anybody or help them up. Fallen friends come along, still fallen.
 - The numbers to tune are in `tune.choice` (`settings.js`), `roomKinds` (`data/rooms.js`) and `data/boons.js`.
 
+## Objectives: the job in a room
+
+- The prize (`roomKinds`) and the job (`objectives` in `data/objectives.js`) are two different things. `kinds` says which prizes a job can go with, and `pickObjective` picks one for each door.
+- `engine/objectives.js` has the rules. Each job has `step` (every tick), `done` (are we finished?) and sometimes `finish` (tidy up). Then `roomCleared` does the same thing for all of them, once.
+- `world.objective` is how it's going. It goes to friends' phones in every frame (`packObjective`), so a phone that comes back sees the right clock.
+- **Hold on! (`survival`):** the clock always runs its full time. Waves come by the clock, or sooner if everybody is beaten. After the last wave, helpers trickle in and pay nothing. Whoever is left at the end runs away, and the room pays for them, so every way of playing gives the same XP.
+- **Light the stones! (`ritual`):** stones stand on the power stone spots (`choiceSpots`), because the tests already check that those are free. `countInside` and `circleNews` in `engine/choices.js` are shared with the doors, but the speed is different: one hero alone is quicker here, so the others can fight. Power stones wake up later after it (`tune.ritual.look`), because somebody is already standing there.
+- The only way to lose is still everybody being down.
+
 ## Weapons and special gear
 
 - `attackFor` in `engine/heroes.js` builds a hero's attack once, in this order: class, weapon kind, special gear, talent. It's in `hero.stats.attack`. It is worked out from scratch each time, so taking gear off really takes it off.
@@ -78,6 +87,7 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 - **A hazard:** a row in `data/hazards.js`, a drawing in `screen/draw-hazards.js`, and a spot in a room's `hazards`.
 - **A place:** a new entry in `dungeons` with the next `tier`, its teams in `recipes`, and its colors in `roomLooks`.
 - **A room:** a row in `data/rooms.js`. It needs `doors`, `stones`, `chest` and `from` too. The tests check that they can be reached and don't touch.
+- **An objective:** a row at the end of `data/objectives.js`, its rules in `engine/objectives.js`, and what the top of the screen says in `screen/hud.js`. If it needs more than fighting, teach the robots in `tests/robots.js` too, or they get stuck.
 - **A power:** a row in `data/boons.js`, and its code in `engine/boons.js`.
 - **An item:** a row at the end of `data/items.js`. A weapon also needs a `kind`, and a square in `images/weapons.png` listed in `itemCell`.
 - **A special effect:** a row in `gearEffects` (`data/items.js`) that says when it starts, and its code in `gearJobs` (`engine/gear.js`).

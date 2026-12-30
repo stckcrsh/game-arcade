@@ -75,15 +75,16 @@ dungeons.keep = {
 const adventures = ["keep", "wilds", "ambush"]; // the ones you can pick at camp
 
 // ===== KINDS OF ROOM: what the doors promise =====
+// Keep "about" short enough for one line, or the sign hides behind the message bar on phones.
 // "chance" is how often a door has this kind. "fight" makes the room easier or harder.
 // "alone" means it never comes twice in a row. "from" is the earliest step that can have it.
 const roomKinds = {
-  battle: { name: "Battle", icon: "⚔️", color: "#ffb36b", about: "A normal fight", chance: 2.5, fight: 1, from: 0 },
+  battle: { name: "Battle", icon: "⚔️", color: "#ffb36b", about: "XP and maybe loot", chance: 2.5, fight: 1, from: 0 },
   blessing: { name: "Blessing", icon: "✨", color: "#d99bff", about: "A power for everybody", chance: 3.5, fight: 1, from: 1 },
   treasure: { name: "Treasure", icon: "🎁", color: "#ffd24a", about: "A chest for everybody", chance: 2, fight: 1, from: 1, alone: true },
   sanctuary: { name: "Sanctuary", icon: "💚", color: "#7ee787", about: "Easy fight, big heal", chance: 2, fight: 0.55, from: 1, alone: true, heal: 0.35 },
   // A champion, more XP, and treasure drops more often and is better.
-  elite: { name: "Elite", icon: "💪", color: "#ff7a66", about: "A champion! More XP and loot", chance: 2.2, fight: 0.8, from: 2, champions: [1, 1, 1, 2, 2], xp: 1.6, loot: 3, luck: 1.2 },
+  elite: { name: "Elite", icon: "💪", color: "#ff7a66", about: "Champion! More loot", chance: 2.2, fight: 0.8, from: 2, champions: [1, 1, 1, 2, 2], xp: 1.6, loot: 3, luck: 1.2 },
   boss: { name: "The Boss", icon: "👑", color: "#ff8ac2", about: "The last fight!", chance: 0, fight: 1, from: 0 },
 };
 const kindOrder = Object.keys(roomKinds);

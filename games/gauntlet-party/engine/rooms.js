@@ -1,6 +1,7 @@
 // ===== ROOMS: waves of monsters, and what happens when they are gone =====
-// "index" is which map, "step" is how far into the adventure we are, and "type" is what the door promised.
-function enterRoom(world, index, step = index, type = step === stepsIn(world.dungeon) - 1 && world.dungeon.steps ? "boss" : "battle") {
+// "index" is which map, "step" is how far into the adventure we are, "type" is what the door promised,
+// and "objective" is what we have to do (data/objectives.js).
+function enterRoom(world, index, step = index, type = step === stepsIn(world.dungeon) - 1 && world.dungeon.steps ? "boss" : "battle", objective = "clear") {
   for (const drop of world.drops) if (drop.kind === "item" && !drop.taken) takeItem(world, drop); // left behind? It's still yours.
   const plan = world.dungeon.rooms[index];
   Object.assign(world, { roomIndex: index, step, type, choice: null, room: { ...plan, open: null } });
@@ -8,7 +9,8 @@ function enterRoom(world, index, step = index, type = step === stepsIn(world.dun
   for (const person of world.joiners.splice(0)) if (!world.heroes.some((h) => h.slot === person.slot)) addHero(world, person);
   Object.assign(world, { foes: [], shots: [], zones: [], drops: [], flows: {}, queue: [], phase: "fight", phaseTime: 0, spawnWait: 1.2, frostWait: boons.frost.every / 2 });
   world.size = limit(world.heroes.filter((h) => !h.away).length, 1, mostPlayers); // stays the same until the next room
-  world.waves = planWaves(world, plan);
+  world.waves = planWaves(world, plan, objectives[objective].waves);
+  startObjective(world, objective);
   placeHazards(world, plan);
   world.chest = type === "treasure" ? { x: plan.chest[0], y: plan.chest[1], open: false } : null;
   // Everybody comes along. Fallen friends are still fallen, and can be helped up in the new room.
@@ -19,23 +21,24 @@ function enterRoom(world, index, step = index, type = step === stepsIn(world.dun
   tell(world, "room", 0, 0, index);
 }
 // Rooms in the Crypt and the Wilds pick a recipe (data/recipes.js). Rooms with their own "waves" use those.
-function planWaves(world, plan) {
+function planWaves(world, plan, exactly = 0) {
   world.recipe = null;
   world.pay = 0;
-  if (!plan.waves) return cookWaves(world);
+  if (!plan.waves) return cookWaves(world, exactly);
   const kind = roomKinds[world.type], { steps } = world.dungeon, worth = plan.waves.flat().reduce((sum, [who, count]) => sum + count * monsters[who].xp, 0);
   const size = (steps && steps[world.step] ? limit(steps[world.step] / worth, 0.5, 1.7) : 1) * kind.fight;
   return plan.waves.map((wave) => wave.flatMap(([who, count]) => Array(monsters[who].boss ? 1 : Math.max(1, Math.round(count * size * tune.party.monsters[world.size - 1]))).fill(who)));
 }
-function cookWaves(world) {
+// "exactly" is for objectives that need that many waves. Those never use crowds.
+function cookWaves(world, exactly = 0) {
   const { dungeon, step, difficulty } = world, kind = roomKinds[world.type], crew = Array(difficulty.extra);
-  const fits = recipes[dungeon.biome].filter((r) => step >= r.from && step <= r.to);
+  const fits = recipes[dungeon.biome].filter((r) => step >= r.from && step <= r.to && !(exactly && r.swarm));
   // New teams come first. Crowds are a surprise, so they come less often.
   const recipe = pickOne(world, fits, (r) => (world.cooked.includes(r.name) ? 0.03 : 1) * (r.swarm ? 0.6 : 1));
   world.recipe = recipe;
   world.cooked.push(recipe.name);
   // Later rooms are longer: a different team comes first, as a warm-up.
-  const others = step >= 4 && recipe.waves.length < 3 && !recipe.swarm ? fits.filter((r) => r !== recipe && !r.swarm) : [];
+  const others = (step >= 4 || exactly > recipe.waves.length) && recipe.waves.length < 3 && !recipe.swarm ? fits.filter((r) => r !== recipe && !r.swarm) : [];
   const plan = [...(others.length ? [pickOne(world, others, () => 1).waves[0]] : []), ...recipe.waves];
   let waves = plan.map((wave) => [...wave.flatMap(([who, ...counts]) => Array(counts[world.size - 1]).fill(who)), ...crew.fill(recipe.extra)]);
   if (kind.fight < 0.7) waves = waves.slice(0, -1); // a Sanctuary skips the hardest wave
@@ -81,8 +84,7 @@ function stepRoom(world) {
   if (world.quiet) return;
   if (world.phase === "fight") {
     if (!world.heroes.some(stillStanding)) { changePhase(world, "lost"); return; }
-    stepWaves(world);
-    if (!world.foes.length && !world.queue.length && !world.waves.length && world.phaseTime > 1) roomCleared(world);
+    stepObjective(world);
   } else if (world.phase === "clear") {
     if (!world.heroes.some(stillStanding)) { world.choice = null; changePhase(world, "lost"); return; } // the last one standing lost their connection
     if (world.choice) stepChoice(world); else stepChest(world);
@@ -100,6 +102,9 @@ function stepWaves(world) {
   world.spawnWait -= tickSeconds;
   if (world.spawnWait > 0) return;
   if (!world.queue.length && world.waves.length && world.foes.length <= (world.size > 2 ? 2 : 1)) { world.queue = world.waves.shift(); world.spawnWait = 0.8; return; }
+  sendNext(world);
+}
+function sendNext(world) {
   if (!world.queue.length || !roomForOne(world)) return;
   spawnSomewhere(world, world.queue.shift());
   world.spawnWait = 0.22;

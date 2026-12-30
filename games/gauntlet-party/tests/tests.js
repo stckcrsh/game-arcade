@@ -567,7 +567,7 @@ test("five phones see the same doors and go through together, over shaky interne
   ticking(net, all, 1);
   for (let i = 0; i < 60 * 45; i++) {
     const { world } = host;
-    if (world.phase === "fight") { world.waves = []; world.queue = []; world.foes = []; world.heroes.forEach((h) => { h.safe = 9; }); if (world.step >= 3) break; }
+    if (world.phase === "fight") { world.waves = []; world.queue = []; world.foes = []; world.objective.time = world.objective.total; world.objective.stones.forEach((o) => { o.progress = 1; }); world.heroes.forEach((h) => { h.safe = 9; }); if (world.step >= 3) break; }
     robotsPlay(party);
     ticking(net, all, 1 / 60);
     if (world.choice && world.choice.winner >= 0) truth.set(world.choice.id, world.choice.winner);
@@ -1116,4 +1116,205 @@ test("robots can finish the Wilds, alone and with five", () => {
   const alone = robotRun(["guardian"], { dungeon: "wilds", level: 5 }), five = robotRun(["guardian", "ranger", "elementalist", "ranger", "guardian"], { dungeon: "wilds", level: 4, seed: 4 });
   check([alone, five].every((r) => ["won", "lost"].includes(r.world.phase)) && five.won, `alone ${alone.world.phase}, five ${five.world.phase} in room ${five.world.step + 1}`);
   return `alone: ${alone.world.phase} after ${Math.round(alone.seconds)}s, five: ${Math.round(five.seconds)}s, crowd ${five.crowd}`;
+});
+
+// ----- Objectives -----
+function holdWorld(size = 1, { step = 3, seed = 3, dungeon = "keep", map = 2, difficulty = 0, objective = "survival", type = "battle" } = {}) {
+  const world = createWorld({ dungeon, seed, difficulty });
+  for (let i = 0; i < size; i++) addHero(world, { ...somebody(classOrder[i % 3], { pid: "holder" + i }), slot: i });
+  enterRoom(world, map, step, type, objective);
+  world.heroes.forEach((h) => { h.usedAttacks = 0; });
+  return world;
+}
+const xpOf = (world, pid = "holder0") => world.grants.filter((g) => g.pid === pid).reduce((sum, g) => sum + (g.xp || 0), 0);
+test("doors only get jobs that fit them", () => {
+  const seen = {};
+  for (let seed = 1; seed <= 80; seed++) for (const step of [0, 1, 4, 6]) for (const plan of nextRooms(doorWorld(2, { seed, step, map: 1 }))) {
+    check(objectives[plan.objective].kinds.includes(plan.type) && step + 1 >= objectives[plan.objective].from, `${plan.type} wants ${plan.objective}`);
+    seen[`${plan.type} ${plan.objective}`] = (seen[`${plan.type} ${plan.objective}`] || 0) + 1;
+  }
+  for (const pair of ["battle survival", "battle clear", "blessing ritual", "blessing clear", "sanctuary ritual", "elite clear", "treasure clear"]) check(seen[pair], "never saw " + pair);
+  check(doorWorld(1, { step: 7, map: 1 }).choice.options[0].type === "boss" && nextRooms(doorWorld(1, { step: 7, map: 1 }))[0].objective === undefined, "the boss got a job");
+  return JSON.stringify(seen);
+});
+test("a “Hold on!” room always has three waves of a normal team", () => {
+  for (const dungeon of biomes) for (let step = 1; step < 8; step++) for (let size = 1; size <= 5; size++) for (let seed = 1; seed < 8; seed++) {
+    const world = holdWorld(size, { dungeon, step, seed });
+    check(world.waves.length === 3 && world.waves.every((w) => w.length) && !world.recipe.swarm && world.objective.waves === 3, `${dungeon} step ${step}: ${world.waves.length} waves of ${world.recipe.name}`);
+  }
+});
+test("hiding for the whole time finishes the room, once, with all of its XP", () => {
+  for (const size of [1, 2, 5]) {
+    const world = holdWorld(size), pay = world.pay;
+    let clears = 0, crowd = 0;
+    runFor(world, tune.survival.seconds + 1, () => {
+      world.heroes.forEach((h) => { h.safe = 9; });
+      clears += world.news.filter((n) => n.type === "clear").length; world.news = [];
+      crowd = Math.max(crowd, world.foes.filter((f) => !f.helper && f.kind !== "blob").length);
+    });
+    check(world.phase === "clear" && clears === 1 && world.choice, `${size}: ${world.phase}, cleared ${clears} times`);
+    check(!world.foes.length && !world.queue.length && !world.zones.length && world.hazards.every((h) => h.state === "off"), "something dangerous stayed");
+    check(crowd <= tune.party.activeFoes[size - 1], `${size} heroes met ${crowd} at once`);
+    const beat = holdWorld(size), worth = beat.waves.flat();
+    check(beat.pay === pay, "not the same room");
+    worth.forEach((kind) => { const foe = put_(beat, kind, 700, 400); hurtFoe(beat, foe, 1e6, { breaks: true }); });
+    beat.foes.filter((f) => !f.gone).forEach((f) => { f.spawning = 0; hurtFoe(beat, f, 1e6, { breaks: true }); });
+    check(Math.abs(xpOf(world) - xpOf(beat)) < 0.01 && xpOf(world) > 0, `${size}: hiding paid ${xpOf(world)}, beating them paid ${xpOf(beat)}`);
+  }
+});
+test("beating waves early brings the next one, but the clock keeps going and extras pay nothing", () => {
+  const world = holdWorld(2), waves = [];
+  let paid = 0, extras = 0;
+  const bop = () => {
+    world.heroes.forEach((h) => { h.safe = 9; });
+    world.news.filter((n) => n.type === "nextWave").forEach((n) => waves.push(n.v)); world.news = [];
+    for (const foe of [...world.foes]) if (foe.spawning <= 0) { if (foe.helper) extras++; hurtFoe(world, foe, 1e6, { breaks: true }); }
+  };
+  runFor(world, 25, bop);
+  check(waves.join() === "2,3" && world.phase === "fight" && extras > 3, `waves ${waves}, ${world.phase}, ${extras} extras`);
+  paid = xpOf(world);
+  runFor(world, tune.survival.seconds - 25.2, bop);
+  check(world.phase === "fight" && xpOf(world) === paid, "extras paid, or it ended too soon");
+  runFor(world, 0.5, bop);
+  check(world.phase === "clear" && xpOf(world) === paid, `${world.phase} at the end`);
+});
+test("holding on is lost only when everybody is down, and one hero left can finish it", () => {
+  const all = holdWorld(2);
+  runFor(all, 2);
+  all.heroes.forEach((h) => fallDown(all, h));
+  runFor(all, 0.1);
+  check(all.phase === "lost", "still " + all.phase);
+  const tie = holdWorld(1);
+  runFor(tie, 1);
+  tie.objective.time = tie.objective.total; fallDown(tie, tie.heroes[0]);
+  runFor(tie, 0.1);
+  check(tie.phase === "lost" && !tie.choice, "won while everybody was down");
+  const one = holdWorld(3);
+  fallDown(one, one.heroes[1]); Object.assign(one.heroes[2], { away: true, awayFor: tune.away.grace + 1 });
+  runFor(one, tune.survival.seconds + 0.5, () => { one.heroes[0].safe = 9; });
+  check(one.phase === "clear" && one.choice, "stuck in " + one.phase);
+});
+test("broken objective messages are ignored", () => {
+  const good = JSON.parse(JSON.stringify(packFrame(holdWorld(1)))), door = JSON.parse(JSON.stringify(packFrame(doorWorld(2))));
+  check(readFrame(good).objective.kind === "survival" && readFrame(good).objective.waves === 3, "lost the objective");
+  for (const o of [undefined, 0, [], [1, 5, 45, 1, 3], [9, 0, 0, 0, 0, []], [1, -5, 45, 1, 3, []], [1, 5, 45, 1.5, 3, []], [1, 5, "x", 1, 3, []], [2, 0, 0, 0, 2, [[1, 1, 2000, 0]]], [2, 0, 0, 0, 2, [5]], [2, 0, 0, 0, 2, Array(4).fill([1, 1, 0, 0])]]) check(readFrame({ ...good, o }) === null, "took " + JSON.stringify(o));
+  check(readFrame(door).choice.options.every((d) => objectives[d.objective]), "a door lost its job");
+  door.k[4][0][6] = 77;
+  check(readFrame(door) === null, "took a door with a strange job");
+});
+test("five phones see the same clock and waves, also after joining again", async () => {
+  const party = await friends(5, { delay: 0.08, shake: 0.06, repeat: 0.3 }, "keep"), { net, host, guests, all } = party;
+  host.start();
+  ticking(net, all, 1);
+  enterRoom(host.world, 2, 3, "battle", "survival");
+  const safe = () => host.world.heroes.forEach((h) => { h.safe = 9; }), same = (list) => {
+    const real = host.world.objective, left = real.total - real.time;
+    for (const g of list) { const { objective } = g.getView(); check(objective.kind === "survival" && objective.wave === real.wave && Math.abs(objective.left - left) < 0.7, `${objective.wave} ${objective.left}, not ${real.wave} ${left}`); }
+  };
+  ticking(net, all, 20, safe);
+  same(guests);
+  net.unplug("guest1");
+  const back = createGuest({ code: "BCDFG", person: guests[0].person }); back.join(net.open("again")); await rest();
+  const now = [back, ...guests.slice(1)];
+  ticking(net, [host, ...now], 2, safe);
+  same(now);
+  ticking(net, [host, ...now], 25, safe);
+  check(host.world.phase === "clear" && now.every((g) => g.getView().phase === "clear" && g.getView().choice.id === host.world.choice.id), "phones didn't finish together");
+});
+test("robots can hold on in both places, alone and with friends", () => {
+  const words = [];
+  for (const dungeon of biomes) for (const size of [1, 2, 5]) {
+    let won = 0, seconds = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const world = holdWorld(size, { dungeon, seed, step: 1 + seed });
+      world.heroes.forEach((h) => { h.person.level = 4; freshenStats(world, h); h.hp = h.stats.health; });
+      while (world.phase === "fight" && world.time < 90) { world.heroes.forEach((h) => { h.input = robotInput(world, h, "smart"); }); stepWorld(world); }
+      check(world.phase !== "fight", "never finished");
+      if (world.phase === "clear") won++;
+      seconds += world.time / 6;
+    }
+    check(won >= 4, `${dungeon} with ${size}: held on ${won} of 6`);
+    words.push(`${size}: ${won}/6 ${Math.round(seconds)}s`);
+  }
+  return words.join(", ");
+});
+const lightWorld = (size = 1, more = {}) => holdWorld(size, { objective: "ritual", type: "blessing", ...more });
+const calm = (world) => { world.foes = []; world.waves = []; world.queue = []; world.spawnWait = 99; world.heroes.forEach((h) => { h.safe = 9; }); };
+test("stones fill at the planned speeds, stay lit, and empty slowly", () => {
+  const words = [];
+  for (const [size, there] of [[1, 1], [2, 1], [5, 1], [5, 3], [5, 5]]) {
+    const world = lightWorld(size), [stone] = world.objective.stones;
+    let n = 0;
+    while (stone.progress < 1 && n < 1200) { calm(world); world.heroes.forEach((h, i) => standAt(h, i < there ? stone : { x: 100, y: 100 })); stepWorld(world); n++; }
+    const want = tune.ritual.seconds / Math.sqrt(there / size);
+    check(Math.abs(n / 30 - want) < 0.1, `${there} of ${size} took ${n / 30}, not ${want}`);
+    words.push(`${there} of ${size}: ${(n / 30).toFixed(1)}s`);
+  }
+  const world = lightWorld(1), [a, b] = world.objective.stones, [hero] = world.heroes;
+  runFor(world, tune.ritual.seconds + 0.1, () => { calm(world); standAt(hero, a); });
+  runFor(world, 2, () => { calm(world); standAt(hero, b); });
+  const half = b.progress;
+  runFor(world, 2, () => { calm(world); standAt(hero, { x: 100, y: 100 }); });
+  check(a.progress === 1 && b.progress < half && b.progress > half - 0.1, `lit ${a.progress}, half ${half} to ${b.progress}`);
+  return words.join(", ");
+});
+test("one hero can light every stone alone, and it finishes once with all the XP", () => {
+  for (const type of ["blessing", "sanctuary"]) {
+    const world = lightWorld(1, { type }), [hero] = world.heroes, { stones } = world.objective;
+    check(stones.length === (type === "sanctuary" ? 2 : 3), type + " has " + stones.length);
+    let clears = 0;
+    runFor(world, 30, () => {
+      hero.safe = 9; const next = stones.find((s) => s.progress < 1); if (next) standAt(hero, next);
+      clears += world.news.filter((n) => n.type === "clear").length; world.news = [];
+      if (world.phase !== "fight") standAt(hero, { x: 100, y: 100 });
+    });
+    check(world.phase === "clear" && clears === 1 && !world.foes.length && world.hazards.every((h) => h.state === "off"), `${type}: ${world.phase}, ${clears}`);
+    check(world.choice && world.choice.kind === (type === "blessing" ? "boon" : "room"), "the door's promise got lost");
+    const beat = lightWorld(1, { type });
+    beat.waves.flat().forEach((kind) => hurtFoe(beat, put_(beat, kind, 700, 400), 1e6, { breaks: true }));
+    beat.foes.filter((f) => !f.gone).forEach((f) => { f.spawning = 0; hurtFoe(beat, f, 1e6, { breaks: true }); });
+    check(Math.abs(xpOf(world) - xpOf(beat)) < 0.01 && xpOf(world) > 0, `lighting paid ${xpOf(world)}, beating them paid ${xpOf(beat)}`);
+  }
+});
+test("fallen heroes and lost phones can't light stones, and can't get the others stuck", () => {
+  const world = lightWorld(3), [up, down, gone] = world.heroes, { stones } = world.objective;
+  fallDown(world, down); Object.assign(gone, { away: true, awayFor: 1 });
+  runFor(world, 1, () => { calm(world); standAt(up, { x: 100, y: 100 }); standAt(down, stones[0]); standAt(gone, stones[1]); });
+  check(stones.every((s) => !s.progress), "somebody who isn't there lit a stone");
+  runFor(world, 20, () => { up.safe = 9; const next = stones.find((s) => s.progress < 1); if (next) standAt(up, next); });
+  check(world.phase === "clear", "stuck in " + world.phase);
+});
+test("after the stones are lit, there is time to look before a power gets picked", () => {
+  const world = lightWorld(1), [hero] = world.heroes, { stones } = world.objective;
+  while (world.phase === "fight" && world.time < 60) { calm(world); const next = stones.find((s) => s.progress < 1); if (next) standAt(hero, next); stepWorld(world); }
+  runFor(world, tune.ritual.look - 0.2);
+  check(world.choice.kind === "boon" && world.choice.options.every((o) => !o.progress), "a power started filling too soon");
+});
+test("five phones see the same stones, over shaky internet", async () => {
+  const { net, host, guests, all } = await friends(5, { delay: 0.08, shake: 0.06, repeat: 0.3 }, "keep");
+  host.start();
+  ticking(net, all, 1);
+  enterRoom(host.world, 2, 3, "blessing", "ritual");
+  const { stones } = host.world.objective;
+  ticking(net, all, 8, () => { calm(host.world); standAt(host.world.heroes[0], stones[0]); host.world.heroes.slice(1, 4).forEach((h) => standAt(h, stones[1])); });
+  ticking(net, all, 0.5, () => { calm(host.world); host.world.heroes.forEach((h) => standAt(h, { x: 100, y: 100 })); });
+  check(stones[1].progress === 1 && stones[0].progress > 0.3 && stones[0].progress < 1, "strange stones " + stones.map((s) => s.progress));
+  for (const g of guests) g.getView().objective.stones.forEach((s, i) => check(Math.abs(s.progress - stones[i].progress) < 0.03 && Math.abs(s.x - stones[i].x) < 1, `saw ${s.progress}, not ${stones[i].progress}`));
+});
+test("robots can light the stones in both places, alone and with friends", () => {
+  const words = [];
+  for (const dungeon of biomes) for (const size of [1, 2, 5]) {
+    let won = 0, seconds = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const world = lightWorld(size, { dungeon, seed, step: seed, map: seed });
+      world.heroes.forEach((h) => { h.person.level = 4; freshenStats(world, h); h.hp = h.stats.health; });
+      while (world.phase === "fight" && world.time < 150) { world.heroes.forEach((h) => { h.input = robotInput(world, h, "smart"); }); stepWorld(world); }
+      check(world.phase !== "fight", `${dungeon} with ${size}: never finished ${world.room.name}`);
+      if (world.phase === "clear") won++;
+      seconds += world.time / 6;
+    }
+    check(won >= 4, `${dungeon} with ${size}: lit them ${won} of 6`);
+    words.push(`${size}: ${won}/6 ${Math.round(seconds)}s`);
+  }
+  return words.join(", ");
 });

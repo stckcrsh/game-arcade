@@ -18,6 +18,19 @@ function choiceSpots(room, kind, count) {
   return picked.map((x) => ({ x, y: kind === "room" ? tune.choice.reach + 4 : room.h / 2 }));
 }
 
+// How many heroes stand in each circle? The stones in engine/objectives.js use this too.
+function countInside(circles, heroes) {
+  for (const circle of circles) circle.inside = 0;
+  for (const hero of heroes) { // one hero, one circle
+    const circle = circles.find((o) => farApart(o, hero) < tune.choice.reach);
+    if (circle) circle.inside++;
+  }
+}
+// Sounds for a circle that starts to fill, or fills up a bit more
+function circleNews(world, circle, before) {
+  if (circle.inside && !before) tell(world, "zoneOn", circle.x, circle.y);
+  else if (Math.floor(circle.progress * 5) > Math.floor(before * 5)) tell(world, "zoneTick", circle.x, circle.y, circle.progress * 100);
+}
 function stepChoice(world) {
   const { choice } = world, { options } = choice;
   if (choice.winner >= 0) {
@@ -28,19 +41,14 @@ function stepChoice(world) {
   // Only heroes who are up and connected count, so nobody has to wait for a lost phone.
   const voters = heroesUp(world);
   choice.need = voters.length;
-  for (const option of options) option.inside = 0;
-  for (const hero of voters) { // one hero, one circle
-    const option = options.find((o) => farApart(o, hero) < tune.choice.reach);
-    if (option) option.inside++;
-  }
+  countInside(options, voters);
   choice.wake -= tickSeconds;
   if (choice.wake > 0 || !voters.length) return;
   let best = Infinity, winners = [];
   options.forEach((option, i) => {
     const before = option.progress, speed = option.inside ? option.inside / voters.length / tune.choice.seconds : -tune.choice.decay;
     option.progress = limit(before + speed * tickSeconds, 0, 1);
-    if (option.inside && !before) tell(world, "zoneOn", option.x, option.y, i);
-    else if (Math.floor(option.progress * 5) > Math.floor(before * 5)) tell(world, "zoneTick", option.x, option.y, option.progress * 100);
+    circleNews(world, option, before);
     if (option.progress < 0.99999) return;
     // Two circles can fill in the same tick, so work out which one really got there first.
     const when = (1 - before) / speed;
@@ -56,7 +64,7 @@ function stepChoice(world) {
 function finishChoice(world) {
   const { choice } = world, won = choice.options[choice.winner];
   world.choice = null;
-  if (choice.kind === "boon") { grantBoon(world, won.boon, won.x, won.y); openDoors(world); } else enterRoom(world, won.room, world.step + 1, won.type);
+  if (choice.kind === "boon") { grantBoon(world, won.boon, won.x, won.y); openDoors(world); } else enterRoom(world, won.room, world.step + 1, won.type, won.objective);
 }
 
 // ----- What to offer -----
@@ -67,6 +75,7 @@ function offerBoons(world) {
   if (!picked.length) { openDoors(world); return; }
   const spots = choiceSpots(world.room, "boon", picked.length);
   startChoice(world, "boon", picked.map((boon, i) => ({ ...spots[i], boon })));
+  if (world.objective.kind === "ritual") world.choice.wake = tune.ritual.look;
 }
 function openDoors(world) {
   const plans = nextRooms(world), spots = choiceSpots(world.room, "room", plans.length);
@@ -91,7 +100,7 @@ function nextRooms(world) {
     const room = pickOne(world, maps, (i) => (world.visited.includes(i) ? 0.02 : 1));
     types = types.filter((k) => k !== type);
     maps = maps.filter((i) => i !== room);
-    plans.push({ room, type });
+    plans.push({ room, type, objective: pickObjective(world, type, step) });
   }
   for (let i = plans.length - 1; i > 0; i--) { const j = Math.floor(world.dice() * (i + 1)); [plans[i], plans[j]] = [plans[j], plans[i]]; } // mix up the order
   return plans;

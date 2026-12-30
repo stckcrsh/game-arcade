@@ -27,7 +27,7 @@ function moveCamera(view, seconds) {
   const x = room.w + 340 < halfW * 2 ? room.w / 2 : limit(target.x + 45 + Math.cos(target.face) * 26, halfW - 190, room.w + 150 - halfW);
   // Doors and stones have tall signs, so look up while they're there. The message bar needs room too.
   const kind = view.choice && view.choice.kind, bar = (camera.wide < camera.tall ? 106 : 54) / camera.scale;
-  const above = kind === "room" ? 195 + bar : 130, lookUp = kind ? 120 : 0;
+  const above = kind === "room" ? 220 + bar : 130, lookUp = kind ? 120 : 0;
   const y = room.h + above + 60 < halfH * 2 ? (room.h + 60 - above) / 2 : limit(target.y + 14 + Math.sin(target.face) * 16 - lookUp, halfH - above, room.h + 60 - halfH);
   const jump = !camera.ready || Math.hypot(x - camera.x, y - camera.y) > 500, part = jump ? 1 : 1 - Math.exp(-7 * seconds);
   camera.x += (x - camera.x) * part;
@@ -158,6 +158,8 @@ function drawScene(view, time, seconds) {
   const { choice } = view, near = optionNear(view), lit = (o) => o.inside > 0 || o === near;
   if (choice && choice.kind === "room") choice.options.forEach((o) => drawDoor(c, o, time, lit(o)));
   if (choice) drawChoiceFloor(c, view, time);
+  const stones = stonesToLight(view);
+  stones.forEach((s) => drawCircle(c, s, stoneLook(s).color, { busy: s.inside > 0 && s.progress < 1 }, time));
   if (view.dungeon.yard && view.coachStep === 0) {
     c.setLineDash([18, 12]); c.lineDashOffset = -time * 45; c.beginPath(); c.arc(coachSpot.x, coachSpot.y, coachSpot.r + Math.sin(time * 4) * 5, 0, 7); c.strokeStyle = ink; c.lineWidth = 13; c.stroke(); c.strokeStyle = "#ffe14a"; c.lineWidth = 7; c.stroke(); c.setLineDash([]);
   }
@@ -172,7 +174,8 @@ function drawScene(view, time, seconds) {
     ...view.foes.map((f) => ({ y: f.y, draw: () => { c.save(); c.translate(f.x, f.y); drawFoe(c, f, time, flashes.get("f" + f.id)); c.restore(); } })),
     ...view.heroes.map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); if (h.away) c.globalAlpha = 0.4; drawHero(c, h, personAt(view, h.id), time, flashes.get("h" + h.id)); c.restore(); } })),
     ...view.drops.filter((d) => d.owner < 0 || d.owner === view.mySlot).map((d) => ({ y: d.y, draw: () => drawDrop(c, d, time) })),
-    ...(choice && choice.kind === "boon" ? choice.options.map((o) => ({ y: o.y - 50, draw: () => drawStone(c, o, time, lit(o)) })) : []),
+    ...(choice && choice.kind === "boon" ? choice.options.map((o) => ({ y: o.y - 50, draw: () => drawStone(c, o, aboutOption(o), time, lit(o)) })) : []),
+    ...stones.map((s) => ({ y: s.y - 50, draw: () => drawStone(c, s, stoneLook(s), time, s.inside > 0 || s.progress >= 1) })),
     ...view.hazards.filter((h) => h.kind === "keg" || h.kind === "rubble" || mushroomCell[h.kind]).map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); drawHazardThing(c, h, time); c.restore(); } })),
     ...(view.chest ? [{ y: view.chest.y, draw: () => drawChest(c, view.chest, time) }] : []),
   ].sort((a, b) => a.y - b.y);
@@ -181,6 +184,7 @@ function drawScene(view, time, seconds) {
   view.shots.forEach((s) => drawShot(c, s, time));
   view.zones.forEach((z) => { if (!z.flying) return; if (z.kind !== "bomb") { pixelPicture(c, z.kind, z.flying[0], z.flying[1], 3); return; } pixelPicture(c, room.look === "throne" ? "mud" : "bomb", z.flying[0], z.flying[1], room.look === "throne" ? 4 : 2.6); });
   if (choice) choice.options.forEach((o, i) => drawSign(c, view, o, i));
+  stones.forEach((s) => drawStoneBar(c, s));
   view.heroes.forEach((h) => drawAboveHero(c, view, h, time));
   drawHighEffects(c);
   c.restore();
@@ -189,7 +193,7 @@ function drawScene(view, time, seconds) {
   drawPointers(c, view, time);
 }
 
-// Arrows at the edge of the screen for friends (and the doors) you can't see.
+// Arrows at the edge of the screen for friends, doors and stones you can't see.
 function drawPointers(c, view, time) {
   const point = (x, y, color, mark, big, nudge = 0) => {
     const sx = (x - camera.x) * camera.scale + camera.wide / 2, sy = (y - 30 - camera.y) * camera.scale + camera.tall / 2, pad = 38;
@@ -202,5 +206,6 @@ function drawPointers(c, view, time) {
   for (const h of view.heroes) if (h.id !== view.mySlot && !h.away) point(h.x, h.y, h.down ? "#ff5f6e" : slotColors[h.id], h.down ? "✚" : slotShapes[h.id], h.down);
   for (const d of view.drops) if (d.kind === "item" && d.owner === view.mySlot) point(d.x, d.y, rarities[d.rarity].color, "🎁");
   if (view.chest && !view.chest.open && view.phase === "clear") point(view.chest.x, view.chest.y, "#ffd24a", "✨", true);
+  stonesToLight(view).forEach((s, i) => { if (s.progress < 1) point(s.x, s.y, stoneLook(s).color, stoneLook(s).icon, true, i * 52); });
   if (view.choice && view.choice.winner < 0) view.choice.options.forEach((o, i) => point(o.x, o.y, aboutOption(o).color, aboutOption(o).icon, true, i * 52)); // side by side, never on top of each other
 }

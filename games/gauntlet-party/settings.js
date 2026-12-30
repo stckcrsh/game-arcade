@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 8;
+const gameVersion = 9;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules
@@ -56,6 +56,24 @@ const tune = {
     wake: 1.2, // seconds to look around before the circles start to fill
     hold: 0.9, // seconds to cheer after one wins
     doors: 3, // how many doors to pick from: 2 or 3
+  },
+
+  // "Hold on!" rooms: stay up until the time runs out
+  survival: {
+    seconds: 45, // how long you have to hold on
+    chance: 0.6, // how many of the Battle doors are "Hold on!" (1 is all of them, 0 is none)
+    extras: [2, 2, 3, 4, 5], // after the last wave, extra monsters come while fewer than this are left, for 1 to 5 players
+    every: 1.2, // seconds between those extra monsters
+  },
+  // "Light the stones!" rooms: stand in every circle to light it
+  ritual: {
+    chance: 0.5, // how many of the Blessing and Sanctuary doors are "Light the stones!"
+    stones: 3, // how many stones: 2 or 3. A Sanctuary always has 2
+    seconds: 6, // how long one stone takes when the whole party stands there
+    decay: 0.04, // how much an empty circle loses every second (1 is all of it). Lit stones stay lit
+    extras: [1, 2, 2, 3, 3], // after the last wave, extra monsters come while fewer than this are left, for 1 to 5 players
+    every: 3, // seconds between those extra monsters
+    look: 3, // seconds to look around before the power stones wake up, because you're already standing there
   },
 
   away: { grace: 20 }, // seconds a hero waits for a phone that lost its connection
