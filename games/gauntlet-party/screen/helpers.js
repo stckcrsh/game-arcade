@@ -24,11 +24,11 @@ function drawHelper(c, ally, person, time) {
 }
 
 // ----- Shots -----
-const shotGlow = { leaf: "150,235,130", gear: "255,210,110", wisp: "168,244,255" };
+const shotGlow = { leaf: "150,235,130", gear: "255,210,110", wisp: "168,244,255", card: "255,200,220" };
 function drawNewShot(c, shot, time) {
   c.fillStyle = `rgba(${shotGlow[shot.kind]},.5)`;
   for (let i = 1; i < 4; i++) { c.beginPath(); c.arc(-9 - i * 8, Math.sin(time * 18 + i * 1.7) * 4, 6 - i, 0, 7); c.fill(); }
-  if (shot.kind === "gear") c.rotate(time * 12);
+  if (shot.kind === "gear" || shot.kind === "card") c.rotate(time * 14);
   if (shot.kind === "leaf") c.rotate(Math.sin(time * 16) * 0.35);
   pixelPicture(c, shot.kind, 0, 0, 2.3);
 }

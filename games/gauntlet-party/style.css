@@ -23,7 +23,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 #helpButton { width: 92px; height: 92px; right: calc(28px + var(--r)); bottom: calc(136px + var(--b)); background: #35b36b; font-size: 34px; line-height: 1; animation: hop .7s infinite alternate; }
 #helpButton small { font-size: 12px; max-width: 78px; text-align: center; margin-top: 3px; }
 @keyframes hop { to { box-shadow: 0 0 0 10px rgba(126,231,135,.35), 0 5px 0 rgba(20,10,30,.5); } }
-#attackIcon { width: 64px; height: 64px; background: url(images/weapons.png?v=15) calc(var(--weapon, 0) * -64px) 0; image-rendering: pixelated; transform: rotate(20deg); }
+#attackIcon { width: 64px; height: 64px; background: url(images/weapons.png?v=16) calc(var(--weapon, 0) * -64px) 0; image-rendering: pixelated; transform: rotate(20deg); }
 .bigButtons #attackIcon { transform: rotate(20deg) scale(1.3); }
 .bigButtons #attackButton { width: 132px; height: 132px; font-size: 56px; }
 .bigButtons #specialButton { width: 100px; height: 100px; right: calc(168px + var(--r)); font-size: 42px; }
@@ -110,7 +110,7 @@ h2 { margin: 0 0 8px; font-size: 18px; } .sub { margin: -4px 0 10px; color: #fff
 #gearTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; } #gearHero b { color: var(--gold); font-size: 19px; } #gearHero small { color: var(--soft); }
 .gear { align-items: flex-start; } .slot { position: relative; text-align: left; margin-bottom: 6px; padding: 6px 10px; } .slot i, .item i { font-style: normal; font-size: 10px; padding: 2px 6px; border-radius: 7px; background: #e4572e; } .slot i { position: absolute; right: 6px; top: 6px; }
 .item { padding: 8px 12px; margin-bottom: 7px; border-radius: 14px; border: 2px solid; background: var(--plum2); text-align: left; cursor: pointer; } .item.worn { background: #a06be8; box-shadow: inset 5px 0 0 var(--gold); } .item p { margin: 5px 0 0; font-size: 13px; color: #ffe9b8; } .item .row { justify-content: flex-start; flex-wrap: wrap; margin-top: 8px; } .item .plain { background: #1c1430; } .item .plain:disabled { opacity: .45; }
-.pic { display: inline-block; width: 32px; height: 32px; vertical-align: middle; margin: -6px 2px -4px -4px; background: url(images/weapons.png?v=15) calc(var(--weapon) * -32px) 0 / auto 32px; image-rendering: pixelated; } .kind { font-size: 13px; margin: 1px 0 3px; color: #d9f0ff; }
+.pic { display: inline-block; width: 32px; height: 32px; vertical-align: middle; margin: -6px 2px -4px -4px; background: url(images/weapons.png?v=16) calc(var(--weapon) * -32px) 0 / auto 32px; image-rendering: pixelated; } .kind { font-size: 13px; margin: 1px 0 3px; color: #d9f0ff; }
 .itemTop { display: flex; justify-content: space-between; gap: 8px; } .stats { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; color: var(--soft); } .stats u { text-decoration: none; } .better { color: #8ff0a0; } .worse { color: #ff9c8a; }
 .earned { font-size: 21px; margin: 6px 0; } .earned b { color: var(--gold); margin-left: 12px; } .earned .up { display: inline-block; padding: 2px 12px; border-radius: 12px; background: var(--gold); color: var(--ink); }
 .finds { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .chip { padding: 6px 12px; border-radius: 13px; border: 2px solid; background: var(--plum2); font-size: 14px; } .chip small { display: block; font-size: 11px; }
@@ -154,10 +154,10 @@ h2 { margin: 0 0 8px; font-size: 18px; } .sub { margin: -4px 0 10px; color: #fff
 @media (max-width: 460px) { .spot i { width: 38px; height: 38px; font-size: 20px; } .spot b { font-size: 10px; padding: 0 5px; } .spot u { top: -21px; font-size: 21px; } }
 
 /* ----- The hero screen: levels, specials and talents ----- */
-.icon { display: inline-block; flex: none; width: 48px; height: 48px; background: url(images/talents.png?v=15) calc(var(--icon, 0) * -48px) 0 / auto 48px; image-rendering: pixelated; vertical-align: middle; }
-.icon.huge { width: 72px; height: 72px; background-size: auto 72px; background-position-x: calc(var(--icon, 0) * -72px); }
-#toasts .icon, .status .icon, .later .icon, .classCard .icon { width: 24px; height: 24px; background-size: auto 24px; background-position-x: calc(var(--icon, 0) * -24px); }
-.tracks .icon { width: 36px; height: 36px; background-size: auto 36px; background-position-x: calc(var(--icon, 0) * -36px); }
+.icon { display: inline-block; flex: none; width: 48px; height: 48px; --size: 48px; background: url(images/talents.png?v=16) calc(var(--icon, 0) * -1 * var(--size)) calc(var(--row, 0) * -1 * var(--size)) / calc(40 * var(--size)) auto; image-rendering: pixelated; vertical-align: middle; }
+.icon.huge { --size: 72px; width: 72px; height: 72px; }
+#toasts .icon, .status .icon, .later .icon, .classCard .icon { --size: 24px; width: 24px; height: 24px; }
+.tracks .icon { --size: 36px; width: 36px; height: 36px; }
 .tabs { display: flex; gap: 6px; max-width: 620px; margin: 0 auto 10px; }
 .tab { flex: 1; min-width: 0; min-height: 48px; padding: 6px 4px; border-radius: 14px; border: 3px solid rgba(255,255,255,.45); background: var(--plum); font-size: 16px; } .tab.chosen { border-color: #fff; background: var(--gold); color: var(--ink); }
 .tab i { font-style: normal; font-size: 12px; padding: 2px 7px; border-radius: 9px; background: #e4572e; color: #fff; }

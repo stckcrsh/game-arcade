@@ -1,10 +1,11 @@
 // ===== ART: loading the pixel pictures, and repainting heroes =====
 // Each file in images/ is a "sprite sheet": many small pictures in one big one, cut up as we draw.
-const artVersion = 15; // raise this when a picture changes, so phones don't keep the old one
+const artVersion = 16; // raise this when a picture changes, so phones don't keep the old one
 const art = {};
-const artFiles = ["guardian", "ranger", "elementalist", "wildheart", "warden", "engineer", "spiritbinder", "pets", "helpers", "monsters", "king", "champion", "squishy", "weapons", "chest", "decor", "floors", "creatures", "monsters2", "brute", "events", "town", "talents"];
-// images/talents.png is one row of 24 by 24 pictures, in this order: a lock, the specials, passives, then talents.
+const artFiles = ["guardian", "ranger", "elementalist", "wildheart", "warden", "engineer", "spiritbinder", "berserker", "trickster", "pets", "helpers", "monsters", "king", "champion", "squishy", "weapons", "chest", "decor", "floors", "creatures", "monsters2", "brute", "events", "town", "talents"];
+// images/talents.png has rows of 40 pictures, each 24 by 24, in this order: a lock, the specials, passives, then talents.
 const iconOrder = ["lock", ...specOrder, ...classOrder.map((cls) => classes[cls].passive.id), ...talentOrder];
+const iconsWide = 40; // style.css knows this number too
 const iconOf = (name) => Math.max(0, iconOrder.indexOf(name));
 function loadArt() { // a missing picture must not stop the game, so we carry on either way
   return Promise.all(artFiles.map((name) => new Promise((done) => {
@@ -86,6 +87,7 @@ const pixelArt = {
   acorn: ["...k...", "..kbk..", ".kkkkk.", "kvvvvvk", "kkkkkkk", "kobbbbk", "kobbbbk", ".kbbbk.", "..kkk.."],
   leaf: ["......kk", "..kkkGGk", ".kGGGgGk", "kGGGgGGk", "kGGgGGGk", "kGgGGGk.", "kgkkkk..", "k......."],
   gear: ["..kkk.kkk..", ".koookoook.", ".kooooooook", "kkoookkoook", "kooookkkook", "koookk.kook", "kooookkkook", "kkoookkoook", ".kooooooook", ".koookoook.", "..kkk.kkk.."],
+  card: ["kkkkkkkk", "kwwwwwwk", "kwrwwrwk", "kwrrrrwk", "kwwrrwwk", "kwwwwwwk", "kkkkkkkk"],
   wisp: ["....kkkk.", ".kkkwwwwk", "kwwwwkwkk", "kwwwwkwkk", ".kkkwwwwk", "....kkkk."],
   flower: ["..p..", ".ppp.", "ppypp", ".ppp.", "..p.."],
   dart: ["...y...", "..yyy..", ".yywyy.", "yywwwyy", ".yywyy.", "..yyy..", "...y..."],

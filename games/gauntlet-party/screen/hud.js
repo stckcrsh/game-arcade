@@ -58,7 +58,8 @@ function drawHud(view, seconds) {
     freshSpecial = Math.max(0, freshSpecial - seconds);
     tellLevelNews(view);
     put("attackIcon", "--weapon", heldWeapon(personAt(view, me.id)).cell);
-    put("specialIcon", "--icon", iconOf(spec || "lock"));
+    put("specialIcon", "--icon", iconOf(spec || "lock") % iconsWide);
+    put("specialIcon", "--row", Math.floor(iconOf(spec || "lock") / iconsWide));
     put("specialButton", "locked", !spec); // level 1: the button is there, so nothing moves later, but it's asleep
     put("specialButton", "ready", ready);
     put("specialButton", "fresh", freshSpecial > 0);

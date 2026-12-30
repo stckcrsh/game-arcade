@@ -6,6 +6,7 @@
 function passiveLands(world, hero, foe) {
   const { passive } = classes[hero.person.cls];
   if (hero.possessed > 0) soulBurst(world, hero, foe);
+  nearLands(world, hero, passive, foe);
   if (!passive.every || hero.hitCount % passive.every) return;
   if (passive.id === "keenEye") markFoe(world, hero, foe);
   if (passive.heal) littleHeal(world, hero, passive);
@@ -37,6 +38,8 @@ function attackMore(world, hero, foe) {
   if (slowOf(foe) > 0) more += extraOf(hero, "crystalEdge");
   if (extraOf(hero, "vantage") && !foesNear(world, hero, 110).length) more += extraOf(hero, "vantage");
   if (hero.possessed > 0) more += hero.stats.special.might + extraOf(hero, "buffMight");
+  if (hero.raging > 0) more += hero.stats.special.might + extraOf(hero, "buffMight");
+  if (hero.momentum) more += hero.momentum * (classes.berserker.passive.more + extraOf(hero, "momentum"));
   if (hero.growing > 0) { hero.growing--; more += extraOf(hero, "growth"); }
   if (hero.ignited) { more += extraOf(hero, "ignition"); hero.ignited = false; }
   return 1 + more / 100;

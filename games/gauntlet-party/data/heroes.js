@@ -48,5 +48,17 @@ const classes = {
     passive: { id: "soulEcho", name: "Soul Echo", about: "Every sixth hit, a ghost hits the same monster again.", every: 6, power: 0.45, rest: 2 },
     attack: { kind: "shot", shot: "wisp", damage: 13.6, range: 345, every: 0.58, windup: 0.11, speed: 450, homing: 6, push: 45 },
   },
+  berserker: {
+    name: "Berserker", icon: "🪓", about: "Big wild swings! The more you hit, the stronger you get.",
+    health: 132, speed: 1.02,
+    passive: { id: "momentum", name: "Momentum", about: "Every hit makes you a bit stronger, up to five times. Stop hitting and it slowly goes away.", more: 2, most: 5, hold: 3, fade: 0.6 },
+    attack: { kind: "arc", damage: 15, range: 98, angle: 1.3, every: 0.57, windup: 0.11, push: 180 },
+  },
+  trickster: {
+    name: "Trickster", icon: "🃏", about: "Fast and sneaky! Makes copies, zips behind monsters and hides in smoke.",
+    health: 110, speed: 1.1,
+    passive: { id: "opportunist", name: "Opportunist", about: "Run a little and then hit a monster, and you get faster for a moment.", walk: 70, more: 10, seconds: 2, rest: 6 },
+    attack: { kind: "arc", damage: 12, range: 90, angle: 1.15, every: 0.46, windup: 0.07, push: 80, pace: 0.85 },
+  },
 };
 const classOrder = Object.keys(classes);

@@ -5,7 +5,7 @@ let heroPage = "hero", heroFrom = "", trackShown = "", talentOpen = "", specPick
 let draft = null; // { spec, ranks } while you move points around. Only "Use this build" makes it real
 const canEdit = () => !session || session.phase === "camp"; // at home or in town, never in a dungeon
 
-const iconSpan = (name, more = "") => `<span class="icon ${more}" style="--icon:${iconOf(name)}"></span>`;
+const iconSpan = (name, more = "") => `<span class="icon ${more}" style="--icon:${iconOf(name) % iconsWide};--row:${Math.floor(iconOf(name) / iconsWide)}"></span>`;
 const pill = (words, more = "") => `<span class="pill ${more}">${words}</span>`;
 const pointWords = (n) => `${n} talent point${n === 1 ? "" : "s"}`;
 const buildOf = (hero) => ({ cls: hero.cls, level: hero.level, spec: draft ? draft.spec : hero.spec, ranks: draft ? draft.ranks : hero.ranks });

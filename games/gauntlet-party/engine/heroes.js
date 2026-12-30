@@ -8,7 +8,7 @@ function addHero(world, person) {
     act: "", actTime: 0, actLength: 1, struck: false, aim: 0,
     attackWait: 0, specialWait: 0, safe: 0, slowed: 0, slowBy: 0, revive: 0, helping: -1,
     input: noInput(), usedAttacks: null, usedSpecials: 0, target: 0, hitCount: 0, sinceHurt: 9, brave: 0, bark: 0, fleet: 0, gearRest: {},
-    shield: 0, shieldLeft: 0, afterSpecial: 0, glow: 0, mark: null, ignited: false, possessed: 0, possessHits: 0, growing: 0, // a shield soaks up hits, "glow" is the rest between heals from a Bastion
+    shield: 0, shieldLeft: 0, afterSpecial: 0, glow: 0, mark: null, ignited: false, possessed: 0, possessHits: 0, growing: 0, ...calmDown(), // a shield soaks up hits, "glow" is the rest between heals from a Bastion
   };
   world.heroes.push(hero);
   freshenStats(world, hero);
@@ -49,7 +49,7 @@ const heroesUp = (world) => world.heroes.filter(isUp);
 
 // How fast this hero walks right now. Friends' phones get this number to guess their own steps.
 function paceOf(hero) {
-  if (hero.away) return 0;
+  if (hero.away || hero.leap) return 0;
   if (hero.state === "down") return hero.stats.speed * tune.revive.crawl;
   let pace = hero.stats.speed;
   if (hero.act === "special") pace *= 0.35;
@@ -57,6 +57,9 @@ function paceOf(hero) {
   if (hero.helping >= 0) pace *= 0.3;
   if (hero.slowed > 0) pace *= 1 - hero.slowBy;
   if (hero.fleet > 0) pace *= 1.35;
+  if (hero.raging > 0) pace *= 1 + (hero.stats.special.speed + (hero.stats.bonus.rageSpeed || 0)) / 100;
+  if (hero.whirling > 0) pace *= 1 - hero.stats.special.slower;
+  if (hero.sneaky > 0) pace *= 1 + classes.trickster.passive.more / 100;
   if (hero.afterSpecial > 0) pace *= 1 + (hero.stats.bonus.speedAfter || 0) / 100;
   return pace;
 }
@@ -66,7 +69,7 @@ function stepHero(world, hero) {
   // The special only gets ready while there is a fight. Waiting in a safe room doesn't help.
   if (world.phase === "fight") hero.specialWait = Math.max(0, hero.specialWait - tickSeconds);
   if (hero.shieldLeft <= 0) hero.shield = 0;
-  for (const wait of ["attackWait", "safe", "slowed", "brave", "bark", "fleet", "shieldLeft", "afterSpecial", "glow", "possessed"]) hero[wait] = Math.max(0, hero[wait] - tickSeconds);
+  for (const wait of ["attackWait", "safe", "slowed", "brave", "bark", "fleet", "shieldLeft", "afterSpecial", "glow", "possessed", "raging", "whirling", "sneaky"]) hero[wait] = Math.max(0, hero[wait] - tickSeconds);
   hero.sinceHurt += tickSeconds;
   stepMark(hero);
   // The first message tells us how many presses came before this match. Those don't count.
@@ -74,7 +77,11 @@ function stepHero(world, hero) {
   if (hero.away) { hero.usedAttacks = input.attacks; hero.usedSpecials = input.specials; hero.act = ""; return; }
 
   const pushing = Math.hypot(input.x, input.y);
+  const was = { x: hero.x, y: hero.y };
+  if (hero.leap) stepLeap(world, hero);
   walkStep(world.room, hero, input.x, input.y, paceOf(hero), hero.radius);
+  stepMomentum(hero);
+  hero.strolled += farApart(hero, was);
   if (pushing > 0.15 && !hero.act) hero.face = Math.atan2(input.y, input.x);
 
   // Presses are counted, so a quick tap between two messages still works and never works twice.
@@ -215,7 +222,7 @@ function healHero(world, hero, amount) {
   if (hero.hp - before >= 1) tell(world, "heal", hero.x, hero.y, hero.hp - before, hero.slot);
 }
 function fallDown(world, hero) {
-  Object.assign(hero, { hp: 0, state: "down", act: "", revive: 0, helping: -1, shield: 0, possessed: 0, growing: 0 });
+  Object.assign(hero, { hp: 0, state: "down", act: "", revive: 0, helping: -1, shield: 0, possessed: 0, growing: 0, ...calmDown() });
   world.stats.downs++;
   tell(world, "down", hero.x, hero.y, 0, hero.slot);
 }

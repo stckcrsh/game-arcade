@@ -123,8 +123,7 @@ Object.assign(petSteps, {
   },
   // Every ghost likes a monster that no other ghost is chasing yet.
   ghost(world, pet, special) {
-    const foes = foesNear(world, pet.hero, 420), taken = world.allies.filter((a) => a !== pet && a.set === pet.set).map((a) => a.target);
-    const foe = (foes.includes(pet.target) && pet.target) || closestTo(pet, foes.filter((f) => !taken.includes(f))) || closestTo(pet, foes);
+    const foe = ownTarget(world, pet, 420);
     pet.target = foe;
     if (foe && farApart(pet, foe) < 46 + foe.radius) {
       if (pet.wait <= 0) Object.assign(pet, { act: "swing", actTime: 0, actLength: 0.35, struck: false, face: awayFrom(pet, foe), wait: special.every });
@@ -134,6 +133,10 @@ Object.assign(petSteps, {
   },
   soulGuard(world, pet, special) { petHunts(world, pet, closestTo(pet, foesNear(world, pet.hero, 360)), { speed: 275, every: special.every }); },
 });
+function ownTarget(world, pet, reach) { // helpers from the same tap have the same "set"
+  const foes = foesNear(world, pet.hero, reach), taken = world.allies.filter((a) => a !== pet && a.set === pet.set).map((a) => a.target);
+  return (foes.includes(pet.target) && pet.target) || closestTo(pet, foes.filter((f) => !taken.includes(f))) || closestTo(pet, foes);
+}
 // Turrets and drones shoot a line that always hits.
 function helperShoots(world, pet, special, foe) {
   if (!foe) return;

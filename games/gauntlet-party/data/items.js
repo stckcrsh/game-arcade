@@ -84,6 +84,20 @@ const items = {
   silverBell: { name: "Silver Bell", icon: "🔔", slot: "weapon", kind: "bell", main: { power: 6, health: 4 }, mods: [["guard", 4], ["haste", 6]] },
   midnightBell: { name: "Midnight Bell", icon: "🌌", slot: "weapon", kind: "bell", main: { power: 7 }, mods: [["health", 5], ["cool", 6]], effect: "quake" },
   frostyBell: { name: "Frosty Bell", icon: "🎐", slot: "weapon", kind: "bell", main: { power: 7 }, mods: [["haste", 6], ["guard", 4]], effect: "frostglass" },
+  // Weapons for the Berserker
+  chopAxe: { name: "Chop-Chop Axe", icon: "🪓", slot: "weapon", kind: "axe", main: { power: 8 }, mods: [["health", 5], ["haste", 6]] },
+  pizzaAxe: { name: "Pizza Cutter", icon: "🍕", slot: "weapon", kind: "axe", main: { haste: 9 }, mods: [["power", 5], ["health", 5]] },
+  dragonAxe: { name: "Dragon Axe", icon: "🐉", slot: "weapon", kind: "axe", main: { power: 7 }, mods: [["health", 5], ["haste", 6]], effect: "cinder" },
+  jollyAnchor: { name: "Jolly Anchor", icon: "⚓", slot: "weapon", kind: "anchor", main: { power: 6, guard: 3 }, mods: [["health", 5], ["cool", 6]] },
+  frozenAnchor: { name: "Frozen Anchor", icon: "🧊", slot: "weapon", kind: "anchor", main: { power: 7 }, mods: [["guard", 4], ["health", 5]], effect: "winter" },
+  stormAnchor: { name: "Storm Anchor", icon: "🌩️", slot: "weapon", kind: "anchor", main: { power: 7 }, mods: [["haste", 6], ["cool", 6]], effect: "storm" },
+  // Weapons for the Trickster
+  butterBlades: { name: "Butter Knives", icon: "🧈", slot: "weapon", kind: "daggers", main: { power: 6, haste: 3 }, mods: [["speed", 4], ["health", 5]] },
+  featherBlades: { name: "Feather Blades", icon: "🪶", slot: "weapon", kind: "daggers", main: { speed: 4, power: 4 }, mods: [["haste", 6], ["cool", 6]] },
+  zapBlades: { name: "Zip-Zap Blades", icon: "⚡", slot: "weapon", kind: "daggers", main: { power: 7 }, mods: [["haste", 6], ["speed", 4]], effect: "storm" },
+  pocketCards: { name: "Pocket Cards", icon: "🂡", slot: "weapon", kind: "cards", main: { power: 8 }, mods: [["cool", 6], ["haste", 6]] },
+  glitterCards: { name: "Glitter Cards", icon: "🎴", slot: "weapon", kind: "cards", main: { power: 7 }, mods: [["haste", 6], ["speed", 4]], effect: "sparkler" },
+  jokerCards: { name: "Joker Cards", icon: "🃏", slot: "weapon", kind: "cards", main: { power: 7 }, mods: [["cool", 6], ["health", 5]], effect: "boom" },
 };
 for (const id in items) if (items[id].kind) items[id].cls = weaponKinds[items[id].kind].cls;
 const itemOrder = Object.keys(items);

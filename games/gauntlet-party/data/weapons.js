@@ -43,6 +43,16 @@ const weaponKinds = {
     cls: "spiritbinder", name: "Bell", icon: "🔔", feel: "Round", about: "DING! Hits everybody around you, on all sides.", every: 1.15, damage: 1.02,
     attack: { kind: "slam", range: 98, reach: 0, radius: 112, windup: 0.13, length: 0.36, push: 130, pace: 0.75 },
   },
+  axe: { cls: "berserker", name: "Axe", icon: "🪓", feel: "Steady", about: "Wide swings that hit everybody in front of you.", every: 1, damage: 1, attack: {} },
+  anchor: {
+    cls: "berserker", name: "Anchor", icon: "⚓", feel: "Slow and mighty", about: "So heavy! It bonks everybody around the spot where it lands.", every: 1.5, damage: 1.5,
+    attack: { kind: "slam", range: 106, reach: 68, radius: 78, windup: 0.24, length: 0.48, push: 320, pace: 0.5 },
+  },
+  daggers: { cls: "trickster", name: "Two blades", icon: "🗡️", feel: "Quick", about: "Fast little swings, and you keep running.", every: 1, damage: 1, attack: {} },
+  cards: {
+    cls: "trickster", name: "Cards", icon: "🃏", feel: "Far", about: "Throw cards that fly through one monster and hit the next.", every: 1.05, damage: 0.92,
+    attack: { kind: "shot", shot: "card", range: 330, windup: 0.08, speed: 640, push: 45, through: 1, fade: 0.6, wide: 11 },
+  },
 };
 const kindsFor = (cls) => Object.keys(weaponKinds).filter((k) => weaponKinds[k].cls === cls);
 

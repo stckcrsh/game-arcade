@@ -111,6 +111,36 @@ const specs = {
     about: "A ghost flies into you! You glow and hit harder, and every third hit bursts.",
     special: { kind: "possess", cooldown: 34, windup: 0.15, length: 0.4, seconds: 9, might: 25, power: 0.5, radius: 80 },
   },
+  ravager: {
+    cls: "berserker", name: "Rampage", track: "Ravager", role: "Power up", easy: "Easy",
+    about: "ROAR! For a while you hit harder and run faster.",
+    special: { kind: "rampage", cooldown: 32, windup: 0.12, length: 0.35, seconds: 8, might: 25, speed: 12 },
+  },
+  whirlblade: {
+    cls: "berserker", name: "Whirlwind", track: "Whirlblade", role: "Smash", easy: "Easy",
+    about: "Spin, spin, spin! Everybody close to you gets hit, and you can still walk.",
+    special: { kind: "whirlwind", cooldown: 28, windup: 0.1, length: 0.25, seconds: 4, radius: 112, power: 0.5, every: 0.5, slower: 0.1 },
+  },
+  earthshaker: {
+    cls: "berserker", name: "Earthbreaker", track: "Earthshaker", role: "Smash", easy: "Easy",
+    about: "Jump at a monster and land with a huge BOOM. A wave rolls out from it.",
+    special: { kind: "earthbreaker", cooldown: 34, windup: 0.12, length: 0.6, aims: true, range: 330, power: 2, radius: 105, wave: 0.6, waveRadius: 190 },
+  },
+  illusionist: {
+    cls: "trickster", name: "Shadow Clones", track: "Illusionist", role: "Helper", easy: "Easy",
+    about: "Two shadow copies of you jump out and fight too.",
+    special: { kind: "clones", cooldown: 35, windup: 0.15, length: 0.4, seconds: 8, power: 0.35, every: 1, count: 2, reach: 230, distract: 0.75 },
+  },
+  assassin: {
+    cls: "trickster", name: "Phantom Strike", track: "Assassin", role: "Smash", easy: "Medium",
+    about: "Zip! You are behind the monster, and it gets one huge hit.",
+    special: { kind: "phantom", cooldown: 25, windup: 0.1, length: 0.35, aims: true, range: 340, power: 2 },
+  },
+  saboteur: {
+    cls: "trickster", name: "Smoke Ambush", track: "Saboteur", role: "Slow", easy: "Medium",
+    about: "Poof! Smoke slows monsters and hides friends from shots. Your next hit is a big one.",
+    special: { kind: "smoke", cooldown: 32, windup: 0.12, length: 0.35, seconds: 7, radius: 135, slow: 0.2, cover: 0.15, power: 0.8 },
+  },
 };
 const specOrder = Object.keys(specs);
 
@@ -317,6 +347,60 @@ const talentLists = {
     g3: { name: "Renewing Echo", gives: ["healAfter", 1], about: "Your special also heals {n}% of your health.", cheer: "Your special heals you a little!" },
     s3: { name: "Spectral Burst", gives: ["burstDamage", 12], about: "The bursts hit {n}% harder.", cheer: "Your bursts hit harder!" },
     cap: { name: "Transcendent Form", gives: ["transcend", 1], about: "The first burst also sends out a wave that hits monsters and slows them.", cheer: "Your first burst makes a wave!" },
+  },
+  ravager: {
+    g1: { name: "Power Strike", gives: ["might", 4], about: "Normal attacks hit {n}% harder.", cheer: "Your attacks hit harder!" },
+    s1: { name: "Frenzy", gives: ["buffSeconds", 1], about: "Rampage lasts {n} seconds longer.", cheer: "Your Rampage lasts longer!" },
+    g2: { name: "Battle Rhythm", gives: ["momentum", 0.5], about: "Each step of Momentum gives {n}% more power.", cheer: "Your Momentum is stronger!" },
+    s2: { name: "Reckless Rush", gives: ["rageSpeed", 3], about: "Run {n}% faster than before in a Rampage.", cheer: "Your Rampage is faster!" },
+    g3: { name: "Recovery", gives: ["healAfter", 1], about: "Your special also heals {n}% of your health.", cheer: "Your special heals you a little!" },
+    s3: { name: "Raging Blows", gives: ["buffMight", 5], about: "Hit {n}% harder than before in a Rampage.", cheer: "Your Rampage hits harder!" },
+    cap: { name: "Unstoppable Momentum", gives: ["unstoppable", 1], about: "In a Rampage, your first hit with full Momentum makes a big wave and gives you a shield.", cheer: "Your Rampage makes a big wave!" },
+  },
+  whirlblade: {
+    g1: { name: "Swift Swing", gives: ["haste", 3], about: "Attack {n}% faster.", cheer: "You attack faster!" },
+    s1: { name: "Wide Sweep", gives: ["whirlSize", 10], about: "Whirlwind is {n}% wider.", cheer: "Your Whirlwind is wider!" },
+    g2: { name: "Fast Feet", gives: ["speed", 2], about: "Run {n}% faster.", cheer: "You run faster!" },
+    s2: { name: "Long Spin", gives: ["whirlSeconds", 0.5], about: "Spin {n} seconds longer.", cheer: "You spin longer!" },
+    g3: { name: "Weapons Ready", gives: ["crystalEdge", 4], about: "Hit slowed monsters {n}% harder.", cheer: "You hit slowed monsters harder!" },
+    s3: { name: "Cutting Wind", gives: ["whirlDamage", 12], about: "Whirlwind hits {n}% harder.", cheer: "Your Whirlwind hits harder!" },
+    cap: { name: "Cyclone Finish", gives: ["cyclone", 1], about: "Your spin ends with a big ring of wind that makes monsters wobble.", cheer: "Your spin ends with a big ring!" },
+  },
+  earthshaker: {
+    g1: { name: "Tough Hide", gives: ["health", 3], about: "{n}% more health.", cheer: "You have more health!" },
+    s1: { name: "Heavy Landing", gives: ["slamDamage", 12], about: "Your landing hits {n}% harder.", cheer: "You land harder!" },
+    g2: { name: "Brute Force", gives: ["crackShields", 5], about: "Hit monsters with shields {n}% harder.", cheer: "You hit shields harder!" },
+    s2: { name: "Cracked Earth", gives: ["slamSize", 10], about: "The BOOM is {n}% wider.", cheer: "Your BOOM is wider!" },
+    g3: { name: "Second Wind", gives: ["momentumHold", 0.5], about: "Momentum stays {n} seconds longer.", cheer: "Your Momentum stays longer!" },
+    s3: { name: "Rolling Wave", gives: ["waveDamage", 12], about: "The wave hits {n}% harder.", cheer: "Your wave hits harder!" },
+    cap: { name: "Tremor Chain", gives: ["tremor", 1], about: "A moment after you land, the floor goes BOOM one more time.", cheer: "The floor shakes twice now!" },
+  },
+  illusionist: {
+    g1: { name: "Fleetfoot", gives: ["speed", 2], about: "Run {n}% faster.", cheer: "You run faster!" },
+    s1: { name: "Lasting Reflection", gives: ["petSeconds", 1], about: "Your copies stay {n} seconds longer.", cheer: "Your copies stay longer!" },
+    g2: { name: "Quick Hands", gives: ["haste", 3], about: "Attack {n}% faster.", cheer: "You attack faster!" },
+    s2: { name: "Sharper Shadows", gives: ["petDamage", 12], about: "Your copies hit {n}% harder.", cheer: "Your copies hit harder!" },
+    g3: { name: "Escape Artist", gives: ["sneakSeconds", 0.3], about: "Opportunist makes you fast for {n} seconds longer.", cheer: "You stay fast for longer!" },
+    s3: { name: "False Target", gives: ["falseTarget", 0.25], about: "Monsters look at your copies {n} seconds longer.", cheer: "Your copies fool monsters longer!" },
+    cap: { name: "Mirror Troupe", gives: ["thirdClone", 1], about: "A third, weaker copy comes along.", cheer: "You have three copies now!" },
+  },
+  assassin: {
+    g1: { name: "Sharp Edge", gives: ["might", 4], about: "Normal attacks hit {n}% harder.", cheer: "Your attacks hit harder!" },
+    s1: { name: "Precision Strike", gives: ["burstDamage", 12], about: "Phantom Strike hits {n}% harder.", cheer: "Your Phantom Strike hits harder!" },
+    g2: { name: "Momentum Step", gives: ["speedAfter", 4], about: "After your special, run {n}% faster for 4 seconds.", cheer: "You run faster after your special!" },
+    s2: { name: "Shadow Exit", gives: ["exitShield", 3], about: "Phantom Strike gives you a shield worth {n}% of your health.", cheer: "Your Phantom Strike shields you!" },
+    g3: { name: "Ambusher", gives: ["ignition", 25], about: "Your first hit after a special is {n}% harder.", cheer: "Your first hit after a special is big!" },
+    s3: { name: "Phantom Echo", gives: ["phantomEcho", 20], about: "A shadow stays where you started, and bursts with {n}% power.", cheer: "You leave a bursting shadow behind!" },
+    cap: { name: "Marked for Return", gives: ["markedReturn", 1], about: "Hit the same monster again, and a shadow hits it too.", cheer: "A shadow helps you hit again!" },
+  },
+  saboteur: {
+    g1: { name: "Slippery", gives: ["health", 3], about: "{n}% more health.", cheer: "You have more health!" },
+    s1: { name: "Dense Smoke", gives: ["fieldSeconds", 1], about: "The smoke stays {n} seconds longer.", cheer: "Your smoke stays longer!" },
+    g2: { name: "Nimble Weapon", gives: ["haste", 3], about: "Attack {n}% faster.", cheer: "You attack faster!" },
+    s2: { name: "Wider Cover", gives: ["fieldSize", 10], about: "The smoke is {n}% wider.", cheer: "Your smoke is wider!" },
+    g3: { name: "Uncatchable", gives: ["uncatchable", 5], about: "Webs and other sticky things let go of you {n}% sooner.", cheer: "Sticky things let go of you sooner!" },
+    s3: { name: "Surprise Cut", gives: ["surprise", 20], about: "Your big hit from the smoke gets {n}% more power.", cheer: "Your surprise hit is bigger!" },
+    cap: { name: "Hidden Exit", gives: ["hiddenExit", 1], about: "When the smoke is done, it goes BOOM and shields friends inside.", cheer: "Your smoke ends with a BOOM!" },
   },
 };
 // What the game picks when it chooses for you (Guided). One place for each point, from level 3 to 20.

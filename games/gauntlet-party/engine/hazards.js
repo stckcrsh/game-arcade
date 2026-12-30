@@ -117,6 +117,7 @@ function useHazard(world, hazard) {
 function slowHero(hero, amount, seconds) {
   const now = hero.slowed > 0 ? hero.slowBy : 0;
   if (amount < now) return;
+  seconds *= 1 - extraOf(hero, "uncatchable") / 100;
   hero.slowBy = Math.min(amount, tune.hero.mostSlow);
   hero.slowed = Math.max(amount > now ? 0 : hero.slowed, seconds);
 }

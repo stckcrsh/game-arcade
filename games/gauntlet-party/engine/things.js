@@ -45,7 +45,7 @@ function stepFoeShot(world, shot) {
       shotEnds(world, shot, null);
       return;
     }
-    hurtHero(world, hero, shot.damage, shot.angle, 90);
+    hurtHero(world, hero, shot.damage * smokeCover(world, hero), shot.angle, 90);
     shotEnds(world, shot, null);
   }
 }

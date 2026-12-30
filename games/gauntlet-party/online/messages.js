@@ -49,7 +49,7 @@ function readInput(data) {
 
 // ----- Frames: one picture of the match, squashed into lists of whole numbers -----
 const acts = ["", "swing", "special", "windup", "recover", "cast", "dizzy", "rush"];
-const shotKinds = ["arrow", "spark", "bolt", "dart", "bone", "thorn", "acorn", "leaf", "gear", "wisp"], zoneKinds = ["swipe", "bomb", "ember", "web", "spore", "aim", "path", "bastion", "shock", "storm", "trap", "meteor", "flame", "blizzard", "seed", "bearSlam", "garden", "grove", "vines", "mine"], zoneShapes = ["circle", "cone", "line"], dropKinds = ["heart", "item"], phases = ["fight", "clear", "won", "lost"];
+const shotKinds = ["arrow", "spark", "bolt", "dart", "bone", "thorn", "acorn", "leaf", "gear", "wisp", "card"], zoneKinds = ["swipe", "bomb", "ember", "web", "spore", "aim", "path", "bastion", "shock", "storm", "trap", "meteor", "flame", "blizzard", "seed", "bearSlam", "garden", "grove", "vines", "mine", "whirl", "smoke", "echo"], zoneShapes = ["circle", "cone", "line"], dropKinds = ["heart", "item"], phases = ["fight", "clear", "won", "lost"];
 const whole = Math.round, times100 = (n) => Math.round(n * 100), by100 = (n) => n / 100, times10 = (n) => Math.ceil(n * 10), by10 = (n) => n / 10, same = (n) => n;
 
 // [name, get the number from the world, turn it back]. Both sides use the same lists.
@@ -61,9 +61,9 @@ const heroParts = [
   ["specialWait", (h) => times10(h.specialWait), by10], ["safe", (h) => times10(h.safe), by10], ["revive", (h) => times100(h.revive / tune.revive.seconds), by100],
   ["helping", (h) => h.helping, same], ["level", (h) => h.person.level, same], ["order", (h) => h.input.order, same],
   ["canHelp", (h) => { const friend = isUp(h) ? friendToHelp(h.world, h) : null; return friend ? friend.slot : -1; }, same], ["busy", (h) => (h.input.busy ? 1 : 0), same],
-  ["shield", (h) => Math.ceil(h.shield), same], ["glowing", (h) => (h.possessed > 0 ? 1 : 0), same],
+  ["shield", (h) => Math.ceil(h.shield), same], ["glowing", (h) => (h.possessed > 0 ? 1 : h.raging > 0 ? 2 : h.sneaky > 0 ? 3 : h.whirling > 0 ? 4 : 0), same], ["momentum", (h) => h.momentum, same],
 ];
-const allyKinds = ["knight", "hawk", "fox", "bear", "bunny", "treant", "turret", "miniTurret", "drone", "ghost", "soulGuard"];
+const allyKinds = ["knight", "hawk", "fox", "bear", "bunny", "treant", "turret", "miniTurret", "drone", "ghost", "soulGuard", "clone"];
 const allyParts = [ // helpers that fight next to a hero. "left" is how much of their time is left
   ["id", (a) => a.id, same], ["kind", (a) => allyKinds.indexOf(a.kind), (n) => allyKinds[n]], ["x", (a) => whole(a.x), same], ["y", (a) => whole(a.y), same], ["face", (a) => times100(a.face), by100],
   ["act", (a) => acts.indexOf(a.act), (n) => acts[n]], ["part", (a) => times100(limit(a.actTime / a.actLength, 0, 1)), by100], ["left", (a) => times100(limit(1 - a.time / a.total, 0, 1)), by100], ["owner", (a) => a.hero.slot, same],

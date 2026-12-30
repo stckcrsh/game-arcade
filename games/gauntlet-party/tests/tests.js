@@ -609,11 +609,11 @@ test("levels go from 1 to 20 and stop", () => {
 });
 test("treasure always fits the class, and gear changes the numbers", () => {
   const dice = makeDice(9), seen = new Set(), rare = [0, 0, 0, 0, 0];
-  for (let i = 0; i < 6000; i++) { const cls = classOrder[i % classOrder.length], item = rollItem(dice, { cls, level: 1 }); check(goodItem(item, cls), "bad item " + JSON.stringify(item)); seen.add(item.b); rare[item.r]++; }
+  for (let i = 0; i < 12000; i++) { const cls = classOrder[i % classOrder.length], item = rollItem(dice, { cls, level: 1 }); check(goodItem(item, cls), "bad item " + JSON.stringify(item)); seen.add(item.b); rare[item.r]++; }
   check(seen.size === itemOrder.length, "never found " + itemOrder.filter((b) => !seen.has(b)));
   const plain = heroStats(somebody(), 1), dressed = heroStats(somebody("guardian", { worn: [{ b: "stormblade", r: 4, l: 5 }, { b: "tinVest", r: 2, l: 5 }] }), 1);
   check(dressed.damage > plain.damage && dressed.guard < 1 && dressed.effects.storm > 1, JSON.stringify(dressed));
-  return "of 6000: " + rare.join(", ");
+  return "of 12000: " + rare.join(", ");
 });
 test("strange gear from a friend's phone is thrown out", () => {
   const p = cleanPerson({ pid: "sneaky123", cls: "guardian", level: 10, talent: 7, worn: [[0, 0, 1], [1, 0, 1], [3, 0, 1], [2, 0, 1], [99, 0, 1], [9, 0, 500], "x"] });

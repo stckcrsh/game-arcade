@@ -40,6 +40,7 @@ function lookWay(face) {
 // ----- Heroes -----
 const heroCell = 88, heroFeet = 73;
 function drawHero(c, hero, person, time, flash = 0, tint = "#ff4a5a") {
+  if (hero.glowing === 4) hero = { ...hero, face: time * 16, act: "swing", part: 0.5 }; // Whirlwind: wheee!
   const step = strideOf("h" + hero.id, hero.x, hero.y), cls = person.cls, sheet = paintedHero(cls, heroColors[person.color], heroFaces[person.face]);
   const { tilt, way, flip } = lookWay(hero.down ? 1.57 : hero.face), side = Math.cos(hero.face) < 0 ? -1 : 1, back = way > 2;
   c.imageSmoothingEnabled = false;
@@ -47,6 +48,7 @@ function drawHero(c, hero, person, time, flash = 0, tint = "#ff4a5a") {
   c.save();
   if (hero.down) { c.translate(0, -8); c.rotate(-1.45 * side); c.translate(0, 26 + Math.sin(time * 3) * 1.5); }
   else if (hero.act === "swing") { const lunge = Math.sin(Math.min(1, hero.part) * Math.PI) * 7; c.translate(Math.cos(hero.face) * lunge, Math.sin(hero.face) * lunge * 0.6); } // lean into the hit
+  else if (hero.act === "special") c.translate(0, -jumpHeight(hero, person));
   if (back) drawHeroWeapon(c, hero, person, side, time);
   let row = 3, frame = way; // standing still
   if (step.moving > 0.4 && !hero.down) { row = way === 0 ? 0 : way === 4 ? 2 : 1; frame = stepFrame(step); if (way === 3 && tilt < -0.8) row = 2; }
@@ -61,6 +63,7 @@ function drawHero(c, hero, person, time, flash = 0, tint = "#ff4a5a") {
 }
 // The Avenging Spirit: the same knight as its owner, but see-through, pale blue and floating.
 function drawAlly(c, ally, person, time) {
+  if (ally.kind === "clone") { drawClone(c, ally, person, time); return; }
   if (helperRow[ally.kind] !== undefined) { drawHelper(c, ally, person, time); return; }
   if (petRow[ally.kind] !== undefined) { drawBigPet(c, ally, person, time); return; }
   if (ally.kind === "hawk") { // it flaps, and points where it flies
@@ -80,13 +83,14 @@ function drawAlly(c, ally, person, time) {
   drawHero(c, { id: "ally" + ally.id, x: ally.x, y: ally.y, face: ally.face, act: ally.act, part: ally.part, down: 0 }, { ...person, worn: [] }, time, 1, "#7fe3ff");
 }
 // Which square of images/weapons.png each thing is. Staffs and wands also have a glow color.
-const weaponCell = { sword: 0, shield: 1, bow: 2, staff: 3, potLid: 4, club: 5, hammer: 6, spear: 7, crossbow: 8, wand: 9, sling: 24, mitts: 27, sprout: 30, whip: 31, tosser: 32, wrench: 33, lantern: 34, bell: 35 };
+const weaponCell = { sword: 0, shield: 1, bow: 2, staff: 3, potLid: 4, club: 5, hammer: 6, spear: 7, crossbow: 8, wand: 9, sling: 24, mitts: 27, sprout: 30, whip: 31, tosser: 32, wrench: 33, lantern: 34, bell: 35, axe: 48, anchor: 49, daggers: 50, cards: 51 };
 const itemCell = {
   stormblade: 10, wideCleaver: 11, quickBow: 12, wintersWhisper: 13, twinflightBow: 14, owlStaff: 15, popcornStaff: 16, cinderstaff: 17,
   stonebreaker: 18, thundermaul: 19, briarPike: 20, railthorn: 21, sparklerWand: 22, frostglassWand: 23,
   beeSling: 25, berrySling: 26, zappyMitts: 28, campfireMitts: 29,
   sunStaff: 36, mushStaff: 37, snowWhip: 38, fireflyWhip: 39, toastTosser: 40, fizzTosser: 41, shockWrench: 42, wobbleWrench: 43,
   moonLantern: 44, booCandle: 45, midnightBell: 46, frostyBell: 47,
+  pizzaAxe: 52, dragonAxe: 53, frozenAnchor: 54, stormAnchor: 55, featherBlades: 56, zapBlades: 57, glitterCards: 58, jokerCards: 59,
 };
 const itemGlow = { popcornStaff: "255,240,170", cinderstaff: "255,150,70", owlStaff: "255,210,140", sparkWand: "255,235,130", sparklerWand: "255,150,210", moonLantern: "255,235,130", booCandle: "255,150,70" };
 const cellOf = (b) => (itemCell[b] === undefined ? weaponCell[items[b].kind] : itemCell[b]);
