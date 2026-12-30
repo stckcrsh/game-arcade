@@ -23,3 +23,4 @@
 - A bigger station you can go inside, guests to greet, and lots more items
 - Walk through the train while it is moving, and serve people in person
 - Real-looking people instead of animals
+- A big warning, a flashing button and a sound when the tray needs a refill

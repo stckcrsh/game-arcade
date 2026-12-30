@@ -25,6 +25,9 @@
     #buttons .topping { background: #cfd8f5; border: 3px solid transparent; padding: 6px 10px; }
     #buttons .topping.picked { background: white; border-color: #35c46a; }
     .topping canvas { position: static; width: 28px; height: 28px; vertical-align: middle; margin-right: 5px; }
+    /* The Refill button flashes when your tray is empty. */
+    #buttons .needed { background: #ff5f5f; color: white; animation: flash 0.5s infinite alternate; }
+    @keyframes flash { to { transform: scale(1.12); background: #ffd166; color: #14213d; } }
     .icon { float: left; font-size: 1.7rem; margin-right: 8px; }
     #aboardButton { bottom: 42%; }
     #aboardButton.picked { background: #35c46a; }

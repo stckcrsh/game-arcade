@@ -155,8 +155,9 @@ function giveCocoa(seat) {
   if (mode !== "riding" || !rider) return;
   chosen = seat;
   if (rider.mood !== "wants" || refillLeft > 0) return;
-  if (mugs === 0) { message = "Your tray is empty! Refill it."; return; }
+  if (mugs === 0) { beep(220, 0.2); return; } // the big REFILL warning is already showing
   if (teapotLeft <= 0) mugs--;
+  if (mugs === 0) { beep(440, 0.18, 0.09, 0.15); beep(330, 0.3, 0.09, 0.35); } // uh-oh, empty!
   rider.mood = "served";
   rider.given = toppings[picked].id;
   flyingMugs.push({ rider, part: 0, rightTopping: picked === rider.order, inPerson: closeTo(rider) });
@@ -401,6 +402,8 @@ function tapTrain(spot) {
 }
 
 // ===== UPDATE: move things =====
+function needsRefill() { return mode === "riding" && mugs === 0 && refillLeft <= 0; }
+
 // A spot on the train in the 3D world. "car" is which car, then forward, up and sideways from its middle.
 function onTrain(car, forward, up, side) {
   const spot = trackAt(trainSpot + car);
@@ -470,6 +473,7 @@ function update(seconds) {
   updateGuests(seconds);
   updateCamera(seconds);
   updateFlyingItems(seconds);
+  document.getElementById("refillButton").classList.toggle("needed", needsRefill());
   if (mode === "riding") {
     crystalLeft = Math.max(0, crystalLeft - seconds);
     gumdropLeft = Math.max(0, gumdropLeft - seconds);
@@ -484,7 +488,10 @@ function update(seconds) {
 
   if (refillLeft > 0) {
     refillLeft -= seconds;
-    if (refillLeft <= 0) mugs = mugsOnTray;
+    if (refillLeft <= 0) {
+      mugs = mugsOnTray;
+      beep(660, 0.12); beep(990, 0.2, 0.08, 0.1); // ding! ready to serve
+    }
   }
   for (const mug of flyingMugs) {
     mug.part += seconds * 2.2;
@@ -603,6 +610,19 @@ function drawBubble(rider) {
   if (rider.warmth <= 0) write("🥶", spot.x + 16, y - 16, 16);
 }
 
+// Tells you when to refill: a big warning when the tray is empty, and a small one for the last mug.
+function drawRefillWarning() {
+  if (needsRefill()) {
+    const grow = 1 + Math.sin(time * 8) * 0.08; // it pulses so you can't miss it
+    write("☕ REFILL! ☕", wide / 2, 66, 38 * grow, "#ff6b6b");
+    write("Press R, or tap the Refill button", wide / 2, 99, 18);
+  } else if (mode === "riding" && refillLeft > 0) {
+    write("Filling up...", wide / 2, 66, 24, "#ffd166");
+  } else if (mode === "riding" && mugs === 1) {
+    write("Last one!", wide - 64, 170, 15, "#ffd166");
+  }
+}
+
 function drawRideWords() {
   // Your tray of mugs.
   const showing = refillLeft > 0 ? Math.floor((1 - refillLeft / refillSeconds) * mugsOnTray) : mugs;
@@ -644,7 +664,8 @@ function drawWords() {
     const spot = flatSpot(place.x, place.y, place.z);
     if (spot.deep > 1) write(word.words, spot.x, spot.y, 22, "#ffd166");
   }
-  if (placeWordsLeft > 0 && placeNow) write(placeNow.name, wide / 2, 90, 34, "#ffffff");
+  if (!atStation) drawRefillWarning(); // last, so the bubbles can't cover it
+  if (placeWordsLeft > 0 && placeNow) write(placeNow.name, wide / 2, needsRefill() || refillLeft > 0 ? 145 : 90, 34, "#ffffff");
   const hint = mode === "riding" && aboard ? "Walk up to a bubble, pick the topping (1, 2, 3), then press Space or tap the rider!" : mode === "riding" ? "Pick the topping in the bubble (1, 2, 3), then tap the rider (or ← → and Space)." : "";
   write(message || hint, buildOpen ? 250 : wide / 2, tall - 24, buildOpen ? 15 : 18);
 }
