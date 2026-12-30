@@ -34,6 +34,16 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 - Going through a door doesn't heal anybody or help them up. Fallen friends come along, still fallen.
 - The numbers to tune are in `tune.choice` (`settings.js`), `roomKinds` (`data/rooms.js`) and `data/boons.js`.
 
+## Weapons and special gear
+
+- `attackFor` in `engine/heroes.js` builds a hero's attack once, in this order: class, weapon kind, special gear, talent. It's in `hero.stats.attack`. It is worked out from scratch each time, so taking gear off really takes it off.
+- `gearDo(world, hero, when)` wakes up every effect that waits for that moment (`hit`, `landed`, `popped`, `hurt`...).
+- One attack counts once for "every third hit", however many monsters it touches. A miss doesn't count.
+- Extra damage from gear never counts as an attack, so it can't start itself again. Pops never start more pops.
+- Gear can freeze or stun a monster only once in `tune.gearCalm` seconds. Champions and the king only get slowed.
+- Fires have a limit for each hero (`most`), and they disappear with the room.
+- Friends' phones work out which weapon to draw from the party list, so frames didn't get bigger.
+
 ## Online
 
 | Channel | From | What |
@@ -57,7 +67,9 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 - **A monster:** a row in `data/monsters.js` with one of the brains (`melee`, `bomber`, `shaman`), a drawing in `drawKind` in `screen/draw-people.js`, and a place in a room's waves.
 - **A room:** a row in `data/rooms.js`. It needs `doors`, `stones`, `chest` and `from` too. The tests check that they can be reached and don't touch.
 - **A power:** a row in `data/boons.js`, and its code in `engine/boons.js`.
-- **An item:** a row in `data/items.js`. A new `effect` also needs its words there and its code in `engine/rewards.js`.
+- **An item:** a row at the end of `data/items.js`. A weapon also needs a `kind`, and a square in `images/weapons.png` listed in `itemCell`.
+- **A special effect:** a row in `gearEffects` (`data/items.js`) that says when it starts, and its code in `gearJobs` (`engine/gear.js`).
+- **A kind of weapon:** a row in `data/weapons.js`, and how it is held in `drawHeroWeapon`.
 
 Then raise `gameVersion`, because all phones need the same lists.
 

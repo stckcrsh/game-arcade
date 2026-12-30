@@ -1,24 +1,33 @@
 // ===== GEAR: what your hero wears, the bag, and talents =====
 // Only open at home or at camp, so nobody has to wait in the middle of a fight.
 let gearFrom = "homeScreen", gearSlot = "weapon", gearPick = 0;
-const itemChip = (item) => `<span class="chip" style="border-color:${rarities[item.r].color}">${items[item.b].icon} ${items[item.b].name}<small style="color:${rarities[item.r].color}">${rarities[item.r].mark} ${rarities[item.r].name}</small></span>`;
+// Weapons have their own pixel pictures. Everything else has an emoji.
+const itemPicture = (item) => (items[item.b].kind ? `<span class="pic" style="--weapon:${cellOf(item.b)}"></span>` : items[item.b].icon);
+const itemChip = (item) => `<span class="chip" style="border-color:${rarities[item.r].color}">${itemPicture(item)} ${items[item.b].name}<small style="color:${rarities[item.r].color}">${rarities[item.r].mark} ${rarities[item.r].name}</small></span>`;
 
 function openGear() { gearFrom = nowShowing; gearPick = 0; drawGear(); }
 function drawGear() {
   const hero = myHero(), stats = heroStats(personOf(hero), hero.level);
   if (nowShowing !== "gearScreen") showScreen("gearScreen");
-  $("gearHero").innerHTML = `<b>${heroNames[hero.name]}</b> level ${hero.level} · 🪙 ${hero.coins}<br><small>❤️ ${stats.health} · ⚔️ ${Math.round(classes[hero.cls].attack.damage * stats.damage)} · 👟 ${Math.round(stats.speed)}${hero.level < topLevel ? ` · next level in ${xpForLevel(hero.level + 1) - hero.xp} XP` : " · top level!"}</small>`;
+  $("gearHero").innerHTML = `<b>${heroNames[hero.name]}</b> level ${hero.level} · 🪙 ${hero.coins}<br><small>❤️ ${stats.health} · ⚔️ ${Math.round(stats.attack.damage * stats.damage)} · 👟 ${Math.round(stats.speed)}${hero.level < topLevel ? ` · next level in ${xpForLevel(hero.level + 1) - hero.xp} XP` : " · top level!"}</small>`;
   drawTalents(hero);
   $("slotList").innerHTML = "";
   for (const slot of slotOrder) {
     const button = document.createElement("button"), item = hero.bag.find((i) => i.u === hero.worn[slot]), fresh = hero.bag.some((i) => i.fresh && items[i.b].slot === slot && goodItem(i, hero.cls));
     button.className = "pick slot" + (slot === gearSlot ? " chosen" : "");
-    button.innerHTML = item ? `<b>${items[item.b].icon} ${items[item.b].name}</b><small style="color:${rarities[item.r].color}">${gearSlots[slot]} · ${rarities[item.r].name}</small>` : `<b>${gearSlots[slot]}</b><small>nothing yet</small>`;
+    button.innerHTML = item ? `<b>${itemPicture(item)} ${items[item.b].name}</b><small style="color:${rarities[item.r].color}">${gearSlots[slot]} · ${rarities[item.r].name}</small>` : `<b>${gearSlots[slot]}</b><small>nothing yet</small>`;
     if (fresh) button.innerHTML += "<i>NEW</i>";
     button.addEventListener("click", () => { gearSlot = slot; gearPick = 0; drawGear(); });
     $("slotList").append(button);
   }
   drawBag(hero);
+}
+// How a weapon would feel in this hero's hand: how hard it hits, and how often.
+function weaponWords(hero, item) {
+  const { cls, kind } = items[item.b], { name, icon, feel, about } = weaponKinds[kind];
+  if (cls !== hero.cls) return `<div class="kind">${icon} ${name} · only for ${classes[cls].name}s</div>`;
+  const others = wornItems(hero).filter((i) => items[i.b].slot !== "weapon"), stats = heroStats({ ...personOf(hero), worn: [...others, item] }, hero.level);
+  return `<div class="kind">${icon} <b>${name}</b> · ${feel} · hits for ${Math.round(stats.attack.damage * stats.damage)}, every ${(stats.attack.every * stats.hurry).toFixed(1)} seconds<br>${about}</div>`;
 }
 function drawBag(hero) {
   const worn = hero.bag.find((i) => i.u === hero.worn[gearSlot]), box = $("bagList");
@@ -31,7 +40,7 @@ function drawBag(hero) {
     const words = names.map((s) => { const now = stats[s] || 0, change = now - (old[s] || 0); return `<span>${now}% ${statNames[s]}${worn && worn !== item && change ? ` <u class="${change > 0 ? "better" : "worse"}">${change > 0 ? "▲" : "▼"}${Math.abs(change)}</u>` : ""}</span>`; }).join("");
     row.className = "item" + (item === worn ? " worn" : "") + (gearPick === item.u ? " open" : "");
     row.style.borderColor = rarity.color;
-    row.innerHTML = `<div class="itemTop"><b>${about.icon} ${about.name}${item.fresh ? " <i>NEW</i>" : ""}</b><small style="color:${rarity.color}">${rarity.mark} ${rarity.name} · power ${item.l}</small></div><div class="stats">${words}</div>${about.effect ? `<p>${rarity.mark} ${effectWords[about.effect]}</p>` : ""}`;
+    row.innerHTML = `<div class="itemTop"><b>${itemPicture(item)} ${about.name}${item.fresh ? " <i>NEW</i>" : ""}</b><small style="color:${rarity.color}">${rarity.mark} ${rarity.name} · power ${item.l}</small></div>${about.kind ? weaponWords(hero, item) : ""}<div class="stats">${words}</div>${about.effect ? `<p>${rarity.mark} ${gearEffects[about.effect].about}</p>` : ""}`;
     row.addEventListener("click", () => { gearPick = gearPick === item.u ? 0 : item.u; if (item.fresh) { item.fresh = false; saveHero(hero); } drawGear(); });
     if (gearPick === item.u) {
       const tools = document.createElement("div");

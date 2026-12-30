@@ -14,16 +14,17 @@ const statNames = { power: "damage", health: "health", speed: "speed", haste: "a
 const statLimits = { power: 200, health: 200, speed: 30, haste: 45, cool: 45, guard: 45 };
 
 const items = {
-  // Weapons belong to one class
-  trustySword: { name: "Trusty Sword", icon: "🗡️", slot: "weapon", cls: "guardian", main: { power: 8 }, mods: [["health", 5], ["haste", 6]] },
-  wideCleaver: { name: "Soup Ladle of Doom", icon: "🥄", slot: "weapon", cls: "guardian", main: { power: 5, health: 6 }, mods: [["guard", 4], ["power", 5]] },
-  stormblade: { name: "Stormblade", icon: "⚡", slot: "weapon", cls: "guardian", main: { power: 8 }, mods: [["haste", 6], ["power", 5]], effect: "storm" },
-  willowBow: { name: "Willow Bow", icon: "🏹", slot: "weapon", cls: "ranger", main: { power: 8 }, mods: [["haste", 6], ["speed", 4]] },
-  quickBow: { name: "Hummingbird Bow", icon: "🪶", slot: "weapon", cls: "ranger", main: { haste: 9 }, mods: [["speed", 4], ["power", 5]] },
-  wintersWhisper: { name: "Winter's Whisper", icon: "🌨️", slot: "weapon", cls: "ranger", main: { power: 7 }, mods: [["cool", 6], ["power", 5]], effect: "winter" },
-  sparkWand: { name: "Spark Wand", icon: "🪄", slot: "weapon", cls: "elementalist", main: { power: 8 }, mods: [["cool", 6], ["haste", 6]] },
-  owlStaff: { name: "Sleepy Owl Staff", icon: "🦉", slot: "weapon", cls: "elementalist", main: { power: 4, cool: 6 }, mods: [["health", 6], ["power", 5]] },
-  popcornStaff: { name: "Popcorn Staff", icon: "🍿", slot: "weapon", cls: "elementalist", main: { power: 8 }, mods: [["haste", 6], ["cool", 6]], effect: "boom" },
+  // Weapons belong to one class. "kind" is how it attacks (data/weapons.js).
+  // New things go at the end of the list, because phones send an item's place in it.
+  trustySword: { name: "Trusty Sword", icon: "🗡️", slot: "weapon", kind: "sword", main: { power: 8 }, mods: [["health", 5], ["haste", 6]] },
+  wideCleaver: { name: "Soup Ladle of Doom", icon: "🥄", slot: "weapon", kind: "sword", main: { power: 5, health: 6 }, mods: [["guard", 4], ["power", 5]] },
+  stormblade: { name: "Stormblade", icon: "⚡", slot: "weapon", kind: "sword", main: { power: 8 }, mods: [["haste", 6], ["power", 5]], effect: "storm" },
+  willowBow: { name: "Willow Bow", icon: "🏹", slot: "weapon", kind: "bow", main: { power: 8 }, mods: [["haste", 6], ["speed", 4]] },
+  quickBow: { name: "Hummingbird Bow", icon: "🪶", slot: "weapon", kind: "bow", main: { haste: 9 }, mods: [["speed", 4], ["power", 5]] },
+  wintersWhisper: { name: "Winter's Whisper", icon: "🌨️", slot: "weapon", kind: "bow", main: { power: 7 }, mods: [["cool", 6], ["power", 5]], effect: "winter" },
+  sparkWand: { name: "Spark Wand", icon: "🪄", slot: "weapon", kind: "wand", main: { power: 8 }, mods: [["cool", 6], ["haste", 6]] },
+  owlStaff: { name: "Sleepy Owl Staff", icon: "🦉", slot: "weapon", kind: "staff", main: { power: 4, cool: 6 }, mods: [["health", 6], ["power", 5]] },
+  popcornStaff: { name: "Popcorn Staff", icon: "🍿", slot: "weapon", kind: "staff", main: { power: 8 }, mods: [["haste", 6], ["cool", 6]], effect: "boom" },
   // Everything else fits everybody
   paddedCoat: { name: "Padded Coat", icon: "🧥", slot: "armor", main: { health: 10 }, mods: [["guard", 4], ["power", 4]] },
   tinVest: { name: "Tin Can Vest", icon: "🥫", slot: "armor", main: { guard: 7 }, mods: [["health", 6], ["cool", 5]] },
@@ -38,18 +39,57 @@ const items = {
   stoneheart: { name: "Stoneheart Relic", icon: "🪨", slot: "relic", main: { health: 8 }, mods: [["guard", 4], ["health", 5]], effect: "stoneheart" },
   lifebinder: { name: "Lifebinder Shield", icon: "💚", slot: "relic", main: { guard: 5 }, mods: [["health", 6], ["cool", 5]], effect: "lifebinder" },
   mendingLantern: { name: "Mending Lantern", icon: "🏮", slot: "relic", main: { power: 5 }, mods: [["health", 5], ["haste", 5]], effect: "mend" },
+  // More weapons
+  bonkHammer: { name: "Big Bonk Hammer", icon: "🔨", slot: "weapon", kind: "hammer", main: { power: 8 }, mods: [["health", 5], ["guard", 4]] },
+  stonebreaker: { name: "Stonebreaker", icon: "⛏️", slot: "weapon", kind: "hammer", main: { power: 7 }, mods: [["guard", 4], ["power", 5]], effect: "crack" },
+  thundermaul: { name: "Thundermaul", icon: "🌩️", slot: "weapon", kind: "hammer", main: { power: 8 }, mods: [["haste", 6], ["health", 5]], effect: "quake" },
+  broomSpear: { name: "Broom of Bravery", icon: "🧹", slot: "weapon", kind: "spear", main: { power: 7, speed: 2 }, mods: [["haste", 6], ["health", 5]] },
+  briarPike: { name: "Briar Pike", icon: "🌵", slot: "weapon", kind: "spear", main: { power: 8 }, mods: [["haste", 6], ["guard", 4]], effect: "briar" },
+  clickyCrossbow: { name: "Clicky Crossbow", icon: "🎯", slot: "weapon", kind: "crossbow", main: { power: 8 }, mods: [["health", 5], ["haste", 6]] },
+  railthorn: { name: "Railthorn", icon: "🌹", slot: "weapon", kind: "crossbow", main: { power: 7 }, mods: [["power", 5], ["cool", 6]], effect: "rail" },
+  twinflightBow: { name: "Twinflight Bow", icon: "🕊️", slot: "weapon", kind: "bow", main: { power: 7 }, mods: [["haste", 6], ["speed", 4]], effect: "twin" },
+  cinderstaff: { name: "Cinderstaff", icon: "☄️", slot: "weapon", kind: "staff", main: { power: 7 }, mods: [["cool", 6], ["power", 5]], effect: "cinder" },
+  sparklerWand: { name: "Party Sparkler", icon: "🎆", slot: "weapon", kind: "wand", main: { power: 7 }, mods: [["haste", 6], ["cool", 6]], effect: "sparkler" },
+  frostglassWand: { name: "Frostglass Wand", icon: "🧊", slot: "weapon", kind: "wand", main: { power: 7 }, mods: [["cool", 6], ["health", 5]], effect: "frostglass" },
+  // More things for everybody
+  fleetstepBoots: { name: "Fleetstep Boots", icon: "👟", slot: "boots", main: { speed: 4, cool: 3 }, mods: [["cool", 5], ["health", 5]], effect: "fleetstep" },
+  ironrootArmor: { name: "Ironroot Armor", icon: "🌳", slot: "armor", main: { health: 6, guard: 3 }, mods: [["health", 6], ["guard", 4]], effect: "ironroot" },
+  rescueCharm: { name: "Rescue Charm", icon: "🛟", slot: "charm", main: { health: 7 }, mods: [["speed", 3], ["guard", 4]], effect: "rescue" },
+  treasureCompass: { name: "Adventurer's Compass", icon: "🗺️", slot: "relic", main: { speed: 3, power: 3 }, mods: [["speed", 3], ["haste", 5]], effect: "finder" },
 };
+for (const id in items) if (items[id].kind) items[id].cls = weaponKinds[items[id].kind].cls;
 const itemOrder = Object.keys(items);
-const effectWords = {
-  storm: "Every third hit jumps to nearby monsters as lightning.",
-  winter: "Arrows slow monsters, and sometimes freeze them.",
-  boom: "Monsters you stop pop, and hurt the ones next to them.",
-  thorns: "Monsters that hit you up close get poked back.",
-  ember: "Walking leaves little flames that burn monsters.",
-  echo: "Your special sometimes comes back right away.",
-  stoneheart: "After you help a friend up, hits hurt you half as much for a while.",
-  lifebinder: "Helping a friend up heals everybody close by.",
-  mend: "Stopping a monster heals you a little.",
+// What the special gear does. The code for each one is in engine/gear.js.
+// "when" is what starts it:
+//   hit      an attack touched a monster (once for each monster)
+//   landed   an attack hit something (once for the whole attack, and a miss doesn't count)
+//   popped   you stopped a monster        special  you used your special move
+//   hurt     a monster hurt you           poked    ...and it was close to you
+//   helped   you helped a friend up       cleared  the room is finished
+//   walking  you are moving in a fight    always   it changes your numbers all the time
+// "every: 3" means only every third time. "rest" is how many seconds it needs before it works again.
+const gearEffects = {
+  storm: { about: "Every third hit jumps to nearby monsters as lightning.", when: "landed", every: 3, reach: 210, damage: 11 },
+  winter: { about: "Arrows slow monsters, and sometimes freeze them.", when: "hit", slow: 1.6, chance: 0.14, freeze: 1 },
+  boom: { about: "Monsters you stop pop, and hurt the ones next to them.", when: "popped", reach: 95, damage: 12 },
+  thorns: { about: "Monsters that hit you up close get poked back.", when: "poked", damage: 13 },
+  ember: { about: "Walking leaves little flames that burn monsters.", when: "walking", rest: 0.32, radius: 32, seconds: 2.2, damage: 4, most: 7 },
+  echo: { about: "Your special sometimes comes back right away.", when: "special", chance: 0.25 },
+  stoneheart: { about: "After you help a friend up, hits hurt you half as much for a while.", when: "helped", seconds: 6 },
+  lifebinder: { about: "Helping a friend up heals everybody close by.", when: "helped", reach: 280, heal: 0.2 },
+  mend: { about: "Stopping a monster heals you a little.", when: "popped", heal: 0.025 },
+  crack: { about: "Breaks right through shields, and makes monsters wobble.", when: "hit", shield: 0.4, stun: 0.45 },
+  quake: { about: "Every third smash shakes the whole floor around it.", when: "landed", every: 3, reach: 150, damage: 13, push: 260 },
+  briar: { about: "Pokes one more monster, and prickles slow them down.", when: "hit", slow: 1.5 },
+  rail: { about: "Bolts fly through even more monsters.", when: "always", fade: 0.8 },
+  twin: { about: "Every third hit sends a second arrow at another monster.", when: "landed", every: 3, reach: 340, damage: 0.55 },
+  cinder: { about: "Every fourth hit leaves a small fire on the floor.", when: "landed", every: 4, radius: 54, seconds: 2.6, damage: 4, most: 2 },
+  sparkler: { about: "Every fourth hit bursts into a ring of sparks.", when: "landed", every: 4, sparks: 8, damage: 5 },
+  frostglass: { about: "Three hits on one monster make a burst of frost.", when: "hit", stacks: 3, reach: 92, damage: 8, freeze: 0.7, slow: 2 },
+  fleetstep: { about: "Run faster for a moment after your special.", when: "special", seconds: 1.6 },
+  ironroot: { about: "After a monster hurts you, bark protects you for a moment.", when: "hurt", rest: 9, big: 0.03, seconds: 3, guard: 0.35 },
+  rescue: { about: "Help friends up faster.", when: "always", faster: 0.35, least: 1.6 },
+  finder: { about: "Sometimes finds you extra treasure when a room is done.", when: "cleared", chance: 0.18 },
 };
 
 // An item is { b: which one, r: rarity, l: level }. Everything else is worked out from those.

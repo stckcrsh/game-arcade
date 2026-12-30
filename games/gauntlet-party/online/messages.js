@@ -45,7 +45,7 @@ function readInput(data) {
 
 // ----- Frames: one picture of the match, squashed into lists of whole numbers -----
 const acts = ["", "swing", "special", "windup", "recover", "cast", "dizzy"];
-const shotKinds = ["arrow", "volley", "spark"], zoneKinds = ["swipe", "bomb", "ember"], zoneShapes = ["circle", "cone"], dropKinds = ["heart", "item"], phases = ["fight", "clear", "won", "lost"];
+const shotKinds = ["arrow", "volley", "spark", "bolt", "dart"], zoneKinds = ["swipe", "bomb", "ember"], zoneShapes = ["circle", "cone"], dropKinds = ["heart", "item"], phases = ["fight", "clear", "won", "lost"];
 const whole = Math.round, times100 = (n) => Math.round(n * 100), by100 = (n) => n / 100, times10 = (n) => Math.ceil(n * 10), by10 = (n) => n / 10, same = (n) => n;
 
 // [name, get the number from the world, turn it back]. Both sides use the same lists.

@@ -18,6 +18,12 @@ const newsLooks = {
   hit: (n, mine) => { burst(n.x, n.y + 14, 5, ["#fff", "#ffe48a"], 170, 4); floatText(n.x, n.y - 14, n.v, mine ? "#ffffff" : "#cfc6e6", mine ? 22 : 15); },
   block: (n) => { burst(n.x, n.y + 14, 4, ["#ffd24a", "#fff"], 200, 3); floatText(n.x, n.y - 14, "clank!", "#c9d2dd", 15); },
   swing: (n) => slashes.push({ x: n.x, y: n.y, angle: n.v / 100, age: 0 }),
+  thrust: (n) => slashes.push({ x: n.x, y: n.y, angle: n.v / 100, age: 0, poke: true }),
+  slam: (n, mine) => { ring(n.x, n.y, n.v, "255,255,255", 0.3); burst(n.x, n.y, 7, ["#fff6d0", "#d8cdf0"], 190, 6); if (mine) shake = Math.max(shake, 3); },
+  quake: (n, mine) => { ring(n.x, n.y, n.v, "255,226,90", 0.55); ring(n.x, n.y, n.v * 0.6, "150,190,255", 0.4); burst(n.x, n.y, 12, ["#ffe14a", "#8aa8ff", "#fff"], 290, 6); shake = Math.max(shake, mine ? 7 : 3); },
+  frostPop: (n) => { ring(n.x, n.y, n.v, "170,230,255", 0.45); burst(n.x, n.y - 14, 10, ["#dff6ff", "#8fd8ff", "#fff"], 230, 6, 30); },
+  bark: (n, mine) => { ring(n.x, n.y, 62, "143,227,107", 0.6); burst(n.x, n.y - 24, 10, ["#8fe36b", "#b9793f"], 130, 6); if (mine) floatText(n.x, n.y - 92, "Bark!", "#8fe36b", 22); },
+  finder: (n, mine) => { if (mine) { floatText(n.x, n.y - 92, "Found something!", "#ffe14a", 22); ring(n.x, n.y, 80, "255,226,120", 0.6); } },
   pop: (n) => { burst(n.x, n.y - 14, 13, ["#fff6d0", "#d8cdf0", "#ffd24a"], 210, 9); ring(n.x, n.y - 10, n.v * 2.2, "255,246,208"); },
   bossPop: (n) => { for (let i = 0; i < 6; i++) setTimeout(() => burst(n.x + (Math.random() - 0.5) * 130, n.y - Math.random() * 110, 22, ["#8a6248", "#ffd24a", "#fff6d0", "#79a857"], 320, 11), i * 160); shake = 16; ring(n.x, n.y, 320, "255,210,74", 0.9); },
   ouch: (n, mine) => { burst(n.x, n.y - 24, 7, ["#ff6b5a", "#ffc2b0"], 190, 5); floatText(n.x, n.y - 66, "-" + n.v, "#ff8a7a", mine ? 26 : 17); if (mine) shake = Math.max(shake, 7); },
@@ -95,6 +101,12 @@ function drawHighEffects(c) {
   }
   for (const s of slashes) {
     const part = s.age / 0.16;
+    if (s.poke) { // a spear makes one long straight streak
+      const x = Math.cos(s.angle), y = Math.sin(s.angle), from = 40 + part * 50;
+      c.strokeStyle = `rgba(255,255,255,${0.85 * (1 - part)})`; c.lineWidth = 11 * (1 - part) + 2; c.lineCap = "round";
+      c.beginPath(); c.moveTo(s.x + x * from, s.y - 18 + y * from); c.lineTo(s.x + x * 168, s.y - 18 + y * 168); c.stroke();
+      continue;
+    }
     c.strokeStyle = `rgba(255,255,255,${0.85 * (1 - part)})`; c.lineWidth = 20 * (1 - part) + 3; c.lineCap = "round";
     c.beginPath(); c.arc(s.x, s.y - 16, 76, s.angle - 1.2, s.angle - 1.2 + 2.4 * Math.min(1, part * 1.6)); c.stroke();
   }

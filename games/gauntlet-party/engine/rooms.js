@@ -85,6 +85,7 @@ function roomCleared(world) {
   changePhase(world, last ? "won" : "clear");
   if (last) { givePrize(world); return; }
   boonRoomDone(world);
+  world.heroes.forEach((hero) => gearDo(world, hero, "cleared"));
   // First you get what the door promised. The next doors open after that.
   if (world.type === "blessing") offerBoons(world);
   else if (!world.chest) openDoors(world);

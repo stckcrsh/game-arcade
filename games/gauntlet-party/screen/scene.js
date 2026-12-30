@@ -38,6 +38,12 @@ function moveCamera(view, seconds) {
 function drawZone(c, zone, time) {
   if (zone.kind === "ember") { // friendly flames
     c.globalAlpha = 1 - zone.part * 0.7;
+    if (zone.r > 40) { // a fire from a staff: a warm patch with a ring of flames
+      c.fillStyle = "rgba(255,190,80,.4)"; c.beginPath(); c.ellipse(zone.x, zone.y, zone.r, zone.r * 0.75, 0, 0, 7); c.fill();
+      for (let i = 0; i < 5; i++) { const x = zone.x + Math.cos(i * 1.257 + 0.5) * zone.r * 0.62, y = zone.y + Math.sin(i * 1.257 + 0.5) * zone.r * 0.45, tall = 20 + Math.sin(time * 14 + i * 2) * 5; path(c, [[x - 9, y + 3], [x, y - tall], [x + 9, y + 3]], "#ff9f3a", 0); path(c, [[x - 4, y + 3], [x, y - tall * 0.55], [x + 4, y + 3]], "#ffe14a", 0); }
+      c.globalAlpha = 1;
+      return;
+    }
     for (let i = 0; i < 3; i++) { const x = zone.x + (i - 1) * 13, tall = 15 + Math.sin(time * 14 + i * 2 + zone.id) * 5; path(c, [[x - 7, zone.y + 3], [x, zone.y - tall], [x + 7, zone.y + 3]], i === 1 ? "#ffe14a" : "#ff9f3a", 0); }
     c.globalAlpha = 1;
     return;
@@ -67,6 +73,12 @@ function drawShot(c, shot, time) {
   if (shot.kind === "spark") {
     ["#ff9ce0", "#ffe14a", "#8fe36b"].forEach((color, i) => { c.fillStyle = color; c.fillRect(-20 - i * 9, Math.sin(time * 30 + i * 2) * 5 - 3, 7 - i, 7 - i); }); // a rainbow tail
     c.rotate(time * 9); pixelPicture(c, "spark", 0, 0, 3);
+  } else if (shot.kind === "dart") {
+    c.fillStyle = "rgba(255,240,170,.6)"; c.fillRect(-18, -2, 12, 4);
+    c.rotate(time * 12); pixelPicture(c, "dart", 0, 0, 2.2);
+  } else if (shot.kind === "bolt") {
+    c.fillStyle = "rgba(255,255,255,.5)"; c.fillRect(-46, -3, 28, 6);
+    pixelPicture(c, "bolt", 0, 0, 2.4);
   } else {
     if (shot.kind === "volley") path(c, [[38, 0], [-70, -22], [-70, 22]], "rgba(255,240,140,.55)", 0);
     pixelPicture(c, "arrow", 0, 0, shot.kind === "volley" ? 4.5 : 2.4);

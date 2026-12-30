@@ -4,7 +4,10 @@
 - Play it for real on phones, then change the numbers that feel wrong (see PLAYTEST.md)
 
 ## Someday
-- Pixel pictures for all 22 pieces of gear, instead of emoji
+- Pixel pictures for armor, boots, accessories and relics, instead of emoji
+- Gear sets: two pieces that do something extra together (Stormforged, Trailblazer, Lifewarden)
+- More weapons: Riftcleaver (sword waves), Bloomstaff (healing flowers)
+- Surprise bonuses, so two of the same item can be different
 - Walking pictures for the Shieldbearer, Bomber, Shaman and King Mudwhump
 - Draw the game in 3D with Three.js (decided: later, not now)
 - Bargains: a power that also has something bad about it
@@ -27,3 +30,4 @@
 - Levels, talents, treasure and gear that are saved
 - Pick the next room by standing at its door, five kinds of room, and a Goblin Champion
 - 12 party powers that last one adventure
+- Hammers, spears, crossbows and wands, 15 new pieces of gear, and pixel pictures for every weapon
