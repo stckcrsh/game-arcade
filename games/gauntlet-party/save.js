@@ -1,5 +1,5 @@
 // ===== SAVE: heroes live in this browser only =====
-// Each hero is { id, name, color, face, cls, level, xp, coins, bag, worn, talent, got, stock } and a build:
+// Each hero is { id, name, color, face, cls, level, xp, coins, bag, worn, got, stock } and a build:
 // { guided: does the game pick, want: the special to start with, spec: the special you have, ranks: talent points, rev }.
 // "level" and the points that are left are never trusted. They are worked out from the XP every time.
 // Clearing the browser's data erases them, and they don't travel to other phones.
@@ -23,15 +23,17 @@ function tidyHero(h) {
   for (const slot of slotOrder) { const item = h.worn && bag.find((i) => i.u === h.worn[slot]); if (item && items[item.b].slot === slot && goodItem(item, cls)) worn[slot] = item.u; }
   return {
     id: h.id, name: wholeOr(h.name, 0, heroNames.length - 1, 0), color: wholeOr(h.color, 0, heroColors.length - 1, 0), face: wholeOr(h.face, 0, heroFaces.length - 1, 0),
-    cls, xp, level, ...build, coins: wholeOr(h.coins, 0, 1e9, 0), talent: wholeOr(h.talent, 0, 2, -1),
+    cls, xp, level, ...build, coins: wholeOr(h.coins, 0, 1e9, 0),
     tier: wholeOr(h.tier, 0, lastTier, beaten), // older saves don't say who beat the king, so we guess from the level
     bag, worn, stock: tidyStock(h.stock), got: Array.isArray(h.got) ? h.got.filter((id) => typeof id === "string").slice(-rememberRewards) : [],
   };
 }
 // Saves from before the talents don't say anything about a build. Those heroes start with Guided, and with
-// the special that is most like their old talent. A build that isn't allowed keeps the parts that fit.
+// the special that is most like what they had. A build that isn't allowed keeps the parts that fit.
 function tidyBuild(h, cls, level) {
-  const old = oldGuardianTalents[h.talent], like = cls === "guardian" && !h.want && specsFor(cls).find((id) => specs[id].was === old);
+  // Rangers and Elementalists had one special each, "volley" and "frost". New heroes at level 1 had none yet.
+  const had = h.guided === undefined && level >= tune.talents.special ? { ranger: "volley", elementalist: "frost" }[cls] : h.spec;
+  const old = cls === "guardian" ? oldGuardianTalents[h.talent] : had, like = specsFor(cls).find((id) => old && specs[id].was === old);
   const want = isSpecFor(h.want, cls) ? h.want : like || defaultSpec(cls), spec = specIdOf({ cls, level, spec: isSpecFor(h.spec, cls) ? h.spec : want });
   const guided = h.guided !== false, ranks = guided ? guidedRanks(spec, level) : repairRanks({ cls, level, spec, ranks: h.ranks });
   const lost = !guided && !!h.ranks && typeof h.ranks === "object" && spentPoints(ranks) < Object.values(h.ranks).reduce((sum, n) => sum + (Number(n) || 0), 0);
@@ -102,7 +104,7 @@ const wornItems = (hero) => slotOrder.map((slot) => hero.bag.find((i) => i.u ===
 // Opening a place counts for all the heroes on this phone.
 const bestTier = (heroes) => Math.max(0, ...heroes.map((h) => h.tier));
 function personOf(hero) {
-  return cleanPerson({ tier: Math.max(hero.tier, bestTier(saved.heroes)), pid: hero.id, name: hero.name, color: hero.color, face: hero.face, cls: hero.cls, level: hero.level, talent: hero.talent, spec: hero.spec, ranks: hero.ranks, rev: hero.rev, worn: wornItems(hero).map((i) => [itemOrder.indexOf(i.b), i.r, i.l, i.up]) });
+  return cleanPerson({ tier: Math.max(hero.tier, bestTier(saved.heroes)), pid: hero.id, name: hero.name, color: hero.color, face: hero.face, cls: hero.cls, level: hero.level, spec: hero.spec, ranks: hero.ranks, rev: hero.rev, worn: wornItems(hero).map((i) => [itemOrder.indexOf(i.b), i.r, i.l, i.up]) });
 }
 
 // ----- Getting stronger -----

@@ -15,7 +15,7 @@ function cleanPerson(p) {
   // The special and the talents have to be allowed for this level. If not, only the parts that fit are kept.
   const level = isWhole(p.level, 1, topLevel) ? p.level : 1, spec = specIdOf({ cls: p.cls, level, spec: p.spec });
   return {
-    worn, talent: isWhole(p.talent, 0, 2) ? p.talent : -1, spec, ranks: repairRanks({ cls: p.cls, level, spec, ranks: p.ranks }), rev: isWhole(p.rev, 0, 1e9) ? p.rev : 0,
+    worn, spec, ranks: repairRanks({ cls: p.cls, level, spec, ranks: p.ranks }), rev: isWhole(p.rev, 0, 1e9) ? p.rev : 0,
     pid: p.pid, cls: p.cls, name: isWhole(p.name, 0, heroNames.length - 1) ? p.name : 0, color: isWhole(p.color, 0, heroColors.length - 1) ? p.color : 0,
     face: isWhole(p.face, 0, heroFaces.length - 1) ? p.face : 0, level, tier: isWhole(p.tier, 0, lastTier) ? p.tier : 0,
   };
@@ -49,7 +49,7 @@ function readInput(data) {
 
 // ----- Frames: one picture of the match, squashed into lists of whole numbers -----
 const acts = ["", "swing", "special", "windup", "recover", "cast", "dizzy", "rush"];
-const shotKinds = ["arrow", "volley", "spark", "bolt", "dart", "bone", "thorn"], zoneKinds = ["swipe", "bomb", "ember", "web", "spore", "aim", "path", "bastion", "shock"], zoneShapes = ["circle", "cone", "line"], dropKinds = ["heart", "item"], phases = ["fight", "clear", "won", "lost"];
+const shotKinds = ["arrow", "spark", "bolt", "dart", "bone", "thorn"], zoneKinds = ["swipe", "bomb", "ember", "web", "spore", "aim", "path", "bastion", "shock", "storm", "trap", "meteor", "flame", "blizzard", "seed"], zoneShapes = ["circle", "cone", "line"], dropKinds = ["heart", "item"], phases = ["fight", "clear", "won", "lost"];
 const whole = Math.round, times100 = (n) => Math.round(n * 100), by100 = (n) => n / 100, times10 = (n) => Math.ceil(n * 10), by10 = (n) => n / 10, same = (n) => n;
 
 // [name, get the number from the world, turn it back]. Both sides use the same lists.
@@ -63,7 +63,7 @@ const heroParts = [
   ["canHelp", (h) => { const friend = isUp(h) ? friendToHelp(h.world, h) : null; return friend ? friend.slot : -1; }, same], ["busy", (h) => (h.input.busy ? 1 : 0), same],
   ["shield", (h) => Math.ceil(h.shield), same],
 ];
-const allyKinds = ["knight"];
+const allyKinds = ["knight", "hawk"];
 const allyParts = [ // helpers that fight next to a hero. "left" is how much of their time is left
   ["id", (a) => a.id, same], ["kind", (a) => allyKinds.indexOf(a.kind), (n) => allyKinds[n]], ["x", (a) => whole(a.x), same], ["y", (a) => whole(a.y), same], ["face", (a) => times100(a.face), by100],
   ["act", (a) => acts.indexOf(a.act), (n) => acts[n]], ["part", (a) => times100(limit(a.actTime / a.actLength, 0, 1)), by100], ["left", (a) => times100(limit(1 - a.time / a.total, 0, 1)), by100], ["owner", (a) => a.hero.slot, same],
@@ -72,7 +72,7 @@ const foeParts = [
   ["id", (f) => f.id, same], ["kind", (f) => monsterOrder.indexOf(f.kind), (n) => monsterOrder[n]], ["x", (f) => whole(f.x), same], ["y", (f) => whole(f.y), same],
   ["face", (f) => times100(f.face), by100], ["hp", (f) => Math.ceil((f.hp / f.maxHp) * 100), by100], ["act", (f) => acts.indexOf(f.act), (n) => acts[n]],
   ["part", (f) => times100(limit(f.actTime / f.actLength, 0, 1)), by100],
-  ["mood", (f) => (f.freeze > 0 ? 1 : 0) + (f.stun > 0 ? 2 : 0) + (f.slow > 0 ? 4 : 0) + (f.spawning > 0 ? 8 : 0) + (f.target === "crystal" ? 16 : 0), same], ["link", (f) => f.link, same],
+  ["mood", (f) => (f.freeze > 0 ? 1 : 0) + (f.stun > 0 ? 2 : 0) + (slowOf(f) > 0 ? 4 : 0) + (f.spawning > 0 ? 8 : 0) + (f.target === "crystal" ? 16 : 0) + (f.marked ? 32 : 0), same], ["link", (f) => f.link, same],
 ];
 const hazardParts = [
   ["id", (h) => h.id, same], ["kind", (h) => hazardOrder.indexOf(h.kind), (n) => hazardOrder[n]], ["x", (h) => whole(h.x), same], ["y", (h) => whole(h.y), same],
@@ -146,6 +146,7 @@ function readEvent(data) { // gives undefined for a broken one
 }
 function packFrame(world) {
   for (const hero of world.heroes) hero.world = world;
+  for (const foe of world.foes) foe.marked = world.heroes.some((h) => isMarked(h, foe));
   return {
     n: world.run, t: world.tick, r: world.roomIndex, p: phases.indexOf(world.phase), e: world.step, y: kindOrder.indexOf(world.type), k: packChoice(world.choice), o: packObjective(world.objective), v: packEvent(world), g: world.boons.map((id) => boonOrder.indexOf(id)),
     q: world.queue.length + world.waves.length, c: world.coachStep, b: world.chest ? [world.chest.x, world.chest.y, world.chest.open ? 1 : 0] : 0,

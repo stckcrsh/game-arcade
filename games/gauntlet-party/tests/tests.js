@@ -97,13 +97,6 @@ test("a shield stops hits from the front but not from behind", () => {
   const hit = (way) => { const world = testWorld(), foe = put_(world, "shieldbearer", 600, 400); foe.face = Math.PI; hurtFoe(world, foe, 10, { way }); return foe.maxHp - foe.hp; };
   check(hit(0) === 2 && hit(Math.PI) === 10, `front ${hit(0)}, back ${hit(Math.PI)}`);
 });
-test("each special does its own thing", () => {
-  const cast = (cls) => { const world = testWorld([cls]), hero = world.heroes[0]; hero.person.level = 2; freshenStats(world, hero); const foes = [1, 2, 3].map((i) => put_(world, "dummy", hero.x + 40 + i * 50, hero.y)); hero.input.specials = 1; runFor(world, 1); return { world, hero, foes }; };
-  const g = cast("guardian"), r = cast("ranger"), e = cast("elementalist"); // the other two for Guardians are in progress-tests.js
-  check(g.world.zones.some((z) => z.kind === "bastion"), "no Bastion");
-  check(r.foes.every((f) => f.hp < f.maxHp), "volley should go through everybody");
-  check(e.foes.every((f) => f.freeze > 0), "frost should freeze everybody close");
-});
 test("a slime splits in two", () => {
   const world = testWorld(), foe = put_(world, "slime", 600, 400);
   hurtFoe(world, foe, 999, {});
@@ -624,7 +617,7 @@ test("treasure always fits the class, and gear changes the numbers", () => {
 });
 test("strange gear from a friend's phone is thrown out", () => {
   const p = cleanPerson({ pid: "sneaky123", cls: "guardian", level: 10, talent: 7, worn: [[0, 0, 1], [1, 0, 1], [3, 0, 1], [2, 0, 1], [99, 0, 1], [9, 0, 500], "x"] });
-  check(p.worn.length === 1 && p.worn[0].b === "trustySword" && p.talent === -1, JSON.stringify(p));
+  check(p.worn.length === 1 && p.worn[0].b === "trustySword", JSON.stringify(p));
 });
 test("every gear effect and talent does something, and nothing breaks", () => {
   const run = (cls, worn, talent = -1, level = 1) => { const world = testWorld([cls, "ranger"]); world.heroes[0].person = { ...somebody(cls, { worn, talent, level }), slot: 0 }; freshenStats(world, world.heroes[0]); return world; };
@@ -649,7 +642,6 @@ test("every gear effect and talent does something, and nothing breaks", () => {
       crack: "wobbly", quake: "quake", briar: "slowed", rail: "hit", twin: "hit", cinder: "embers", sparkler: "dart", frostglass: "frostPop", fleetstep: "fleet", ironroot: "bark", rescue: "up", finder: "hit" }[items[b].effect];
     check(kinds[sign], `${b} never did ${sign}`);
   }
-  for (const cls in oldTalents) for (let t = 0; t < 3; t++) { const world = run(cls, [], t, 5); check(world.heroes[0].stats.talent === oldTalents[cls][t].id, "no talent"); for (let n = 0; n < 4; n++) put_(world, "dummy", 250 + n * 40, 400); runFor(world, 8, () => { world.heroes[0].input.attack = true; world.heroes[0].input.specials++; }); }
 });
 // ----- Weapon kinds and special gear -----
 const holding = (b, r = items[b].effect ? 3 : 0) => [{ b, r, l: 1 }];

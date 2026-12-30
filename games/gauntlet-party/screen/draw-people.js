@@ -61,6 +61,15 @@ function drawHero(c, hero, person, time, flash = 0, tint = "#ff4a5a") {
 }
 // The Avenging Spirit: the same knight as its owner, but see-through, pale blue and floating.
 function drawAlly(c, ally, person, time) {
+  if (ally.kind === "hawk") { // it flaps, and points where it flies
+    const up = Math.sin(time * 16 + ally.id) > 0, dip = ally.act ? 14 : 0;
+    shadow(c, 13);
+    if (ally.left < 0.12 && Math.sin(time * 24) > 0) c.globalAlpha = 0.4;
+    c.translate(0, -42 + dip + Math.sin(time * 5) * 3);
+    if (Math.cos(ally.face) < 0) c.scale(-1, 1);
+    pixelPicture(c, up ? "hawkUp" : "hawkDown", 0, 0, 3);
+    return;
+  }
   const bob = Math.sin(time * 3 + ally.id) * 4 - 8, leaving = ally.left < 0.12 && Math.sin(time * 24) > 0;
   c.fillStyle = "rgba(150,230,255,.35)"; c.beginPath(); c.ellipse(0, 2, 30, 14, 0, 0, 7); c.fill();
   c.strokeStyle = "#a8f4ff"; c.lineWidth = 3; c.setLineDash([7, 6]); c.beginPath(); c.ellipse(0, 2, 30, 14, 0, 0, 7); c.stroke(); c.setLineDash([]);
@@ -166,6 +175,10 @@ function drawFoe(c, foe, time, flash = 0) {
   else drawGoblin(c, foe, look, { windup, bob, time, step, tint });
   c.restore();
   const { tall } = look;
+  if (foe.mood & 32) { // a Ranger's mark: four corners around it, like looking through binoculars
+    const w = about.radius + 13, top = -tall - 4, size = 11;
+    for (const [color, wide] of [[ink, 9], ["#ff5fa2", 5]]) { c.strokeStyle = color; c.lineWidth = wide; for (const [x, y, sx, sy] of [[-w, top, 1, 1], [w, top, -1, 1], [-w, 8, 1, -1], [w, 8, -1, -1]]) { c.beginPath(); c.moveTo(x + sx * size, y); c.lineTo(x, y); c.lineTo(x, y + sy * size); c.stroke(); } }
+  }
   if (frozen) { c.fillStyle = "rgba(190,240,255,.3)"; roundBox(c, -about.radius - 9, -tall + 6, about.radius * 2 + 18, tall, 9); c.fill(); c.strokeStyle = "#f2fcff"; c.lineWidth = 3; c.stroke(); }
   if (stunned) for (let i = 0; i < 3; i++) { c.fillStyle = "#ffe14a"; star(c, Math.cos(time * 5 + i * 2.1) * about.radius, -tall + 4 + Math.sin(time * 5 + i * 2.1) * 6, about.boss ? 12 : 6); }
   if (windup || foe.act === "cast") { c.font = `900 ${about.boss ? 40 : 26}px ${letters}`; c.textAlign = "center"; c.lineWidth = 6; c.lineJoin = "round"; c.strokeStyle = ink; c.fillStyle = foe.act === "cast" ? "#ffb3f5" : "#ffe14a"; const mark = foe.act === "cast" ? "♪" : "!"; c.strokeText(mark, 0, -tall - 2); c.fillText(mark, 0, -tall - 2); }

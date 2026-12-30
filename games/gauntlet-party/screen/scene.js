@@ -50,13 +50,56 @@ function drawBastion(c, zone, time) {
   }
   c.restore();
 }
+// A friendly circle on the floor. "edge" is its color.
+function drawGoodCircle(c, zone, edge, fill, dash = [14, 12]) {
+  c.fillStyle = fill; c.beginPath(); c.arc(zone.x, zone.y, zone.r, 0, 7); c.fill();
+  c.strokeStyle = ink; c.lineWidth = 7; c.stroke();
+  c.setLineDash(dash); c.strokeStyle = edge; c.lineWidth = 4; c.stroke(); c.setLineDash([]);
+}
+const farSpecials = {
+  storm(c, zone, time) {
+    drawGoodCircle(c, zone, "#ffd24a", "rgba(255,226,120,.2)");
+    for (let i = 0; i < 9; i++) { // arrows on their way down
+      const way = i * 2.4, far = Math.sqrt((i + 0.5) / 9) * zone.r * 0.85, fall = (time * 1.6 + i * 0.37) % 1, x = zone.x + Math.cos(way) * far, y = zone.y + Math.sin(way) * far - (1 - fall) * 170;
+      c.save(); c.globalAlpha = Math.min(1, fall * 3); c.translate(x, y); c.rotate(1.57); pixelPicture(c, "arrow", 0, 0, 2.4); c.restore();
+    }
+  },
+  trap(c, zone, time) {
+    c.strokeStyle = "rgba(94,203,255,.55)"; c.lineWidth = 3; c.setLineDash([7, 9]); c.beginPath(); c.arc(zone.x, zone.y, zone.r, 0, 7); c.stroke(); c.setLineDash([]);
+    c.fillStyle = ink; c.beginPath(); c.ellipse(zone.x, zone.y + 3, 21, 12, 0, 0, 7); c.fill();
+    c.fillStyle = "#5ecbff"; c.beginPath(); c.ellipse(zone.x, zone.y + 1, 17, 9, 0, 0, 7); c.fill();
+    pixelPicture(c, "bomb", zone.x, zone.y - 9, zone.part > 0.85 && Math.sin(time * 20) > 0 ? 1.8 : 2.4);
+  },
+  meteor(c, zone, time) { // blue circle: it's ours. The rock gets closer and closer
+    drawGoodCircle(c, zone, "#5ecbff", "rgba(94,203,255,.22)");
+    c.fillStyle = "rgba(20,10,30,.35)"; c.beginPath(); c.arc(zone.x, zone.y, zone.r * 0.6 * zone.part, 0, 7); c.fill();
+    const up = (1 - zone.part) * 420;
+    for (let i = 1; i < 5; i++) { c.fillStyle = i % 2 ? "rgba(255,154,60,.7)" : "rgba(255,226,74,.7)"; c.beginPath(); c.arc(zone.x + up * 0.45 + i * 13, zone.y - up - 20 - i * 27, 26 - i * 4 + Math.sin(time * 30 + i) * 3, 0, 7); c.fill(); }
+    pixelPicture(c, "rock2", zone.x + up * 0.45, zone.y - up - 20, 6);
+  },
+  blizzard(c, zone, time) {
+    c.globalAlpha = zone.part > 0.88 && Math.sin(time * 20) > 0 ? 0.5 : 1;
+    drawGoodCircle(c, zone, "#ffffff", "rgba(200,240,255,.42)", [5, 10]);
+    c.fillStyle = "#ffffff";
+    for (let i = 0; i < 22; i++) { // snow going around
+      const far = Math.sqrt((i + 0.5) / 22) * zone.r * 0.94, way = i * 2.4 + time * (1.5 - far / zone.r), size = 3 + (i % 3) * 2, x = zone.x + Math.cos(way) * far, y = zone.y + Math.sin(way) * far - 8;
+      c.fillRect(x - size, y - 1.5, size * 2, 3); c.fillRect(x - 1.5, y - size, 3, size * 2);
+    }
+    c.globalAlpha = 1;
+  },
+  seed(c, zone, time) {
+    c.strokeStyle = "#ffe14a"; c.lineWidth = 4;
+    for (let i = 0; i < 3; i++) { const way = time * 9 + i * 2.1, r = 26 + zone.part * 20; c.beginPath(); c.arc(zone.x, zone.y - 16, r, way, way + 1.1); c.stroke(); }
+  },
+};
 function drawZone(c, zone, time) {
+  if (farSpecials[zone.kind]) { farSpecials[zone.kind](c, zone, time); return; }
   if (zone.kind === "bastion") { drawBastion(c, zone, time); return; }
   if (zone.kind === "shock") { // Aftershock: gold cracks that pop in a moment
     c.strokeStyle = "rgba(255,210,74,.9)"; c.lineWidth = 5; c.beginPath(); c.arc(zone.x, zone.y, zone.r * (0.5 + zone.part * 0.5), 0, 7); c.stroke();
     return;
   }
-  if (zone.kind === "ember") { // friendly flames
+  if (zone.kind === "ember" || zone.kind === "flame") { // friendly flames
     c.globalAlpha = 1 - zone.part * 0.7;
     if (zone.r > 40) { // a fire from a staff: a warm patch with a ring of flames
       c.fillStyle = "rgba(255,190,80,.4)"; c.beginPath(); c.ellipse(zone.x, zone.y, zone.r, zone.r * 0.75, 0, 0, 7); c.fill();
@@ -111,8 +154,7 @@ function drawShot(c, shot, time) {
     c.fillStyle = "rgba(255,255,255,.5)"; c.fillRect(-46, -3, 28, 6);
     pixelPicture(c, "bolt", 0, 0, 2.4);
   } else {
-    if (shot.kind === "volley") path(c, [[38, 0], [-70, -22], [-70, 22]], "rgba(255,240,140,.55)", 0);
-    pixelPicture(c, "arrow", 0, 0, shot.kind === "volley" ? 4.5 : 2.4);
+    pixelPicture(c, "arrow", 0, 0, 2.4);
   }
   c.restore();
 }
@@ -197,7 +239,7 @@ function drawScene(view, time, seconds) {
     ...room.blocks.filter((b) => blockHeight[b[4]]).map((b) => ({ y: b[1] + b[3], draw: () => drawBlock(c, b, room.look) })),
     ...view.foes.map((f) => ({ y: f.y, draw: () => { c.save(); c.translate(f.x, f.y); drawFoe(c, f, time, flashes.get("f" + f.id)); c.restore(); } })),
     ...view.heroes.map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); if (h.away) c.globalAlpha = 0.4; drawHero(c, h, personAt(view, h.id), time, flashes.get("h" + h.id)); c.restore(); } })),
-    ...view.allies.map((a) => ({ y: a.y, draw: () => { c.save(); c.translate(a.x, a.y); drawAlly(c, a, personAt(view, a.owner), time); c.restore(); } })),
+    ...view.allies.map((a) => ({ y: a.y + (a.kind === "hawk" ? 70 : 0), draw: () => { c.save(); c.translate(a.x, a.y); drawAlly(c, a, personAt(view, a.owner), time); c.restore(); } })),
     ...view.drops.filter((d) => d.owner < 0 || d.owner === view.mySlot).map((d) => ({ y: d.y, draw: () => drawDrop(c, d, time) })),
     ...(choice && choice.kind === "boon" ? choice.options.map((o) => ({ y: o.y - 50, draw: () => (aboutOption(o).cell === undefined ? drawStone(c, o, aboutOption(o), time, lit(o)) : drawPickChest(c, o, time, lit(o))) })) : []),
     ...stones.map((s) => ({ y: s.y - 50, draw: () => drawStone(c, s, stoneLook(s), time, s.inside > 0 || s.progress >= 1) })),

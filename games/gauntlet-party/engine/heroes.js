@@ -8,7 +8,7 @@ function addHero(world, person) {
     act: "", actTime: 0, actLength: 1, struck: false, aim: 0,
     attackWait: 0, specialWait: 0, safe: 0, slowed: 0, slowBy: 0, revive: 0, helping: -1,
     input: noInput(), usedAttacks: null, usedSpecials: 0, target: 0, hitCount: 0, sinceHurt: 9, brave: 0, bark: 0, fleet: 0, gearRest: {},
-    shield: 0, shieldLeft: 0, afterSpecial: 0, glow: 0, // a shield soaks up hits, "glow" is the rest between heals from a Bastion
+    shield: 0, shieldLeft: 0, afterSpecial: 0, glow: 0, mark: null, ignited: false, // a shield soaks up hits, "glow" is the rest between heals from a Bastion
   };
   world.heroes.push(hero);
   freshenStats(world, hero);
@@ -26,9 +26,9 @@ function freshenStats(world, hero) {
 }
 function heroStats(person, level) {
   const kind = classes[person.cls], up = Math.min(level, 10) - 1 + Math.max(0, level - 10) * tune.hero.laterLevels, gear = gearStats(person.worn || []);
-  const old = oldTalents[person.cls], talent = old && person.level >= tune.talentLevel && person.talent >= 0 ? old[person.talent].id : "";
-  const bonus = talentBonus(person), spec = specIdOf(person), attack = attackFor(person, gear.effects, talent);
+  const bonus = talentBonus(person), spec = specIdOf(person), attack = attackFor(person, gear.effects);
   attack.damage *= 1 + (bonus.might || 0) / 100;
+  attack.range *= 1 + (bonus.range || 0) / 100;
   return {
     attack, bonus, // bonus: everything the talents add (engine/progress.js)
     special: spec ? specs[spec].special : null, // nothing at level 1
@@ -36,12 +36,11 @@ function heroStats(person, level) {
     health: Math.round(kind.health * (1 + up * tune.hero.levelHealth) * (1 + gear.health / 100) * (1 + (bonus.health || 0) / 100)),
     damage: (1 + up * tune.hero.levelDamage) * (1 + gear.power / 100),
     magic: 1, // specials and magic gear hit this much harder
-    speed: tune.hero.speed * kind.speed * (1 + gear.speed / 100),
+    speed: tune.hero.speed * kind.speed * (1 + (gear.speed + (bonus.speed || 0)) / 100),
     hurry: 1 / (1 + (gear.haste + (bonus.haste || 0)) / 100), // smaller means faster attacks
     cooldown: 1 - gear.cool / 100, // smaller means your special comes back sooner
     guard: 1 - gear.guard / 100, // smaller means hits hurt less
     effects: gear.effects,
-    talent,
   };
 }
 
@@ -69,6 +68,7 @@ function stepHero(world, hero) {
   if (hero.shieldLeft <= 0) hero.shield = 0;
   for (const wait of ["attackWait", "safe", "slowed", "brave", "bark", "fleet", "shieldLeft", "afterSpecial", "glow"]) hero[wait] = Math.max(0, hero[wait] - tickSeconds);
   hero.sinceHurt += tickSeconds;
+  stepMark(hero);
   // The first message tells us how many presses came before this match. Those don't count.
   if (hero.usedAttacks === null) { if (!input.order) return; hero.usedAttacks = input.attacks; hero.usedSpecials = input.specials; }
   if (hero.away) { hero.usedAttacks = input.attacks; hero.usedSpecials = input.specials; hero.act = ""; return; }
@@ -86,7 +86,11 @@ function stepHero(world, hero) {
   stepHelping(world, hero, pushing);
   if (hero.act) stepAct(world, hero);
   if (hero.act || hero.helping >= 0) return;
-  if (wantsSpecial && hero.stats.special && hero.specialWait <= 0 && world.phase === "fight") { startSpecial(world, hero); return; }
+  const { special } = hero.stats;
+  if (wantsSpecial && special && hero.specialWait <= 0 && world.phase === "fight") {
+    if (!special.aims || findTarget(world, hero, special.range)) { startSpecial(world, hero); return; }
+    tell(world, "nobody", hero.x, hero.y, 0, hero.slot); // no monster close enough, so keep the special for later
+  }
   const wants = input.attack || tapped || (input.auto && findTarget(world, hero, hero.stats.attack.range));
   if (wants && hero.attackWait <= 0) { hero.usedAttacks = input.attacks; startSwing(world, hero); }
 }
@@ -107,13 +111,11 @@ function findTarget(world, hero, range) {
   return best;
 }
 
-// The class's normal attack, changed by the weapon, then special gear, then talents.
-function attackFor(person, effects, talent) {
+// The class's normal attack, changed by the weapon, then special gear.
+function attackFor(person, effects) {
   const weapon = (person.worn || []).find((i) => items[i.b].slot === "weapon");
   const attack = { through: 0, ...weaponAttack(person.cls, weapon && items[weapon.b].kind) };
   gearAttack(attack, effects);
-  if (talent === "cleave") Object.assign(attack, { angle: attack.angle * 2, range: attack.range + 12, radius: (attack.radius || 0) * 1.3, most: attack.most && attack.most + 1 });
-  if (talent === "longshot") Object.assign(attack, { range: attack.range * 1.25, through: attack.through + 1 });
   return attack;
 }
 function startSwing(world, hero) {
@@ -126,7 +128,7 @@ function startSwing(world, hero) {
     const gap = farApart(hero, foe) - foe.radius - hero.radius;
     if (attack.kind !== "shot" && gap > Math.max(12, attack.range - 90)) { hero.pushX += Math.cos(hero.face) * 190; hero.pushY += Math.sin(hero.face) * 190; }
   }
-  const every = attack.every * hero.stats.hurry * boonHurry(world, hero);
+  const every = attack.every * hero.stats.hurry * boonHurry(world, hero) / (hero.afterSpecial > 0 ? moreOf(hero, "hasteAfter") : 1);
   Object.assign(hero, { act: "swing", actTime: 0, actLength: Math.min(attack.length || 0.3, every * 0.8), struck: false, aim: hero.face, attackWait: every });
 }
 function startSpecial(world, hero) {
@@ -147,7 +149,7 @@ function stepAct(world, hero) {
 }
 
 function swingLands(world, hero, attack) {
-  const swing = { landed: false }, { bonus } = hero.stats; // three arrows at once are still one attack
+  const swing = { landed: false }, { bonus } = hero.stats; // one swing can hit many monsters, but it counts once
   const fresh = hero.afterSpecial > 0 ? 1 + (bonus.mightAfter || 0) / 100 : 1;
   if (fresh > 1) attack = { ...attack, damage: attack.damage * fresh };
   if (attack.kind !== "shot") {
@@ -162,8 +164,6 @@ function swingLands(world, hero, attack) {
   }
   tell(world, attack.shot, hero.x, hero.y, hero.aim * 100, hero.slot);
   shoot(world, hero, attack, hero.aim, { swing });
-  hero.shotCount = (hero.shotCount || 0) + 1;
-  if (hero.stats.talent === "triple" && hero.shotCount % 4 === 0) for (const turn of [-0.2, 0.2]) shoot(world, hero, attack, hero.aim + turn, { swing });
 }
 // Who does a sword or spear reach? The closest ones first, because a spear only goes through a few.
 function swingReaches(world, hero, attack) {
@@ -184,7 +184,7 @@ function shoot(world, hero, move, angle, extra = {}) {
   world.shots.push({
     id: world.nextId++, kind: move.shot, x: hero.x + Math.cos(angle) * 22, y: hero.y + Math.sin(angle) * 22, angle,
     speed: move.speed, left: move.range / move.speed + 0.12, damage: move.damage * hero.stats.damage, push: move.push,
-    homing: move.homing || 0, splash: move.splash || 0, through: move.through || 0, target: hero.target, fade: move.fade || 1, pierce: move.kind === "pierce", wide: move.kind === "pierce" ? 26 : move.wide || 9,
+    homing: move.homing || 0, splash: move.splash || 0, through: move.through || 0, target: hero.target, fade: move.fade || 1, wide: move.wide || 9,
     hero, already: new Set(), ...extra,
   });
 }

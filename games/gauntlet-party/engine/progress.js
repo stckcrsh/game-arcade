@@ -7,7 +7,6 @@ const spentPoints = (ranks) => Object.values(ranks).reduce((sum, n) => sum + n, 
 const freePoints = ({ level, ranks }) => earnedPoints(level) - spentPoints(ranks);
 
 const specsFor = (cls) => specOrder.filter((id) => specs[id].cls === cls);
-const hasTalents = (cls) => specsFor(cls).some((id) => talentLists[id]);
 const isSpecFor = (id, cls) => typeof id === "string" && Object.hasOwn(specs, id) && specs[id].cls === cls;
 const defaultSpec = (cls) => specsFor(cls)[0];
 // Which special a hero has right now: "" at level 1, and never something from another class.
@@ -84,7 +83,7 @@ function talentBonus({ cls, level, spec, ranks = {} }) {
   }
   return bonus;
 }
-const talentWords = (id, rank) => talents[id].about.replace("{n}", talents[id].gives[1] * rank);
+const talentWords = (id, rank) => talents[id].about.replace("{n}", talents[id].gives[1] * rank).replace(/\b1 seconds/, "1 second");
 // What is new in "after" compared with "before", for messages: { special, talents: [ids] }
 function whatsNew(before, after) {
   return { special: after.spec && after.spec !== before.spec ? after.spec : "", talents: talentOrder.filter((id) => (after.ranks[id] || 0) > (before.ranks[id] || 0)) };

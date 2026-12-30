@@ -7,7 +7,7 @@ function addFoe(world, kind, x, y) {
     id: world.nextId++, kind, about, x, y, face: Math.PI, pushX: 0, pushY: 0, radius: about.radius,
     hp, maxHp: hp, act: "", actTime: 0, actLength: 1, wait: 0.5 + world.dice() * 0.8, zones: [], link: 0, linkLeft: 0, helper: false,
     stun: 0, freeze: 0, slow: 0, calm: 0, spawning: about.boss ? 1.5 : 0.7, target: -1, thinkWait: 0,
-    moveX: 0, moveY: 0, side: world.dice() < 0.5 ? 1 : -1, callWait: about.callEvery || 0, wantsCrystal: wantsCrystal(world, about), lured: 0, decoy: null, decoyLeft: 0, lastMove: "", moveCount: 0, gone: false,
+    moveX: 0, moveY: 0, side: world.dice() < 0.5 ? 1 : -1, callWait: about.callEvery || 0, wantsCrystal: wantsCrystal(world, about), lured: 0, decoy: null, decoyLeft: 0, chillLeft: 0, chillBy: 0, lastMove: "", moveCount: 0, gone: false,
   };
   world.foes.push(foe);
   tell(world, about.boss ? "bossHere" : "poof", x, y, foe.radius);
@@ -16,7 +16,7 @@ function addFoe(world, kind, x, y) {
 
 function stepFoe(world, foe) {
   if (foe.gone) return;
-  for (const wait of ["stun", "freeze", "slow", "wait", "calm", "lured", "decoyLeft"]) foe[wait] = Math.max(0, foe[wait] - tickSeconds);
+  for (const wait of ["stun", "freeze", "slow", "wait", "calm", "lured", "decoyLeft", "chillLeft"]) foe[wait] = Math.max(0, foe[wait] - tickSeconds);
   if (foe.spawning > 0) { foe.spawning -= tickSeconds; return; }
   stepLink(world, foe);
   let moveX = 0, moveY = 0;
@@ -30,7 +30,7 @@ function stepFoe(world, foe) {
   foe.moveY += (moveY - foe.moveY) * 0.25;
   if (foe.freeze > 0 || foe.stun > 0 || foe.act === "windup" || foe.act === "rush") foe.moveX = foe.moveY = 0;
   if (attacking(foe) && foe.attack.rush) foe.pushX = foe.pushY = 0; // braced, so it can't be pushed off its line
-  walkStep(world.room, foe, foe.moveX, foe.moveY, foe.about.speed * (foe.slow > 0 ? 0.5 : 1) * (hasBoon(world, "fleetPact") ? 1 + boons.fleetPact.foes : 1), foe.radius);
+  walkStep(world.room, foe, foe.moveX, foe.moveY, foe.about.speed * (1 - slowOf(foe)) * (hasBoon(world, "fleetPact") ? 1 + boons.fleetPact.foes : 1), foe.radius);
 }
 
 function pickTarget(world, foe) {
@@ -325,6 +325,15 @@ function chillFoe(foe, freeze, slow) {
   foe.slow = Math.max(foe.slow, slow);
   if (!foe.about.boss) foe.freeze = Math.max(foe.freeze, freeze);
 }
+
+// A weaker slow, for a Blizzard or a trap. "by" 0.25 means a quarter slower. Bosses and champions feel half of it.
+function coolFoe(foe, by, seconds) {
+  if (foe.about.boss || foe.about.elite) by /= 2;
+  foe.chillBy = foe.chillLeft > 0 ? Math.max(foe.chillBy, by) : by;
+  foe.chillLeft = Math.max(foe.chillLeft, seconds);
+}
+// Two slows don't add up. The strongest one counts.
+const slowOf = (foe) => Math.max(foe.slow > 0 ? 0.5 : 0, foe.chillLeft > 0 ? Math.min(0.6, foe.chillBy) : 0);
 
 function hurtFoe(world, foe, amount, { hero, way = 0, push = 0, breaks = false, lucky = false, blast = false }) {
   if (foe.gone || foe.spawning > 0) return;

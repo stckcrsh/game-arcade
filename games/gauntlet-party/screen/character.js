@@ -19,7 +19,6 @@ function openHero(page = "hero") {
 function showHeroPage(page) {
   const hero = myHero();
   if (page === "gear") { draft = null; openGear(); return; }
-  if (page === "talents" && !hasTalents(hero.cls)) page = "hero";
   heroPage = page; talentOpen = "";
   specPicked = page === "special" ? hero.spec || hero.want : "";
   if (page === "talents") { trackShown = (draft || hero).spec || hero.want; if (!hero.guided && !draft) draft = { spec: hero.spec, ranks: { ...hero.ranks } }; }
@@ -30,8 +29,8 @@ function closeHero() { draft = null; if (!session) showHome(); else if (heroFrom
 
 // ----- Tabs, shared with the gear screen -----
 function drawHeroTabs(box, now) {
-  const hero = myHero(), free = hero.guided || !hasTalents(hero.cls) ? 0 : freePoints(buildOf(hero)), fresh = hero.bag.some((i) => i.fresh && goodItem(i, hero.cls));
-  const tabs = [["hero", "Hero", ""], ...(hasTalents(hero.cls) ? [["talents", "Talents", free ? `★${free}` : ""]] : []), ["gear", "Gear", fresh ? "NEW" : ""]];
+  const hero = myHero(), free = hero.guided ? 0 : freePoints(buildOf(hero)), fresh = hero.bag.some((i) => i.fresh && goodItem(i, hero.cls));
+  const tabs = [["hero", "Hero", ""], ["talents", "Talents", free ? `★${free}` : ""], ["gear", "Gear", fresh ? "NEW" : ""]];
   box.innerHTML = "";
   for (const [id, words, badge] of tabs) {
     const button = document.createElement("button"), on = id === now || (id === "hero" && now === "special");
@@ -83,13 +82,12 @@ function drawHeroPage(hero, box) {
   // My special move
   const mine = specs[hero.spec || hero.want], special = add(box, "<h2>Special move</h2>", "panel"), cooldown = Math.round(mine.special.cooldown * Math.max(1 - tune.talents.mostFaster, stats.cooldown));
   add(special, `${iconSpan(hero.spec || "lock", "huge")}<div class="words"><b>${mine.name}</b><p>${mine.about}</p>${pill(mine.role)}${pill(`⏱ ${cooldown} seconds`)}</div>`, "line" + (hero.spec ? "" : " locked"));
-  if (!hero.spec) add(special, `🔒 You get it at level ${tune.talents.special}!${specsFor(hero.cls).length > 1 ? " You can pick a different one first, if you like." : ""}`, "tell", "p");
-  if (specsFor(hero.cls).length > 1) addButton(special, hero.spec ? "Change special" : "Look at all three", "plain full", () => showHeroPage("special"));
+  if (!hero.spec) add(special, `🔒 You get it at level ${tune.talents.special}! You can pick a different one first, if you like.`, "tell", "p");
+  addButton(special, hero.spec ? "Change special" : "Look at all three", "plain full", () => showHeroPage("special"));
   const { passive } = classes[hero.cls];
-  if (passive) add(special, `${iconSpan(passive.id)}<div class="words"><b>${passive.name} <small>always on</small></b><p>${passive.about}</p></div>`, "line always");
+  add(special, `${iconSpan(passive.id)}<div class="words"><b>${passive.name} <small>always on</small></b><p>${passive.about}</p></div>`, "line always");
   // How do my talents grow?
   const grow = add(box, "<h2>Talents</h2>", "panel");
-  if (!hasTalents(hero.cls)) { drawOldTalents(hero, grow); return; }
   if (hero.mended) add(grow, "Some talents changed, so you got points back to spend.", "tell", "p");
   drawModes(hero, grow);
   const next = nextUp(hero);
@@ -127,13 +125,6 @@ function switchMode(guided) {
     ["Use Guided", "main", () => { draft = null; useBuild(hero, { guided: true }); keepBuild(hero, "Guided is on!"); showHeroPage(heroPage); }],
     ["Keep my picks", "", () => {}],
   ]);
-}
-// Rangers and Elementalists: the one talent they always had, until they get their own tracks
-function drawOldTalents(hero, box) {
-  if (hero.level < tune.talentLevel) add(box, `Reach level ${tune.talentLevel} to pick a talent.`, "tell", "p");
-  else oldTalents[hero.cls].forEach((talent, i) => addButton(box, `<b>${hero.talent === i ? "✓ " : ""}${talent.icon} ${talent.name}</b><small>${talent.about}</small>`, "pick" + (hero.talent === i ? " chosen" : ""), () => { hero.talent = i; hero.rev++; saveHero(hero); tellParty(); drawHeroScreen(); }));
-  const free = freePoints(hero);
-  add(box, `More specials and talents for ${classes[hero.cls].name}s are coming!${free ? ` Your ${pointWords(free)} will be waiting.` : ""}`, "tell", "p");
 }
 
 // ----- Picking a special -----
@@ -191,7 +182,7 @@ function redrawTalents() { const at = $("menu").scrollTop; drawHeroScreen(); $("
 function drawTalent(box, build, id, advanced) {
   const talent = talents[id], rank = build.ranks[id] || 0, locked = talentLocked(build, id), full = rank >= talent.ranks, open = talentOpen === id;
   const card = add(box, "", "talent" + (rank ? " has" : "") + (locked ? " locked" : ""));
-  const words = add(card, `${iconSpan(id)}<span class="words"><b>${talent.name}</b><span class="rank" aria-label="${rank} of ${talent.ranks}">${"●".repeat(rank)}${"○".repeat(talent.ranks - rank)} ${rank}/${talent.ranks}</span>${pill(talent.only ? `◆ Only ${specs[talent.spec].name}` : "◇ Any special", talent.only ? "only" : "any")}</span>`, "top", "button");
+  const words = add(card, `${iconSpan(id)}<span class="words"><b>${talent.name}</b><span class="rank" aria-label="${rank} of ${talent.ranks}">${"●".repeat(rank)}${"○".repeat(talent.ranks - rank)} ${rank}/${talent.ranks}</span></span>`, "top", "button");
   words.setAttribute("aria-expanded", open);
   words.addEventListener("click", () => { talentOpen = open ? "" : id; redrawTalents(); });
   if (advanced) {
@@ -203,7 +194,7 @@ function drawTalent(box, build, id, advanced) {
       button.addEventListener("click", () => { const result = changeRank(build, id, by); if (result.why) { smallNote(result.why, 2); return; } draft.ranks = result.ranks; playSound(by > 0 ? 700 : 500, by > 0 ? 1050 : 380, 0.08, "triangle", 0.07); redrawTalents(); });
     }
   }
-  add(card, `${rank ? `<b>Now:</b> ${talentWords(id, rank)}` : talentWords(id, 1)}${rank && !full ? `<br><b>Next:</b> ${talentWords(id, rank + 1)}` : ""}${locked ? `<br><b>🔒 ${locked}</b>` : ""}${open ? `<br><small>${talent.only ? `This one makes ${specs[talent.spec].name} better, so you need that special to have it.` : "This one works with every special you can pick."}</small>` : ""}`, "effect", "p");
+  add(card, `${pill(talent.only ? `◆ Only ${specs[talent.spec].name}` : "◇ Any special", talent.only ? "only" : "any")}<br>${rank ? `<b>Now:</b> ${talentWords(id, rank)}` : talentWords(id, 1)}${rank && !full ? `<br><b>Next:</b> ${talentWords(id, rank + 1)}` : ""}${locked ? `<br><b>🔒 ${locked}</b>` : ""}${open ? `<br><small>${talent.only ? `This one makes ${specs[talent.spec].name} better, so you need that special to have it.` : "This one works with every special you can pick."}</small>` : ""}`, "effect", "p");
 }
 
 // ----- A question at the bottom of the screen: title, words, and [words, look, what to do] for each button -----

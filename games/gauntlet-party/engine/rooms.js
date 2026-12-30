@@ -17,7 +17,7 @@ function enterRoom(world, index, step = index, type = step === stepsIn(world.dun
   world.chest = type === "treasure" ? { x: plan.chest[0], y: plan.chest[1], open: false } : null;
   // Everybody comes along. Fallen friends are still fallen, and can be helped up in the new room.
   world.heroes.forEach((hero, i) => {
-    Object.assign(hero, { x: 90 + (i % 2) * 60, y: plan.h / 2 + (i - (world.heroes.length - 1) / 2) * 55, face: 0, pushX: 0, pushY: 0, act: "", helping: -1, shield: 0, afterSpecial: 0 });
+    Object.assign(hero, { x: 90 + (i % 2) * 60, y: plan.h / 2 + (i - (world.heroes.length - 1) / 2) * 55, face: 0, pushX: 0, pushY: 0, act: "", helping: -1, shield: 0, afterSpecial: 0, mark: null, ignited: false });
     keepInRoom(world.room, hero, hero.radius);
   });
   if (safe) startEvent(world);
@@ -159,7 +159,7 @@ const coachSteps = [
   { say: "Oh no, your friend fell down! Stand close and hold HELP.", keys: "Oh no, your friend fell down! Stand close and hold E to help." },
   { say: "You're ready! Practice as long as you like." },
 ];
-const coachPal = { pid: "coachpal", slot: 4, name: 8, color: 1, face: 5, cls: "elementalist", level: 1, worn: [], talent: -1 };
+const coachPal = { pid: "coachpal", slot: 4, name: 8, color: 1, face: 5, cls: "elementalist", level: 1, worn: [] };
 const coachSpot = { x: 420, y: 380, r: 60 };
 function nextLesson(world) {
   world.coachStep++;

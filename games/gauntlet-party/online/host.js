@@ -107,7 +107,7 @@ function createHost({ person, dungeon = "ambush" }) {
     const { wants, person } = seat;
     if (!wants || wants.level <= person.level || host.world.phase === "fight") return;
     const spec = person.spec || wants.spec, more = Object.keys(person.ranks).every((id) => (wants.ranks[id] || 0) >= person.ranks[id]);
-    seat.person = { ...person, level: wants.level, spec, ranks: spec === wants.spec && more ? wants.ranks : person.ranks, rev: wants.rev, talent: person.talent < 0 ? wants.talent : person.talent, tier: wants.tier };
+    seat.person = { ...person, level: wants.level, spec, ranks: spec === wants.spec && more ? wants.ranks : person.ranks, rev: wants.rev, tier: wants.tier };
     host.updateHero(seat);
     const hero = host.world.heroes.find((h) => h.slot === seat.slot);
     if (hero) { healHero(host.world, hero, hero.stats.health * 0.3); tell(host.world, "levelUp", hero.x, hero.y, wants.level, hero.slot); }

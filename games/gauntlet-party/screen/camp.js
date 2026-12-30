@@ -120,7 +120,7 @@ function drawTally() {
   levelNews = null; // it's all on this screen now
   $("resultLoot").innerHTML = (tally.opened ? `<p class="opened">${tally.opened.icon} New place open: <b>${tally.opened.name}</b>!</p>` : "") + `<p class="earned"><b>+${tally.xp}</b> XP <b>+${tally.coins}</b> coins ${hero.level > tally.from ? `<b class="up">Level ${hero.level}!</b>` : ""}</p>` +
     `<div class="finds">${tally.items.map((i) => itemChip(i)).join("") || "<span>No treasure this time.</span>"}</div>` +
-    (grown.length ? `<div class="grown">${grown.map(([id, words]) => `<p>${iconSpan(id)} ${words}</p>`).join("")}</div>` : "") + (spareTalents() ? `<p class="note">★ You have ${pointWords(spareTalents())} to spend. Tap 🎒 in town!</p>` : oldTalents[hero.cls] && hero.level >= tune.talentLevel && hero.talent < 0 ? "<p class='note'>You can pick a talent! Tap 🎒 in town.</p>" : "");
+    (grown.length ? `<div class="grown">${grown.map(([id, words]) => `<p>${iconSpan(id)} ${words}</p>`).join("")}</div>` : "") + (spareTalents() ? `<p class="note">★ You have ${pointWords(spareTalents())} to spend. Tap 🎒 in town!</p>` : "");
 }
 function hearReward(reward) {
   const hero = saved.heroes.find((h) => h.id === reward.pid), got = hero && takeReward(hero, reward);

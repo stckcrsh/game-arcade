@@ -9,33 +9,20 @@ const classes = {
   guardian: {
     name: "Guardian", icon: "🛡️", about: "Tough, with a big sword swing. Can find hammers and spears too.",
     health: 140, speed: 1,
-    passive: { id: "steadfast", name: "Steadfast", icon: "🛡️", about: "When a monster hurts you, you get a small shield for 3 seconds.", shield: 0.08, seconds: 3, rest: 10 },
+    passive: { id: "steadfast", name: "Steadfast", about: "When a monster hurts you, you get a small shield for 3 seconds.", shield: 0.08, seconds: 3, rest: 10 },
     attack: { kind: "arc", damage: 15, range: 98, angle: 1.25, every: 0.55, windup: 0.1, push: 190 },
   },
   ranger: {
     name: "Ranger", icon: "🏹", about: "Quick, and shoots from far away with bows and crossbows.",
     health: 108, speed: 1.08,
+    passive: { id: "keenEye", name: "Keen Eye", about: "Every fourth hit marks a monster. You hit your marked monster 10% harder.", every: 4, seconds: 3, more: 10 },
     attack: { kind: "shot", shot: "arrow", damage: 11.5, range: 390, every: 0.5, windup: 0.1, speed: 720, push: 70 },
   },
   elementalist: {
-    name: "Elementalist", icon: "❄️", about: "Magic that chases monsters, from staffs and wands, and a burst of ice.",
+    name: "Elementalist", icon: "🔮", about: "Magic that chases monsters, from staffs and wands. Fire, ice and lightning!",
     health: 104, speed: 1,
+    passive: { id: "arcanePulse", name: "Arcane Pulse", about: "Every fourth hit makes a little burst of magic.", every: 4, power: 0.35, radius: 70, rest: 1 },
     attack: { kind: "shot", shot: "spark", damage: 14, range: 355, every: 0.58, windup: 0.12, speed: 440, homing: 6, splash: 55, push: 50 },
   },
 };
 const classOrder = Object.keys(classes);
-
-// The old talents: at level 5 you pick one, and you can switch for free in town.
-// Guardians have the new ones (data/specs.js). The others get theirs later, and then this list can go.
-const oldTalents = {
-  ranger: [
-    { id: "longshot", name: "Long Shot", icon: "🔭", about: "Arrows fly farther and go through one more monster." },
-    { id: "triple", name: "Triple Arrow", icon: "🔱", about: "Every fourth shot is three arrows." },
-    { id: "fleet", name: "Fleet Foot", icon: "💨", about: "Run much faster after your special." },
-  ],
-  elementalist: [
-    { id: "deepFreeze", name: "Deep Freeze", icon: "🧊", about: "Frost Burst freezes for longer." },
-    { id: "bigBurst", name: "Big Burst", icon: "🌟", about: "Frost Burst covers much more floor." },
-    { id: "kindFrost", name: "Kind Frost", icon: "🌼", about: "Frost Burst heals friends near you." },
-  ],
-};

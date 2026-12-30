@@ -83,7 +83,10 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 - **When a level counts:** the phone gets its XP right away, but the host waits until no fight is going on, and then gives the level, the special and the talents together. Switching a special or moving points in a dungeon waits for the town.
 - `useBuild` in `save.js` is the only door for a new build. It takes the whole build or nothing. The talent screen works on a copy (`draft`) until you press "Use this build".
 - Specials get ready only while there is a fight, and the wait goes along to the next room. All bonuses together can take off 40% at most.
-- `world.allies` are helpers like the Avenging Spirit. They travel as `l` in a frame, and leave with the room.
+- Specials with `aims` need a monster close enough. If there is none, the tap does nothing and the special stays ready.
+- A Ranger's mark is `hero.mark`. Only that Ranger hits the marked monster harder. Passives count real attacks only (`attackTouched`), so a special or a bird can't start them.
+- There are two kinds of slow: `slow` (half speed, from gear) and `chillLeft` with `chillBy` (weaker, from a Blizzard or trap). They don't add up; the strongest counts.
+- `world.allies` are helpers like the Avenging Spirit and the hawk. They travel as `l` in a frame, and leave with the room.
 - Old saves (version 1) are copied to `gauntlet-party-save-v1` once, before anything changes.
 
 ## Weapons and special gear

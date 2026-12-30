@@ -10,7 +10,7 @@ function specialHit(world, hero, foe, power, from, more = {}) {
 }
 function specialLands(world, hero, special) {
   hero.afterSpecial = tune.talents.after;
-  if (hero.stats.talent === "fleet") hero.fleet = 3;
+  hero.ignited = !!extraOf(hero, "ignition");
   gearDo(world, hero, "special");
   specialJobs[special.kind](world, hero, special);
 }
@@ -51,24 +51,6 @@ const specialJobs = {
     tell(world, "spirit", ally.x, ally.y, 0, hero.slot);
     for (const foe of foesNear(world, ally, special.reach)) if (!foe.about.boss && !foe.about.elite) Object.assign(foe, { decoy: ally, decoyLeft: special.distract, thinkWait: 0 });
     if (extraOf(hero, "spiritShield")) giveShield(world, hero, extraOf(hero, "spiritShield") / 100, 4);
-  },
-  // One giant arrow
-  pierce(world, hero, special) {
-    tell(world, "pierce", hero.x, hero.y, hero.aim * 100, hero.slot);
-    shoot(world, hero, { ...special, damage: special.damage * hero.stats.magic }, hero.aim);
-  },
-  frost(world, hero, special) {
-    const { talent } = hero.stats, foe = world.foes.find((f) => f.id === hero.target);
-    const spot = foe ? { x: foe.x, y: foe.y } : { x: hero.x + Math.cos(hero.aim) * 170, y: hero.y + Math.sin(hero.aim) * 170 }, radius = special.radius * (talent === "bigBurst" ? 1.4 : 1);
-    tell(world, "frost", hero.x, hero.y, hero.aim * 100, hero.slot);
-    if (talent === "kindFrost") for (const friend of heroesUp(world)) if (farApart(friend, hero) < 270) healHero(world, friend, friend.stats.health * 0.12);
-    tell(world, "ice", spot.x, spot.y, radius, hero.slot);
-    pokeHazards(world, spot, radius, hero);
-    for (const other of [...world.foes]) {
-      if (farApart(other, spot) - other.radius > radius) continue;
-      chillFoe(other, special.freeze + (talent === "deepFreeze" ? 1.2 : 0), special.slow);
-      hurtFoe(world, other, special.damage * hero.stats.damage * hero.stats.magic, { hero, way: awayFrom(spot, other), push: 0, lucky: true });
-    }
   },
 };
 
@@ -113,6 +95,7 @@ function stepAlly(world, ally) {
   const { hero } = ally, { special } = hero.stats;
   ally.time += tickSeconds;
   ally.wait -= tickSeconds;
+  if (ally.kind === "hawk") { stepHawk(world, ally); return; }
   if (ally.oath) stopShot(world, ally);
   if (ally.act) {
     ally.actTime += tickSeconds;
@@ -160,7 +143,7 @@ function rested(world, hero, what, seconds) {
 }
 function steadfast(world, hero) { // the Guardian's passive
   const { passive } = classes[hero.person.cls];
-  if (!passive || passive.id !== "steadfast" || !isUp(hero) || !rested(world, hero, "steadfast", passive.rest)) return;
+  if (passive.id !== "steadfast" || !isUp(hero) || !rested(world, hero, "steadfast", passive.rest)) return;
   giveShield(world, hero, passive.shield * moreOf(hero, "steadfast"), passive.seconds);
 }
 function rescueGuard(world, helper, friend) {

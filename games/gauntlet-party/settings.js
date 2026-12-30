@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 13;
+const gameVersion = 14;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules
@@ -55,7 +55,6 @@ const tune = {
     chance: 0.042, // how often a monster drops something for each hero
     prize: { keep: { xp: 160, coins: 40, luck: 2.5, least: 1 }, wilds: { xp: 220, coins: 55, luck: 3, least: 1 }, ambush: { xp: 45, coins: 12, luck: 0.5, least: 0 } }, // for finishing
   },
-  talentLevel: 5, // Rangers and Elementalists pick one of their old talents at this level, until they get new ones
   gearCalm: 2.5, // after gear freezes or stuns a monster, seconds before gear can do it again
 
   // Picking a door or a power by standing next to it

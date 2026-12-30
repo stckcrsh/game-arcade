@@ -28,7 +28,7 @@ function showBanner(text, small = "", seconds = 2.2) {
   bannerLeft = seconds;
 }
 // Talent points you haven't spent yet. Guided heroes never have any.
-const spareTalents = () => { const h = myHero(); return h && !h.guided && hasTalents(h.cls) ? freePoints(h) : 0; };
+const spareTalents = () => { const h = myHero(); return h && !h.guided ? freePoints(h) : 0; };
 const onTouch = window.matchMedia("(pointer: coarse)").matches;
 
 function drawHud(view, seconds) {

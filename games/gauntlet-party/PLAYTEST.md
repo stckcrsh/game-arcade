@@ -4,12 +4,13 @@
 
 ## Levels, specials and talents
 
-- **Tests:** the Guided plan is allowed at every level for every special, and spends every point. Builds that break a rule are refused with a reason, also after thousands of random taps. Each of the 21 talents and three specials does what it says. A level waits for the end of a fight, a switch waits for the town, and old or repeated messages change nothing. Five pretend phones agree about everybody's build. Old saves keep their XP, coins and gear.
+- **Tests:** the Guided plan is allowed at every level for every special, and spends every point. Builds that break a rule are refused with a reason, also after thousands of random taps. Each of the 63 talents, nine specials and three passives does what it says. A level waits for the end of a fight, a switch waits for the town, and old or repeated messages change nothing. Five pretend phones agree about everybody's build. Old saves keep their XP, coins and gear.
 - **Browser (Chromium pretending to be a phone, one Mac):** 360x640, 390x844 and 768x1024. No sideways scrolling, nothing cut off, every button on the new screens is at least 44 wide and tall, and no errors. The way from level 1 to a new special works, and the button stays in the same place.
 - **Robots, Crypt, Guardians.** Alone on Explorer at level 1: 24 of 24 with every special (24 before). Alone on Adventurer at level 5: 23 or 24 of 24 (24 before). Three together on Adventurer at level 5: 9 or 10 of 12 (12 before), so **three Guardians together got a little weaker**. Mixed parties won every time.
+- **Robots, Crypt, Rangers and Elementalists** (before, then the lowest and highest of the three new specials). Alone on Explorer at level 1: 23 and 22 of 24, now 23 or 24. Alone on Adventurer at level 5: 7 and 5 of 24, now 5 to 7 and 5 to 10. Three together on Adventurer at level 5: 6 and 9 of 12, now 7 to 9 and 10 or 11. Three together on Heroic at level 12: 2 and 1 of 12, now 2 to 6 and 1 to 3. **Alone on Adventurer is still hard for them**, as it was before.
 - **Heroic is still very hard** for Guardians at level 8: alone 2 or 3 of 24 (4 before).
 - **How fast:** level 2 after the first room, level 4 after the first adventure, 10 after six, 15 after twelve and 20 after about 22.
-- **Not tried yet:** real phones, real people, the new screens through real Trystero, and iPhone Safari. Do people notice the new button? Is about 30 seconds a long wait? Can you find your ghost in a crowd?
+- **Not tried yet:** real phones, real people, the new screens through real Trystero, and iPhone Safari. Do people notice the new button? Is about 30 seconds a long wait? Can you find your ghost or hawk in a crowd? Do people understand the pink corners around a marked monster?
 
 ## The World Map
 

@@ -1,10 +1,10 @@
 // ===== ART: loading the pixel pictures, and repainting heroes =====
 // Each file in images/ is a "sprite sheet": many small pictures in one big one, cut up as we draw.
-const artVersion = 12; // raise this when a picture changes, so phones don't keep the old one
+const artVersion = 13; // raise this when a picture changes, so phones don't keep the old one
 const art = {};
 const artFiles = ["guardian", "ranger", "elementalist", "monsters", "king", "champion", "squishy", "weapons", "chest", "decor", "floors", "creatures", "monsters2", "brute", "events", "town", "talents"];
 // images/talents.png is one row of 24 by 24 pictures, in this order: a lock, the specials, passives, then talents.
-const iconOrder = ["lock", ...specOrder, "steadfast", ...talentOrder];
+const iconOrder = ["lock", ...specOrder, ...classOrder.map((cls) => classes[cls].passive.id), ...talentOrder];
 const iconOf = (name) => Math.max(0, iconOrder.indexOf(name));
 function loadArt() { // a missing picture must not stop the game, so we carry on either way
   return Promise.all(artFiles.map((name) => new Promise((done) => {
@@ -74,6 +74,9 @@ function paintedHero(cls, color, skin) {
 // ----- Tiny pictures made of letters. Every letter is one pixel, so you can change them right here! -----
 const pixelColors = { k: "#26143c", r: "#ff4f7b", w: "#ffffff", v: "#5a4a8a", o: "#ff9a3c", y: "#ffe14a", b: "#b9793f", p: "#ff8ac2", s: "#dfeaf5", c: "#7fe0ff", g: "#2f7a3a", G: "#7fd35f", u: "#a855d6", U: "#dba6ff" };
 const pixelArt = {
+  hawkUp: ["......kk.........", ".....kbbk........", "....kbbbbk.......", "....kbbbbbk......", "kk...kbbbbbk.....", "kbkkkkbbbbbbkkkk.", "kbbbbbbbbbbbbwwkk", ".kbbbbbbbbbbbwkyyk", "..kkkbbbbbbbbbbkk", ".....kkwwwwkkkk..", ".......kkkk......"].map((row) => row.padEnd(18, ".")),
+  hawkDown: [".................", ".................", "kk........kkkk...", "kbkkkkkkkkbbbbkk.", "kbbbbbbbbbbbbwwkk", ".kbbbbbbbbbbbwkyyk", "..kkbbbbbbbbbbbkk", "....kbbbbbkkkkk..", "....kbbbbk.......", "....kbbbk........", ".....kkk........."].map((row) => row.padEnd(18, ".")),
+  rock2: ["...kkkkk...", "..kbbbbbkk.", ".kbyobbbobk", "kbooybbbbbk", "kbbobbbyobk", "kbbbbbooybk", "kobbbbbobbk", ".kyobbbbbk.", "..kkbbbkk..", "....kkk...."],
   heart: ["..kkk.kkk..", ".krrrkrrrk.", "krwwrrrrrrk", "krwrrrrrrrk", "krrrrrrrrrk", ".krrrrrrrk.", "..krrrrrk..", "...krrrk...", "....krk....", ".....k....."],
   bomb: ["........yo.", "......k.oy.", ".....k.....", "...kkkkk...", "..kvvvvvk..", ".kvwwvvvvk.", "kvvwwvvvvvk", "kvvvvvvvvvk", "kvvvvvvvvvk", ".kvvvvvvvk.", "..kvvvvvk..", "...kkkkk..."],
   gift: ["...kk..kk...", "..kyykkyyk..", "...kkyykk...", "kkkkkyykkkkk", "kpppkyykpppk", "kpppkyykpppk", "kkkkkyykkkkk", ".kppkyykppk.", ".kppkyykppk.", ".kppkyykppk.", ".kkkkkkkkkk."],

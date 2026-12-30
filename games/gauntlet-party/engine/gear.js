@@ -19,6 +19,7 @@ function attackTouched(world, hero, foe, swing) {
   swing.landed = true;
   hero.hitCount++;
   gearDo(world, hero, "landed", foe);
+  passiveLands(world, hero, foe);
 }
 
 // Everything gear does is "extra". Extra hits never count as attacks, so they can't start more of themselves.

@@ -2,6 +2,7 @@
 // At level 2 a hero gets ONE special move from this list, and it goes on the special button.
 // From level 3 on, every level gives one point to spend on talents.
 //
+// "aims" means it needs a monster close enough. If there is none, the tap does nothing and isn't wasted.
 // "power" is how hard a special hits. 1 means as hard as one second of the class's normal attacks,
 // so slow and quick weapons are treated the same. "reach" and "radius" are steps on the floor. 50 is one tile.
 const specs = {
@@ -20,17 +21,35 @@ const specs = {
     about: "Call a ghost knight. It fights next to you, and monsters look at it first.",
     special: { kind: "spirit", cooldown: 38, windup: 0.15, length: 0.45, seconds: 9, power: 0.5, every: 1, reach: 230, distract: 2.5 },
   },
-  // These two classes still have the special they always had. They get their own three later,
-  // so they have no "track" yet, and their points are saved up.
-  volley: {
-    cls: "ranger", name: "Piercing Volley", role: "Shoot", easy: "Easy",
-    about: "One giant arrow that goes through everybody in its way.",
-    special: { kind: "pierce", shot: "volley", cooldown: 6, windup: 0.22, length: 0.4, damage: 38, range: 720, speed: 950, push: 260 },
+  marksman: {
+    cls: "ranger", name: "Arrow Storm", track: "Marksman", role: "Shoot", easy: "Easy", was: "volley",
+    about: "Arrows rain down on a crowd of monsters, three times.",
+    special: { kind: "storm", cooldown: 30, windup: 0.22, length: 0.45, aims: true, range: 420, radius: 130, power: 0.65, volleys: 3, every: 1 },
   },
-  frost: {
-    cls: "elementalist", name: "Frost Burst", role: "Freeze", easy: "Easy",
-    about: "Freeze a whole group of monsters.",
-    special: { kind: "frost", cooldown: 8, windup: 0.25, length: 0.45, damage: 20, range: 360, radius: 135, freeze: 1.7, slow: 3.5 },
+  tracker: {
+    cls: "ranger", name: "Hunting Hawk", track: "Tracker", role: "Helper", easy: "Easy",
+    about: "Call a hawk. It hunts the monster you're fighting, all by itself.",
+    special: { kind: "hawk", cooldown: 35, windup: 0.15, length: 0.4, aims: true, range: 440, power: 0.45, seconds: 10, every: 1 },
+  },
+  trapper: {
+    cls: "ranger", name: "Explosive Traps", track: "Trapper", role: "Smash", easy: "Medium",
+    about: "Put down three traps. They go boom when a monster steps on one.",
+    special: { kind: "traps", cooldown: 32, windup: 0.18, length: 0.4, range: 300, power: 1.1, count: 3, seconds: 9, arm: 0.4, step: 26, radius: 90 },
+  },
+  pyromancer: {
+    cls: "elementalist", name: "Meteor Strike", track: "Pyromancer", role: "Smash", easy: "Easy",
+    about: "A big rock falls on a crowd of monsters and leaves a fire.",
+    special: { kind: "meteor", cooldown: 34, windup: 0.25, length: 0.5, aims: true, range: 400, radius: 115, power: 2, falls: 0.9, fireSize: 85, fireSeconds: 4, firePower: 0.25 },
+  },
+  frostweaver: {
+    cls: "elementalist", name: "Blizzard", track: "Frostweaver", role: "Slow", easy: "Easy", was: "frost",
+    about: "A snowstorm that stays. Monsters inside get hurt and walk slowly.",
+    special: { kind: "blizzard", cooldown: 35, windup: 0.25, length: 0.5, aims: true, range: 400, radius: 140, power: 0.35, seconds: 7, slow: 0.25 },
+  },
+  stormcaller: {
+    cls: "elementalist", name: "Chain Lightning", track: "Stormcaller", role: "Zap", easy: "Easy",
+    about: "Lightning that jumps from monster to monster. One alone gets an extra big zap.",
+    special: { kind: "chain", cooldown: 28, windup: 0.2, length: 0.4, aims: true, range: 380, power: 1.6, jumps: 4, jumpPower: 0.7, reach: 190, alone: 0.5 },
   },
 };
 const specOrder = Object.keys(specs);
@@ -76,6 +95,60 @@ const talentLists = {
     g3: { name: "Courageous", gives: ["speedAfter", 4], about: "After your special, run {n}% faster for 4 seconds.", cheer: "You run faster after your special!" },
     s3: { name: "Vengeful Edge", gives: ["spiritDamage", 12], about: "The spirit hits {n}% harder.", cheer: "Your spirit hits harder!" },
     cap: { name: "Oathkeeper", gives: ["oathkeeper", 1], about: "Once each time, the spirit stops a shot and makes a shockwave.", cheer: "Your spirit stops shots now!" },
+  },
+  marksman: {
+    g1: { name: "Quick Nock", gives: ["haste", 3], about: "Attack {n}% faster.", cheer: "You shoot faster!" },
+    s1: { name: "Heavy Volley", gives: ["stormDamage", 12], about: "Arrow Storm hits {n}% harder.", cheer: "Your Arrow Storm hits harder!" },
+    g2: { name: "Longshot", gives: ["range", 4], about: "Shoot {n}% farther.", cheer: "You shoot farther!" },
+    s2: { name: "Wide Pattern", gives: ["stormSize", 10], about: "Arrow Storm is {n}% bigger.", cheer: "Your Arrow Storm is bigger!" },
+    g3: { name: "Focused Aim", gives: ["markDamage", 4], about: "Hit your marked monster {n}% harder.", cheer: "You hit marked monsters harder!" },
+    s3: { name: "Lingering Rain", gives: ["lastVolley", 20], about: "Arrow Storm rains one more time, with {n}% power.", cheer: "Your Arrow Storm rains one more time!" },
+    cap: { name: "Seeking Rain", gives: ["seekingRain", 1], about: "The last arrows also find a monster outside the circle.", cheer: "Your arrows find monsters outside the circle!" },
+  },
+  tracker: {
+    g1: { name: "Light Step", gives: ["speed", 2], about: "Run {n}% faster.", cheer: "You run faster!" },
+    s1: { name: "Extended Hunt", gives: ["hawkSeconds", 1], about: "The hawk stays {n} seconds longer.", cheer: "Your hawk stays longer!" },
+    g2: { name: "Trail Marks", gives: ["markSeconds", 0.5], about: "Your mark on a monster stays {n} seconds longer.", cheer: "Your marks stay longer!" },
+    s2: { name: "Raking Talons", gives: ["hawkDamage", 10], about: "The hawk hits {n}% harder.", cheer: "Your hawk hits harder!" },
+    g3: { name: "Hunter's Instinct", gives: ["freshMark", 20], about: "Your first hit on a newly marked monster is {n}% harder.", cheer: "You hit newly marked monsters harder!" },
+    s3: { name: "Tag Team", gives: ["tagTeam", 8], about: "The hawk hits your marked monster {n}% harder.", cheer: "Your hawk loves your marked monster!" },
+    cap: { name: "Relay Hunt", gives: ["relayHunt", 1], about: "When its monster is beaten, the hawk dives at the next one and marks it.", cheer: "Your hawk dives at the next monster!" },
+  },
+  trapper: {
+    g1: { name: "Piercing Shot", gives: ["might", 4], about: "Normal attacks hit {n}% harder.", cheer: "Your shots hit harder!" },
+    s1: { name: "Hot Charge", gives: ["trapDamage", 12], about: "Traps hit {n}% harder.", cheer: "Your traps hit harder!" },
+    g2: { name: "Vantage Point", gives: ["vantage", 3], about: "Hit {n}% harder while no monster is close to you.", cheer: "You hit harder from far away!" },
+    s2: { name: "Tripwire", gives: ["trapSlow", 10], about: "Traps make monsters {n}% slower for 2 seconds.", cheer: "Your traps slow monsters down!" },
+    g3: { name: "Retreat Plan", gives: ["speedAfter", 4], about: "After your special, run {n}% faster for 4 seconds.", cheer: "You run faster after your special!" },
+    s3: { name: "Extended Fuse", gives: ["trapSeconds", 1], about: "Traps wait {n} seconds longer.", cheer: "Your traps wait longer!" },
+    cap: { name: "Chain Traps", gives: ["trapChain", 1], about: "Put down four traps. The first boom sets off one more.", cheer: "You have four traps now!" },
+  },
+  pyromancer: {
+    g1: { name: "Spellforce", gives: ["might", 4], about: "Normal attacks hit {n}% harder.", cheer: "Your magic hits harder!" },
+    s1: { name: "Hot Core", gives: ["meteorDamage", 12], about: "The meteor hits {n}% harder.", cheer: "Your meteor hits harder!" },
+    g2: { name: "Lingering Sparks", gives: ["pulseDamage", 10], about: "Arcane Pulse hits {n}% harder.", cheer: "Your Arcane Pulse hits harder!" },
+    s2: { name: "Ember Field", gives: ["fireSeconds", 1], about: "The fire burns {n} seconds longer.", cheer: "Your fire burns longer!" },
+    g3: { name: "Ignition", gives: ["ignition", 50], about: "Your first hit after a special is {n}% harder.", cheer: "Your first hit after a special is huge!" },
+    s3: { name: "Scorched Ground", gives: ["fireDamage", 12], about: "The fire is {n}% hotter.", cheer: "Your fire is hotter!" },
+    cap: { name: "Meteor Fragments", gives: ["fragments", 1], about: "Two pieces break off and make two more small fires.", cheer: "Your meteor makes three fires!" },
+  },
+  frostweaver: {
+    g1: { name: "Cool Head", gives: ["health", 3], about: "{n}% more health.", cheer: "You have more health!" },
+    s1: { name: "Deep Winter", gives: ["blizzardDamage", 10], about: "Blizzard hits {n}% harder.", cheer: "Your Blizzard hits harder!" },
+    g2: { name: "Frost Step", gives: ["speedAfter", 4], about: "After your special, run {n}% faster for 4 seconds.", cheer: "You run faster after your special!" },
+    s2: { name: "Long Winter", gives: ["blizzardSeconds", 1], about: "Blizzard lasts {n} seconds longer.", cheer: "Your Blizzard lasts longer!" },
+    g3: { name: "Crystal Edge", gives: ["crystalEdge", 5], about: "Hit slowed monsters {n}% harder.", cheer: "You hit slowed monsters harder!" },
+    s3: { name: "Biting Cold", gives: ["blizzardSlow", 5], about: "Blizzard makes monsters {n}% slower than before.", cheer: "Your Blizzard slows monsters more!" },
+    cap: { name: "Icebreaker", gives: ["icebreaker", 1], about: "The first monster that stays inside freezes, and then the ice bursts.", cheer: "Your Blizzard makes bursting ice!" },
+  },
+  stormcaller: {
+    g1: { name: "Quick Casting", gives: ["haste", 3], about: "Attack {n}% faster.", cheer: "You cast faster!" },
+    s1: { name: "High Voltage", gives: ["chainDamage", 12], about: "Chain Lightning hits {n}% harder.", cheer: "Your lightning hits harder!" },
+    g2: { name: "Static Charge", gives: ["pulseSize", 7], about: "Arcane Pulse is {n}% bigger.", cheer: "Your Arcane Pulse is bigger!" },
+    s2: { name: "Long Arc", gives: ["chainReach", 10], about: "Lightning jumps {n}% farther.", cheer: "Your lightning jumps farther!" },
+    g3: { name: "Surge", gives: ["hasteAfter", 4], about: "After your special, attack {n}% faster for 4 seconds.", cheer: "You attack faster after your special!" },
+    s3: { name: "Focused Current", gives: ["aloneDamage", 30], about: "The extra zap for a monster that is alone is {n}% bigger.", cheer: "A monster alone gets a bigger zap!" },
+    cap: { name: "Storm Seed", gives: ["stormSeed", 1], about: "One second later, lightning bursts out where it ended.", cheer: "Your lightning leaves a storm behind!" },
   },
 };
 // What the game picks when it chooses for you (Guided). One place for each point, from level 3 to 20.
