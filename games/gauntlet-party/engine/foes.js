@@ -72,6 +72,13 @@ const going = (way, speed = 1) => [Math.cos(way) * speed, Math.sin(way) * speed]
 
 const brains = {
   still: () => [0, 0],
+  // Runs from one side to the other, so you can practice on something that moves.
+  pacer(world, foe) {
+    const [from, to] = world.room.runner || [80, world.room.w - 80];
+    if (foe.x <= from) foe.side = 1; else if (foe.x >= to) foe.side = -1;
+    foe.face = foe.side > 0 ? 0 : Math.PI;
+    return [foe.side, 0];
+  },
 
   // Walk up and swing. Only a couple may swing at the same hero at once, and the others circle.
   melee(world, foe, hero) {

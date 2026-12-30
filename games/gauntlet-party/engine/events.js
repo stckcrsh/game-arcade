@@ -74,16 +74,20 @@ function startMimic(world) {
 }
 
 // ----- The shop -----
-// One offer is { item, price, sold }, or { juice: true, price, sold }.
-function stockFor(world, cls) {
-  const { items: count, luck, price, juice } = tune.shop, offers = [], used = new Set();
+// One offer is { item, price, sold }, or { juice: true, price, sold }. The shop in town uses rollOffers too.
+function rollOffers(dice, { cls, level, luck, count }) {
+  const offers = [], used = new Set();
   for (let tries = 0; offers.length < count && tries < 200; tries++) { // a different place on the body each time
-    const item = rollItem(world.dice, { cls, level: world.difficulty.itemLevel, luck, least: offers.length ? 0 : 1 });
+    const item = rollItem(dice, { cls, level, luck, least: offers.length ? 0 : 1 });
     if (used.has(items[item.b].slot)) continue;
     used.add(items[item.b].slot);
-    offers.push({ item, price: sellPrice(item) * price, sold: false });
+    offers.push({ item, price: shopPrice(item), sold: false });
   }
-  return [...offers, { juice: true, price: juice, sold: false }];
+  return offers;
+}
+function stockFor(world, cls) {
+  const { items: count, luck, juice } = tune.shop;
+  return [...rollOffers(world.dice, { cls, level: world.difficulty.itemLevel, luck, count }), { juice: true, price: juice, sold: false }];
 }
 // The things stand in a row in front of the shop.
 const wareSpots = (room, count) => Array.from({ length: count }, (_, i) => ({ x: room.stall[0] + (i - (count - 1) / 2) * 135, y: room.stall[1] + 105 }));

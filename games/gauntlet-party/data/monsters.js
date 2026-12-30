@@ -122,5 +122,9 @@ const monsters = {
     spores: { shape: "circle", radius: 84, windup: 1.4, recover: 1.5, wait: 0.7, damage: 14, throws: 1, each: true, leaves: "cloud", at: 700 },
     callEvery: 19, calls: "sporeling", callCount: 1.4,
   },
+
+  // ----- The training grounds in town. They stand (or run) there and never hit back -----
+  target: { name: "Scarecrow", brain: "still", radius: 24, health: 260, speed: 0, xp: 0, heavy: 0 },
+  runner: { name: "Running Scarecrow", brain: "pacer", radius: 24, health: 200, speed: 95, xp: 0, heavy: 0 },
 };
 const monsterOrder = Object.keys(monsters);

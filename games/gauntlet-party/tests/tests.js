@@ -833,7 +833,7 @@ test("wearing, upgrading and selling", () => {
   check(!hero.worn.weapon, "a Guardian wore a bow");
   wearBest(hero);
   check(hero.worn.weapon === 2 && !sellItem(hero, hero.bag[1]), "should wear the Stormblade and not sell it");
-  check(upgradeItem(hero, hero.bag[1]) && hero.bag[1].l === 2 && hero.coins < 500, "upgrade");
+  check(upgradeItem(hero, hero.bag[1]) && hero.bag[1].up === 1 && hero.bag[1].l === 1 && hero.coins < 500, "upgrade");
   check(sellItem(hero, hero.bag[0]) && hero.bag.length === 2, "sell");
 });
 test("a full bag sells the weakest thing, never the new Legendary or what you wear", () => {
@@ -1333,7 +1333,7 @@ test("every kind of monster that wants the crystal walks up and hurts it", () =>
   const slow = [];
   for (const kind of monsterOrder) {
     const about = monsters[kind];
-    if (["still", "shaman", "enchanter"].includes(about.brain) || about.boss || about.elite) continue;
+    if (["still", "pacer", "shaman", "enchanter"].includes(about.brain) || about.boss || about.elite) continue;
     const world = crystalWorld(1), { crystal } = world.objective, [hero] = world.heroes;
     world.waves = [["goblin"]]; world.spawnWait = 999; world.hazards = [];
     const foe = put_(world, kind, crystal.x + 230, crystal.y);
@@ -1756,4 +1756,161 @@ test("five phones see the same shrine and chest, over shaky internet, and a new 
   host.world.heroes.forEach((h) => { h.safe = 0; fallDown(host.world, h); }); ticking(net, all, 6);
   host.start(); ticking(net, all, 1);
   check(!host.world.boons.length && !host.world.eventsSeen.length && guests.every((g) => !g.getView().boons.length && !g.getView().event), "a bargain followed us home");
+});
+
+// ----- The town -----
+const inTheTown = (host) => host.phase === "camp" && host.world.dungeon === dungeons.town;
+const townHero = (host, slot = 0) => host.world.heroes.find((h) => h.slot === slot);
+const atGate = (hero, off = 0) => { const [x, y] = dungeons.town.rooms[0].gate; Object.assign(hero, { x: x + off, y }); };
+
+test("the town is well made: every building, the gate and the targets can be reached", () => {
+  const [plan] = dungeons.town.rooms, room = { ...plan, open: null }, far = flowFrom(room, { x: plan.arrive[0], y: plan.arrive[1] }), { free } = openSquares(room);
+  const [gx, gy] = plan.gate, spots = Object.values(townSpots);
+  for (const { x, y } of [...spots, { x: gx, y: gy }, ...plan.targets.map(([x, y]) => ({ x, y })), { x: plan.runner[0], y: plan.runner[2] }, { x: plan.runner[1], y: plan.runner[2] }]) check(free[squareOf(room, x, y)] && far[squareOf(room, x, y)] < Infinity, `can't get to ${x}, ${y}`);
+  spots.forEach((a, i) => { check(farApart(a, { x: gx, y: gy }) > a.reach + tune.choice.reach, a.name + " touches the gate"); spots.slice(i + 1).forEach((b) => check(farApart(a, b) > a.reach + b.reach, "two buildings touch")); });
+  const steps = spots.map((s) => far[squareOf(room, s.x, s.y)] * gridSize / tune.hero.speed);
+  check(Math.max(...steps) < 4, "too far to walk");
+  return "seconds to walk: " + steps.map((s) => s.toFixed(1));
+});
+test("the town is safe, and scarecrows pay nothing, come back, and get mended", () => {
+  for (const cls of classOrder) for (const talent of [0, 1, 2]) {
+    const host = createHost({ person: somebody(cls, { level: 10, talent, worn: [] }) }), { world } = host, hero = townHero(host);
+    hero.person = { ...hero.person, worn: [{ b: itemOrder.find((b) => items[b].cls === cls && items[b].effect), r: 4, l: 10, up: 5 }, { b: "emberBoots", r: 4, l: 10 }] }; freshenStats(world, hero);
+    const { health } = hero.stats;
+    let pops = 0;
+    Object.assign(hero, { x: 1040, y: 640 });
+    runFor(world, 25, (i) => { hero.input.order++; hero.input.attack = true; hero.input.x = Math.sin(i / 20) * 0.5; if (i % 60 === 0) hero.input.specials++; pops += world.news.filter((n) => n.type === "pop").length; world.news = []; check(!hurtHero(world, hero, 50, 0), "got hurt"); });
+    check(pops > 1 && hero.hp === health && !world.grants.length && !world.drops.length, `${cls}: ${pops} pops, ${world.grants.length} rewards, ${world.drops.length} drops`);
+    hero.input.attack = false; hero.input.x = 0; Object.assign(hero, { x: 620, y: 285 });
+    runFor(world, tune.town.mend + tune.town.back + 6);
+    check(world.foes.length === 4 && world.foes.every((f) => f.hp === f.maxHp), "scarecrows aren't like new");
+  }
+});
+test("one hero walks out of the gate, and nothing else starts an adventure", () => {
+  const host = createHost({ person: somebody(), dungeon: "keep" }), hero = townHero(host), go = (seconds) => { for (let i = 0; i < seconds * 60; i++) host.update(1 / 60); };
+  for (const spot of Object.values(townSpots)) { Object.assign(hero, { x: spot.x, y: spot.y }); go(8); check(inTheTown(host), "left from the " + spot.name); }
+  atGate(hero); host.input.busy = true; go(8);
+  check(inTheTown(host) && !host.world.choice.options[0].progress, "left with a menu open");
+  host.input.busy = false; go(tune.events.leave + tune.events.notice + 0.6);
+  check(host.phase === "run" && host.world.dungeon === dungeons.keep && !host.world.shots.length && host.world.heroes.length === 1, "didn't go");
+});
+test("five friends meet in town, see each other, and leave only when everybody is at the gate", async () => {
+  const { net, host, guests, all } = await friends(5, { delay: 0.08, shake: 0.06, repeat: 0.2 }, "keep");
+  check(inTheTown(host) && host.world.heroes.length === 5 && guests.every((g) => g.getView().me && g.getView().heroes.length === 5 && g.getView().dungeon.town), "somebody is missing");
+  guests[0].input.x = 1; ticking(net, all, 0.7); guests[0].input.x = 0; ticking(net, all, 0.6);
+  const real = townHero(host, 1);
+  check(real.x > 620 && all.every((s) => farApart(s.getView().heroes.find((h) => h.id === 1), real) < 3), "somebody saw it differently");
+  [0, 1, 2, 3].forEach((slot) => atGate(townHero(host, slot), slot * 15)); ticking(net, all, 7);
+  check(inTheTown(host) && guests[3].getView().choice.options[0].inside === 4, "left a friend behind");
+  atGate(townHero(host, 4), -30); guests[3].input.busy = true; ticking(net, all, 7);
+  check(inTheTown(host) && guests[0].getView().heroes.find((h) => h.id === 4).busy, "didn't wait for a friend with a menu open");
+  guests[3].input.busy = false; ticking(net, all, 6);
+  check(host.phase === "run" && guests.every((g) => g.phase === "run" && g.run === host.run && g.getView().dungeon === dungeons.keep), "somebody didn't come along");
+});
+test("winning and losing both lead back to town, healthy and without powers, again and again", async () => {
+  const { net, host, guests, all } = await friends(3, { delay: 0.08, shake: 0.06, repeat: 0.3 }, "keep"), over = [], numbers = new Set();
+  guests[0].listeners.push((item) => { if (item.type === "over") over.push(item.won); });
+  for (const phase of ["lost", "won", "lost"]) {
+    host.start(); ticking(net, all, 1); numbers.add(host.run);
+    grantBoon(host.world, "sturdy", 0, 0); host.world.heroes.forEach((h) => { h.hp = 5; });
+    changePhase(host.world, phase); ticking(net, all, 6); numbers.add(host.run);
+    check(inTheTown(host) && !host.world.boons.length && host.world.heroes.every((h) => h.hp === h.stats.health && h.state === "up"), "not fresh after " + phase);
+    check(guests.every((g) => g.phase === "camp" && g.getView().dungeon.town && g.getView().me && g.getView().heroes.length === 3), "a friend isn't in town");
+  }
+  check(over.join() === "false,true,false" && numbers.size === 6, "over: " + over);
+});
+test("“Go!” on the board gives friends a moment, and alone it goes right away", async () => {
+  const alone = createHost({ person: somebody() }); alone.launch(); check(alone.phase === "run", "waited for nobody");
+  const { net, host, guests, all } = await friends(2), heard = [];
+  guests[0].listeners.push((item) => { if (item.type === "leaving") heard.push(item.v); });
+  host.launch(); host.launch(); ticking(net, all, tune.town.notice - 0.5);
+  check(inTheTown(host) && heard.join() === String(tune.town.notice), "heard " + heard);
+  ticking(net, all, 1); check(host.phase === "run" && guests[0].phase === "run" && host.run === 1, "didn't go once");
+});
+test("phones can drop out of town, come back, fall asleep or arrive late, and nobody gets stuck", async () => {
+  const { net, host, guests, all } = await friends(3, {}, "keep");
+  net.unplug("guest1"); ticking(net, [host, guests[1]], 1);
+  check(townHero(host, 1).away && !host.seats[1].here, "should look lost");
+  [0, 2].forEach((slot) => atGate(townHero(host, slot), slot * 15)); ticking(net, [host, guests[1]], 6);
+  check(host.phase === "run" && host.world.heroes.length === 2, "a lost phone blocked the gate");
+  const back = createGuest({ code: "BCDFG", person: guests[0].person }); back.join(net.open("guest1b")); await rest();
+  ticking(net, [host, guests[1], back], 2, () => host.world.heroes.forEach((h) => { h.safe = 9; }));
+  check(host.world.joiners.length === 1, "won't get in at the next room");
+  enterRoom(host.world, 1); ticking(net, [host, guests[1], back], 1);
+  check(host.world.heroes.length === 3 && back.getView().me, "never appeared");
+  changePhase(host.world, "lost"); ticking(net, [host, guests[1], back], 6);
+  const late = createGuest({ code: "BCDFG", person: somebody("ranger", { pid: "latehero" }) }); late.join(net.open("late")); await rest();
+  ticking(net, [host, guests[1], back, late], 1);
+  check(inTheTown(host) && host.world.heroes.length === 4 && late.getView().me && late.getView().dungeon.town, "a late friend isn't in town");
+  ticking(net, [host, guests[1], back], 25); // the late phone is asleep now
+  check(host.seats.length === 4 && townHero(host, late.mySlot).away, "a sleeping phone should stay, and not count");
+  check(all.length === 3, "");
+});
+test("new gear and upgrades show up in town right away, and strange ones are thrown out", async () => {
+  const { net, host, guests: [guest], all } = await friends(2), before = townHero(host, 1).stats.damage;
+  guest.setPerson({ ...guest.person, worn: [{ b: "willowBow", r: 2, l: 3, up: 4 }] }); ticking(net, all, 0.5);
+  const { stats, person } = townHero(host, 1);
+  check(person.worn[0].up === 4 && stats.damage > before && host.seats[1].person.worn[0].up === 4, "the upgrade got lost");
+  for (const up of [-1, 6, 1.5, "3"]) check(!cleanPerson({ pid: "sneaky123", cls: "guardian", level: 1, worn: [[0, 0, 1, up]] }).worn.length, "took +" + up);
+  check(cleanPerson({ pid: "sneaky123", cls: "guardian", level: 1, worn: [[0, 0, 1]] }).worn[0].up === 0, "an item without upgrades");
+});
+
+// ----- The Blacksmith and Boo's Shop -----
+test("every upgrade makes every item better, a little, and never changes what it is", () => {
+  for (const b of itemOrder) for (let r = 0; r < 5; r++) for (const l of [1, 4, 10]) {
+    if (!goodItem({ b, r, l })) continue;
+    const hero = savedHero({ cls: items[b].cls || "guardian", coins: 1e6, bag: [{ u: 7, b, r, l }], worn: { [items[b].slot]: 7 } }), [item] = hero.bag, plain = itemStats(item), effects = JSON.stringify(gearStats([item]).effects), [first] = Object.keys(items[b].main);
+    for (let up = 1; up <= tune.smith.most; up++) {
+      const old = itemStats(item), price = upgradePrice(item), { coins } = hero;
+      check(upgradeItem(hero, item) && item.up === up && hero.coins === coins - price, "didn't pay right");
+      const now = itemStats(item);
+      check(now[first] > old[first] && Object.keys(now).every((s) => now[s] >= old[s]), `${b} +${up} isn't better`);
+    }
+    const best = itemStats(item);
+    check(!upgradeItem(hero, item) && item.up === tune.smith.most, "went past the limit");
+    check(item.u === 7 && item.b === b && item.r === r && item.l === l && JSON.stringify(gearStats([item]).effects) === effects, "changed something else");
+    check(Object.keys(best).every((s) => best[s] <= Math.max(plain[s] * 1.55 + 1, plain[s] + tune.smith.most)), `${b} got too strong: ${JSON.stringify(plain)} -> ${JSON.stringify(best)}`);
+    check(JSON.stringify(itemStats(tidyHero(JSON.parse(JSON.stringify(hero))).bag[0])) === JSON.stringify(best), "saving changed it");
+  }
+  const cost = (b, r, l) => { let sum = 0; for (let up = 0; up < tune.smith.most; up++) sum += upgradePrice({ b, r, l, up }); return `${rarities[r].name} power ${l}: ${upgradePrice({ b, r, l })} first, ${sum} for all`; };
+  return [cost("trustySword", 0, 1), cost("trustySword", 2, 3), cost("stormblade", 3, 5), cost("stormblade", 4, 9)].join(". ");
+});
+test("no coins, no upgrade, and things you wear or keep safe can't be sold", () => {
+  const hero = savedHero({ coins: 5, bag: [{ u: 1, b: "trustySword", r: 0, l: 1 }, { u: 2, b: "tinVest", r: 2, l: 3, fav: true }, { u: 3, b: "trailBoots", r: 0, l: 2, up: 2 }], worn: { weapon: 1 } }), [sword, vest, boots] = hero.bag;
+  check(!upgradeItem(hero, sword) && hero.coins === 5 && !sword.up, "a free upgrade");
+  check(!sellItem(hero, sword) && !sellItem(hero, vest) && hero.bag.length === 3, "sold something protected");
+  const pay = sellPrice(boots), plain = sellPrice({ ...boots, up: 0 });
+  check(pay === plain + Math.floor((upgradePrice(boots, 0) + upgradePrice(boots, 1)) * tune.smith.refund), "wrong refund");
+  check(sellItem(hero, boots) && !sellItem(hero, boots) && hero.coins === 5 + pay && hero.bag.length === 2, "sold it twice");
+  for (let l = 1; l <= 10; l++) for (let up = 0; up < tune.smith.most; up++) check(sellPrice({ b: "trustySword", r: 1, l, up: up + 1 }) - sellPrice({ b: "trustySword", r: 1, l, up }) < upgradePrice({ b: "trustySword", r: 1, l, up }), "coins out of nothing");
+});
+test("old saves start without upgrades, and strange ones get fixed without losing the item", () => {
+  const back = tidyHero({ id: "oldhero1", cls: "guardian", coins: 9, bag: [{ u: 1, b: "trustySword", r: 0, l: 7, fresh: false }, { u: 2, b: "tinVest", r: 0, l: 1, up: 99, fav: "x" }, { u: 3, b: "tinVest", r: 0, l: 1, up: 3, fav: true }, null] });
+  check(back.bag.length === 3 && back.bag.map((i) => i.up).join() === "0,0,3" && !back.bag[0].fav && back.bag[2].fav && back.bag[0].l === 7, JSON.stringify(back.bag));
+  for (const stock of [undefined, 5, {}, { n: "x", offers: 3 }, { n: 2, offers: [{ item: { b: "nope", r: 0, l: 1 } }] }]) { const h = savedHero({ stock }); check(stockInTown(h).offers.length === tune.town.offers, "no shop after " + JSON.stringify(stock)); }
+});
+test("Boo's Shop keeps its things until the next adventure, and sells each one once", () => {
+  for (const cls of classOrder) {
+    let hero = savedHero({ cls, coins: 5000 });
+    const { offers } = stockInTown(hero), list = JSON.stringify(offers);
+    check(offers.length === tune.town.offers && offers.every((o) => goodItem(o.item, cls)) && new Set(offers.map((o) => items[o.item.b].slot)).size === offers.length, "strange things");
+    hero = tidyHero(JSON.parse(JSON.stringify(hero))); check(JSON.stringify(stockInTown(hero).offers) === list, "a refresh changed the shop");
+    const price = shopPrice(offers[1].item), got = buyInTown(hero, 1);
+    check(got && !got.refused && hero.coins === 5000 - price && hero.bag.length === 1 && hero.bag[0].b === offers[1].item.b, "bought it wrong");
+    check(!buyInTown(hero, 1) && !buyInTown(hero, 9) && hero.coins === 5000 - price && hero.bag.length === 1, "paid twice");
+    hero = tidyHero(JSON.parse(JSON.stringify(hero))); check(stockInTown(hero).offers[1].sold && !buyInTown(hero, 1), "a refresh brought it back");
+    hero.coins = 0; check(buyInTown(hero, 0).refused === "coins" && hero.bag.length === 1, "bought it for nothing");
+    hero.coins = 5000; check(!buyInTown(hero, 0).refused && hero.bag.length === 2, "couldn't try again");
+    const { n } = hero.stock; takeReward(hero, { id: "xp-" + cls, pid: hero.id, xp: 5, coins: 0, items: [] });
+    check(stockInTown(hero).n === n + 1 && hero.stock.offers.every((o) => !o.sold) && !buyInTown(hero, 1).refused, "nothing new after an adventure");
+  }
+});
+test("a full bag never sells what you keep safe, even if that means no deal", () => {
+  const bag = (fav) => Array.from({ length: bagSize }, (_, i) => ({ u: i + 1, b: "paddedCoat", r: 0, l: 1, fav: fav(i) })), full = savedHero({ coins: 900, bag: bag(() => true) });
+  stockInTown(full);
+  check(buyInTown(full, 0).refused === "bag" && full.coins === 900 && full.bag.length === bagSize && full.bag.every((i) => i.fav), "sold something safe");
+  const found = takeReward(full, { id: "found-1", pid: full.id, xp: 0, coins: 0, items: [{ b: "tinVest", r: 0, l: 1 }] });
+  check(found.sold.length === 1 && full.bag.length === bagSize && full.bag.every((i) => i.fav) && full.coins > 900, "the new thing should turn into coins");
+  const one = savedHero({ coins: 900, bag: bag((i) => i !== 30) }); stockInTown(one);
+  check(!buyInTown(one, 0).refused && one.bag.length === bagSize && !one.bag.some((i) => i.u === 31), "should sell the only one that isn't safe");
 });

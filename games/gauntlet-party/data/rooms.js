@@ -91,6 +91,7 @@ const roomKinds = {
   merchant: { name: "Shop", icon: "🛒", color: "#5ecbff", about: "Spend your own coins", chance: 0, fight: 0, from: 0, event: true },
   shrine: { name: "Shrine", icon: "🕯️", color: "#d99bff", about: "A blessing or a bargain", chance: 0, fight: 0, from: 0, event: true },
   mystery: { name: "Mystery Chest", icon: "❓", color: "#ffd24a", about: "Safe chest or risky chest?", chance: 0, fight: 0, from: 0, event: true },
+  gate: { name: "The Gate", icon: "🚪", color: "#ffd24a", about: "Off to an adventure", chance: 0, fight: 0, from: 0 }, // only in town
   boss: { name: "The Boss", icon: "👑", color: "#ff8ac2", about: "The last fight!", chance: 0, fight: 1, from: 0 },
 };
 const kindOrder = Object.keys(roomKinds);

@@ -66,6 +66,8 @@ function drawHud(view, seconds) {
   put("bossBar", "hidden", !boss);
   if (boss) { put("bossName", "text", monsters[boss.kind].name); put("bossBar", "--part", Math.round(boss.hp * 100) + "%"); }
   put("goal", "text", goalText(view));
+  put("playing", "town", inTown(view));
+  put("townCode", "text", session.transport ? `Code ${session.code}` : "📡 Invite");
   drawShop(view);
   drawClock(view);
   put("playing", "choosing", !!view.choice); // hides things that would cover the signs
@@ -91,8 +93,17 @@ function drawClock(view) {
   put("clock", "nearly", ticking && left <= 10);
   put("clock", "breaking", !!crystal && crystal.hp <= 0.35);
 }
+function townText(view) {
+  const { choice, me } = view, gate = choice && choice.options[0], friends = view.seats.length > 1;
+  if (!choice || choice.winner >= 0) return "Off we go!";
+  if (gate.inside && gate.inside < choice.need) return `🚪 At the gate: ${gate.inside} of ${choice.need}. Everybody has to be here!`;
+  if (gate.inside) return "🚪 Stay here to go...";
+  if (me && inYard(view, me)) return "🎯 Practice! The circle shows how far you reach.";
+  return friends ? "🚪 Go to the gate together when you're ready." : "🚪 Walk to the gate to go on an adventure.";
+}
 function goalText(view) {
   if (view.dungeon.yard) { const step = coachSteps[limit(view.coachStep, 0, coachSteps.length - 1)]; return (!onTouch && step.keys) || step.say; }
+  if (inTown(view)) return townText(view);
   if (view.phase === "clear") {
     const { choice, event } = view;
     if (event && event.state === "wobble") return "What's inside?";

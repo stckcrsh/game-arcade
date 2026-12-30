@@ -58,19 +58,20 @@ function createGuest({ code, person }) {
     if (!party) return;
     guest.hostId = peer;
     guest.sinceHost = 0;
-    const was = guest.phase, wasRun = guest.run;
+    const was = guest.phase, moved = was !== party.phase || guest.run !== party.run; // town and every adventure have their own number
+    if (moved && was === "run") guest.playNews(true); // the last sounds, while we still have the old pictures
     Object.assign(guest, party, { mySlot: data.you, wasIn: true });
-    if (party.phase === "run" && (was !== "run" || wasRun !== party.run)) {
+    if (moved) {
       Object.assign(guest, { frames: [], waitingNews: [], buying: null, clockGap: null, me: null, history: [], fixX: 0, fixY: 0 });
       guest.input.order = 0;
-      shout({ type: "start" });
     }
-    if (party.phase === "camp" && was === "run") { guest.playNews(true); shout({ type: "over", won: !!(party.last && party.last.won) }); }
+    if (moved && party.phase === "run") shout({ type: "start" });
+    if (party.phase === "camp" && was === "run") shout({ type: "over", won: !!(party.last && party.last.won) });
     shout({ type: "party" });
   };
   guest.hearFrame = (data) => {
     const frame = readFrame(data), latest = guest.frames[guest.frames.length - 1];
-    if (!frame || frame.run !== guest.run || guest.phase !== "run" || !dungeons[guest.dungeon].rooms[frame.roomIndex] || (latest && frame.tick <= latest.tick)) return;
+    if (!frame || frame.run !== guest.run || !["camp", "run"].includes(guest.phase) || !placeOf(guest).rooms[frame.roomIndex] || (latest && frame.tick <= latest.tick)) return;
     guest.got++;
     guest.frames.push(frame);
     if (guest.frames.length > 24) guest.frames.shift();
@@ -87,7 +88,7 @@ function createGuest({ code, person }) {
     if (!real) { guest.me = null; return; }
     guest.me = { x: real.x, y: real.y, pushX: real.pushX, pushY: real.pushY, speed: real.speed };
     guest.history = newRoom ? [] : guest.history.filter((h) => h.order > real.order);
-    const room = dungeons[guest.dungeon].rooms[frame.roomIndex];
+    const room = placeOf(guest).rooms[frame.roomIndex];
     for (const h of guest.history) walkStep(room, guest.me, h.x, h.y, guest.me.speed, tune.hero.radius);
     if (!old) { guest.before = { ...guest.me }; return; }
     // Don't jump to the new spot. Remember the difference and slide it away.
@@ -105,7 +106,7 @@ function createGuest({ code, person }) {
       guest.before = { ...guest.me };
       guest.history.push({ order: input.order, x: input.x, y: input.y });
       if (guest.history.length > 45) guest.history.shift();
-      walkStep(dungeons[guest.dungeon].rooms[latest.roomIndex], guest.me, input.x, input.y, guest.me.speed, tune.hero.radius);
+      walkStep(placeOf(guest).rooms[latest.roomIndex], guest.me, input.x, input.y, guest.me.speed, tune.hero.radius);
     }
     guest.transport.send("input", packInput(guest.run, input), guest.hostId);
   };
@@ -125,7 +126,6 @@ function createGuest({ code, person }) {
       if (guest.helloWait <= 0) { guest.helloWait = 2; sayHello(); }
     }
     if (guest.sinceHost > guestTune.giveUp) { lose("We lost the host's phone. Your hero kept everything it earned."); return; }
-    if (guest.phase !== "run") return;
     guest.leftover = Math.min(guest.leftover + seconds, 6 * tickSeconds);
     while (guest.leftover >= tickSeconds) { guest.leftover -= tickSeconds; guest.tick(); }
     const fade = Math.exp(-11 * seconds);

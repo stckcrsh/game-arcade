@@ -21,6 +21,7 @@ function enterRoom(world, index, step = index, type = step === stepsIn(world.dun
     keepInRoom(world.room, hero, hero.radius);
   });
   if (safe) startEvent(world);
+  if (world.dungeon.town) startTown(world);
   tell(world, "room", 0, 0, index);
 }
 // Rooms in the Crypt and the Wilds pick a recipe (data/recipes.js). Rooms with their own "waves" use those.
@@ -86,6 +87,7 @@ const stillStanding = (hero) => hero.state === "up" && (!hero.away || hero.awayF
 function stepRoom(world) {
   stepRevives(world);
   if (world.dungeon.yard) { stepYard(world); return; }
+  if (world.dungeon.town) { stepTown(world); return; }
   if (world.quiet) return;
   if (world.phase === "fight") {
     if (!world.heroes.some(stillStanding)) { changePhase(world, "lost"); return; }

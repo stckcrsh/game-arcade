@@ -131,3 +131,15 @@ h2 { margin: 0 0 8px; font-size: 18px; } .sub { margin: -4px 0 10px; color: #fff
 #buyButton:active { transform: translateY(3px); box-shadow: 0 1px 0 #b98a1e; } #buyButton.sure { background: #8fe36b; box-shadow: 0 4px 0 #55993a; } #buyButton.off { background: #a99ccf; box-shadow: none; }
 .shopping #boonRow { display: none; }
 @media (orientation: portrait) and (pointer: coarse) { #offer { bottom: calc(180px + var(--b)); width: 94vw; } }
+
+/* ----- The town: its buttons, the Blacksmith and Boo's Shop ----- */
+#townBoard, #townGear, #townCode { display: none; } .town #townBoard, .town #townGear, .town #townCode { display: block; }
+#townCode { position: absolute; right: calc(10px + var(--r)); top: calc(60px + var(--t)); min-height: 40px; padding: 6px 14px; border-radius: 13px; background: rgba(74,44,150,.82); font-size: 15px; } .town #toasts { top: calc(108px + var(--t)); }
+.town #goal { max-width: min(42vw, 480px); }
+#startButton, #readyButton { position: sticky; bottom: 0; } #boardWords { margin: 10px 0 0; font-size: 13px; color: var(--soft); } #boardWords b { color: var(--gold); font-size: 15px; }
+#serviceTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; } #serviceTop h1 { margin: 0; } #serviceTop .plain { border: 3px solid #fff; background: var(--plum); } #serviceCoins { padding: 8px 14px; border-radius: 14px; background: rgba(78,50,160,.95); color: var(--gold); font-size: 19px; white-space: nowrap; }
+#serviceTabs { display: flex; gap: 6px; } #serviceTabs .pick { flex: 1; min-height: 44px; padding: 6px 2px; font-size: 14px; }
+.item .plain { font-size: 15px; } .item .main { background: var(--gold); color: var(--ink); } .item .sure { background: #8fe36b; color: var(--ink); } .item.sold { opacity: .6; } .pips { color: var(--gold); letter-spacing: 2px; }
+#smallNote { position: fixed; left: 50%; bottom: calc(14px + var(--b)); transform: translateX(-50%); z-index: 5; max-width: 90vw; padding: 10px 20px; border-radius: 16px; border: 3px solid #fff; background: #2f7d45; font-size: 17px; text-align: center; pointer-events: none; }
+@media (max-width: 640px) { .gear { align-items: stretch; } #slotList { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #slotList .slot { margin: 0; } #serviceTop h1 { font-size: 21px; } #serviceTabs .pick { font-size: 12px; } }
+@media (orientation: portrait) and (pointer: coarse) { .town #goal { max-width: 92vw; } .town #townCode { top: calc(112px + var(--t)); right: auto; left: calc(10px + var(--l)); } .town #toasts { top: calc(160px + var(--t)); } }

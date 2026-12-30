@@ -1,4 +1,5 @@
-// ===== CAMP: getting a party together, and what you see after an adventure =====
+// ===== THE ADVENTURE BOARD: getting a party together, picking a place, and what you see after an adventure =====
+// The code calls this "camp". On the screen, it's the board in town.
 let campNews = "";
 const waitForTrystero = () => new Promise((done) => {
   if (window.trysteroStatus) { done(window.trysteroStatus); return; }
@@ -8,7 +9,7 @@ const waitForTrystero = () => new Promise((done) => {
 const noInternet = "Couldn't reach the internet. You can still play alone!";
 
 // ----- Playing alone, or being the host -----
-press("goButton", () => { useSession(createHost({ person: personOf(myHero()), dungeon: adventures[0] })); campNews = ""; showCamp(); });
+press("goButton", () => { useSession(createHost({ person: personOf(myHero()), dungeon: adventures[0] })); campNews = ""; showTown(); });
 press("inviteButton", async () => {
   const host = session;
   $("inviteButton").disabled = true;
@@ -30,14 +31,15 @@ press("shareButton", async () => {
     else { await navigator.clipboard.writeText(roomLink()); campNews = "Link copied!"; drawCamp(); }
   } catch (error) { if (error.name !== "AbortError") { campNews = "Friends can type the code: " + session.code; drawCamp(); } }
 });
-press("startButton", () => session.start());
+press("startButton", () => { session.launch(); if (session.phase === "camp") showScreen(""); });
 press("readyButton", () => { const me = session.seats.find((s) => s.slot === session.mySlot); session.setReady(!(me && me.ready)); });
-press("campLeave", () => { if (session.seats.length < 2 || window.confirm(session.isHost ? "You are the host, so this closes the room for everybody. Leave?" : "Leave the party?")) leaveSession(); });
+press("campLeave", () => showScreen(""));
 
+function showTown() { enterMatch(); }
 function showCamp() { showScreen("campScreen"); drawCamp(); }
 function drawCamp() {
   if (!session || (nowShowing !== "campScreen" && nowShowing !== "findingScreen")) return;
-  if (nowShowing === "findingScreen") { if (session.phase === "camp") showCamp(); return; }
+  if (nowShowing === "findingScreen") { if (session.phase === "camp") showTown(); return; }
   const { isHost, seats } = session, online = !!session.transport;
   $("inviteButton").hidden = !isHost || online;
   $("codeLine").hidden = !online;
@@ -82,6 +84,8 @@ function drawCamp() {
   $("startButton").textContent = waiting ? `Start anyway (${waiting} not ready)` : seats.length > 1 ? "Go together!" : "Go!";
   $("readyButton").hidden = isHost;
   $("readyButton").textContent = me && me.ready ? "Ready! (tap to change)" : "I'm ready!";
+  const level = difficulties[session.difficulty];
+  $("boardWords").innerHTML = `<b>${dungeons[session.dungeon].icon} ${dungeons[session.dungeon].name}</b> ${level.icon} ${level.name}<br>Treasure with power ${level.itemLevel} to ${Math.min(topLevel, level.itemLevel + 2)}${level.reward > 1 ? `, and ${level.reward} times the XP and coins` : ""}`;
   $("campNote").textContent = campNews || (online && seats.length < 2 ? "Friends tap “Join a friend” and type the code. In the car, use one hotspot for everybody." : !isHost ? "The host picks where to go." : "");
 }
 
@@ -140,18 +144,18 @@ function hearReward(reward) {
   const hero = saved.heroes.find((h) => h.id === reward.pid), got = hero && takeReward(hero, reward);
   if (!got) return;
   saveHero(hero);
-  if (got.refused) { hearSorry("coins"); return; }
+  if (got.refused) { hearSorry(got.refused); return; }
   tally.xp += got.xp;
   tally.coins += got.coins;
   tally.items.push(...got.items);
   for (const item of got.items) toast(`${itemPicture(item)} ${items[item.b].name} <small>${rarities[item.r].mark} ${rarities[item.r].name}</small>`, rarities[item.r].color);
-  if (got.sold.length) toast(`Bag full! Sold ${got.sold.map((i) => items[i.b].name).join(", ")}`);
+  if (got.sold.length) toast(`Bag full! Sold ${got.sold.map(itemName).join(", ")}`);
   if (got.opened && dungeons.wilds.tier === got.beat + 1) { tally.opened = dungeons.wilds; toast(`${dungeons.wilds.icon} New place: ${dungeons.wilds.name}!`, "#8fe36b"); }
   if (got.opened && !got.leveled) session.setPerson(personOf(hero));
-  if (got.leveled) { session.setPerson(personOf(hero)); if (nowShowing) playTune([523, 659, 784, 1046], 0.09); else if (got.leveled === tune.talentLevel) showBanner(`Level ${got.leveled}!`, "Pick a talent when you're back at camp", 3); }
+  if (got.leveled) { session.setPerson(personOf(hero)); if (nowShowing) playTune([523, 659, 784, 1046], 0.09); else if (got.leveled === tune.talentLevel) showBanner(`Level ${got.leveled}!`, "Pick a talent when you're back in town", 3); }
   if (nowShowing === "resultScreen") drawTally();
 }
-press("resultDone", showCamp);
+press("resultDone", showTown);
 function showLost(why) {
   letGoOfEverything();
   $("lostWords").textContent = why;

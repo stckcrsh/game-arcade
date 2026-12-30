@@ -2,6 +2,23 @@
 
 **No real phones and no real people have tried this yet.** Everything below comes from robots and from browsers pretending to be phones, all on one Mac.
 
+## The town: gate, Blacksmith, Boo's Shop and training grounds
+
+**Robots and tests:**
+
+- Every building can be reached in about 2 seconds of walking. Standing at a building never starts an adventure.
+- Five pretend phones on shaky internet left only when everybody was at the gate with no menu open. Winning and losing both lead back to town, healthy and without powers.
+- Phones that dropped out, came back, fell asleep or joined late didn't get anybody stuck.
+- Every upgrade of every item makes it better, five times, and special effects stay the same. Buying, selling and upgrading can't happen twice, also after a refresh.
+- All classes and talents hit scarecrows for 25 seconds with special gear: no XP, no loot, nobody hurt.
+- **Prices:** an adventure pays about 350 to 400 coins on Explorer, 550 on Adventurer and 800 on Heroic. All five upgrades cost 200 for a Common thing with power 1, 544 for a Rare one with power 3, and 2176 for a Legendary one with power 9.
+
+**Real browsers (Chromium, one Mac):**
+
+- Alone at three sizes (phone sideways, phone upright, computer): upgraded a weapon, looked at both shop pages, practiced, left through the gate, lost and came back. The test moved the hero to each building.
+- 2 and 5 browsers through real Trystero: everybody walked with keys to a building, bought or upgraded something at the same moment, left together, came back after losing, and one refreshed and joined again. About 60 pictures a second.
+- **Not tried:** real phones, real people, and whether the town is fun or just more steps.
+
 ## Safe rooms: the shop, the shrine and the mystery chest
 
 **Robots and tests:**

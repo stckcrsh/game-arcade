@@ -26,7 +26,7 @@ const classes = {
 };
 const classOrder = Object.keys(classes);
 
-// At level 5 you pick one. You can switch for free at camp.
+// At level 5 you pick one. You can switch for free in town.
 const talents = {
   guardian: [
     { id: "protector", name: "Protector", icon: "💛", about: "Shield Charge also protects friends near you." },

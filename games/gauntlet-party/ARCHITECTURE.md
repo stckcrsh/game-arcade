@@ -63,6 +63,17 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 - **The shrine:** its blessings and bargains are rows in `data/boons.js` with a `shrine` word, so they end with the adventure like every power. `cost` is the bad part, and the sign always shows it.
 - **The mystery chest:** the host rolls once, when the chest is picked. Phones aren't told about a Mimic until it shows its teeth. The Mimic is a normal fight, and a normal loss if everybody falls.
 
+## The town
+
+- The town is a normal world (`dungeons.town` in `data/town.js`), so walking, drawing and sending work like in a dungeon. The host opens a new one before the first adventure and after every adventure (`openTown` in `online/host.js`). That's why nobody keeps powers, wounds or arrows.
+- In the code, `phase` is still `camp` in town and `run` in an adventure. `placeOf(session)` says which map to use. Every visit and every adventure gets its own `run` number, so late messages can't mix.
+- **The gate** is a choice with one door (`type: "gate"`). `needsEverybody` makes it wait for everybody. `busy` (a menu is open) and `away` heroes don't count as standing there, and a sleeping phone doesn't hold up the others. `world.depart` tells the host to start. "Go!" on the board (`host.launch`) gives friends a few seconds first.
+- **The Blacksmith and Boo's Shop never ask the host.** They change only this phone's own save, in one step (`upgradeItem`, `sellItem`, `buyInTown` in `save.js`). The host just hears about the new gear, like always. Buying is a reward with a price, the same as in the dungeon's shop, and `rollOffers` picks the things for both.
+- **Upgrades** are a number, `up`, on the item. `itemStats` works everything out from the item each time, so nothing adds up twice. Special effects don't change. Selling gives back part of the upgrade coins.
+- **Old saves:** `up` starts at 0 and `fav` at no. Things that got more power the old way keep it.
+- **Scarecrows** (`target` and `runner` in `data/monsters.js`) give no XP or loot, and `hurtHero` does nothing in town.
+- The town belongs to nobody: it's the same for everybody and nothing in it is saved. If it ever gets decorations, show the host's town, and never lock a shop because of it.
+
 ## Weapons and special gear
 
 - `attackFor` in `engine/heroes.js` builds a hero's attack once, in this order: class, weapon kind, special gear, talent. It's in `hero.stats.attack`. It is worked out from scratch each time, so taking gear off really takes it off.
@@ -110,7 +121,7 @@ Then raise `gameVersion`, because all phones need the same lists.
 
 - Plain JavaScript with no build step, because of this workshop's rules.
 - Names come from a list. Nobody types a name, and there is no chat.
-- Coins upgrade gear, and buy things in the shop.
+- Coins upgrade gear, and buy things in the shops. There is no second kind of money, so taking apart pays coins, the same as selling.
 - No second ability button yet, so each class has two buttons to learn.
 - Chests, doors and powers work by walking up to them, so HELP is the only extra button.
 - Smaller heroes fight as if they were at most 2 levels below the biggest one in the party.

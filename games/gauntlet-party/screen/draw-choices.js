@@ -3,7 +3,12 @@
 // These only draw what the host says. They never decide who wins.
 // Safe things from a shrine are green and risky ones are orange, and they say so too.
 const tagColors = { SAFE: "#8fe36b", RISKY: "#ffb13d" };
-const aboutOption = (option) => (option.pick ? picks[option.pick] : option.boon ? { color: tagColors[boons[option.boon].tag] || "#d99bff", ...boons[option.boon] } : roomKinds[option.type]);
+const aboutOption = (option) => (option.type === "gate" ? gateLook() : option.pick ? picks[option.pick] : option.boon ? { color: tagColors[boons[option.boon].tag] || "#d99bff", ...boons[option.boon] } : roomKinds[option.type]);
+// The gate in town shows where the host wants to go.
+function gateLook() {
+  const { name, icon } = dungeons[session.dungeon], level = difficulties[session.difficulty];
+  return { ...roomKinds.gate, name, icon, about: `${level.icon} ${level.name}. ${session.seats.length > 1 ? "Everybody stands here to go!" : "Stand here to go!"}` };
+}
 const isStone = (option) => !!(option.boon || option.pick);
 const optionNear = (view, more = 0) => (view.choice && view.me && !view.me.down ? view.choice.options.find((o) => farApart(o, view.me) < tune.choice.reach + more) : null);
 
@@ -88,7 +93,7 @@ function linesOf(c, text, wide) { // break words into lines that fit
   return lines;
 }
 // The job that goes with a door. The boss's door needs no job on it.
-const jobOf = (option) => (option.objective && option.type !== "boss" ? objectives[option.objective] : null);
+const jobOf = (option) => (option.objective && !["boss", "gate"].includes(option.type) ? objectives[option.objective] : null);
 // The sign: a name, what you get, the job to do, a bar, and how many heroes are standing there.
 function drawSign(c, view, option, i) {
   const { choice } = view, { name, about, color, tag, cost } = aboutOption(option), wide = 194, job = jobOf(option), lost = choice.winner >= 0 && choice.winner !== i;

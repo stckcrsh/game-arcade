@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 10;
+const gameVersion = 11;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules
@@ -107,6 +107,25 @@ const tune = {
     price: 4, // how many times more it costs than what you'd get for selling it
     juice: 10, // what Healing Juice costs
     reach: 58, // how close you stand to look at something
+  },
+
+  // The town. The gate fills like the doors of a safe room, so "leave" and "notice" in events count here too.
+  town: {
+    notice: 4, // seconds friends get to finish up when the host presses "Go!" on the board
+    back: 1.5, // seconds until a broken scarecrow comes back
+    mend: 3, // a scarecrow nobody hits for this many seconds is like new again
+    offers: 4, // things to buy in Boo's Shop. They are new after every adventure
+    luck: 0.8, // more luck means fewer common things
+    younger: 2, // the things in the shop are made for heroes up to this many levels below you
+  },
+  // The Blacksmith. Every upgrade works, every time. Nothing ever breaks.
+  smith: {
+    most: 5, // how many times one thing can be upgraded
+    more: 0.1, // each upgrade adds this much of the thing's normal numbers (0.1 is a tenth)
+    price: 14, // what the first upgrade of a Common thing costs...
+    priceLevel: 6, // ...plus this much for each point of its power
+    steeper: 0.5, // every upgrade costs this much more than the first one
+    refund: 0.5, // sell it or take it apart, and you get this much of your upgrade coins back
   },
 
   away: { grace: 20 }, // seconds a hero waits for a phone that lost its connection

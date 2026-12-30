@@ -91,6 +91,7 @@ const newsSounds = {
   bossHurt: () => playSound(110, 40, 0.9, "sawtooth", 0.13),
   won: () => playTune([523, 523, 523, 659, 784, 659, 784, 1046], 0.14, 0.13),
   lost: () => playTune([392, 349, 311, 262], 0.22, 0.12),
+  leaving: () => playTune([523, 523, 784], 0.16, 0.1),
   lesson: () => playTune([523, 659, 784], 0.08),
 };
 function soundNews(n, mySlot) {

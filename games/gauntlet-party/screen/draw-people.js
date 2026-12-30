@@ -131,6 +131,8 @@ const foeLooks = {
   slime: { jelly: 0, size: 1.05, tall: 62 },
   blob: { jelly: 1, size: 0.62, tall: 42 },
   dummy: { jelly: 2, size: 1.1, tall: 88, still: true },
+  target: { jelly: 2, size: 1.1, tall: 88, still: true },
+  runner: { jelly: 2, size: 1, tall: 80, still: true, wheels: true },
   mudwhump: { king: true, size: 1.35, tall: 168 },
 };
 function drawFoe(c, foe, time, flash = 0) {
@@ -199,6 +201,7 @@ function drawFoeTool(c, foe, look, { windup, side, time }) {
 function drawJelly(c, foe, look, { windup, time, tint }) {
   const size = look.size * 28, jump = windup ? Math.sin(Math.max(0, windup - 0.45) * 1.8 * Math.PI) * size * 1.3 : 0;
   const squash = look.still ? 1 : 1 + Math.sin(time * 5 + foe.id) * 0.07 - (windup && windup < 0.45 ? 0.25 : 0);
+  if (look.wheels) { c.translate(0, -9 - Math.abs(Math.sin(time * 9)) * 2); for (const x of [-13, 13]) { blob(c, x, 6, 8, 8, "#b8602a", 3); blob(c, x, 6, 2, 2, "#ffe14a", 0); } } // it rolls along
   c.translate(0, -Math.max(0, jump)); c.scale((2 - squash) * look.size, squash * look.size);
   if (Math.cos(foe.face) < 0 && !look.still) c.scale(-1, 1);
   if (art.squishy) { // these cells are a little taller than they are wide

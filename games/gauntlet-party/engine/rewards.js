@@ -3,7 +3,7 @@
 
 function shareReward(world, foe) {
   const { about } = foe;
-  if (!about.xp || world.dungeon.yard) return;
+  if (!about.xp || world.dungeon.yard || world.dungeon.town) return;
   // Bigger parties meet more monsters, so each one is worth less. Together still pays a little better.
   const kind = roomKinds[world.type], more = boonLoot(world), luck = (kind.luck || 0) + more.luck;
   const share = (world.difficulty.reward / tune.party.monsters[world.size - 1]) * (1 + 0.08 * (world.size - 1)) * (kind.xp || 1) * more.xp;

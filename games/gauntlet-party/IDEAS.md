@@ -1,6 +1,7 @@
 # Ideas for Gauntlet Party
 
 ## Next
+- Play in the town with people: can the youngest find the Blacksmith and the board alone, is it fun to come back or just more steps, and are upgrades a good price (`tune.smith` and `tune.town` in `settings.js`)?
 - **Fix a bug:** when four friends tap Join in the same split second, one sometimes gets stuck on "Saying hello" (4 of 12 tries, and Trystero sometimes says `handshake-failed`). Maybe the game could notice and try again by itself. Look in `online/guest.js` and `online/transport.js`. Until then: join one after the other, or refresh and join again
 - Play the safe rooms with people: do they show up often enough, are the prices fair (`tune.shop`), and is it annoying to wait for everybody at the door (`tune.events`)?
 - Play it for real on phones, then change the numbers that feel wrong (see PLAYTEST.md)
@@ -24,12 +25,13 @@
 - Walking pictures for the Wilds monsters
 - Secret rooms and puzzles
 - More safe rooms, after trying the first three: a wishing well, a lost adventurer, a workshop, an ancient door, a caravan, a resting spirit
-- A town to walk around in, with shops and pets
+- More for the town: a wardrobe with new looks, a trophy hall for beaten monsters, a pet keeper, and decorations you earn
 - Giving a friend one of your items
 - Carry on when the host's phone leaves
 - Copy a hero to another phone
 
 ## Done
+- A town called Biscuit Hollow, with a gate, an Adventure Board, a Blacksmith, Boo's Shop and scarecrows to practice on
 - Safe rooms: Boo's shop, a shrine with bargains, and a mystery chest that might be a Mimic
 - "Guard the crystal!" rooms, where you pull monsters away from a crystal
 - "Light the stones!" rooms, where somebody fills the circles while the others guard

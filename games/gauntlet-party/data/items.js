@@ -92,13 +92,19 @@ const gearEffects = {
   finder: { about: "Sometimes finds you extra treasure when a room is done.", when: "cleared", chance: 0.18 },
 };
 
-// An item is { b: which one, r: rarity, l: level }. Everything else is worked out from those.
+// An item is { b: which one, r: rarity, l: level, up: Blacksmith upgrades }. Everything else is worked
+// out from those, fresh every time, so an upgrade can never count twice. Upgrades make the numbers
+// bigger. They don't change what special gear does.
+const rankOf = (item) => item.up || 0;
 function itemStats(item) {
-  const about = items[item.b], rarity = rarities[item.r], grow = (1 + 0.13 * (item.l - 1)) * rarity.strong, stats = {};
-  const add = (stat, value) => { stats[stat] = (stats[stat] || 0) + value * grow; };
+  const about = items[item.b], rarity = rarities[item.r], up = rankOf(item), plain = (1 + 0.13 * (item.l - 1)) * rarity.strong, grow = plain + tune.smith.more * up * rarity.strong, stats = {}, before = {};
+  const add = (stat, value) => { stats[stat] = (stats[stat] || 0) + value * grow; before[stat] = (before[stat] || 0) + value * plain; };
   Object.entries(about.main).forEach(([stat, value]) => add(stat, value));
   about.mods.slice(0, rarity.mods).forEach(([stat, value]) => add(stat, value));
   for (const stat in stats) stats[stat] = Math.round(stats[stat]);
+  // The first number goes up by at least 1 every time, so nobody pays for nothing.
+  const [first] = Object.keys(about.main);
+  stats[first] = Math.max(stats[first], Math.round(before[first]) + up);
   return stats;
 }
 function gearStats(worn) { // everything you wear, added together
@@ -113,7 +119,7 @@ function gearStats(worn) { // everything you wear, added together
 }
 // Is this a real item that this class can wear?
 function goodItem(item, cls) {
-  if (!item || !Object.hasOwn(items, item.b) || !Number.isInteger(item.r) || !rarities[item.r] || !Number.isInteger(item.l) || item.l < 1 || item.l > topLevel) return false;
+  if (!item || !Object.hasOwn(items, item.b) || !Number.isInteger(item.r) || !rarities[item.r] || !Number.isInteger(item.l) || item.l < 1 || item.l > topLevel || !Number.isInteger(rankOf(item)) || rankOf(item) < 0 || rankOf(item) > tune.smith.most) return false;
   const about = items[item.b];
   return !(about.effect ? item.r < 3 : item.r > 2) && (!cls || !about.cls || about.cls === cls);
 }
@@ -125,5 +131,10 @@ function rollItem(dice, { cls, level = 1, luck = 0, least = 0 }) {
   const choices = itemOrder.filter((b) => goodItem({ b, r, l: 1 }, cls));
   return { b: choices[Math.floor(dice() * choices.length)], r, l: limit(level + Math.floor(dice() * 3), 1, topLevel) };
 }
-const sellPrice = (item) => Math.round((4 + item.l * 2) * [1, 1.8, 3, 7, 16][item.r]);
-const upgradePrice = (item) => Math.round((14 + item.l * 9) * [1, 1.3, 1.7, 2.4, 3.2][item.r]);
+const itemName = (item) => items[item.b].name + (rankOf(item) ? ` +${item.up}` : "");
+// What the next upgrade costs, and how many coins all the upgrades so far have cost
+const upgradePrice = (item, up = rankOf(item)) => Math.round((tune.smith.price + item.l * tune.smith.priceLevel) * (1 + tune.smith.steeper * up) * [1, 1.3, 1.7, 2.4, 3.2][item.r]);
+const upgradeCoins = (item) => Array.from({ length: rankOf(item) }, (_, up) => upgradePrice(item, up)).reduce((sum, price) => sum + price, 0);
+// Selling and taking apart always pay the same, so there is no wrong choice.
+const sellPrice = (item) => Math.round((4 + item.l * 2) * [1, 1.8, 3, 7, 16][item.r]) + Math.floor(upgradeCoins(item) * tune.smith.refund);
+const shopPrice = (item) => sellPrice(item) * tune.shop.price;

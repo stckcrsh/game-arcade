@@ -1,5 +1,5 @@
 // ===== HEROES: walking, attacking, special moves, falling down and getting up =====
-function noInput() { return { x: 0, y: 0, attack: false, help: false, auto: false, easy: false, attacks: 0, specials: 0, order: 0 }; }
+function noInput() { return { x: 0, y: 0, attack: false, help: false, auto: false, easy: false, busy: false, attacks: 0, specials: 0, order: 0 }; }
 
 function addHero(world, person) {
   const hero = {
@@ -219,7 +219,7 @@ function bumpWhileCharging(world, hero, special) {
 
 // ----- Getting hurt, falling down, and helping a friend up -----
 function hurtHero(world, hero, amount, way, push = 170) {
-  if (!isUp(hero) || hero.safe > 0 || hero.sinceHurt < tune.hero.hurtBreak || world.phase !== "fight") return false;
+  if (!isUp(hero) || hero.safe > 0 || hero.sinceHurt < tune.hero.hurtBreak || world.phase !== "fight" || world.dungeon.town) return false;
   const cover = hero.brave > 0 ? 0.5 : hero.bark > 0 ? 1 - gearEffects.ironroot.guard : 1; // the best one counts, not both
   const hurt = Math.max(1, Math.round(amount * hero.stats.guard * cover));
   hero.hp -= hurt;

@@ -7,10 +7,10 @@ function cleanPerson(p) {
   if (!p || typeof p !== "object" || typeof p.pid !== "string" || !/^[a-z0-9]{6,20}$/.test(p.pid) || !Object.hasOwn(classes, p.cls)) return null;
   // At most one good item in each place, and nothing another class wears.
   const worn = [], used = new Set();
-  for (const [b, r, l] of Array.isArray(p.worn) ? p.worn.filter(Array.isArray).slice(0, 5).map(([b, r, l]) => [itemOrder[b], r, l]) : []) {
-    if (!goodItem({ b, r, l }, p.cls) || used.has(items[b].slot)) continue;
+  for (const [b, r, l, up = 0] of Array.isArray(p.worn) ? p.worn.filter(Array.isArray).slice(0, 5).map(([b, r, l, up]) => [itemOrder[b], r, l, up]) : []) {
+    if (!goodItem({ b, r, l, up }, p.cls) || used.has(items[b].slot)) continue;
     used.add(items[b].slot);
-    worn.push({ b, r, l });
+    worn.push({ b, r, l, up });
   }
   return {
     worn, talent: isWhole(p.talent, 0, 2) ? p.talent : -1,
@@ -20,7 +20,7 @@ function cleanPerson(p) {
 }
 
 // The other way: turn a cleaned person back into something small to send.
-const sendPerson = (p) => ({ ...p, worn: p.worn.map((i) => [itemOrder.indexOf(i.b), i.r, i.l]) });
+const sendPerson = (p) => ({ ...p, worn: p.worn.map((i) => [itemOrder.indexOf(i.b), i.r, i.l, rankOf(i)]) });
 
 // ----- Rewards: { id, pid, xp, coins, items: [[which, rarity, level]], beat: the place they just finished, price: what it costs, from the shop } -----
 function readReward(data) {
@@ -34,15 +34,15 @@ function readReward(data) {
 
 // ----- Buttons and joystick: [run, order, x, y, switches, attack presses, special presses] -----
 function packInput(run, input) {
-  const switches = (input.attack ? 1 : 0) + (input.help ? 2 : 0) + (input.auto ? 4 : 0) + (input.easy ? 8 : 0);
+  const switches = (input.attack ? 1 : 0) + (input.help ? 2 : 0) + (input.auto ? 4 : 0) + (input.easy ? 8 : 0) + (input.busy ? 16 : 0);
   return [run, input.order, Math.round(input.x * 100), Math.round(input.y * 100), switches, input.attacks, input.specials];
 }
 function readInput(data) {
   if (!Array.isArray(data) || data.length !== 7) return null;
   const [run, order, x, y, switches, attacks, specials] = data;
-  if (!isWhole(run, 0, 1e9) || !isWhole(order, 0, 1e9) || !isNumber(x, -200, 200) || !isNumber(y, -200, 200) || !isWhole(switches, 0, 15) || !isWhole(attacks, 0, 1e7) || !isWhole(specials, 0, 1e7)) return null;
+  if (!isWhole(run, 0, 1e9) || !isWhole(order, 0, 1e9) || !isNumber(x, -200, 200) || !isNumber(y, -200, 200) || !isWhole(switches, 0, 31) || !isWhole(attacks, 0, 1e7) || !isWhole(specials, 0, 1e7)) return null;
   const size = Math.max(1, Math.hypot(x, y) / 100); // nobody can push the joystick past its edge
-  return { run, order, x: x / 100 / size, y: y / 100 / size, attack: !!(switches & 1), help: !!(switches & 2), auto: !!(switches & 4), easy: !!(switches & 8), attacks, specials };
+  return { run, order, x: x / 100 / size, y: y / 100 / size, attack: !!(switches & 1), help: !!(switches & 2), auto: !!(switches & 4), easy: !!(switches & 8), busy: !!(switches & 16), attacks, specials };
 }
 
 // ----- Frames: one picture of the match, squashed into lists of whole numbers -----
@@ -58,7 +58,7 @@ const heroParts = [
   ["act", (h) => acts.indexOf(h.act), (n) => acts[n]], ["part", (h) => times100(limit(h.actTime / h.actLength, 0, 1)), by100],
   ["specialWait", (h) => times10(h.specialWait), by10], ["safe", (h) => times10(h.safe), by10], ["revive", (h) => times100(h.revive / tune.revive.seconds), by100],
   ["helping", (h) => h.helping, same], ["level", (h) => h.person.level, same], ["order", (h) => h.input.order, same],
-  ["canHelp", (h) => { const friend = isUp(h) ? friendToHelp(h.world, h) : null; return friend ? friend.slot : -1; }, same],
+  ["canHelp", (h) => { const friend = isUp(h) ? friendToHelp(h.world, h) : null; return friend ? friend.slot : -1; }, same], ["busy", (h) => (h.input.busy ? 1 : 0), same],
 ];
 const foeParts = [
   ["id", (f) => f.id, same], ["kind", (f) => monsterOrder.indexOf(f.kind), (n) => monsterOrder[n]], ["x", (f) => whole(f.x), same], ["y", (f) => whole(f.y), same],

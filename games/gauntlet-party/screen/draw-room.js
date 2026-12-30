@@ -4,6 +4,7 @@ const ink = "#241a33";
 // "tile" is which square of images/floors.png covers the floor
 const roomLooks = {
   grass: { tile: 0, crack: "#4f9e42", wall: "#f3c886", wallTop: "#8fd670", glow: "255,240,180", outside: "#7ccbf5" },
+  town: { tile: 0, crack: "#4f9e42", wall: "#f3b27a", wallTop: "#ffe08a", glow: "255,240,180", outside: "#7ccbf5" },
   stone: { tile: 1, crack: "#6d50c4", wall: "#9d88ec", wallTop: "#cbbdff", glow: "255,225,150", outside: "#7cc6f7", faces: true },
   moss: { tile: 2, crack: "#4d9a5c", wall: "#5fbd9d", wallTop: "#9ceac2", glow: "255,250,190", outside: "#86dcd8" },
   gold: { tile: 3, crack: "#b8811f", wall: "#eda24b", wallTop: "#ffd985", glow: "255,235,150", outside: "#8fd0f7", faces: true },
@@ -71,11 +72,12 @@ function paintFloor(room) {
     for (const [px, py, w, h] of [[24, 28, 4, 8], [40, 28, 4, 8], [26, 42, 4, 4], [30, 46, 8, 4], [38, 42, 4, 4]]) c.fillRect(x + px, y + py, w, h);
   }
   // Little flowers on the grass
-  if (room.look === "grass" || room.look === "bloom") for (let i = 0; i < 46; i++) {
+  if (["grass", "bloom", "town"].includes(room.look)) for (let i = 0; i < 46; i++) {
     const x = Math.floor(dice() * (room.w - 20) / 2) * 2 + 8, y = Math.floor(dice() * (room.h - 20) / 2) * 2 + 8;
     c.fillStyle = ["#ffffff", "#ff9ccb", "#ffe14a", "#b9a4ff"][i % 4]; c.fillRect(x - 4, y, 12, 4); c.fillRect(x, y - 4, 4, 12);
     c.fillStyle = i % 4 === 2 ? "#ff9a3c" : "#ffd24a"; c.fillRect(x, y, 4, 4);
   }
+  if (room.paths) paintTownFloor(c, room);
   // A soft shadow under the back wall
   const under = c.createLinearGradient(0, 0, 0, 40);
   under.addColorStop(0, "rgba(70,30,130,.32)");
@@ -94,7 +96,7 @@ function paintFloor(room) {
   }
   // Lanterns with their light, and party things between them
   const flags = look.wild ? [decor.fern, decor.blueMushrooms] : [decor.starFlag, decor.crownFlag], plants = look.wild ? [decor.leafPot, decor.mushroom, decor.fern] : room.look === "moss" ? [decor.mushrooms, decor.mushroom] : [decor.flowers, decor.balloons, decor.mushrooms];
-  const free = (x) => !(room.doors || []).some((door) => Math.abs(door - x) < 96); // leave space for the doors
+  const free = (x) => !(room.doors || room.clear || []).some((door) => Math.abs(door - x) < 96); // leave space for the doors
   for (let x = 130, i = 0; x < room.w; x += 260, i++) {
     if (free(x)) drawDecor(c, decor.lantern, x, -10);
     const light = c.createRadialGradient(x, -30, 10, x, 10, 230);

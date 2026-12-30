@@ -1,5 +1,5 @@
 // ===== SAVE: heroes live in this browser only =====
-// Each hero is { id, name, color, face, cls, level, xp, coins, bag, worn, talent, got }.
+// Each hero is { id, name, color, face, cls, level, xp, coins, bag, worn, talent, got, stock }.
 // Clearing the browser's data erases them, and they don't travel to other phones.
 const saveKey = "gauntlet-party-save", saveVersion = 1, mostHeroes = 6, bagSize = 60, rememberRewards = 400;
 
@@ -14,15 +14,22 @@ const wholeOr = (value, low, high, other) => (Number.isInteger(value) && value >
 function tidyHero(h) {
   if (!h || typeof h !== "object" || typeof h.id !== "string" || !/^[a-z0-9]{6,20}$/.test(h.id)) return null;
   const xp = Number.isFinite(h.xp) && h.xp > 0 ? Math.floor(h.xp) : 0, beaten = levelOf(xp) >= 4 ? 1 : 0, cls = Object.hasOwn(classes, h.cls) ? h.cls : "guardian";
-  // bag items are { u: its own number, b, r, l, fresh }. "worn" says which number is in each place.
-  const bag = (Array.isArray(h.bag) ? h.bag : []).filter((i) => goodItem(i) && Number.isInteger(i.u)).slice(0, bagSize).map(({ u, b, r, l, fresh }) => ({ u, b, r, l, fresh: !!fresh })), worn = {};
+  // bag items are { u: its own number, b, r, l, up, fresh, fav }. "worn" says which number is in each place.
+  // Saves from before the town have no "up" (Blacksmith upgrades) or "fav" (keep it safe), so those start at 0 and no.
+  const bag = (Array.isArray(h.bag) ? h.bag : []).filter(Boolean).map((i) => ({ ...i, up: wholeOr(i.up, 0, tune.smith.most, 0) })).filter((i) => goodItem(i) && Number.isInteger(i.u)).slice(0, bagSize).map(({ u, b, r, l, up, fresh, fav }) => ({ u, b, r, l, up, fresh: !!fresh, fav: !!fav })), worn = {};
   for (const slot of slotOrder) { const item = h.worn && bag.find((i) => i.u === h.worn[slot]); if (item && items[item.b].slot === slot && goodItem(item, cls)) worn[slot] = item.u; }
   return {
     id: h.id, name: wholeOr(h.name, 0, heroNames.length - 1, 0), color: wholeOr(h.color, 0, heroColors.length - 1, 0), face: wholeOr(h.face, 0, heroFaces.length - 1, 0),
     cls: Object.hasOwn(classes, h.cls) ? h.cls : "guardian", xp, level: levelOf(xp), coins: wholeOr(h.coins, 0, 1e9, 0), talent: wholeOr(h.talent, 0, 2, -1),
     tier: wholeOr(h.tier, 0, lastTier, beaten), // older saves don't say who beat the king, so we guess from the level
-    bag, worn, got: Array.isArray(h.got) ? h.got.filter((id) => typeof id === "string").slice(-rememberRewards) : [],
+    bag, worn, stock: tidyStock(h.stock), got: Array.isArray(h.got) ? h.got.filter((id) => typeof id === "string").slice(-rememberRewards) : [],
   };
+}
+// What Boo's Shop in town has for this hero: { n: which delivery this is, old: time for a new one?, offers }
+function tidyStock(stock) {
+  const good = stock && typeof stock === "object" && Array.isArray(stock.offers) && stock.offers.every((o) => o && goodItem(o.item));
+  const n = wholeOr(stock && stock.n, 0, 1e9, 0);
+  return good ? { n, old: !!stock.old, offers: stock.offers.slice(0, 9).map(({ item: { b, r, l }, sold }) => ({ item: { b, r, l }, sold: !!sold })) } : { n, old: true, offers: [] };
 }
 function tidySave(raw) {
   const save = newSave();
@@ -78,7 +85,7 @@ const wornItems = (hero) => slotOrder.map((slot) => hero.bag.find((i) => i.u ===
 // Opening a place counts for all the heroes on this phone.
 const bestTier = (heroes) => Math.max(0, ...heroes.map((h) => h.tier));
 function personOf(hero) {
-  return cleanPerson({ tier: Math.max(hero.tier, bestTier(saved.heroes)), pid: hero.id, name: hero.name, color: hero.color, face: hero.face, cls: hero.cls, level: hero.level, talent: hero.talent, worn: wornItems(hero).map((i) => [itemOrder.indexOf(i.b), i.r, i.l]) });
+  return cleanPerson({ tier: Math.max(hero.tier, bestTier(saved.heroes)), pid: hero.id, name: hero.name, color: hero.color, face: hero.face, cls: hero.cls, level: hero.level, talent: hero.talent, worn: wornItems(hero).map((i) => [itemOrder.indexOf(i.b), i.r, i.l, i.up]) });
 }
 
 // ----- Getting stronger -----
@@ -89,38 +96,60 @@ function takeReward(hero, reward) {
   if (hero.got.length > rememberRewards) hero.got.shift();
   // From the shop: pay and get it in the same moment, or not at all.
   const price = reward.price || 0;
-  if (price > hero.coins) return { ...reward, xp: 0, coins: 0, items: [], sold: [], opened: false, leveled: 0, refused: true };
+  const stuck = price && reward.items.length && hero.bag.length + reward.items.length > bagSize && hero.bag.filter((i) => !isKept(hero, i)).length < reward.items.length;
+  if (price > hero.coins || stuck) return { ...reward, xp: 0, coins: 0, items: [], sold: [], opened: false, leveled: 0, refused: stuck ? "bag" : "coins" };
   hero.coins -= price;
   const before = hero.level, sold = [];
   hero.xp += reward.xp;
+  if (reward.xp) hero.stock.old = true; // you went on an adventure, so the shop in town gets new things
   hero.level = levelOf(hero.xp);
   hero.coins += reward.coins;
   const opened = (reward.beat || 0) > Math.max(hero.tier, bestTier(saved.heroes));
   hero.tier = Math.max(hero.tier, reward.beat || 0);
   for (const item of reward.items) {
-    const mine = { u: 1 + Math.max(0, ...hero.bag.map((i) => i.u)), ...item, fresh: true };
+    const mine = { u: 1 + Math.max(0, ...hero.bag.map((i) => i.u)), ...item, up: 0, fresh: true, fav: false };
     hero.bag.push(mine);
     if (hero.bag.length <= bagSize) continue;
     // No room! The least useful thing you aren't wearing turns into coins.
-    const spare = hero.bag.filter((i) => !Object.values(hero.worn).includes(i.u) && !(price && i === mine)).sort((a, b) => itemScore(a) - itemScore(b))[0];
+    const spare = hero.bag.filter((i) => !isKept(hero, i) && !(price && i === mine)).sort((a, b) => itemScore(a) - itemScore(b))[0];
     sellItem(hero, spare);
     sold.push(spare);
   }
   return { ...reward, sold, opened, leveled: hero.level > before ? hero.level : 0 };
 }
 function wearItem(hero, item) { if (goodItem(item, hero.cls)) { hero.worn[items[item.b].slot] = item.u; item.fresh = false; } }
-function sellItem(hero, item) {
-  if (Object.values(hero.worn).includes(item.u)) return false; // take it off first
+// Things you wear, and things with a 💛, can't be sold or taken apart. Not even by accident.
+const isKept = (hero, item) => !!item.fav || Object.values(hero.worn).includes(item.u);
+function sellItem(hero, item) { // the Blacksmith's "take apart" is the same thing
+  if (!hero.bag.includes(item) || isKept(hero, item)) return false;
   hero.coins += sellPrice(item);
   hero.bag = hero.bag.filter((i) => i !== item);
   return true;
 }
 function upgradeItem(hero, item) {
   const price = upgradePrice(item);
-  if (hero.coins < price || item.l >= topLevel) return false;
+  if (!hero.bag.includes(item) || hero.coins < price || rankOf(item) >= tune.smith.most) return false;
   hero.coins -= price;
-  item.l++;
+  item.up = rankOf(item) + 1;
   return true;
+}
+// Boo's Shop in town. New things come after an adventure, and stay the same until the next one.
+function stockInTown(hero) {
+  if (!hero.stock.old && hero.stock.offers.length) return hero.stock;
+  const { offers: count, luck, younger } = tune.town, dice = makeDice(Math.floor(Math.random() * 1e9));
+  const offers = rollOffers(dice, { cls: hero.cls, level: Math.max(1, hero.level - younger), luck, count }).map(({ item }) => ({ item, sold: false }));
+  hero.stock = { n: hero.stock.n + 1, old: false, offers };
+  return hero.stock;
+}
+// Buying is a reward with a price, like in the dungeon's shop. The delivery number and the place on the
+// shelf make its id, so tapping twice (or a refresh in the middle) can't pay twice.
+function buyInTown(hero, number) {
+  const { n, offers } = hero.stock, offer = offers[number];
+  if (!offer || offer.sold) return null;
+  const got = takeReward(hero, { id: `town-${n}-${number}`, pid: hero.id, xp: 0, coins: 0, items: [offer.item], price: shopPrice(offer.item) });
+  if (got && got.refused) hero.got.pop(); // nothing happened, so you may try again when you have the coins
+  else offer.sold = true;
+  return got;
 }
 // A rough guess of how useful an item is, for the "Wear the best" button.
 const itemScore = (item) => { const s = itemStats(item), worth = { power: 1.2, health: 1, speed: 1.4, haste: 1.1, cool: 0.8, guard: 1.3 }; return Object.keys(s).reduce((sum, k) => sum + s[k] * worth[k], 0) + (rarities[item.r].effect || 0) * 15; };

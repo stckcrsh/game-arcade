@@ -28,10 +28,10 @@ function hearSession(item) {
   }
   if (item.type === "reward") hearReward(item.reward);
   if (item.type === "sorry") hearSorry(item.why);
-  if (item.type === "start") { startTally(); enterMatch(); }
+  if (item.type === "start") { $("smallNote").hidden = true; startTally(); enterMatch(); }
   if (item.type === "party") drawCamp();
-  if (item.type === "joined") playTune([523, 784], 0.08);
-  if (item.type === "left") campNews = `${item.name} left.`;
+  if (item.type === "joined") { playTune([523, 784], 0.08); toast(`👋 ${heroNames[session.seats.find((s) => s.slot === item.slot).person.name]} is here!`); }
+  if (item.type === "left") { campNews = `${item.name} left.`; toast(campNews); }
   if (item.type === "over") showResult(item.won);
   if (item.type === "lost") showLost(item.why);
 }
@@ -60,6 +60,7 @@ function loop(now) {
   if (!session) return;
   clock += seconds;
   readControls(session.input);
+  session.input.busy = !!nowShowing; // friends can see that you're reading something
   if (nowShowing || !session.input) Object.assign(session.input, { x: 0, y: 0, attack: false, help: false }); // a menu is open
   session.update(seconds);
   moveEffects(seconds);
@@ -77,7 +78,7 @@ function loop(now) {
 
 press("boonRow", () => { readingBoons = !readingBoons; });
 press("practiceButton", playPractice);
-press("leaveButton", () => { if (session.practice || window.confirm(session.isHost && session.seats.length > 1 ? "You are the host. If you leave, the adventure ends for everybody. Leave?" : "Leave this adventure?")) leaveSession(); });
+press("leaveButton", () => { const friends = session.seats.length > 1, town = session.phase === "camp"; if (session.practice || (town && !friends) || window.confirm(session.isHost && friends ? "You are the host. If you leave, the game ends for everybody. Leave?" : town ? "Leave the party?" : "Leave this adventure?")) leaveSession(); });
 window.addEventListener("pointerdown", wakeSpeaker);
 window.addEventListener("pagehide", () => { if (session && session.isHost) session.sendRewards(); });
 

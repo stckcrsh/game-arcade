@@ -27,7 +27,7 @@ function moveCamera(view, seconds) {
   const x = room.w + 340 < halfW * 2 ? room.w / 2 : limit(target.x + 45 + Math.cos(target.face) * 26, halfW - 190, room.w + 150 - halfW);
   // Doors and stones have tall signs, so look up while they're there. The message bar needs room too.
   const kind = view.choice && view.choice.kind, bar = (camera.wide < camera.tall ? 106 : 54) / camera.scale;
-  const above = kind === "room" ? 220 + bar : 130, lookUp = !kind || offerNear(view) ? 0 : view.event && kind === "boon" ? 195 : 120; // signs at a shrine are extra tall
+  const above = kind === "room" ? 220 + bar : 130, lookUp = inTown(view) ? townLookUp(view) : !kind || offerNear(view) ? 0 : view.event && kind === "boon" ? 195 : 120; // signs at a shrine are extra tall
   const below = view.type === "merchant" && camera.wide < camera.tall ? 270 : 60; // upright phones: room for the shop card
   const y = room.h + above + below < halfH * 2 ? (room.h + below - above) / 2 : limit(target.y + 14 + Math.sin(target.face) * 16 - lookUp, halfH - above, room.h + below - halfH);
   const jump = !camera.ready || Math.hypot(x - camera.x, y - camera.y) > 500, part = jump ? 1 : 1 - Math.exp(-7 * seconds);
@@ -135,6 +135,7 @@ function drawAboveHero(c, view, hero, time) {
     c.font = `900 15px ${letters}`; c.textAlign = "center"; c.lineWidth = 4; c.strokeStyle = ink; c.fillStyle = slotColors[hero.id];
     const name = `${slotShapes[hero.id]} ${heroNames[person.name]}`; c.strokeText(name, x, y - 4); c.fillText(name, x, y - 4);
   }
+  if (hero.busy && !mine) bubble(c, x + 34, y - 24, "🎒 ..."); // looking at a menu
   if (!mine || hero.hp < hero.maxHp) {
     const part = hero.hp / hero.maxHp;
     c.fillStyle = ink; roundBox(c, x - 27, y, 54, 10, 5); c.fill();
@@ -166,13 +167,14 @@ function drawScene(view, time, seconds) {
   }
   view.hazards.forEach((h) => drawHazardFloor(c, h, time));
   drawEventFloor(c, view, time);
+  if (inTown(view)) drawTownFloor(c, view, time);
   view.zones.forEach((z) => drawZone(c, z, time));
   drawRibbons(c, view.foes, time);
   drawLowEffects(c);
   view.heroes.forEach((h) => drawGround(c, view, h, time));
   // Things lower on the screen are closer to us, so draw them last.
   const things = [
-    ...room.blocks.filter((b) => b[4] !== "water").map((b) => ({ y: b[1] + b[3], draw: () => drawBlock(c, b, room.look) })),
+    ...room.blocks.filter((b) => blockHeight[b[4]]).map((b) => ({ y: b[1] + b[3], draw: () => drawBlock(c, b, room.look) })),
     ...view.foes.map((f) => ({ y: f.y, draw: () => { c.save(); c.translate(f.x, f.y); drawFoe(c, f, time, flashes.get("f" + f.id)); c.restore(); } })),
     ...view.heroes.map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); if (h.away) c.globalAlpha = 0.4; drawHero(c, h, personAt(view, h.id), time, flashes.get("h" + h.id)); c.restore(); } })),
     ...view.drops.filter((d) => d.owner < 0 || d.owner === view.mySlot).map((d) => ({ y: d.y, draw: () => drawDrop(c, d, time) })),
@@ -181,6 +183,7 @@ function drawScene(view, time, seconds) {
     ...view.hazards.filter((h) => h.kind === "keg" || h.kind === "rubble" || mushroomCell[h.kind]).map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); drawHazardThing(c, h, time); c.restore(); } })),
     ...crystalToGuard(view).map((s) => ({ y: s.y, draw: () => drawCrystal(c, s, time, flashes.get("crystal")) })),
     ...eventThings(view, time),
+    ...townThings(view, time),
     ...(view.chest ? [{ y: view.chest.y, draw: () => drawChest(c, view.chest, time) }] : []),
   ].sort((a, b) => a.y - b.y);
   things.forEach((thing) => thing.draw());
@@ -189,6 +192,7 @@ function drawScene(view, time, seconds) {
   view.zones.forEach((z) => { if (!z.flying) return; if (z.kind !== "bomb") { pixelPicture(c, z.kind, z.flying[0], z.flying[1], 3); return; } pixelPicture(c, room.look === "throne" ? "mud" : "bomb", z.flying[0], z.flying[1], room.look === "throne" ? 4 : 2.6); });
   if (choice) choice.options.forEach((o, i) => drawSign(c, view, o, i));
   stones.forEach((s) => drawStoneBar(c, s));
+  drawTownSigns(c, view, time);
   view.heroes.forEach((h) => drawAboveHero(c, view, h, time));
   drawHighEffects(c);
   c.restore();
@@ -212,5 +216,6 @@ function drawPointers(c, view, time) {
   if (view.chest && !view.chest.open && view.phase === "clear") point(view.chest.x, view.chest.y, "#ffd24a", "✨", true);
   stonesToLight(view).forEach((s, i) => { if (s.progress < 1) point(s.x, s.y, stoneLook(s).color, stoneLook(s).icon, true, i * 52); });
   if (view.phase === "fight") crystalToGuard(view).forEach((s) => point(s.x, s.y, s.hp > 0.35 ? "#7ff0ff" : "#ff6f9f", "💎", true));
+  if (inTown(view)) Object.values(townSpots).sort((a, b) => a.y - b.y).forEach((s, i) => point(s.x, s.y - 60, s.color, s.icon, false, i * 48 + 30));
   if (view.choice && view.choice.winner < 0) view.choice.options.forEach((o, i) => point(o.x, o.y, aboutOption(o).color, aboutOption(o).icon, true, i * 52)); // side by side, never on top of each other
 }

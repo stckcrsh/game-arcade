@@ -1,5 +1,5 @@
 // ===== MENUS: picking and making heroes, and settings =====
-const screens = ["homeScreen", "makeScreen", "optionsScreen", "joinScreen", "findingScreen", "campScreen", "resultScreen", "lostScreen", "gearScreen"];
+const screens = ["homeScreen", "makeScreen", "optionsScreen", "joinScreen", "findingScreen", "campScreen", "resultScreen", "lostScreen", "gearScreen", "serviceScreen"];
 let nowShowing = "";
 function showScreen(name) {
   nowShowing = name;

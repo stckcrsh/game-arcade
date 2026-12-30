@@ -4,7 +4,7 @@
 function createHost({ person, dungeon = "ambush" }) {
   const host = {
     isHost: true, code: "", transport: null, id: "me", problem: "",
-    phase: "camp", // camp or run
+    phase: "camp", // camp (we're in town) or run (we're on an adventure)
     run: 0, last: null, dungeon, difficulty: 0, world: null, frames: [], leftover: 0, now: 0, input: noInput(), mySlot: 0,
     // One seat for each player. A seat remembers its hero, so a phone that drops out can come back to it.
     seats: [{ slot: 0, person: cleanPerson(sendable(person)), peer: "me", here: true, ready: true, heard: 0, gone: 0 }],
@@ -35,12 +35,15 @@ function createHost({ person, dungeon = "ambush" }) {
     const seat = host.seats.find((s) => s.peer === peer);
     if (!seat) return;
     seat.here = false;
+    seat.leftAt = host.now;
     seat.ready = false;
     host.sendParty();
   };
   host.onMessage = (channel, data, peer) => {
     const seat = host.seats.find((s) => s.peer === peer);
-    if (seat) { seat.heard = host.now; if (!seat.here) { seat.here = true; host.sendParty(); } }
+    // The last steps of a phone that just left can arrive late. That doesn't mean it's back.
+    if (seat && !seat.here && channel === "input" && host.now - seat.leftAt < 1) return;
+    if (seat) { seat.heard = host.now; if (!seat.here) { seat.here = true; host.bring(seat); host.sendParty(); } }
     if (channel === "input") {
       const input = readInput(data);
       if (!input) return;
@@ -69,17 +72,23 @@ function createHost({ person, dungeon = "ambush" }) {
       Object.assign(seat, { peer, here: true, heard: host.now, gone: 0 });
       host.changePerson(seat, person);
       const hero = host.world && host.world.heroes.find((h) => h.slot === seat.slot);
-      if (hero) { hero.input = noInput(); hero.usedAttacks = null; }
+      if (hero) { hero.input = noInput(); hero.usedAttacks = null; } else host.bring(seat);
     } else {
       const slot = [0, 1, 2, 3, 4].find((n) => !host.seats.some((s) => s.slot === n));
       if (slot === undefined) { send("lobby", { say: "no", why: "full" }, peer); return; }
       seat = { slot, person, peer, here: true, ready: false, heard: host.now, gone: 0 };
       host.seats.push(seat);
       host.seats.sort((a, b) => a.slot - b.slot);
-      if (host.phase === "run") host.world.joiners.push({ ...person, slot });
+      host.bring(seat);
       shout({ type: "joined", slot });
     }
     host.sendParty();
+  };
+  // Put a hero in the world if it isn't there yet: right away in town, and at the next room in a dungeon.
+  host.bring = ({ slot, person }) => {
+    const { heroes, joiners } = host.world;
+    if ([...heroes, ...joiners].some((h) => h.slot === slot)) return;
+    if (host.phase === "run") joiners.push({ ...person, slot }); else arriveInTown(host.world, addHero(host.world, { ...person, slot }));
   };
   host.changePerson = (seat, next) => {
     const person = cleanPerson(next);
@@ -141,9 +150,9 @@ function createHost({ person, dungeon = "ambush" }) {
   };
   host.buy = (event, offer, coins) => { const why = host.sell(host.seats[0], { run: host.run, event, offer, coins }); if (why) shout({ type: "sorry", why }); };
   host.sendRewards = () => {
-    host.purseWait = 1.2;
+    host.purseWait = 1.2; // the tiny bit extra is because computers add 0.1 ten times and get 0.9999999
     for (const [pid, purse] of Object.entries(host.purses)) {
-      const xp = Math.floor(purse.xp), coins = Math.floor(purse.coins), list = purse.items.splice(0, 12);
+      const xp = Math.floor(purse.xp + 1e-6), coins = Math.floor(purse.coins + 1e-6), list = purse.items.splice(0, 12);
       if (!xp && !coins && !list.length && !purse.beat) continue;
       purse.xp -= xp;
       purse.coins -= coins;
@@ -166,6 +175,23 @@ function createHost({ person, dungeon = "ambush" }) {
   };
 
   // ----- Starting and ending an adventure -----
+  // The town is a world too. Every visit gets its own number, so late messages from a dungeon can't mix with it.
+  host.openTown = () => {
+    host.phase = "camp";
+    host.world = createWorld({ dungeon: "town", seed: Math.floor(Math.random() * 1e9), run: host.run });
+    for (const seat of host.seats) if (seat.peer !== "pal") addHero(host.world, { ...seat.person, slot: seat.slot });
+    enterRoom(host.world, 0);
+    host.frames = [readFrame(packFrame(host.world))];
+    Object.assign(host, { leftover: 0, outNews: [], sendWait: 0 });
+    host.input.order = 0;
+  };
+  // "Go!" on the Adventure Board. Friends get a moment to finish what they're doing.
+  host.launch = () => {
+    if (host.phase !== "camp" || host.world.leaving > 0) return;
+    if (!guests().some((s) => s.here)) { host.start(); return; }
+    host.world.leaving = tune.town.notice;
+    tell(host.world, "leaving", 0, 0, tune.town.notice);
+  };
   host.start = () => {
     if (host.phase === "run") return;
     if (!host.isOpen(host.dungeon)) host.dungeon = "keep";
@@ -183,9 +209,10 @@ function createHost({ person, dungeon = "ambush" }) {
   };
   host.endRun = (won) => {
     host.sendRewards();
-    host.phase = "camp";
     host.last = { run: host.run, won };
     for (const seat of guests()) seat.ready = false;
+    host.run++;
+    host.openTown();
     host.sendParty();
     shout({ type: "over", won });
   };
@@ -196,18 +223,18 @@ function createHost({ person, dungeon = "ambush" }) {
     host.partyWait -= seconds;
     if (host.partyWait <= 0 && host.transport) host.sendParty(); // also tells friends we're still here
     for (const seat of guests()) { // a phone that went quiet gets a while to come back
-      const quiet = host.phase === "run" && host.now - seat.heard > 2.5;
-      seat.gone = !seat.here || quiet ? seat.gone + seconds : 0;
+      // In town, a sleeping phone may stay. It just doesn't count at the gate.
+      const quiet = host.now - seat.heard > 2.5;
+      seat.gone = !seat.here || (quiet && host.phase === "run") ? seat.gone + seconds : 0;
       const hero = host.world && host.world.heroes.find((h) => h.slot === seat.slot);
-      if (hero) { hero.away = seat.gone > 0; hero.awayFor = seat.gone; }
+      if (hero) { hero.away = seat.gone > 0 || quiet; hero.awayFor = seat.gone; }
       if (seat.gone > tune.away.grace) host.removeSeat(seat);
     }
     host.purseWait -= seconds;
     if (host.purseWait <= 0) host.sendRewards();
     host.pushPending(seconds);
-    if (host.phase !== "run") return;
     host.leftover = Math.min(host.leftover + seconds, 6 * tickSeconds); // after a pause, don't rush to catch up
-    while (host.leftover >= tickSeconds && host.phase === "run") {
+    while (host.leftover >= tickSeconds) {
       host.leftover -= tickSeconds;
       host.tick();
     }
@@ -229,6 +256,7 @@ function createHost({ person, dungeon = "ambush" }) {
     if (host.sendWait <= 0.001) { host.sendWait += 1 / tune.framesPerSecond; host.sendFrame(packed); }
     const ended = world.phase === "won" ? 5 : world.phase === "lost" ? 3.5 : 0;
     if (ended && world.phaseTime > ended) { host.sendFrame(packed); host.endRun(world.phase === "won"); }
+    if (world.depart) host.start();
   };
   host.sendFrame = (packed) => {
     const news = host.outNews.length ? { n: host.run, t: host.world.tick, l: packNews(host.outNews) } : null;
@@ -253,14 +281,17 @@ function createHost({ person, dungeon = "ambush" }) {
     for (const seat of guests()) send("lobby", { say: "no", why: "closed" }, seat.peer);
     if (host.transport) { await new Promise((done) => setTimeout(done, 150)); await host.transport.leave(); }
   };
+  host.openTown();
   return host;
 }
 
 // People arrive either already checked (items as objects) or ready to send (items as lists).
 const sendable = (p) => (p && Array.isArray(p.worn) && p.worn.some((i) => i && i.b) ? sendPerson(p) : p);
 
+// Where are we right now? Between adventures, it's the town.
+const placeOf = (session) => dungeons[session.phase === "camp" ? "town" : session.dungeon];
 // Add the things that never change during a room, so they don't have to be sent.
 function decorate(session, frame) {
-  const dungeon = dungeons[session.dungeon];
+  const dungeon = placeOf(session);
   return { ...frame, dungeon, room: dungeon.rooms[frame.roomIndex], mySlot: session.mySlot, seats: session.seats, me: frame.heroes.find((h) => h.id === session.mySlot) || null };
 }
