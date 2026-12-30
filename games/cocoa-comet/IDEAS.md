@@ -1,0 +1,21 @@
+# Ideas for Cocoa Comet
+
+## Next
+
+- Ask him what he wants next
+
+## Someday
+
+- More places, like a bridge over a frozen lake
+- Name your own train and station
+- A bigger tray to buy, for long trains
+- Special riders who tip a lot
+
+## Done
+
+- Your own train with hot chocolate for the riders
+- A train station to build, with lights and amazing things
+- Toppings that riders ask for: marshmallows, candy canes and cream
+- Buy a longer train, up to 5 cars
+- New places: Glimmer Cave and Sugarpuff Forest
+- Get off the train and find items that go in your backpack
