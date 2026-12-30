@@ -8,6 +8,9 @@ const smallestTip = 2;      // coins from a chilly rider
 const fastTip = 4;          // extra coins if you are super quick
 const toppingTip = 3;       // extra coins for the right topping
 const carPrices = [50, 90]; // what each extra train car costs
+const walkSpeed = 6;        // how fast your explorer walks
+const itemsPerPlace = 4;    // how many items hide in each place
+const powerSeconds = 10;    // how long crystals and gumdrops work
 const soundOn = true;
 const stationName = "MARSHMALLOW STOP";
 const skyColor = "#1b2358";
@@ -43,7 +46,7 @@ function seatSpots() {
   return carSpots().flatMap((x) => [x + 1.05, x - 1.05]).sort((a, b) => a - b);
 }
 
-// mode is "station", "leaving", "riding" or "arriving"
+// mode is "station", "leaving", "riding", "stopping", "walking" or "arriving"
 let mode = "station";
 let time = 0;
 let traveled = 0;       // how far the train has gone
@@ -70,10 +73,12 @@ let newest = null;      // the thing you just built
 let popping = 1;
 let cameraSide = 0;
 let cameraBack = 21;
+let cameraLook = 4.4;   // how high the camera points
+const backpackSpot = { x: 42, y: 408 }; // where the backpack button is on the screen
 
 // ===== SAVING: coins, station and paint stay in this browser =====
 const saveName = "cocoa-comet-save";
-const saved = { coins: 0, built: [], paint: 0, extraCars: 0 };
+const saved = { coins: 0, built: [], paint: 0, extraCars: 0, bag: {} };
 try { Object.assign(saved, JSON.parse(localStorage.getItem(saveName))); } catch (error) { /* start fresh */ }
 function saveGame() {
   try { localStorage.setItem(saveName, JSON.stringify(saved)); } catch (error) { /* playing still works */ }
@@ -119,7 +124,7 @@ newRiders();
 function updateRiders(seconds) {
   for (const rider of riders) {
     if (rider.mood === "wants") {
-      rider.warmth = Math.max(0, rider.warmth - seconds / coolSeconds);
+      if (crystalLeft <= 0) rider.warmth = Math.max(0, rider.warmth - seconds / coolSeconds);
     } else if (rider.mood !== "served") {
       rider.wait -= seconds;
       if (rider.wait > 0) continue;
@@ -160,6 +165,7 @@ function mugLands(rider, rightTopping) {
   // The wrong topping still warms them up, but you only get the smallest tip.
   let tip = smallestTip;
   if (rightTopping) tip += Math.round(fastTip * rider.warmth) + toppingTip + saved.built.length;
+  if (gumdropLeft > 0) tip *= 2;
   rider.mood = "happy";
   rider.wait = 4 + Math.random() * 3;
   saved.coins += tip;
@@ -191,6 +197,8 @@ function startRide() {
   coinsThisRide = 0;
   rideLeft = rideSeconds;
   rideStart = traveled;
+  placesSearched = [];
+  crystalLeft = gumdropLeft = 0;
   placeNow = placeAt(0);
   message = "";
   toot();
@@ -257,10 +265,12 @@ function fillBuildPanel() {
 }
 
 const buttonJobs = { goButton: startRide, buildButton: toggleBuild, paintButton: changePaint, refillButton: refill, tootButton: toot,
+  hopButton: hopOffOrOn, backpackButton: toggleBackpack,
   topping0: () => pickTopping(0), topping1: () => pickTopping(1), topping2: () => pickTopping(2) };
 for (const id in buttonJobs) {
   const button = document.getElementById(id);
   button.addEventListener("click", () => {
+    if (backpackOpen && id !== "backpackButton") toggleBackpack();
     buttonJobs[id]();
     button.blur(); // so Space plays the game instead of pressing the button again
   });
@@ -270,19 +280,26 @@ toppings.forEach((topping, i) => {
   const picture = document.createElement("canvas");
   picture.width = picture.height = 56;
   drawToppingPicture(picture.getContext("2d"), topping.id, 28, 28, 44);
-  document.getElementById("topping" + i).append(picture, topping.name + " (" + (i + 1) + ")");
+  const keyHint = document.createElement("span");
+  keyHint.className = "key";
+  keyHint.textContent = " (" + (i + 1) + ")";
+  document.getElementById("topping" + i).append(picture, topping.name, keyHint);
 });
 
 function showButtons() {
+  const serving = !["station", "walking"].includes(mode);
   toppings.forEach((topping, i) => {
     const button = document.getElementById("topping" + i);
-    button.hidden = mode === "station";
+    button.hidden = !serving;
     button.classList.toggle("picked", i === picked);
   });
   for (const id of ["goButton", "buildButton", "paintButton"]) document.getElementById(id).hidden = mode !== "station";
-  document.getElementById("refillButton").hidden = mode === "station";
+  document.getElementById("refillButton").hidden = !serving;
+  document.getElementById("hopButton").hidden = !["station", "riding", "walking"].includes(mode);
+  document.getElementById("hopWords").textContent = mode === "walking" ? "Get back on" : "Get off";
 }
 showButtons();
+showBackpackCount();
 
 // ===== CONTROLS =====
 window.addEventListener("keydown", (event) => {
@@ -290,6 +307,15 @@ window.addEventListener("keydown", (event) => {
   if (event.key.startsWith("Arrow") || event.key === " ") event.preventDefault(); // don't scroll the page
   if (event.repeat) return;
   const key = event.key.toLowerCase();
+  if (key === "i" || (key === "escape" && backpackOpen)) { toggleBackpack(); return; }
+  if (backpackOpen) return; // the game is waiting
+  keysDown[key] = true;
+  if (key === "g") { hopOffOrOn(); return; }
+  if (mode === "walking") {
+    if (key === " ") jump();
+    if (key === "t") toot();
+    return;
+  }
   if (key === "arrowleft") chosen = Math.max(0, chosen - 1);
   if (key === "arrowright") chosen = Math.min(riders.length - 1, chosen + 1);
   if (key === " ") mode === "station" ? startRide() : giveCocoa(chosen);
@@ -300,11 +326,29 @@ window.addEventListener("keydown", (event) => {
   if (key === "p") changePaint();
 });
 
-canvas.addEventListener("pointerdown", (event) => {
-  // The canvas can be shrunk to fit a phone, so turn screen spots into game spots.
+window.addEventListener("keyup", (event) => { keysDown[event.key.toLowerCase()] = false; });
+// If you click away from the game, let go of everything.
+window.addEventListener("blur", () => {
+  for (const key in keysDown) keysDown[key] = false;
+  touchSpot = null;
+});
+
+// The canvas can be shrunk to fit a phone, so turn screen spots into game spots.
+function findSpot(event) {
   const box = canvas.getBoundingClientRect();
-  const x = (event.clientX - box.left) * wide / box.width;
-  const y = (event.clientY - box.top) * tall / box.height;
+  return {
+    x: (event.clientX - box.left) * wide / box.width,
+    y: (event.clientY - box.top) * tall / box.height,
+  };
+}
+canvas.addEventListener("pointermove", (event) => { if (touchSpot) touchSpot = findSpot(event); });
+window.addEventListener("pointerup", () => { touchSpot = null; });
+window.addEventListener("pointercancel", () => { touchSpot = null; });
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (backpackOpen) { toggleBackpack(); return; }
+  const { x, y } = findSpot(event);
+  if (mode === "walking") { touchSpot = { x, y }; return; }
   if (mode !== "riding" || y < 60) return;
   // Tapping the giant mug or the engine fills your tray.
   if (x > flatSpot(engineSpot - 2.3, 2, 0).x) { refill(); return; }
@@ -322,12 +366,16 @@ function updateTrain(seconds) {
   if (mode === "leaving" || mode === "riding") speed = Math.min(trainSpeed, speed + 5 * seconds);
   // Slow down more and more as the station gets close.
   if (mode === "arriving") speed = Math.min(trainSpeed, 0.4 + stationSpot * 0.6);
-  if (mode === "station") speed = 0;
+  if (mode === "stopping") {
+    speed = Math.max(0, speed - 14 * seconds);
+    if (speed === 0) startWalking("riding");
+  }
+  if (mode === "station" || mode === "walking") speed = 0;
 
   traveled += speed * seconds;
   stationSpot -= speed * seconds;
 
-  if (mode === "leaving" && stationSpot < -12) mode = "riding";
+  if (mode === "leaving" && stationSpot < -12) { mode = "riding"; showButtons(); }
   // When a new place reaches the middle of the screen, show its name.
   if (mode === "riding" && placeAt(0) !== placeNow) {
     placeNow = placeAt(0);
@@ -341,6 +389,7 @@ function updateTrain(seconds) {
     if (rideLeft <= 0) {
       mode = "arriving";
       stationSpot = 60;
+      showButtons();
       riders.forEach((rider) => { if (rider.mood === "wants") rider.mood = "resting"; });
     }
   }
@@ -348,6 +397,7 @@ function updateTrain(seconds) {
     mode = "station";
     stationSpot = 0;
     refillLeft = 0;
+    messageLeft = 0;
     message = "You earned " + coinsThisRide + " coins! Time to build.";
     toot();
     showButtons();
@@ -357,7 +407,17 @@ function updateTrain(seconds) {
 function update(seconds) {
   time += seconds;
   updateTrain(seconds);
-  updateRiders(seconds);
+  if (mode === "walking") updateWalking(seconds);
+  else updateRiders(seconds); // riders wait nicely while you explore
+  updateFlyingItems(seconds);
+  if (mode === "riding") {
+    crystalLeft = Math.max(0, crystalLeft - seconds);
+    gumdropLeft = Math.max(0, gumdropLeft - seconds);
+  }
+  if (messageLeft > 0) {
+    messageLeft -= seconds;
+    if (messageLeft <= 0) message = "";
+  }
   cheerTime = Math.max(0, cheerTime - seconds);
   popping = Math.min(1, popping + seconds * 1.5);
 
@@ -421,9 +481,14 @@ function draw3D() {
   // A longer train needs the camera further left and further back.
   // While you build, it looks at the station instead.
   const extra = saved.extraCars;
-  cameraSide += ((buildOpen ? 5 : -extra * 2.4) - cameraSide) * 0.08;
-  cameraBack += ((buildOpen ? 26 : 21 + extra * 3) - cameraBack) * 0.08;
-  startFrame([cameraSide + Math.sin(time * 0.3) * 0.4, 8, cameraBack], [cameraSide, 4.4, 0], skyColor);
+  // While you explore, it follows you and looks down at the snow.
+  const walking = mode === "walking";
+  const goSide = walking ? explorer.x * 0.5 : buildOpen ? 5 : -extra * 2.4;
+  const goBack = walking ? 21 : buildOpen ? 26 : 21 + extra * 3;
+  cameraSide += (goSide - cameraSide) * 0.08;
+  cameraBack += (goBack - cameraBack) * 0.08;
+  cameraLook += ((walking ? 2.4 : 4.4) - cameraLook) * 0.08;
+  startFrame([cameraSide + Math.sin(time * 0.3) * 0.4, 8, cameraBack], [cameraSide, cameraLook, 0], skyColor);
   drawWorld();
   if (saved.built.includes("aurora")) drawAurora(time);
   if (Math.abs(stationSpot) < 45) drawStation(stationSpot, saved.built, newest, popping, time);
@@ -435,6 +500,10 @@ function draw3D() {
   for (const mug of flyingMugs) {
     const x = engineSpot + (mug.rider.x - engineSpot) * mug.part;
     drawMug(x, 4 - mug.part * 2 + Math.sin(mug.part * Math.PI) * 2.5, 1.4, 0.7, "#ff6b6b", mug.rider.given);
+  }
+  if (mode === "walking") {
+    drawThingsInSnow();
+    drawExplorer();
   }
   for (const puff of puffs) {
     const size = puff.size * (1 + puff.age);
@@ -514,7 +583,9 @@ function drawRideWords() {
   write("🍭", 250 + 250 * (places[1].from + places[1].to) / 2, 24, 15);
   write("⭐", 250 + part * 250, 26, 20);
 
-  for (const rider of riders) if (rider.mood === "wants") drawBubble(rider);
+  if (mode !== "walking") for (const rider of riders) if (rider.mood === "wants") drawBubble(rider);
+  if (crystalLeft > 0) write("💎 No cold! " + Math.ceil(crystalLeft), 14, 56, 18, "#9fe8ff", "left");
+  if (gumdropLeft > 0) write("🍬 Double tips! " + Math.ceil(gumdropLeft), 14, crystalLeft > 0 ? 82 : 56, 18, "#ffb0e2", "left");
   if (mode === "riding") {
     const spot = flatSpot(riders[chosen].x, 0, 1);
     write("▲", spot.x, spot.y + 14, 22, "#ffd166");
@@ -533,7 +604,9 @@ function drawWords() {
     const sign = flatSpot(stationSpot, 5.55, -7.5);
     write(stationName, sign.x, sign.y, 14, "#ffe9a0");
   }
-  if (mode !== "station") drawRideWords();
+  const atStation = mode === "station" || (mode === "walking" && walkFrom === "station");
+  if (!atStation) drawRideWords();
+  drawFlyingItems();
   for (const word of popWords) {
     const spot = flatSpot(word.x, 5 + word.age * 1.5, 0);
     write(word.words, spot.x, spot.y, 22, "#ffd166");
@@ -549,7 +622,7 @@ function gameLoop(now) {
   // Using real time keeps the speed the same on fast and slow computers.
   const seconds = Math.max(0, Math.min(0.05, (now - lastTime) / 1000));
   lastTime = now;
-  update(seconds);
+  if (!backpackOpen) update(seconds); // looking in your backpack pauses the game
   draw3D();
   drawWords();
   requestAnimationFrame(gameLoop);

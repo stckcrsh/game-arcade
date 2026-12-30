@@ -18,3 +18,4 @@
 - Toppings that riders ask for: marshmallows, candy canes and cream
 - Buy a longer train, up to 5 cars
 - New places: Glimmer Cave and Sugarpuff Forest
+- Get off the train and find items that go in your backpack
