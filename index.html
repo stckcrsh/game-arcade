@@ -296,9 +296,23 @@
     #coin-count { font-size: 1.3rem; }
     #walk-tip { margin-top: 6px; transition: opacity .5s; }
     #play-near { pointer-events: auto; margin-top: auto; font-size: 1.15rem; background: var(--glow); border-color: white; color: #14213d; text-shadow: none; }
+    #music, #jump { pointer-events: auto; position: absolute; text-shadow: none; touch-action: none; }
+    #music { top: 10px; left: 10px; background: var(--lights); }
+    #music[aria-pressed="false"] { opacity: .5; text-decoration: line-through; }
+    #jump { right: 12px; bottom: 12px; background: #b3202c; border-color: white; }
+    @media (max-width: 480px) { #play-near { margin-bottom: 62px; } #coin-count { padding: 0 56px; } }
+    /* The animal visitors. They always turn to face you, like paper cutouts. */
+    .visitor { display: grid; place-items: end center; }
+    .visitor i { font-style: normal; font-size: 170px; line-height: 1; }
+    .visitor b { position: absolute; bottom: 205px; width: max-content; max-width: 420px; padding: 10px 18px; border-radius: 22px; background: white; color: #1b1530; font-size: 34px; line-height: 1.15; text-align: center; }
+    .visitor b:empty { display: none; }
     #stick { position: absolute; width: 90px; height: 90px; margin: -45px 0 0 -45px; border: 4px solid #fffa; border-radius: 50%; background: #fff3; pointer-events: none; }
     /* Find every coin and the lights change color. They fade slowly, with no flashing. */
     .disco .floor, .disco .wall, .disco .ceiling, .disco .end { animation: disco 12s steps(8) infinite; } /* 8 small color changes at a time, so phones keep up */
+    /* The roof fades away, so you can see the fireworks in the sky behind the page. */
+    .ceiling { transition: opacity 3s; }
+    .disco .ceiling { opacity: 0; }
+    #stage.disco { background: linear-gradient(#05070f55, #05070f00); }
     @keyframes disco { 0%, 100% { background-color: #7a1fa0; } 25% { background-color: #1f5fc4; } 50% { background-color: #0d8a5a; } 75% { background-color: #b3206a; } }
   </style>
 </head>
@@ -349,8 +363,10 @@
   </div>
     <div id="walk-help">
       <b id="coin-count"></b>
-      <span id="walk-tip">⬆️⬇️ walk, ⬅️➡️ turn. Or hold and drag!</span>
+      <span id="walk-tip">⬆️⬇️ walk, ⬅️➡️ turn, Space to jump. Or hold and drag!</span>
       <button id="play-near" hidden></button>
+      <button id="music" aria-label="Music">🎵</button>
+      <button id="jump">🦘 Jump</button>
     </div>
     <div id="stick" hidden></div>
   </div>
@@ -402,6 +418,8 @@
     const PUSH = 1;                // how hard your mouse pushes them. Try 5!
     const WALK_SPEED = 13;         // in the 3D arcade. Try 30!
     const HOW_MANY_COINS = 10;     // hidden in the 3D arcade
+    const JUMP_POWER = 17;         // how hard you jump in the 3D arcade. Try 40!
+    const VISITORS = ["🦖", "🐧", "🦘", "🐒", "🐈", "🐕", "🦆", "🦥"]; // who hangs out in the 3D arcade
     const LAUNCH_TIME = 950;       // blast-off time in milliseconds (1000 is one second)
 
     // Ways to arrange the games. Each one matches a <style> block near the top.
@@ -534,6 +552,51 @@
     // Keep a number between two edges by jumping to the other side.
     function wrap(n, max) { return ((n + 40) % (max + 80) + max + 80) % (max + 80) - 40; }
 
+    // ----- FIREWORKS -----
+    // A rocket flies up, then turns into lots of sparks that fall and fade.
+    const today = new Date();
+    const isNewYear = (today.getMonth() === 11 && today.getDate() === 31) || (today.getMonth() === 0 && today.getDate() === 1);
+    const SPARK_COLORS = ["#ff5d8f", "#ffd76a", "#7dffd9", "#7db0ff", "#d69bff", "#ffffff"];
+    let rockets = [];
+    let sparks = [];
+    let nextRocket = 0;
+
+    function burst(x, y, count, power) {
+      const color = SPARK_COLORS[Math.floor(Math.random() * SPARK_COLORS.length)];
+      for (let i = 0; i < count && sparks.length < 700; i++) {
+        const angle = (i / count) * Math.PI * 2;
+        const speed = power * (i % 2 ? 1 : 0.55) * (0.9 + Math.random() * 0.2); // two rings of sparks
+        sparks.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1, color });
+      }
+    }
+    function drawFireworks(time, steps) {
+      const party = stage.classList.contains("disco") && walking;
+      if ((party || isNewYear) && time > nextRocket) {
+        nextRocket = time + (party ? 420 : 1300) + Math.random() * 500;
+        rockets.push({ x: innerWidth * (0.1 + Math.random() * 0.8), y: innerHeight, top: innerHeight * (0.12 + Math.random() * 0.28) });
+      }
+      pen.lineWidth = party ? 5 : 3.5; // thicker at the disco
+      for (const rocket of rockets) {
+        rocket.y -= 13 * steps;
+        pen.globalAlpha = 1;
+        pen.strokeStyle = "#ffd76a";
+        pen.beginPath(); pen.moveTo(rocket.x, rocket.y); pen.lineTo(rocket.x, rocket.y + 26); pen.stroke();
+        if (rocket.y < rocket.top) burst(rocket.x, rocket.y, 72, 9);
+      }
+      rockets = rockets.filter((rocket) => rocket.y >= rocket.top);
+      for (const spark of sparks) {
+        spark.vx *= 0.97 ** steps;
+        spark.vy = spark.vy * 0.97 ** steps + 0.07 * steps; // gravity pulls sparks down
+        spark.x += spark.vx * steps;
+        spark.y += spark.vy * steps;
+        spark.life -= 0.011 * steps;
+        pen.globalAlpha = Math.max(Math.min(spark.life * 1.8, 1), 0); // bright at first, then fade
+        pen.strokeStyle = spark.color;
+        pen.beginPath(); pen.moveTo(spark.x, spark.y); pen.lineTo(spark.x - spark.vx * 2.5, spark.y - spark.vy * 2.5); pen.stroke();
+      }
+      sparks = sparks.filter((spark) => spark.life > 0);
+    }
+
     let lastScroll = scrollY;
     let lastTime = 0;
     function drawSky(time) {
@@ -575,6 +638,7 @@
         pen.arc(ring.x, ring.y, ring.size, 0, Math.PI * 2);
         pen.stroke();
       }
+      drawFireworks(time, steps);
       pen.globalAlpha = 1;
       requestAnimationFrame(drawSky);
     }
@@ -590,6 +654,7 @@
         if (!e.detail || e.target.closest("dialog")) return;
         rings.push({ x: e.clientX, y: e.clientY, size: 10 });
         push(e.clientX, e.clientY, 420, 22);
+        burst(e.clientX, e.clientY, 36, 6);
       });
       requestAnimationFrame(drawSky);
     }
@@ -599,7 +664,7 @@
     let soundOn = true;
     let audio = null;
     function useSound(name) { soundOn = SOUNDS[name]; }
-    function beep(pitch, wait = 0, length = 0.12, kind = "square") {
+    function beep(pitch, wait = 0, length = 0.12, kind = "square", loud = 0.07) {
       if (!soundOn) return;
       try {
         audio = audio || new AudioContext();
@@ -609,12 +674,42 @@
         const volume = audio.createGain();
         tone.type = kind;
         tone.frequency.value = pitch;
-        volume.gain.setValueAtTime(0.07, start);
+        volume.gain.setValueAtTime(loud, start);
         volume.gain.exponentialRampToValueAtTime(0.0001, start + length);
         tone.connect(volume).connect(audio.destination);
         tone.start(start);
         tone.stop(start + length);
       } catch (e) {} // no sound here? The arcade still works.
+    }
+
+    // ----- MUSIC -----
+    // Four chords, played one note at a time. Each number is how many piano keys above low A.
+    const CHORDS = [[0, 3, 7, 12], [-4, 0, 3, 8], [3, 7, 10, 15], [-2, 2, 5, 10]];
+    const PATTERN = [0, 1, 2, 3, 2, 1, 2, 3];
+    const musicButton = document.getElementById("music");
+    let musicOn = load("arcade-music") !== "off";
+    let beat = 0;
+    let nextBeat = 0;
+    musicButton.setAttribute("aria-pressed", musicOn);
+    musicButton.onclick = () => {
+      musicOn = !musicOn;
+      save("arcade-music", musicOn ? "on" : "off");
+      musicButton.setAttribute("aria-pressed", musicOn);
+      musicButton.blur();
+    };
+    function key(n) { return 220 * 2 ** (n / 12); } // 12 keys up doubles the pitch
+    function playMusic() {
+      // Browsers only allow sound after you have clicked or pressed something.
+      if (!musicOn || !soundOn || !audio || audio.state !== "running") return;
+      if (nextBeat < audio.currentTime) nextBeat = audio.currentTime + 0.05;
+      while (nextBeat < audio.currentTime + 0.25) {
+        const wait = nextBeat - audio.currentTime;
+        const chord = CHORDS[Math.floor(beat / 8) % 4];
+        beep(key(chord[PATTERN[beat % 8]] + 12), wait, 0.16, "square", 0.014);
+        if (beat % 4 === 0) beep(key(chord[0] - 12), wait, 0.34, "triangle", 0.09);
+        beat++;
+        nextBeat += stage.classList.contains("disco") ? 0.15 : 0.2; // party music is faster
+      }
     }
 
     // ----- THE SIGN -----
@@ -697,7 +792,7 @@
     const games = [...list.children];
     const START = 700;
     const END = -Math.ceil(games.length / 2) * GAP - 500;
-    const me = { x: 0, z: START, turn: 0, speed: 0, turning: 0, steps: 0 };
+    const me = { x: 0, z: START, turn: 0, speed: 0, turning: 0, steps: 0, up: 0, upSpeed: 0 };
     const keys = {};
     let coins = [];
     let coinsFound = 0;
@@ -734,7 +829,7 @@
         addPiece("wall", half, tall / 2, `translate3d(${-WALL}px, ${up}px, ${z}px) rotateY(90deg) scale(2)`);
         addPiece("wall", half, tall / 2, `translate3d(${WALL}px, ${up}px, ${z}px) rotateY(-90deg) scale(2)`);
       }
-      addPiece("end", WALL * 2, tall, `translate3d(0, ${up}px, ${END}px)`, "🏆\n" + title.replaceAll(" ", "\n"));
+      addPiece("end", WALL * 2, tall, `translate3d(0, ${up}px, ${END}px)`, isNewYear ? "🎆\nHappy\nNew Year!" : "🏆\n" + title.replaceAll(" ", "\n"));
       addPiece("end", WALL * 2, tall, `translate3d(0, ${up}px, ${START + 300}px) rotateY(180deg)`, "👋 BYE!");
 
       games.forEach((game, n) => {
@@ -754,14 +849,86 @@
       for (let n = 0; n < HOW_MANY_COINS; n++) {
         const x = Math.random() * 480 - 240;
         const z = 100 + (END + 350 - 100) * (n + 0.5) / HOW_MANY_COINS;
-        coins.push({ x, z, piece: addPiece("coin", 80, 80, "", "★") });
+        const high = n % 3 === 2; // every third coin floats up high, so you have to jump
+        coins.push({ x, z, high, piece: addPiece("coin", 80, 80, "", "★") });
       }
       showCoins();
+      for (const animal of VISITORS) addVisitor(animal);
     }
+
+    // ----- ANIMAL VISITORS -----
+    // Each one picks a machine, walks to it, plays for a bit, then picks another.
+    const visitors = [];
+    function pickOne(things) { return things[Math.floor(Math.random() * things.length)]; }
+
+    function addVisitor(animal) {
+      const piece = addPiece("visitor", 220, 190, "");
+      const body = document.createElement("i");
+      const bubble = document.createElement("b");
+      body.textContent = animal;
+      piece.append(bubble, body);
+      const visitor = { piece, body, bubble, x: Math.random() * 400 - 200, z: 300 + (END + 500) * Math.random(), up: 0, upSpeed: 0, speed: 3 + Math.random() * 3, clock: Math.random() * 9, play: 0, talk: 0, quiet: 0 };
+      pickMachine(visitor);
+      visitors.push(visitor);
+    }
+    function pickMachine(visitor) {
+      visitor.game = pickOne(games);
+      visitor.goX = Math.sign(visitor.game.spot.x) * (210 + Math.random() * 60);
+      visitor.goZ = visitor.game.spot.z + 150 + Math.random() * 80;
+    }
+    function say(visitor, words, frames = 130) {
+      visitor.bubble.textContent = words;
+      visitor.talk = frames;
+    }
+
+    function moveVisitors(steps) {
+      const party = stage.classList.contains("disco");
+      for (const v of visitors) {
+        v.clock += steps * 0.16;
+        v.quiet -= steps;
+        v.talk -= steps;
+        if (v.talk <= 0 && v.bubble.textContent) v.bubble.textContent = "";
+        const dx = v.goX - v.x, dz = v.goZ - v.z;
+        const far = Math.hypot(dx, dz);
+        let hop = Math.abs(Math.sin(v.clock)) * 16;
+        let lean = Math.sin(v.clock) * 7;
+        if (party) { hop = Math.abs(Math.sin(v.clock * 1.3)) * 60; lean = Math.sin(v.clock * 1.3) * 24; } // dance!
+        else if (far > 12) { v.x += dx / far * v.speed * steps; v.z += dz / far * v.speed * steps; v.play = 200 + Math.random() * 250; }
+        else {
+          v.play -= steps;
+          if (v.talk <= 0 && Math.random() < 0.012 * steps) say(v, pickOne(["+100!", "Woo hoo!", "So close!", "HIGH SCORE!", "One more try!"]), 70);
+          if (v.play <= 0) pickMachine(v);
+        }
+        // Jumping works like yours: a push up, then gravity.
+        v.upSpeed -= 0.9 * steps;
+        v.up = Math.max(0, v.up + v.upSpeed * steps);
+        if (v.up === 0) v.upSpeed = 0;
+        const toMe = Math.hypot(v.x - me.x, v.z - me.z);
+        if (toMe < 130 && v.up === 0 && v.quiet < 60) {
+          v.upSpeed = 20;
+          v.quiet = 160;
+          say(v, pickOne(["Boing!", "Hey!", "Wheee!", "Excuse me!"]), 80);
+          beep(300, 0, 0.1, "triangle"); beep(600, 0.07, 0.16, "triangle");
+        } else if (toMe < 620 && v.quiet < 0) {
+          v.quiet = 600;
+          say(v, party ? "Let's dance!" : pickOne(["Hi there!", "I love this place!", "Look up for coins!", isNewYear ? "Happy New Year!" : "Want to play?", `Try ${pickOne(games).textContent.trim()}!`]));
+        }
+        v.body.style.transform = CALM ? "" : `rotate(${lean}deg)`;
+        v.piece.style.transform = `translate3d(${v.x}px, ${FLOOR - 95 - v.up - (CALM ? 0 : hop)}px, ${v.z}px) rotateY(${-me.turn}rad)`;
+      }
+    }
+
+    function jump() {
+      if (!walking || me.up > 0) return;
+      me.upSpeed = JUMP_POWER;
+      beep(220, 0, 0.1, "triangle"); beep(440, 0.06, 0.14, "triangle");
+    }
+    document.getElementById("jump").onpointerdown = jump;
+    document.getElementById("jump").onclick = (e) => { if (!e.detail) jump(); e.target.blur(); };
 
     function showCoins() {
       document.getElementById("coin-count").textContent = coinsFound < HOW_MANY_COINS
-        ? `⭐ Coins: ${coinsFound} of ${HOW_MANY_COINS}` : "🪩 DISCO TIME! You found them all!";
+        ? `⭐ Coins: ${coinsFound} of ${HOW_MANY_COINS}` : "🎆 DISCO TIME! Look up!";
     }
 
     function startWalking() {
@@ -770,6 +937,7 @@
       if (walking) return;
       walking = true;
       walkTime = performance.now();
+      document.activeElement.blur(); // so Space jumps instead of pressing the last button
       requestAnimationFrame(walk);
     }
     function stopWalking(name) {
@@ -801,18 +969,23 @@
       me.x = Math.max(-250, Math.min(250, me.x + Math.sin(me.turn) * me.speed * steps));
       me.z = Math.max(END + 330, Math.min(START, me.z - Math.cos(me.turn) * me.speed * steps));
       me.steps += Math.abs(me.speed) * steps * 0.013;
+      me.upSpeed -= 0.9 * steps;
+      me.up = Math.max(0, me.up + me.upSpeed * steps);
+      if (me.up === 0) me.upSpeed = Math.max(me.upSpeed, 0);
       const bob = CALM ? 0 : Math.sin(me.steps) * 7;
 
       // You never really move. The whole room moves the other way!
       const eye = Math.max(300, Math.min(stage.clientWidth, stage.clientHeight * 1.4) * 0.72);
       stage.style.perspective = eye + "px";
-      world.style.transform = `translateZ(${eye}px) rotateY(${me.turn}rad) translate3d(${-me.x}px, ${bob}px, ${-me.z}px)`;
+      world.style.transform = `translateZ(${eye}px) rotateY(${me.turn}rad) translate3d(${-me.x}px, ${bob + me.up}px, ${-me.z}px)`;
 
       for (const coin of coins) {
         if (coin.found) continue;
-        if (Math.hypot(coin.x - me.x, coin.z - me.z) < 150) findCoin(coin);
-        coin.piece.style.transform = `translate3d(${coin.x}px, ${FLOOR - 130 + Math.sin(time / 400 + coin.z) * 12}px, ${coin.z}px) rotateY(${CALM ? 0 : time / 500}rad)`;
+        if (Math.hypot(coin.x - me.x, coin.z - me.z) < 150 && (!coin.high || me.up > 70)) findCoin(coin);
+        coin.piece.style.transform = `translate3d(${coin.x}px, ${FLOOR - (coin.high ? 470 : 130) + Math.sin(time / 400 + coin.z) * 12}px, ${coin.z}px) rotateY(${CALM ? 0 : time / 500}rad)`;
       }
+      moveVisitors(steps);
+      playMusic();
       findNear();
       requestAnimationFrame(walk);
     }
@@ -855,6 +1028,7 @@
       if (!walking || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
       const key = e.key.toLowerCase();
       if (key.startsWith("arrow")) e.preventDefault(); // don't scroll the page
+      if (key === " " && !document.activeElement.closest("a, button")) { e.preventDefault(); jump(); }
       if (key === "enter" && near && !document.activeElement.closest("a, button")) near.querySelector("a").click();
       keys[key] = true;
       if (/^(arrow.*|[wasd])$/.test(key)) tip.style.opacity = 0;
@@ -864,7 +1038,7 @@
 
     // Hold and drag works like a joystick, for a mouse or a finger.
     stage.addEventListener("pointerdown", (e) => {
-      if (!walking || drag || e.button || e.target === playNear) return;
+      if (!walking || drag || e.button || e.target.closest("button")) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, nowX: e.clientX, nowY: e.clientY, moved: false };
     });
     addEventListener("pointermove", (e) => {
@@ -938,6 +1112,7 @@
     const settings = document.getElementById("settings");
     document.getElementById("open-settings").onclick = () => settings.showModal();
     document.getElementById("close-settings").onclick = () => settings.close();
+    settings.addEventListener("close", () => { if (walking) document.activeElement.blur(); });
     // Tapping the dark part outside the box closes it too.
     settings.onclick = (event) => {
       const box = settings.getBoundingClientRect();
