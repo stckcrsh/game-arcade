@@ -2,6 +2,19 @@
 
 **No real phones and no real people have tried this yet.** Everything below comes from robots and from browsers pretending to be phones, all on one Mac.
 
+## Monster defenses: armor, shields and bubbles (step 13 of the plan)
+
+- **What changed:** the Stone Brute has 110 health and 66 armor (it had 150 health). The Briar Shaman's ribbon let only 30% of each hit through, and now it is a bubble worth 40% of the friend's health. The Shieldbearer plays the same.
+- **Tests (14 new ones):** the plan's example numbers, strange and giant hits, one crack each, slow hurting, all 19 weapons, the edges of the shield, splashes, popping bubbles, two Shamans, and the same armor on five pretend phones, also after joining again. Robots of all nine classes beat each defense alone.
+- **Robots, one hero against one monster, 20 times** (`tests/armor.js`, seconds, the middle one). Time until the crack: new hero 3.1 (sword), 3.8 (bow), 3.0 (staff); level 5 on Adventurer 2.3 and 2.2; level 12 on Heroic 2.3 with a sword, and one hit with a hammer and Seismic Slam. Time to beat the Brute, before then now: 6.5 and 6.5, 9.1 and 8.6, 7.2 and 6.6; 4.8 and 4.8, 8.0 and 8.0; 5.5 and 5.5, 4.7 and 3.9.
+- **A strong hammer cracks armor in one hit.** That is the best build we tried, but maybe it's too easy.
+- **Shieldbearer, alone with a new bow: 18.7 seconds,** the same as before. Robots never walk around it, so a person should be faster.
+- **Bubbles in Wilds rooms:** about two in each room with a Shaman, and a bit more than half get popped. The others end by themselves or with the Shaman.
+- **Robots, one room, 80 times:** about the same as before. **Whole adventures** (before then now): Crypt, Adventurer, level 5: sword alone 21 and 22 of 24, three friends 11 and 12 of 16. Heroic, level 12, three friends: 2 and 4 of 12. Wilds, Explorer, alone: 16 and 16 of 16.
+- **Browser (Chrome pretending to be a phone, one Mac):** 390x844 and 667x375, no errors. Armor, shield and bubble look different from each other.
+- **Found and fixed:** when the internet repeated a message, a friend's phone played its sounds and sparkles twice.
+- **Not tried:** real people, real phones, and real Trystero with this version. Can a kid see the cracks in a busy fight?
+
 ## Smarter monster attacks (step 12 of the plan)
 
 - **Why:** rooms were too easy. With friends, about 6 in 10 monsters got popped before they finished one attack, and on Explorer even a robot that never dodges didn't lose a single room.

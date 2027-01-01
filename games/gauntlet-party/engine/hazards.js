@@ -109,7 +109,7 @@ function useHazard(world, hazard) {
   for (const foe of [...world.foes]) {
     if (foe.gone || foe.spawning > 0 || hazard.touched.has("f" + foe.id) || !inHazard(hazard, foe, foe.radius * 0.4)) continue;
     hazard.touched.add("f" + foe.id);
-    hurtFoe(world, foe, about.foeDamage * world.difficulty.health, { hero: hazard.hero, way: away(foe), push: about.push || 0, breaks: true, blast: true });
+    hurtFoe(world, foe, about.foeDamage * world.difficulty.health, { hero: hazard.hero, way: away(foe), push: about.push || 0, breaks: true, blast: true, crack: about.crack, tick: !!about.tick });
   }
 }
 

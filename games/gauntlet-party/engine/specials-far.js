@@ -168,7 +168,7 @@ function trapBoom(world, zone) {
     if (hits >= 2) continue; // two traps are enough for one monster
     set.hits.set(foe.id, hits + 1);
     if (slow) coolFoe(foe, slow, 2);
-    specialHit(world, hero, foe, hero.stats.special.power * moreOf(hero, "trapDamage") * (zone.mega || 1), zone, { push: 150, lucky: true });
+    specialHit(world, hero, foe, hero.stats.special.power * moreOf(hero, "trapDamage") * (zone.mega || 1), zone, { push: 150, lucky: true, crack: hero.stats.special.crack });
   }
   if (!first || !extraOf(hero, "trapChain")) return;
   // Chain Traps: only the first boom wakes up one more trap, so it can't go on forever.
@@ -181,7 +181,7 @@ function stepMeteor(world, zone) {
   if (!world.heroes.includes(hero)) return;
   tell(world, "impact", zone.x, zone.y, zone.r, hero.slot);
   pokeHazards(world, zone, zone.r, hero);
-  for (const foe of foesNear(world, zone, zone.r)) specialHit(world, hero, foe, special.power * moreOf(hero, "meteorDamage"), zone, { push: 240, lucky: true });
+  for (const foe of foesNear(world, zone, zone.r)) specialHit(world, hero, foe, special.power * moreOf(hero, "meteorDamage"), zone, { push: 240, lucky: true, crack: special.crack });
   // The fire. All the fires from one meteor share "burned", so standing in two doesn't hurt twice.
   clearMine(world, hero, "flame");
   const burned = new Map(), more = moreOf(hero, "fireDamage"), longer = extraOf(hero, "fireSeconds");
@@ -197,7 +197,7 @@ function stepFlame(world, zone) {
   for (const foe of foesNear(world, zone, zone.r)) {
     if (world.time - (zone.burned.has(foe.id) ? zone.burned.get(foe.id) : -9) < 0.9) continue;
     zone.burned.set(foe.id, world.time);
-    specialHit(world, zone.hero, foe, zone.power, zone);
+    specialHit(world, zone.hero, foe, zone.power, zone, { tick: true });
   }
 }
 function stepBlizzard(world, zone) {
@@ -208,7 +208,7 @@ function stepBlizzard(world, zone) {
   zone.tickWait -= tickSeconds;
   if (zone.tickWait > 0) return;
   zone.tickWait += 1;
-  for (const foe of inside) specialHit(world, hero, foe, special.power * moreOf(hero, "blizzardDamage"), zone);
+  for (const foe of inside) specialHit(world, hero, foe, special.power * moreOf(hero, "blizzardDamage"), zone, { tick: true });
 }
 // Icebreaker: the first monster that stays 2 seconds freezes, and then the ice bursts. Once for each Blizzard.
 function iceBreaks(world, zone, inside) {

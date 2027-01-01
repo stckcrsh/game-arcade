@@ -206,9 +206,13 @@ function drawFoe(c, foe, time, flash = 0) {
   if (stunned || puffed) for (let i = 0; i < 3; i++) { c.fillStyle = "#ffe14a"; star(c, Math.cos(time * 5 + i * 2.1) * about.radius, -tall + 4 + Math.sin(time * 5 + i * 2.1) * 6, about.boss ? 12 : 6); }
   if (windup || foe.act === "cast") { c.font = `900 ${about.boss ? 40 : 26}px ${letters}`; c.textAlign = "center"; c.lineWidth = 6; c.lineJoin = "round"; c.strokeStyle = ink; c.fillStyle = foe.act === "cast" ? "#ffb3f5" : "#ffe14a"; const mark = foe.act === "cast" ? "♪" : "!"; c.strokeText(mark, 0, -tall - 2); c.fillText(mark, 0, -tall - 2); }
   if (foe.mood & 16 && !windup && !spawning) { c.font = `22px ${letters}`; c.textAlign = "center"; c.fillStyle = "#fff"; c.fillText("💎", 0, -tall - 6 + Math.sin(time * 7) * 3); } // "I'm going for the crystal!"
-  if (foe.hp < 1 && !about.boss && !spawning) {
+  if ((foe.hp < 1 || foe.armor > 0) && !about.boss && !spawning) {
     c.fillStyle = ink; roundBox(c, -20, -tall, 40, 8, 4); c.fill();
     c.fillStyle = "#ff6f8f"; roundBox(c, -18, -tall + 2, 36 * foe.hp, 4, 2); c.fill();
+  }
+  if (foe.armor > 0 && !spawning) { // the armor bar sits on top of the health bar, with square steel pieces
+    c.fillStyle = ink; c.fillRect(-20, -tall - 10, 40, 9);
+    for (let i = 0; i < 4; i++) { const full = limit(foe.armor * 4 - i, 0, 1); c.fillStyle = "#5b6880"; c.fillRect(-18 + i * 9.25, -tall - 8, 8.25, 5); c.fillStyle = "#e4edf8"; c.fillRect(-18 + i * 9.25, -tall - 8, 8.25 * full, 5); }
   }
 }
 function drawGoblin(c, foe, look, { windup, bob, time, step, tint }) {
@@ -221,11 +225,26 @@ function drawGoblin(c, foe, look, { windup, bob, time, step, tint }) {
   c.scale(look.size * (1 + windup * 0.1), look.size * (1 - windup * 0.1));
   if (walking ? side < 0 : flip) c.scale(-1, 1);
   const sheet = art[look.sheet || "monsters"];
+  if (foe.armor > 0 && sheet && look.row === undefined) for (const [x, y] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) c.drawImage(flatCopy(sheet, "#eef4ff"), way * 88, 0, 88, 88, x - 44, y - 84, 88, 88); // a shiny edge that says "armor!"
   if (walking) stamp(c, sheet, foeCell, stepFrame(step), look.walk, -foeCell / 2, -foeFeet, tint);
   else if (look.row === undefined) stamp(c, sheet, 88, way, 0, -44, -84, tint);
   else stamp(c, sheet, foeCell, way, look.row, -foeCell / 2, -foeFeet, tint);
+  if (foe.armor > 0 && !up) drawArmorPlate(c, foe.armor); // from behind you only see the cape
   c.restore();
   if (!up) drawFoeTool(c, foe, look, { windup, side, time });
+}
+// A big steel plate. It gets more cracks while the armor gets weaker, and falls off when it breaks.
+function drawArmorPlate(c, left) {
+  c.save(); c.translate(0, -28);
+  for (const side of [-1, 1]) { blob(c, side * 21, -13, 9, 7, "#aebdd2", 3); blob(c, side * 21, -15, 5, 2, "#e4edf8", 0); } // shoulders
+  c.fillStyle = ink; roundBox(c, -20, -15, 40, 32, 5); c.fill(); // a square plate with bolts, so nobody thinks it's a shield
+  c.fillStyle = "#aebdd2"; roundBox(c, -17, -12, 34, 26, 3); c.fill();
+  c.fillStyle = "#e4edf8"; c.fillRect(-15, -10, 30, 5);
+  for (const [x, y] of [[-13, -1], [13, -1], [-13, 10], [13, 10]]) blob(c, x, y, 2, 2, "#5b6880", 0);
+  const cracks = [[[3, -12], [-4, -4], [3, 2], [-2, 14]], [[17, 3], [10, 2], [7, 8], [1, 5]], [[-17, 4], [-9, 1], [-7, 8], [-1, 8]]].slice(0, left > 0.85 ? 0 : left > 0.55 ? 1 : left > 0.28 ? 2 : 3);
+  c.strokeStyle = ink; c.lineWidth = 2.5; c.lineJoin = "round";
+  for (const line of cracks) { c.beginPath(); line.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
+  c.restore();
 }
 function drawFoeTool(c, foe, look, { windup, side, time }) {
   c.save();

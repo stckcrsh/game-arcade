@@ -39,6 +39,22 @@ Every monster attack is a painted zone on the floor with a `windup`. Heroes get 
 - **Who to chase** (`pickTarget`): the closest hero, but monsters don't like crowds, and get bored of chasing the same one. Decoys and the crystal come first. Bosses only look at who is closest.
 - **Groups and roles:** `group` is how much attention a monster needs (minion, specialist, elite, boss, and generator for later). `roles` are its jobs. Two minions use up one place in `activeFoes`, and every wave gets a few extra (`tune.party.minions`). The room pays the same.
 
+## Monster defenses
+
+Every hit on a monster goes through `hurtFoe` (`engine/foes.js`), and every defense is in `engine/defenses.js`. The order is always the same:
+
+1. Everything that makes the hit bigger (luck, dizzy, `soft`).
+2. **Shield** (`pastShield`): only a part gets through from the front. Hits with `breaks` ignore it: specials, most gear sparks, traps and barrels. A splash counts from where it landed.
+3. **Bubble** (`hitBubble`): soaks up the hit. Only what is left goes on. Fire and other slow hurting wear it down too.
+4. **Armor** (`hitArmor`): the hit takes `amount x crack` from the armor, and half of the hit hurts the monster. The hit that cracks it is still a half one, and the next one is full. Nothing is used twice.
+
+- **Example:** 100 damage on 60 armor and 200 health leaves 0 and 150. The next 100 leaves 50. A test checks exactly this.
+- **`tick`** is for things that hurt again and again (fire, Blizzard, grove, vines, embers). They never crack armor, and armor still makes them softer.
+- **The crack** (`breakArmor`) stops the monster and makes it rest. It happens once, because armor never grows back. Bosses and attacks with `stops: "keep"` don't stop.
+- **Bubbles** belong to the Shaman who blew them (`link`). They end when they pop, after `lasts` seconds, or when the Shaman is popped, stunned or too far away. Then that friend can't get a new one for `rest` seconds, from any Shaman.
+- Friends' phones get `armor` and `bubble` (0 to 1) for every monster in the frame, and only draw them. `armorBreak` and `bubblePop` are news, like a hit.
+- **To give a monster armor or a shield:** write `armor: { part: 0.6 }` or `shield: true` in its row, and lower its health, or the fight gets long. The plate is drawn in `drawGoblin`, so a monster with another kind of picture needs its own drawing.
+
 Playing alone is a host with nobody to send to, so there is only one set of rules.
 
 ## Places, hazards and monster teams
@@ -132,6 +148,7 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 | `reward` | both | XP, coins and items, and the answer "got it" |
 
 - Presses are counts, so a repeated message can't press twice.
+- News that arrives twice is played once (`lastNews` in `online/guest.js`).
 - A slow phone skips frames instead of piling them up.
 - Friends see everybody 0.12 seconds in the past, but guess their own steps right away (`fixGuess` in `online/guest.js`).
 - The host checks every message and never believes a friend about damage, health or treasure. It does believe a friend's level and gear, after checking that they are possible. That's fine for family, not for strangers.

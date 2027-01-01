@@ -6,11 +6,13 @@ function addFoe(world, kind, x, y) {
   const hp = Math.round(about.health * party * (kind === "dummy" ? 1 : world.difficulty.health));
   const foe = {
     id: world.nextId++, kind, about, x, y, face: Math.PI, pushX: 0, pushY: 0, radius: about.radius,
-    hp, maxHp: hp, act: "", actTime: 0, actLength: 1, wait: about.group === "practice" ? 1 : 0.1 + world.dice() * 0.6, zones: [], link: 0, linkLeft: 0, helper: false,
+    hp, maxHp: hp, act: "", actTime: 0, actLength: 1, wait: about.group === "practice" ? 1 : 0.1 + world.dice() * 0.6, zones: [], helper: false,
+    armor: 0, maxArmor: 0, link: 0, linkLeft: 0, bubble: 0, maxBubble: 0, bubbleRest: 0, // engine/defenses.js
     attack: null, blow: null, aimFor: null, focus: 0,
     stun: 0, freeze: 0, slow: 0, calm: 0, spawning: about.boss ? 1.5 : 0.7, target: -1, thinkWait: 0,
     moveX: 0, moveY: 0, side: world.dice() < 0.5 ? 1 : -1, callWait: about.callEvery || 0, wantsCrystal: wantsCrystal(world, about), lured: 0, decoy: null, decoyLeft: 0, chillLeft: 0, chillBy: 0, lastMove: "", moveCount: 0, gone: false,
   };
+  if (about.armor) foe.armor = foe.maxArmor = Math.round(hp * defenseOf(foe, "armor").part);
   world.foes.push(foe);
   tell(world, about.boss ? "bossHere" : "poof", x, y, foe.radius);
   return foe;
@@ -18,9 +20,9 @@ function addFoe(world, kind, x, y) {
 
 function stepFoe(world, foe) {
   if (foe.gone) return;
-  for (const wait of ["stun", "freeze", "slow", "wait", "calm", "lured", "decoyLeft", "chillLeft"]) foe[wait] = Math.max(0, foe[wait] - tickSeconds);
+  for (const wait of ["stun", "freeze", "slow", "wait", "calm", "lured", "decoyLeft", "chillLeft", "bubbleRest"]) foe[wait] = Math.max(0, foe[wait] - tickSeconds);
   if (foe.spawning > 0) { foe.spawning -= tickSeconds; return; }
-  stepLink(world, foe);
+  stepBubble(world, foe);
   foe.focus += tickSeconds; // how long it has been after the same hero
   let moveX = 0, moveY = 0;
   if (foe.stun <= 0 && foe.freeze <= 0 && world.phase === "fight") {
@@ -110,12 +112,12 @@ const brains = {
     return far > 380 ? going(way) : going(way + foe.side * 1.57, 0.35);
   },
 
-  // Ties green ribbons to its friends, and then hits hardly hurt them. It throws thorns when it's lonely.
+  // Blows bubbles around its friends. It throws thorns when it's lonely.
   enchanter(world, foe, hero) {
     const { cast, attack } = foe.about, far = farApart(foe, hero), way = wayTo(world, foe, hero), friends = world.foes.filter((f) => f !== foe && f.about.brain !== "enchanter");
     foe.face = Math.atan2(hero.y - foe.y, hero.x - foe.x);
     if (foe.wait <= 0 && !friends.length && far < 380 && mayAttack(world, foe, attack, hero)) { throwThings(world, foe, attack, hero, way); return [0, 0]; }
-    if (foe.wait <= 0 && linkable(world, foe).length) { startAct(foe, "cast", cast.windup * world.difficulty.warn); tell(world, "chant", foe.x, foe.y); return [0, 0]; }
+    if (foe.wait <= 0 && canBubble(world, foe).length) { startAct(foe, "cast", cast.windup * world.difficulty.warn); tell(world, "chant", foe.x, foe.y); return [0, 0]; }
     if (far < cast.tooClose) return going(way + Math.PI, 0.9);
     const friend = friends.sort((a, b) => farApart(a, foe) - farApart(b, foe))[0];
     if (friend && farApart(friend, foe) > cast.reach * 0.7) return going(wayTo(world, foe, { x: friend.x, y: friend.y, slot: "friend" + friend.id }));
@@ -163,20 +165,6 @@ function callHelpers(world, foe) {
   tell(world, "roar", foe.x, foe.y);
 }
 
-// ----- Protection ribbons -----
-const linkable = (world, foe) => world.foes.filter((f) => f !== foe && !f.gone && f.spawning <= 0 && !f.link && !f.about.boss && f.about.brain !== "enchanter" && farApart(f, foe) < foe.about.cast.reach);
-function tieRibbons(world, foe) {
-  const { links, lasts } = foe.about.cast;
-  for (const friend of linkable(world, foe).sort((a, b) => b.maxHp - a.maxHp).slice(0, links)) { Object.assign(friend, { link: foe.id, linkLeft: lasts }); tell(world, "linked", friend.x, friend.y); }
-}
-const guardOf = (world, foe) => (foe.link ? world.foes.find((f) => f.id === foe.link && !f.gone) : null);
-function stepLink(world, foe) {
-  if (!foe.link) return;
-  foe.linkLeft -= tickSeconds;
-  const guard = guardOf(world, foe);
-  if (!guard || foe.linkLeft <= 0 || guard.stun > 0 || guard.freeze > 0 || farApart(guard, foe) > guard.about.cast.reach) foe.link = 0;
-}
-
 // ----- Stunned, frozen and slow -----
 function stunFoe(world, foe, seconds) {
   if (foe.about.boss || unstoppable(foe)) return;
@@ -197,33 +185,36 @@ function coolFoe(foe, by, seconds) {
 // Two slows don't add up. The strongest one counts.
 const slowOf = (foe) => Math.max(foe.slow > 0 ? 0.5 : 0, foe.chillLeft > 0 ? Math.min(0.6, foe.chillBy) : 0);
 
-function hurtFoe(world, foe, amount, { hero, way = 0, push = 0, breaks = false, lucky = false, blast = false }) {
+// Every hit on a monster comes through here. First everything that makes the hit bigger, and then what protects
+// the monster, always in the same order: shield, bubble, armor (engine/defenses.js).
+function hurtFoe(world, foe, amount, { hero, way = 0, push = 0, breaks = false, lucky = false, blast = false, crack = 1, tick = false }) {
   if (foe.gone || foe.spawning > 0) return;
   if (foe.freeze > 0) stopFoe(world, foe);
-  let blocked = false;
-  // A shield stops hits from the front, unless its owner is stunned or frozen.
-  if (foe.about.shield && !breaks && foe.stun <= 0 && foe.freeze <= 0 && foe.act !== "recover" && angleGap(way + Math.PI, foe.face) < 1.1) {
-    amount *= 0.2;
-    push *= 0.3;
-    blocked = true;
-  }
+  amount = Math.max(0, amount) || 0; // a strange number never heals a monster
   if (lucky && hasBoon(world, "lucky") && world.dice() < boons.lucky.chance) { // a hero's own hit, not a spark or a flame
     amount *= 1 + boons.lucky.more;
     tell(world, "lucky", foe.x, foe.y - foe.radius, 0, hero ? hero.slot : -1);
   }
   if (foe.act === "dizzy") amount *= foe.about.dizzy;
   if (foe.act === "recover" && foe.about.soft) amount *= foe.about.soft;
-  const guard = guardOf(world, foe);
-  if (guard) { amount *= guard.about.cast.guard; push *= 0.3; tell(world, "guard", foe.x, foe.y - foe.radius); }
   if (hero && foe.wantsCrystal) foe.lured = tune.crystal.lure; // "hey, over here!"
+  const past = pastShield(foe, way, breaks), blocked = past < 1, wrapped = foe.bubble > 0, hard = foe.armor > 0;
+  amount *= past;
+  if (blocked) push *= defenseOf(foe, "shield").push;
+  if (wrapped) { amount = hitBubble(world, foe, amount); push *= tune.defenses.bubble.push; }
   const heavy = foe.about.heavy === undefined ? 1 : foe.about.heavy;
-  foe.hp -= amount;
   if (heavy > 0) {
     foe.pushX += Math.cos(way) * push * heavy;
     foe.pushY += Math.sin(way) * push * heavy;
   }
-  tell(world, blocked ? "block" : "hit", foe.x, foe.y - foe.radius, Math.max(1, amount), hero ? hero.slot : -1);
+  if (wrapped && amount <= 0) return; // the bubble took all of it
+  amount = hitArmor(foe, amount, { crack, tick });
+  foe.hp -= amount;
+  tell(world, blocked ? "block" : hard ? "armorHit" : "hit", foe.x, foe.y - foe.radius, Math.max(1, amount), hero ? hero.slot : -1);
+  const cracked = hard && foe.armor <= 0;
+  if (cracked) tell(world, "armorBreak", foe.x, foe.y, foe.radius);
   if (foe.hp <= 0) { popFoe(world, foe, hero, blast); return; }
+  if (cracked) breakArmor(world, foe);
   if (foe.about.boss && !foe.furious && foe.hp < foe.maxHp / 2) { foe.furious = true; foe.callWait = Math.min(foe.callWait, 2); tell(world, "bossHurt", foe.x, foe.y); }
 }
 function popFoe(world, foe, hero, blast = false) {

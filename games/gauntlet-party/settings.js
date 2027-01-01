@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 20;
+const gameVersion = 21;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules
@@ -62,6 +62,14 @@ const tune = {
     crowd: 45, // a monster would rather walk this much further than join a crowd around one hero
     boredAfter: 7, // seconds of chasing one hero until somebody else looks more fun...
     bored: 260, // ...if they're not more than this much further away
+  },
+
+  // How monsters protect themselves (engine/defenses.js). A monster's row in data/monsters.js can have its own numbers.
+  defenses: {
+    armor: { part: 0.6, resist: 0.5, rest: 0.9 }, // how big the armor is (a part of its health), how much softer hits are until it cracks, and seconds it rests after the crack
+    shield: { arc: 1.1, lets: 0.2, push: 0.3 }, // how wide it is, and how much of a hit (and a push) from the front still gets through
+    bubble: { part: 0.4, lasts: 7, rest: 5, push: 0.3 }, // how much it soaks up (a part of the friend's health), seconds until it pops by itself, and seconds until that friend can get a new one
+    mostCrack: 2.5, // heavy hits never crack armor more than this many times faster
   },
 
   // How much XP each level needs: "first" to reach level 2, then "more" extra every time.

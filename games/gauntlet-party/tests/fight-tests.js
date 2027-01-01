@@ -118,7 +118,7 @@ test("stopping an attack clears its warning, and nothing happens later", () => {
   // tired: a brute has to rest, and then hits hurt it more
   const brute = begin("brute", "smash"); stunFoe(brute.world, brute.foe, 0.5);
   check(!brute.world.zones.length && brute.foe.act === "recover" && brute.foe.actLength === monsters.brute.smash.recover, "the brute isn't tired");
-  const hp = brute.foe.hp; hurtFoe(brute.world, brute.foe, 10, {}); check(Math.round(hp - brute.foe.hp) === 14, "tired should be soft");
+  brute.foe.armor = 0; const hp = brute.foe.hp; hurtFoe(brute.world, brute.foe, 10, {}); check(Math.round(hp - brute.foe.hp) === 14, "tired should be soft");
   brute.foe.wait = 99; check(!after(brute), "a stopped brute still hit");
   // keep: too late to stop it
   const stubborn = begin("goblin", "attack", { stops: "keep" }); stunFoe(stubborn.world, stubborn.foe, 2); chillFoe(stubborn.foe, 2, 2);

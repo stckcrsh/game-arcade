@@ -82,7 +82,7 @@ Object.assign(specialJobs, {
       tell(world, "earthBoom", at.x, at.y, radius, hero.slot);
       pokeHazards(world, at, radius, hero);
       const outside = foesNear(world, at, wide).filter((f) => !close.includes(f)); // the wave is for monsters the BOOM missed
-      for (const other of close) specialHit(world, hero, other, special.power * moreOf(hero, "slamDamage"), at, { push: 240, lucky: true });
+      for (const other of close) specialHit(world, hero, other, special.power * moreOf(hero, "slamDamage"), at, { push: 240, lucky: true, crack: special.crack });
       for (const other of outside) specialHit(world, hero, other, special.wave * moreOf(hero, "waveDamage"), at, { push: 120 });
       if (extraOf(hero, "tremor")) world.zones.push({ ...friendlyZone(world, "shock", hero, at, radius, 1.2), power: 1 });
     });

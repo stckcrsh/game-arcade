@@ -145,7 +145,7 @@ function stepFoeAct(world, foe) {
   }
   if (foe.act === "cast") {
     const { cast } = foe.about;
-    if (cast.links) { tieRibbons(world, foe); foe.wait = cast.wait; startAct(foe, "recover", cast.recover); return; }
+    if (cast.links) { blowBubbles(world, foe); foe.wait = cast.wait; startAct(foe, "recover", cast.recover); return; }
     for (const other of world.foes) if (other !== foe && !other.about.boss && farApart(foe, other) < cast.healReach && other.hp < other.maxHp) {
       other.hp = Math.min(other.maxHp, other.hp + cast.heal * world.difficulty.health);
       tell(world, "foeHeal", other.x, other.y);

@@ -73,6 +73,7 @@ const foeParts = [
   ["face", (f) => times100(f.face), by100], ["hp", (f) => Math.ceil((f.hp / f.maxHp) * 100), by100], ["act", (f) => acts.indexOf(f.act), (n) => acts[n]],
   ["part", (f) => times100(limit(f.actTime / f.actLength, 0, 1)), by100],
   ["mood", (f) => (f.freeze > 0 ? 1 : 0) + (f.stun > 0 ? 2 : 0) + (slowOf(f) > 0 ? 4 : 0) + (f.spawning > 0 ? 8 : 0) + (f.target === "crystal" ? 16 : 0) + (f.marked ? 32 : 0), same], ["link", (f) => f.link, same],
+  ["armor", (f) => (f.maxArmor ? Math.ceil((f.armor / f.maxArmor) * 100) : 0), by100], ["bubble", (f) => (f.bubble > 0 ? Math.ceil((f.bubble / f.maxBubble) * 100) : 0), by100], // engine/defenses.js
 ];
 const hazardParts = [
   ["id", (h) => h.id, same], ["kind", (h) => hazardOrder.indexOf(h.kind), (n) => hazardOrder[n]], ["x", (h) => whole(h.x), same], ["y", (h) => whole(h.y), same],

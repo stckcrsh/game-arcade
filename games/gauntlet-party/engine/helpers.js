@@ -197,7 +197,7 @@ function pokeInside(world, zone, power) { // once a second
   zone.tickWait -= tickSeconds;
   if (zone.tickWait > 0) return;
   zone.tickWait += 1;
-  for (const foe of foesNear(world, zone, zone.r)) specialHit(world, zone.hero, foe, power, zone);
+  for (const foe of foesNear(world, zone, zone.r)) specialHit(world, zone.hero, foe, power, zone, { tick: true });
 }
 const friendsInside = (world, zone) => heroesUp(world).filter((h) => farApart(h, zone) < zone.r);
 Object.assign(friendlyZones, {

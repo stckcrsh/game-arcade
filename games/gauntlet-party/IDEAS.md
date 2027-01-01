@@ -1,6 +1,9 @@
 # Ideas for Gauntlet Party
 
 ## Next
+- Play with the new armor and bubbles with people: do they see that the plate has to crack first, do they walk around a Shieldbearer, and do they pop the bubble or the Shaman? Numbers to try: `defenses` in `settings.js`
+- A scarecrow with armor at the training grounds, so you can practice cracking it
+- Shooting heroes alone need a long time for a Shieldbearer (robots: 19 seconds with a new bow, but robots never walk around it). Is that annoying?
 - Play the new fights with people: do they see when a warning locks (dashed, then solid), and are rooms still too easy? Numbers to try: `aim` in `data/monsters.js`, and `minions` and `danger` in `settings.js`
 - Give `aim` to more monsters, like the Thorn Archer, the Shieldbearer and Mossback
 - **Fix a trap:** when the Rootbound Titan sweeps while five spore clouds lie around, a hero in one corner can have nowhere safe close by. It's older than the new fights. Maybe it should wait until its clouds are gone
@@ -21,6 +24,7 @@
 - "Guard the crystal!" was a little too easy too, but that was on Explorer. Try all three jobs on Adventurer before changing `tune.crystal` and `tune.ritual`
 
 ## Someday
+- More defenses: armor that a monster repairs (stop it!), a drummer who protects everybody close by, and ghosts you can only hit at the right moment
 - More contracts: a race against the clock, nobody falls down, and helping a friend up
 - Even more jobs: hunt a champion, catch a treasure creature, rescue, ambush, puzzle, escort
 - Pixel pictures for armor, boots, accessories and relics, instead of emoji
@@ -43,6 +47,7 @@
 - Copy a hero to another phone
 
 ## Done
+- Monster defenses: the Stone Brute has armor that cracks, and the Briar Shaman blows bubbles you can pop
 - Smarter fights: warnings follow you and then lock, attacks take turns, monsters share the heroes, small crowds to bop, and a spider team in the Crypt
 - Weapons hit softer, and shooting hits softer than swinging
 - Contracts: a bonus goal you can pick on the World Map. The first one is Treasure Hunters

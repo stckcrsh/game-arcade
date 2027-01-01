@@ -34,7 +34,7 @@ const specialJobs = {
     pokeHazards(world, spot, radius, hero);
     for (const other of foesNear(world, spot, radius)) {
       if (!other.about.boss && !other.about.elite) stunFoe(world, other, special.stun);
-      specialHit(world, hero, other, special.power * moreOf(hero, "slamDamage"), spot, { push: special.push, lucky: true });
+      specialHit(world, hero, other, special.power * moreOf(hero, "slamDamage"), spot, { push: special.push, lucky: true, crack: special.crack });
     }
     const again = extraOf(hero, "aftershock") / 100;
     if (again) world.zones.push({ ...friendlyZone(world, "shock", hero, spot, radius, 1), power: again });

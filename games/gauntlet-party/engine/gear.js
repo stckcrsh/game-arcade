@@ -133,7 +133,7 @@ function stepFire(world, zone) {
   if (zone.time >= zone.total) zone.done = true;
   if (zone.done || zone.tickWait > 0) return;
   zone.tickWait = 0.5;
-  for (const foe of foesNear(world, zone, zone.r)) gearHit(world, zone.hero, foe, zone.damage);
+  for (const foe of foesNear(world, zone, zone.r)) gearHit(world, zone.hero, foe, zone.damage, { tick: true });
 }
 function helpedUp(world, helper, friend) {
   rescueGuard(world, helper, friend);

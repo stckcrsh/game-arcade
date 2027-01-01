@@ -927,19 +927,19 @@ test("run behind a Shieldbearer, and hit giants while they rest", () => {
   check(angleGap(foe.face, 0) < 1.2, "turned around in no time");
   runFor(world, 1.5);
   check(angleGap(foe.face, awayFrom(foe, hero)) < 0.3, "never turned");
-  const hit = (act) => { const brute = put_(world, "brute", 900, 600); startAct(brute, act, 2); hurtFoe(world, brute, 10, {}); return brute.maxHp - brute.hp; };
+  const hit = (act) => { const brute = put_(world, "brute", 900, 600); brute.armor = 0; startAct(brute, act, 2); hurtFoe(world, brute, 10, {}); return brute.maxHp - brute.hp; };
   check(hit("") === 10 && hit("recover") === 14, "resting should be soft");
 });
-test("a Briar Shaman's ribbons protect two friends, until it's beaten or too far away", () => {
+test("a Briar Shaman's bubbles protect two friends, until it's beaten or too far away", () => {
   const world = testWorld(["guardian"]), briar = put_(world, "briar", 800, 400), friends = [1, 2, 3].map((i) => still(world, 700, 200 + i * 100, 500));
   briar.wait = 0; Object.assign(world.heroes[0], { x: 420, y: 400, safe: 99 });
   runFor(world, 1.6);
   const tied = friends.filter((f) => f.link);
   check(tied.length === 2, "tied " + tied.length);
   hurtFoe(world, tied[0], 100, {});
-  check(Math.round(500 - tied[0].hp) === 30, "lost " + (500 - tied[0].hp));
+  check(tied[0].hp === 500 && tied[0].bubble === 100, "lost " + (500 - tied[0].hp));
   tied[0].x = 200; stepWorld(world);
-  check(!tied[0].link && tied[1].link, "ribbon didn't snap");
+  check(!tied[0].link && tied[1].link, "bubble didn't pop");
   hurtFoe(world, briar, 999, {}); stepWorld(world);
   check(!tied[1].link, "still protected");
 });

@@ -162,8 +162,8 @@ function swingLands(world, hero, attack) {
   if (attack.kind !== "shot") {
     const reached = attack.kind === "slam" ? slamReaches(world, hero, attack) : swingReaches(world, hero, attack);
     for (const foe of reached) {
-      const crush = foe.about.shield ? (attack.crush || 1) * (1 + (bonus.crackShields || 0) / 100) : 1;
-      hurtFoe(world, foe, attack.damage * crush * attackMore(world, hero, foe) * hero.stats.damage, { hero, way: awayFrom(hero, foe), push: attack.push, breaks: !!attack.crush, lucky: true });
+      const breaker = (attack.crush || 1) * (1 + (bonus.crackShields || 0) / 100), crush = foe.about.shield ? breaker : 1; // "Armor Breaker" and Stonebreaker
+      hurtFoe(world, foe, attack.damage * crush * attackMore(world, hero, foe) * hero.stats.damage, { hero, way: awayFrom(hero, foe), push: attack.push, breaks: !!attack.crush, lucky: true, crack: (attack.crack || 1) * breaker });
     }
     reached.forEach((foe) => attackTouched(world, hero, foe, swing));
     if (attack.kind !== "slam") pokeHazards(world, hero, attack.range, hero, (h) => angleGap(awayFrom(hero, h), hero.aim) <= attack.angle + 0.2);
@@ -191,7 +191,7 @@ function shoot(world, hero, move, angle, extra = {}) {
   world.shots.push({
     id: world.nextId++, kind: move.shot, x: hero.x + Math.cos(angle) * 22, y: hero.y + Math.sin(angle) * 22, angle,
     speed: move.speed, left: move.range / move.speed + 0.12, damage: move.damage * hero.stats.damage, push: move.push,
-    homing: move.homing || 0, splash: move.splash || 0, through: move.through || 0, target: hero.target, fade: move.fade || 1, wide: move.wide || 9,
+    homing: move.homing || 0, splash: move.splash || 0, through: move.through || 0, target: hero.target, fade: move.fade || 1, wide: move.wide || 9, crack: move.crack || 1,
     hero, already: new Set(), ...extra,
   });
 }

@@ -20,7 +20,7 @@ function stepShots(world) {
       const foe = world.foes.find((f) => !f.gone && f.spawning <= 0 && !shot.already.has(f.id) && farApart(f, shot) < f.radius + shot.wide);
       if (!foe) continue;
       shot.already.add(foe.id);
-      hurtFoe(world, foe, shot.damage * (shot.swing ? attackMore(world, shot.hero, foe) : 1), { hero: shot.hero, way: shot.angle, push: shot.push, lucky: !shot.extra });
+      hurtFoe(world, foe, shot.damage * (shot.swing ? attackMore(world, shot.hero, foe) : 1), { hero: shot.hero, way: shot.angle, push: shot.push, lucky: !shot.extra, crack: shot.crack });
       if (shot.swing) attackTouched(world, shot.hero, foe, shot.swing);
       if (shot.through-- > 0) { shot.damage *= shot.fade; continue; }
       shotEnds(world, shot, foe);
@@ -55,7 +55,7 @@ function shotEnds(world, shot, foe) {
   if (!shot.splash || !foe) return;
   for (const other of [...world.foes]) {
     if (other === foe || other.gone || farApart(other, shot) > shot.splash + other.radius) continue;
-    hurtFoe(world, other, shot.damage * 0.5, { hero: shot.hero, way: Math.atan2(other.y - shot.y, other.x - shot.x), push: shot.push });
+    hurtFoe(world, other, shot.damage * 0.5, { hero: shot.hero, way: Math.atan2(other.y - shot.y, other.x - shot.x), push: shot.push, crack: shot.crack });
   }
 }
 

@@ -14,7 +14,7 @@ const specs = {
   juggernaut: {
     cls: "guardian", name: "Seismic Slam", track: "Juggernaut", role: "Smash", easy: "Easy", was: "cleave",
     about: "Smash the floor. Monsters close by get hurt and wobble.",
-    special: { kind: "seismic", cooldown: 28, windup: 0.22, length: 0.5, reach: 120, radius: 125, power: 1.8, stun: 0.6, push: 260 },
+    special: { kind: "seismic", cooldown: 28, windup: 0.22, length: 0.5, reach: 120, radius: 125, power: 1.8, stun: 0.6, push: 260, crack: 2 },
   },
   sentinel: {
     cls: "guardian", name: "Avenging Spirit", track: "Sentinel", role: "Helper", easy: "Medium", was: "vanguard",
@@ -34,12 +34,12 @@ const specs = {
   trapper: {
     cls: "ranger", name: "Explosive Traps", track: "Trapper", role: "Smash", easy: "Medium",
     about: "Put down three traps. They go boom when a monster steps on one.",
-    special: { kind: "traps", cooldown: 32, windup: 0.18, length: 0.4, range: 300, power: 1.1, count: 3, seconds: 9, arm: 0.4, step: 26, radius: 90 },
+    special: { kind: "traps", cooldown: 32, windup: 0.18, length: 0.4, range: 300, power: 1.1, count: 3, seconds: 9, arm: 0.4, step: 26, radius: 90, crack: 1.5 },
   },
   pyromancer: {
     cls: "elementalist", name: "Meteor Strike", track: "Pyromancer", role: "Smash", easy: "Easy",
     about: "A big rock falls on a crowd of monsters and leaves a fire.",
-    special: { kind: "meteor", cooldown: 34, windup: 0.25, length: 0.5, aims: true, range: 400, radius: 115, power: 2, falls: 0.9, fireSize: 85, fireSeconds: 4, firePower: 0.25 },
+    special: { kind: "meteor", cooldown: 34, windup: 0.25, length: 0.5, aims: true, range: 400, radius: 115, power: 2, crack: 2, falls: 0.9, fireSize: 85, fireSeconds: 4, firePower: 0.25 },
   },
   frostweaver: {
     cls: "elementalist", name: "Blizzard", track: "Frostweaver", role: "Slow", easy: "Easy", was: "frost",
@@ -94,7 +94,7 @@ const specs = {
   demolition: {
     cls: "engineer", name: "Minefield", track: "Demolition", role: "Smash", easy: "Medium",
     about: "Three mines land around you. They go boom when a monster comes close.",
-    special: { kind: "mines", cooldown: 32, windup: 0.18, length: 0.4, range: 300, power: 1.1, seconds: 9, arm: 0.5, step: 28, radius: 88 },
+    special: { kind: "mines", cooldown: 32, windup: 0.18, length: 0.4, range: 300, power: 1.1, seconds: 9, arm: 0.5, step: 28, radius: 88, crack: 1.5 },
   },
   summoner: {
     cls: "spiritbinder", name: "Spirit Horde", track: "Summoner", role: "Helper", easy: "Easy",
@@ -124,7 +124,7 @@ const specs = {
   earthshaker: {
     cls: "berserker", name: "Earthbreaker", track: "Earthshaker", role: "Smash", easy: "Easy",
     about: "Jump at a monster and land with a huge BOOM. A wave rolls out from it.",
-    special: { kind: "earthbreaker", cooldown: 34, windup: 0.12, length: 0.6, aims: true, range: 330, power: 2, radius: 105, wave: 0.6, waveRadius: 190 },
+    special: { kind: "earthbreaker", cooldown: 34, windup: 0.12, length: 0.6, aims: true, range: 330, power: 2, radius: 105, wave: 0.6, waveRadius: 190, crack: 2 },
   },
   illusionist: {
     cls: "trickster", name: "Shadow Clones", track: "Illusionist", role: "Helper", easy: "Easy",
@@ -171,7 +171,7 @@ const talentLists = {
   juggernaut: {
     g1: { name: "Heavy Footing", gives: ["might", 4], about: "Normal attacks hit {n}% harder.", cheer: "Your attacks hit harder!" },
     s1: { name: "Deep Impact", gives: ["slamDamage", 12], about: "Seismic Slam hits {n}% harder.", cheer: "Your Slam hits harder!" },
-    g2: { name: "Armor Breaker", gives: ["crackShields", 6], about: "Normal attacks hit monsters with shields {n}% harder.", cheer: "You hit shields harder!" },
+    g2: { name: "Armor Breaker", gives: ["crackShields", 6], about: "Normal attacks hit shields {n}% harder, and crack armor faster too.", cheer: "You hit shields and armor harder!" },
     s2: { name: "Broad Shockwave", gives: ["slamSize", 10], about: "Seismic Slam is {n}% bigger.", cheer: "Your Slam is bigger!" },
     g3: { name: "Recovery Window", gives: ["mightAfter", 6], about: "After your special, normal attacks hit {n}% harder for 4 seconds.", cheer: "You hit harder after your special!" },
     s3: { name: "Aftershock", gives: ["aftershock", 15], about: "One second later, the floor shakes again with {n}% power.", cheer: "Your Slam shakes the floor again!" },
@@ -369,7 +369,7 @@ const talentLists = {
   earthshaker: {
     g1: { name: "Tough Hide", gives: ["health", 3], about: "{n}% more health.", cheer: "You have more health!" },
     s1: { name: "Heavy Landing", gives: ["slamDamage", 12], about: "Your landing hits {n}% harder.", cheer: "You land harder!" },
-    g2: { name: "Brute Force", gives: ["crackShields", 5], about: "Hit monsters with shields {n}% harder.", cheer: "You hit shields harder!" },
+    g2: { name: "Brute Force", gives: ["crackShields", 5], about: "Hit shields {n}% harder, and crack armor faster too.", cheer: "You hit shields and armor harder!" },
     s2: { name: "Cracked Earth", gives: ["slamSize", 10], about: "The BOOM is {n}% wider.", cheer: "Your BOOM is wider!" },
     g3: { name: "Second Wind", gives: ["momentumHold", 0.5], about: "Momentum stays {n} seconds longer.", cheer: "Your Momentum stays longer!" },
     s3: { name: "Rolling Wave", gives: ["waveDamage", 12], about: "The wave hits {n}% harder.", cheer: "Your wave hits harder!" },

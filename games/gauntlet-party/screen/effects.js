@@ -66,7 +66,10 @@ const newsLooks = {
   bossHurt: (n, mine, view) => { const boss = view && view.foes.find((f) => monsters[f.kind].boss); showBanner(`${boss ? monsters[boss.kind].name : "The boss"} is furious!`, "Watch the floor!", 2); },
   hazardOn: (n) => { const kind = hazardOrder[n.v]; if (kind === "rubble") { ring(n.x, n.y, 80, "255,255,255", 0.35); burst(n.x, n.y, 12, ["#cbbdff", "#8f7fc4", "#fff"], 220, 7); } if (kind === "puffshroom") burst(n.x, n.y - 30, 12, ["#dba6ff", "#a855d6"], 180, 7, 40); },
   splat: (n) => { ring(n.x, n.y, n.v, "255,255,255", 0.3); burst(n.x, n.y, 8, ["#fff", "#dfeaf5"], 170, 5); },
-  guard: (n) => floatText(n.x, n.y - 14, "protected!", "#a8f07a", 15),
+  guard: (n, mine) => { burst(n.x, n.y + 6, 3, ["#a8f07a", "#fff"], 120, 4); floatText(n.x, n.y - 14, n.v, "#a8f07a", 16); },
+  bubblePop: (n) => { ring(n.x, n.y - 24, n.v * 2.4, "168,240,122", 0.4); burst(n.x, n.y - 30, 16, ["#a8f07a", "#fff", "#d8ffc4"], 240, 5, 40); floatText(n.x, n.y - 74, "Pop!", "#a8f07a", 24); },
+  armorHit: (n, mine) => { burst(n.x, n.y + 14, 5, ["#e4edf8", "#8fa0bb"], 200, 4); floatText(n.x, n.y - 14, n.v, mine ? "#c3d0e4" : "#93a0b8", mine ? 18 : 14); },
+  armorBreak: (n) => { ring(n.x, n.y - 20, n.v * 3, "228,237,248", 0.5); burst(n.x, n.y - 34, 24, ["#aebdd2", "#e4edf8", "#6f7f99", "#ffe14a"], 320, 10, 120); floatText(n.x, n.y - 92, "CRACK!", "#ffe14a", 30); shake = Math.max(shake, 6); },
   linked: (n) => { ring(n.x, n.y, 60, "168,240,122", 0.5); burst(n.x, n.y - 20, 8, ["#a8f07a", "#ff9ccb"], 120, 5, 60); },
   rush: (n) => burst(n.x, n.y, 10, ["#fff6d0", "#d8cdf0"], 180, 8, 30),
   bonk: (n) => { ring(n.x, n.y, n.v * 2, "255,226,90", 0.4); burst(n.x, n.y - 20, 12, ["#ffe14a", "#fff"], 230, 6); floatText(n.x, n.y - 60, "Bonk!", "#ffe14a", 24); shake = Math.max(shake, 4); },
@@ -114,7 +117,7 @@ const newsLooks = {
 function showNews(n, view) {
   const look = newsLooks[n.type];
   if (look) look(n, view && n.who === view.mySlot, view);
-  if (n.type === "hit" || n.type === "block") {
+  if (["hit", "block", "armorHit"].includes(n.type)) {
     const foe = view && view.foes.reduce((best, f) => (Math.hypot(f.x - n.x, f.y - n.y) < Math.hypot((best || { x: 1e9 }).x - n.x, (best || { y: 1e9 }).y - n.y) ? f : best), null);
     if (foe) flashes.set("f" + foe.id, 1);
   }

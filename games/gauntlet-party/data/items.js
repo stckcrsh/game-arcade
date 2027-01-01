@@ -120,7 +120,7 @@ const gearEffects = {
   stoneheart: { about: "After you help a friend up, hits hurt you half as much for a while.", when: "helped", seconds: 6 },
   lifebinder: { about: "Helping a friend up heals everybody close by.", when: "helped", reach: 280, heal: 0.2 },
   mend: { about: "Stopping a monster heals you a little.", when: "popped", heal: 0.025 },
-  crack: { about: "Breaks right through shields, and makes monsters wobble.", when: "hit", shield: 0.4, stun: 0.45 },
+  crack: { about: "Breaks right through shields, cracks armor faster, and makes monsters wobble.", when: "hit", shield: 0.4, stun: 0.45 },
   quake: { about: "Every third hit shakes the whole floor around it.", when: "landed", every: 3, reach: 150, damage: 13, push: 260 },
   briar: { about: "Pokes one more monster, and prickles slow them down.", when: "hit", slow: 1.5 },
   rail: { about: "Bolts fly through even more monsters.", when: "always", fade: 0.8 },

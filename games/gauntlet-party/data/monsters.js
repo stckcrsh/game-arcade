@@ -17,6 +17,10 @@
 // And for the whole monster: "keep" is how far away it likes to stand, "turn" is how fast it can
 // turn around, "big" ones take turns with other giants, "soft" means hits hurt it more while it rests.
 //
+// Three ways to be protected (engine/defenses.js, and tune.defenses in settings.js). Never two for one monster:
+//   armor: a second bar that has to crack first      shield: stops hits from the front
+//   cast.bubble: blows bubbles around its friends
+//
 // "group" says how much attention it needs: a minion is easy and comes in crowds, a specialist has one
 // trick you should know, an elite is a strong one with more tricks, and a boss is the big one at the end.
 // "roles" are its jobs in the team. It can have more than one.
@@ -86,7 +90,7 @@ const monsters = {
     rush: { danger: "shove", shape: "line", reach: 470, half: 25, windup: 1.1, aim: 0.45, stops: "tired", rush: 640, recover: 1.5, bonk: 2.3, wait: 0.8, damage: 17, push: 420, at: 330 },
   },
   brute: {
-    name: "Stone Brute", group: "specialist", roles: ["melee", "bruiser"], brain: "mover", radius: 34, health: 150, speed: 60, xp: 20, coins: 6, heavy: 0.15, big: true, soft: 1.4, moves: ["smash", "smash", "sweep"],
+    name: "Stone Brute", group: "specialist", roles: ["melee", "bruiser"], brain: "mover", radius: 34, health: 110, armor: { part: 0.6 }, speed: 60, xp: 20, coins: 6, heavy: 0.15, big: true, soft: 1.4, moves: ["smash", "smash", "sweep"],
     smash: { danger: "big", shape: "circle", radius: 94, ahead: 74, windup: 1.35, aim: 0.3, stops: "tired", recover: 1.7, wait: 0.5, damage: 24, thud: true, at: 82 },
     sweep: { danger: "big", shape: "cone", reach: 118, angle: 1.25, windup: 1.15, aim: 0.25, stops: "tired", recover: 1.4, wait: 0.5, damage: 18, at: 70 },
   },
@@ -110,10 +114,10 @@ const monsters = {
     name: "Thorn Archer", group: "specialist", roles: ["ranged"], brain: "mover", radius: 19, health: 46, speed: 108, xp: 10, coins: 3, keep: 240, immune: true, moves: ["spread"],
     spread: { shape: "line", reach: 400, half: 9, fan: [-0.3, 0, 0.3], windup: 1.05, recover: 1, wait: 1.5, damage: 13, shot: "thorn", speed: 410, at: 330 },
   },
-  // Its green ribbons protect two friends. Bop it first, or lure its friends too far away.
+  // Blows a bubble around two friends. Pop the bubbles, bop the Shaman first, or lure its friends too far away.
   briar: {
     name: "Briar Shaman", group: "specialist", roles: ["support"], brain: "enchanter", radius: 20, health: 50, speed: 98, xp: 13, coins: 5, immune: true,
-    cast: { windup: 1.2, recover: 0.8, wait: 4.5, links: 2, lasts: 7, reach: 290, guard: 0.3, tooClose: 230 }, // guard 0.3: hits do only 30%
+    cast: { windup: 1.2, recover: 0.8, wait: 4.5, links: 2, reach: 290, bubble: { part: 0.4 }, tooClose: 230 },
     attack: { danger: "big", shape: "circle", radius: 66, windup: 1.3, recover: 0.9, wait: 1.8, damage: 11, throws: 1 }, // only when nobody is left to protect
   },
   mossback: {

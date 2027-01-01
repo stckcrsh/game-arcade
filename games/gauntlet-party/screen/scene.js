@@ -246,13 +246,13 @@ function drawScene(view, time, seconds) {
   drawEventFloor(c, view, time);
   if (inTown(view)) drawTownFloor(c, view, time);
   view.zones.forEach((z) => drawZone(c, z, time));
-  drawRibbons(c, view.foes, time);
+  drawBubbleStrings(c, view.foes, time);
   drawLowEffects(c);
   view.heroes.forEach((h) => drawGround(c, view, h, time));
   // Things lower on the screen are closer to us, so draw them last.
   const things = [
     ...room.blocks.filter((b) => blockHeight[b[4]]).map((b) => ({ y: b[1] + b[3], draw: () => drawBlock(c, b, room.look) })),
-    ...view.foes.map((f) => ({ y: f.y, draw: () => { c.save(); c.translate(f.x, f.y); drawFoe(c, f, time, flashes.get("f" + f.id)); c.restore(); } })),
+    ...view.foes.map((f) => ({ y: f.y, draw: () => { c.save(); c.translate(f.x, f.y); drawFoe(c, f, time, flashes.get("f" + f.id)); c.restore(); drawBubble(c, f, time); } })),
     ...view.heroes.map((h) => ({ y: h.y, draw: () => { c.save(); c.translate(h.x, h.y); if (h.away) c.globalAlpha = 0.4; drawHero(c, h, personAt(view, h.id), time, flashes.get("h" + h.id)); c.restore(); } })),
     ...littlePets(view, time),
     ...view.allies.map((a) => ({ y: a.y + (a.kind === "hawk" ? 70 : 0), draw: () => { c.save(); c.translate(a.x, a.y); drawAlly(c, a, personAt(view, a.owner), time); c.restore(); } })),

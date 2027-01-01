@@ -97,15 +97,24 @@ function drawCloud(c, h, time) {
   c.setLineDash([10, 8]); c.lineDashOffset = -time * 20; c.beginPath(); c.arc(0, 0, r, 0, 7); c.strokeStyle = "#ffffff"; c.lineWidth = 7; c.stroke(); c.strokeStyle = "#8a2fc0"; c.lineWidth = 4; c.stroke();
   c.restore();
 }
-// Green ribbons from a Briar Shaman to the friends it protects
-function drawRibbons(c, foes, time) {
+// Bubbles around the friends of a Briar Shaman, and a green string that shows who is blowing them.
+function drawBubbleStrings(c, foes, time) {
   for (const foe of foes) {
-    const from = foe.link && foes.find((f) => f.id === foe.link);
+    const from = foe.bubble > 0 && foes.find((f) => f.id === foe.link);
     if (!from) continue;
     const midX = (from.x + foe.x) / 2, midY = (from.y + foe.y) / 2 - 40 + Math.sin(time * 3) * 8;
     for (const [color, wide] of [["#1f5a2c", 9], ["#a8f07a", 5]]) { c.strokeStyle = color; c.lineWidth = wide; c.lineCap = "round"; c.beginPath(); c.moveTo(from.x, from.y - 24); c.quadraticCurveTo(midX, midY, foe.x, foe.y - 20); c.stroke(); }
-    const r = monsters[foe.kind].radius + 12;
-    c.strokeStyle = "#1f5a2c"; c.lineWidth = 7; c.beginPath(); c.ellipse(foe.x, foe.y, r, r * 0.55, 0, 0, 7); c.stroke(); c.strokeStyle = "#a8f07a"; c.lineWidth = 4; c.stroke();
-    for (let i = 0; i < 5; i++) { const a = time * 1.6 + i * 1.257; c.fillStyle = "#ff9ccb"; star(c, foe.x + Math.cos(a) * r, foe.y + Math.sin(a) * r * 0.55, 6); }
   }
+}
+function drawBubble(c, foe, time) {
+  if (!(foe.bubble > 0)) return;
+  const { tall } = foeLooks[foe.kind], high = tall * 0.56 + 8, wide = Math.max(monsters[foe.kind].radius + 12, high * 0.72), weak = foe.bubble < 0.35;
+  c.save(); c.translate(foe.x, foe.y - tall * 0.44);
+  c.scale(1 + Math.sin(time * (weak ? 22 : 4) + foe.id) * 0.025, 1); // it shakes when it's nearly popped
+  c.beginPath(); c.ellipse(0, 0, wide, high, 0, 0, 7); c.fillStyle = "rgba(190,255,170,.24)"; c.fill();
+  c.strokeStyle = "#1f5a2c"; c.lineWidth = 6; c.stroke(); c.strokeStyle = "#a8f07a"; c.lineWidth = 3; c.stroke();
+  // The white edge is how much of the bubble is left.
+  c.beginPath(); c.ellipse(0, 0, wide, high, 0, -1.57, -1.57 + 6.283 * foe.bubble); c.strokeStyle = "#ffffff"; c.lineWidth = 4; c.stroke();
+  c.beginPath(); c.ellipse(-wide * 0.45, -high * 0.5, wide * 0.18, high * 0.1, -0.7, 0, 7); c.fillStyle = "rgba(255,255,255,.85)"; c.fill();
+  c.restore();
 }

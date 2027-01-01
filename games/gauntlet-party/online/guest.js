@@ -51,7 +51,12 @@ function createGuest({ code, person }) {
       guest.transport.send("reward", { got: reward.id }, peer);
     }
     if (channel === "frame") guest.hearFrame(data);
-    if (channel === "event" && data.n === guest.run) for (const n of readNews(data.l)) guest.waitingNews.push({ ...n, tick: data.t });
+    if (channel === "event" && data.n === guest.run) {
+      const text = JSON.stringify(data);
+      if (text === guest.lastNews) return; // the internet said it twice, but we only want one crack
+      guest.lastNews = text;
+      for (const n of readNews(data.l)) guest.waitingNews.push({ ...n, tick: data.t });
+    }
   };
   guest.hearParty = (data, peer) => {
     const party = readParty(data);
