@@ -56,6 +56,7 @@ let mapLook = "";
 const mapTaps = {
   place: (id) => { mapLook = id; if (session.isHost) session.choose(id, session.difficulty); drawCamp(); },
   level: (i) => session.choose(session.dungeon, i),
+  contract: (id) => session.pickContract(id),
   cloud: () => smallNote("☁️ Nobody knows what's there yet!", 2),
 };
 const placeShown = () => (mapLook && mapLook !== session.dungeon ? mapLook : session.dungeon);
@@ -75,6 +76,10 @@ function drawMap() {
   put("placeWords", "html", `<b>${locked ? "🔒" : place.icon} ${place.name}</b><small>${locked || place.about}</small>${!locked && shown !== session.dungeon ? "<small>👑 The host picks where to go.</small>" : ""}`);
   fillButtons($("levelList"), difficulties.map((d, i) => ({ look: "pick" + (session.difficulty === i ? " chosen" : ""), words: `<b>${d.icon} ${d.name}</b><small>${d.about}</small>`, off: !isHost, run: ["level", i] })));
   put("boardWords", "html", `Treasure with power ${level.itemLevel} to ${Math.min(topPower, level.itemLevel + 2)}${level.reward > 1 ? `, and ${level.reward} times the XP and coins` : ""}`);
+  // Friends see the goals too, but only the host can tap them
+  $("contractBox").hidden = !contractOrder.some((id) => contractFits(id, session.dungeon));
+  const goals = [{ id: "", icon: "👋", name: "No bonus goal", about: "Just the adventure" }, ...contractOrder.map((id) => ({ id, ...contracts[id] }))];
+  fillButtons($("contractList"), goals.map(({ id, icon, name, about }) => ({ look: "pick" + (session.contract === id ? " chosen" : ""), words: `<b>${icon} ${name}</b><small>${about}</small>`, off: !isHost, run: ["contract", id] })));
   $("startButton").disabled = !!locked;
 }
 

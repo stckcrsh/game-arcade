@@ -12,7 +12,7 @@ function makeDice(seed) {
   };
 }
 
-function createWorld({ dungeon = "yard", difficulty = 0, seed = 1, run = 1 }) {
+function createWorld({ dungeon = "yard", difficulty = 0, seed = 1, run = 1, contract = "" }) {
   const world = {
     dungeonId: dungeon, dungeon: dungeons[dungeon], difficulty: difficulties[difficulty] || difficulties[0],
     run, tick: 0, time: 0, dice: makeDice(seed), nextId: 1,
@@ -24,6 +24,7 @@ function createWorld({ dungeon = "yard", difficulty = 0, seed = 1, run = 1 }) {
     choice: null, choiceCount: 0, // the doors or powers we're picking from (engine/choices.js)
     boons: [], growth: 0, frostWait: 0, eliteDue: false, // the party's powers (engine/boons.js)
     event: null, eventsSeen: [], eventOffered: 0, // the safe room we're in, and the ones we've been to (engine/events.js)
+    contract: contractFits(contract, dungeon) ? { id: contract, count: 0 } : null, // the bonus goal (engine/contracts.js)
     phaseTime: 0, queue: [], waves: [], spawnWait: 0, size: 1, recipe: null, cooked: [], pay: 0,
     flows: {}, chest: null, coachStep: 0, coachTime: 0,
     grants: [], // rewards on their way to somebody: { pid, xp, coins, item }

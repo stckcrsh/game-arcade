@@ -144,11 +144,18 @@ function readEvent(data) { // gives undefined for a broken one
   }
   return { id: data[0], state: eventStates[data[1]], part: data[2] / 100, picked: data[3] < 0 ? "" : pickOrder[data[3]], mimic: !!data[4], x: data[5], y: data[6], stocks };
 }
+// The bonus goal: [which one, how many so far]
+const packContract = (contract) => (contract ? [contractOrder.indexOf(contract.id), contract.count] : 0);
+function readContract(data) { // gives undefined for a broken one
+  if (data === 0) return null;
+  const id = Array.isArray(data) && data.length === 2 ? contractOrder[data[0]] : "";
+  return id && isWhole(data[1], 0, contracts[id].need) ? { id, count: data[1] } : undefined;
+}
 function packFrame(world) {
   for (const hero of world.heroes) hero.world = world;
   for (const foe of world.foes) foe.marked = world.heroes.some((h) => isMarked(h, foe));
   return {
-    n: world.run, t: world.tick, r: world.roomIndex, p: phases.indexOf(world.phase), e: world.step, y: kindOrder.indexOf(world.type), k: packChoice(world.choice), o: packObjective(world.objective), v: packEvent(world), g: world.boons.map((id) => boonOrder.indexOf(id)),
+    n: world.run, t: world.tick, r: world.roomIndex, p: phases.indexOf(world.phase), e: world.step, y: kindOrder.indexOf(world.type), k: packChoice(world.choice), o: packObjective(world.objective), v: packEvent(world), m: packContract(world.contract), g: world.boons.map((id) => boonOrder.indexOf(id)),
     q: world.queue.length + world.waves.length, c: world.coachStep, b: world.chest ? [world.chest.x, world.chest.y, world.chest.open ? 1 : 0] : 0,
     h: packAll(heroParts, world.heroes), l: packAll(allyParts, world.allies), f: packAll(foeParts, world.foes), s: packAll(shotParts, world.shots), z: packAll(zoneParts, world.zones), i: packAll(dropParts, world.drops), a: packAll(hazardParts, world.hazards),
   };
@@ -156,11 +163,11 @@ function packFrame(world) {
 function readFrame(data) {
   if (!data || typeof data !== "object" || !isWhole(data.n, 0, 1e9) || !isWhole(data.t, 0, 1e9) || !isWhole(data.r, 0, 50) || !phases[data.p] || !isWhole(data.e, 0, 50) || !kindOrder[data.y] || !Array.isArray(data.g) || data.g.length > boonOrder.length || !data.g.every((n) => boonOrder[n])) return null;
   const frame = {
-    run: data.n, tick: data.t, roomIndex: data.r, phase: phases[data.p], step: data.e, type: kindOrder[data.y], choice: readChoice(data.k), objective: readObjective(data.o), event: readEvent(data.v), boons: data.g.map((n) => boonOrder[n]),
+    run: data.n, tick: data.t, roomIndex: data.r, phase: phases[data.p], step: data.e, type: kindOrder[data.y], choice: readChoice(data.k), objective: readObjective(data.o), event: readEvent(data.v), contract: readContract(data.m), boons: data.g.map((n) => boonOrder[n]),
     waiting: Number(data.q) || 0, coachStep: isWhole(data.c, 0, 50) ? data.c : 0, chest: Array.isArray(data.b) ? { x: Number(data.b[0]) || 0, y: Number(data.b[1]) || 0, open: !!data.b[2] } : null,
     heroes: readAll(heroParts, data.h, mostPlayers + 1), allies: readAll(allyParts, data.l, mostPlayers * 4), foes: readAll(foeParts, data.f, 60), shots: readAll(shotParts, data.s, 120), zones: readAll(zoneParts, data.z, 80), drops: readAll(dropParts, data.i, 150), hazards: readAll(hazardParts, data.a, mostHazards),
   };
-  return frame.choice !== undefined && frame.event !== undefined && frame.objective && frame.heroes && frame.allies && frame.foes && frame.shots && frame.zones && frame.drops && frame.hazards ? frame : null;
+  return frame.choice !== undefined && frame.event !== undefined && frame.contract !== undefined && frame.objective && frame.heroes && frame.allies && frame.foes && frame.shots && frame.zones && frame.drops && frame.hazards ? frame : null;
 }
 
 // ----- News: things to play a sound or sparkle for -----
@@ -191,7 +198,7 @@ function blendFrames(frames, tick) {
 // ----- The party list, from the host -----
 function packParty(host) {
   return {
-    say: "party", phase: host.phase, run: host.run, dungeon: host.dungeon, difficulty: host.difficulty, last: host.last,
+    say: "party", phase: host.phase, run: host.run, dungeon: host.dungeon, difficulty: host.difficulty, contract: host.contract, last: host.last,
     seats: host.seats.map((s) => ({ slot: s.slot, person: sendPerson(s.person), ready: s.ready, here: s.here })),
   };
 }
@@ -199,6 +206,7 @@ function readParty(data) {
   if (!["camp", "run"].includes(data.phase) || !isWhole(data.run, 0, 1e9) || !Object.hasOwn(dungeons, data.dungeon) || !isWhole(data.difficulty, 0, difficulties.length - 1) || !Array.isArray(data.seats) || data.seats.length > mostPlayers) return null;
   const seats = data.seats.map((s) => s && isWhole(s.slot, 0, mostPlayers - 1) && { slot: s.slot, person: cleanPerson(s.person), ready: !!s.ready, here: !!s.here });
   if (!seats.every((s) => s && s.person)) return null;
-  const last = data.last && isWhole(data.last.run, 0, 1e9) ? { run: data.last.run, won: !!data.last.won } : null;
-  return { phase: data.phase, run: data.run, dungeon: data.dungeon, difficulty: data.difficulty, seats, last };
+  const goal = (id) => (typeof id === "string" && Object.hasOwn(contracts, id) ? id : ""), did = data.last && goal(data.last.contract);
+  const last = data.last && isWhole(data.last.run, 0, 1e9) ? { run: data.last.run, won: !!data.last.won, contract: did, count: did && isWhole(data.last.count, 0, contracts[did].need) ? data.last.count : 0 } : null;
+  return { phase: data.phase, run: data.run, dungeon: data.dungeon, difficulty: data.difficulty, contract: goal(data.contract), seats, last };
 }

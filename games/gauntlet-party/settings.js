@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 17;
+const gameVersion = 18;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules
@@ -109,6 +109,8 @@ const tune = {
     safe: { luck: 1.2, least: 0, coins: 0 }, // what the chests give. "least: 2" means at least Rare
     magic: { luck: 0, least: 2, coins: 15 },
   },
+  // Contracts: a bonus goal you can pick on the World Map. This is what everybody gets for finishing one.
+  contract: { coins: 25, luck: 1.5, least: 1 }, // "least: 1" means at least Uncommon
   // The shop. Everybody has their own things to buy, and pays with their own coins.
   shop: {
     items: 3, // pieces of gear for each hero: 2, 3 or 4. There's always one Healing Juice too

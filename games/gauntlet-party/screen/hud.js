@@ -22,6 +22,16 @@ function drawBoons(view) {
   put("boonList", "html", `<b>Our powers for this adventure</b>${view.boons.map((id) => `<p>${boons[id].icon} <b>${boons[id].name}</b> ${boons[id].about}${boons[id].cost ? ` <i>But: ${boons[id].cost}</i>` : ""}</p>`).join("")}`);
 }
 
+// Our bonus goal, like "🎁 1/2". Tap it to read what to do.
+const contractWords = ({ id }) => `${contracts[id].icon} <b>${contracts[id].name}</b><br>${contracts[id].about}`;
+function drawContract({ contract }) {
+  put("contractBadge", "hidden", !contract);
+  put("playing", "withGoal", !!contract); // makes room for the badge
+  if (!contract) return;
+  put("contractBadge", "text", `${contracts[contract.id].icon} ${contractDone(contract) ? "✓" : `${contract.count}/${contracts[contract.id].need}`}`);
+  put("contractBadge", "done", contractDone(contract));
+}
+
 let bannerLeft = 0;
 function showBanner(text, small = "", seconds = 2.2) {
   put("banner", "html", `<b>${text}</b>${small ? `<span>${small}</span>` : ""}`);
@@ -84,6 +94,7 @@ function drawHud(view, seconds) {
   drawClock(view);
   put("playing", "choosing", !!view.choice); // hides things that would cover the signs
   drawBoons(view);
+  drawContract(view);
 }
 // Little notes for treasure, a few at a time
 function toast(html, color = "#ffd24a") {

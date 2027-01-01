@@ -2,6 +2,12 @@
 
 **No real phones and no real people have tried this yet.** Everything below comes from robots and from browsers pretending to be phones, all on one Mac.
 
+## Contracts
+
+- **Tests:** each chest counts once, everybody is paid once, losing keeps the bonus, and nothing is left over for the next adventure. Five pretend phones on shaky internet see the same number, also after one joins again.
+- **Browser (Chromium pretending to be a phone, one Mac):** 667x375 and 360x640. Picking on the map, the badge, the messages and the result screen work, with no errors. The rooms were skipped to, not played.
+- **Doors:** in 4,000 pretend adventures, a party that always takes the Treasure door gets two of them 92 times out of 100. Picking any door, it's 28 or 29.
+
 ## Levels, specials and talents
 
 - **Tests:** the Guided plan is allowed at every level for every special, and spends every point. Builds that break a rule are refused with a reason, also after thousands of random taps. Each of the 189 talents, 27 specials and nine passives does what it says. A level waits for the end of a fight, a switch waits for the town, and old or repeated messages change nothing. Five pretend phones agree about everybody's build. Old saves keep their XP, coins and gear.

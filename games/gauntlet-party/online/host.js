@@ -5,7 +5,7 @@ function createHost({ person, dungeon = "ambush" }) {
   const host = {
     isHost: true, code: "", transport: null, id: "me", problem: "",
     phase: "camp", // camp (we're in town) or run (we're on an adventure)
-    run: 0, last: null, dungeon, difficulty: 0, world: null, frames: [], leftover: 0, now: 0, input: noInput(), mySlot: 0,
+    run: 0, last: null, dungeon, difficulty: 0, contract: "", world: null, frames: [], leftover: 0, now: 0, input: noInput(), mySlot: 0,
     // One seat for each player. A seat remembers its hero, so a phone that drops out can come back to it.
     seats: [{ slot: 0, person: cleanPerson(sendable(person)), peer: "me", here: true, ready: true, heard: 0, gone: 0 }],
     sendWait: 0, partyWait: 0,
@@ -133,6 +133,8 @@ function createHost({ person, dungeon = "ambush" }) {
   // Every place needs to be open for the whole party. The yard is always open.
   host.isOpen = (id) => placeOpen(id, host.seats.map((s) => s.person));
   host.choose = (dungeon, difficulty) => { if (host.phase !== "camp" || !host.isOpen(dungeon)) return; host.dungeon = dungeon; host.difficulty = difficulty; host.sendParty(); };
+  // One bonus goal for everybody, or "" for none. It's locked once the adventure starts.
+  host.pickContract = (id) => { if (host.phase !== "camp" || (id && !contractFits(id, host.dungeon))) return; host.contract = id; host.sendParty(); };
 
   // ----- Rewards -----
   // Little bits of XP add up in a purse, and go out together every second or so.
@@ -210,7 +212,7 @@ function createHost({ person, dungeon = "ambush" }) {
     host.run++;
     host.phase = "run";
     if (dungeons[host.dungeon].yard) host.seats.push({ slot: 4, person: coachPal, peer: "pal", here: true, ready: true, heard: 0, gone: 0 });
-    host.world = createWorld({ dungeon: host.dungeon, difficulty: host.difficulty, seed: Math.floor(Math.random() * 1e9), run: host.run });
+    host.world = createWorld({ dungeon: host.dungeon, difficulty: host.difficulty, contract: host.contract, seed: Math.floor(Math.random() * 1e9), run: host.run });
     for (const seat of host.seats) if (seat.here && seat.peer !== "pal") { seat.heard = host.now; addHero(host.world, { ...seat.person, slot: seat.slot }); }
     enterRoom(host.world, 0);
     host.frames = [readFrame(packFrame(host.world))];
@@ -221,7 +223,9 @@ function createHost({ person, dungeon = "ambush" }) {
   };
   host.endRun = (won) => {
     host.sendRewards();
-    host.last = { run: host.run, won };
+    const { contract } = host.world;
+    host.last = { run: host.run, won, contract: contract ? contract.id : "", count: contract ? contract.count : 0 };
+    host.contract = ""; // pick a new one next time
     for (const seat of guests()) seat.ready = false;
     host.run++;
     host.openTown();

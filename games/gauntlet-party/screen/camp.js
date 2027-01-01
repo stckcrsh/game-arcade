@@ -109,6 +109,9 @@ function showResult(won) {
   letGoOfEverything();
   $("resultTitle").textContent = won ? "🏆 Victory!" : "Good try!";
   $("resultWords").textContent = won ? "Your party did it together." : "Everybody was down. Nothing is lost, so try again!";
+  const { contract, count } = session.last || {}, goal = contracts[contract];
+  $("resultContract").hidden = !goal;
+  if (goal) $("resultContract").textContent = contractDone({ id: contract, count }) ? `${goal.icon} ${goal.name}: done! Everybody got the bonus.` : `${goal.icon} ${goal.name}: ${count} of ${goal.need}. You can try it again any time.`;
   drawTally();
   showScreen("resultScreen");
 }

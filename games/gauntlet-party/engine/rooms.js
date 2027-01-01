@@ -147,6 +147,7 @@ function stepChest(world) {
   tell(world, "chest", chest.x, chest.y);
   for (const hero of heroesUp(world)) healHero(world, hero, hero.stats.health * 0.5);
   for (const hero of world.heroes) dropItem(world, hero, chest.x + (world.dice() - 0.5) * 150, chest.y + 60 + world.dice() * 30, { luck: 1.2 });
+  contractDid(world, "treasure", chest.x, chest.y);
   openDoors(world);
 }
 

@@ -63,6 +63,13 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 - **The shrine:** its blessings and bargains are rows in `data/boons.js` with a `shrine` word, so they end with the adventure like every power. `cost` is the bad part, and the sign always shows it.
 - **The mystery chest:** the host rolls once, when the chest is picked. Phones aren't told about a Mimic until it shows its teeth. The Mimic is a normal fight, and a normal loss if everybody falls.
 
+## Contracts (bonus goals)
+
+- The host picks one on the World Map (`host.pickContract`), or none. It travels in the party message like the place, and `createWorld` copies it into `world.contract` (`{ id, count }`). After that it can't change, and `endRun` clears the pick.
+- `contractDid(world, what)` is the only thing that counts. The rules call it when something really happened (`stepChest` says "treasure"). It stops at `need`, so the bonus is paid once, through `world.grants` like all loot.
+- The number is in every frame (`packContract`), so a phone that comes back sees the right one. How it ended is in `last`, for the result screen.
+- **To add one:** a row in `data/contracts.js`, and a `contractDid` call where the thing happens. Then raise `gameVersion`.
+
 ## The town
 
 - The town is a normal world (`dungeons.town` in `data/town.js`), so walking, drawing and sending work like in a dungeon. The host opens a new one before the first adventure and after every adventure (`openTown` in `online/host.js`). That's why nobody keeps powers, wounds or arrows.

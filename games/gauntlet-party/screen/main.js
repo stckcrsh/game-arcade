@@ -78,6 +78,7 @@ function loop(now) {
 }
 
 press("boonRow", () => { readingBoons = !readingBoons; });
+press("contractBadge", () => { const view = session.getView(); if (view && view.contract) toast(contractWords(view.contract)); });
 press("practiceButton", playPractice);
 press("leaveButton", () => { const friends = session.seats.length > 1, town = session.phase === "camp"; if (session.practice || (town && !friends) || window.confirm(session.isHost && friends ? "You are the host. If you leave, the game ends for everybody. Leave?" : town ? "Leave the party?" : "Leave this adventure?")) leaveSession(); });
 window.addEventListener("pointerdown", wakeSpeaker);

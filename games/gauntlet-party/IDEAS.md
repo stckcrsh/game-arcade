@@ -1,6 +1,7 @@
 # Ideas for Gauntlet Party
 
 ## Next
+- Three more contracts: Monster Hunters (win 2 Elite rooms), Blessing Seekers (get 3 powers) and Job Masters (finish 3 special jobs). Then make sure the right doors always show up: about 8 out of 100 adventures never offer 2 Treasure rooms
 - All nine classes from the plan are in! Play them with people, and pick which ones need to be stronger or weaker (`data/specs.js`)
 - Three Tricksters with Shadow Clones lose more often than other teams of three. Maybe the clones should fool monsters longer (`distract`)?
 - Things for pets: a bow, a scarf or a crown, a name you pick from a list, and Pip the Baby Dragon
@@ -14,6 +15,7 @@
 - "Guard the crystal!" was a little too easy too, but that was on Explorer. Try all three jobs on Adventurer before changing `tune.crystal` and `tune.ritual`
 
 ## Someday
+- More contracts: a race against the clock, nobody falls down, and helping a friend up
 - Even more jobs: hunt a champion, catch a treasure creature, rescue, ambush, puzzle, escort
 - Pixel pictures for armor, boots, accessories and relics, instead of emoji
 - Gear sets: two pieces that do something extra together (Stormforged, Trailblazer, Lifewarden)
@@ -35,6 +37,7 @@
 - Copy a hero to another phone
 
 ## Done
+- Contracts: a bonus goal you can pick on the World Map. The first one is Treasure Hunters
 - Two more classes: the Berserker (gets stronger with every hit, spins and jumps) and the Trickster (copies, zipping behind monsters and smoke), with 12 new weapons
 - Three new classes: the Warden (nature, healing and a walking tree), the Engineer (a turret, a drone and mines) and the Spiritbinder (ghosts), with 18 new weapons
 - The Wildheart: a new class with a pet that follows you everywhere. Ember the Fox, Bramble the Bear and Blossom the Bunny, plus slingshots and paw mitts

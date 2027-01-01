@@ -99,6 +99,12 @@ const newsLooks = {
   frostWave: (n) => ring(n.x, n.y, n.v, "170,230,255", 0.9),
   shieldWave: (n) => ring(n.x, n.y, n.v, "255,236,150", 0.8),
   chest: (n) => { ring(n.x, n.y - 20, 170, "255,226,120", 0.7); burst(n.x, n.y - 30, 34, ["#ffd24a", "#fff6d0", "#ff8ac2", "#5ecbff"], 300, 8, 160); },
+  contract: (n, mine, view) => {
+    if (!view || !view.contract) return;
+    const { icon, name, need } = contracts[view.contract.id], done = n.v >= need;
+    showBanner(done ? `${icon} ${name}: done!` : `${icon} ${n.v} of ${need}`, done ? "Bonus treasure for everybody!" : name, done ? 3 : 2);
+    if (done) { ring(n.x, n.y, 260, "143,227,107", 1); burst(n.x, n.y - 30, 36, ["#8fe36b", "#ffd24a", "#fff"], 320, 8, 170); }
+  },
   won: (n) => { showBanner("You did it!", "The whole party wins!", 5); for (let i = 0; i < 8; i++) setTimeout(() => burst(camera.x + (Math.random() - 0.5) * 500, camera.y - 80 + (Math.random() - 0.5) * 160, 20, slotColors, 300, 8, 140), i * 260); },
   lost: () => showBanner("Everybody is down!", "Back to town. You keep everything you earned.", 4),
   map: (n, mine, view) => { if (view && inTown(view)) openMapTogether(); },

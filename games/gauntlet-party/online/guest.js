@@ -14,7 +14,7 @@ function createGuest({ code, person }) {
   const guest = {
     isHost: false, code, transport: null, id: "", hostId: "", problem: "", person: cleanPerson(sendable(person)),
     phase: "finding", // finding, camp, run or lost
-    run: 0, last: null, dungeon: "ambush", difficulty: 0, seats: [], mySlot: -1, wasIn: false,
+    run: 0, last: null, dungeon: "ambush", difficulty: 0, contract: "", seats: [], mySlot: -1, wasIn: false,
     frames: [], waitingNews: [], buying: null, clockGap: null, now: 0, sinceHost: 0, findingFor: 0, helloWait: 0, leftover: 0,
     input: noInput(), me: null, before: null, history: [], fixX: 0, fixY: 0, got: 0, listeners: [],
   };
