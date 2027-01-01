@@ -45,6 +45,8 @@ function cookWaves(world, exactly = 0) {
   const others = (step >= 4 || exactly > recipe.waves.length) && recipe.waves.length < 3 && !recipe.swarm ? fits.filter((r) => r !== recipe && !r.swarm) : [];
   const plan = [...(others.length ? [pickOne(world, others, () => 1).waves[0]] : []), ...recipe.waves];
   let waves = plan.map((wave) => [...wave.flatMap(([who, ...counts]) => Array(counts[world.size - 1]).fill(who)), ...crew.fill(recipe.extra)]);
+  // A few easy ones come along to bop. The first room, a Sanctuary and crowds don't need them.
+  if (step > 0 && kind.fight >= 0.7 && !recipe.swarm) for (const wave of waves) wave.push(...Array(tune.party.minions[world.size - 1]).fill(dungeon.minion));
   if (exactly) waves = waves.slice(-exactly);
   if (kind.fight < 0.7) waves = waves.slice(0, -1); // a Sanctuary skips the hardest wave
   if (hasBoon(world, "treasurePact") && world.dice() < boons.treasurePact.chance) waves[waves.length - 1].push(eventFoes[dungeon.biome].extra);
@@ -99,6 +101,7 @@ function stepRoom(world) {
   }
 }
 function changePhase(world, phase) {
+  for (const foe of world.foes) stopFoe(world, foe, true); // nobody stays stuck in the middle of a swing
   Object.assign(world, { phase, phaseTime: 0, zones: [], allies: [], shots: world.shots.filter((s) => !s.foe) });
   sleepHazards(world);
   for (const drop of world.drops) if (drop.kind === "item" && !drop.taken) takeItem(world, drop); // nothing gets forgotten
@@ -109,20 +112,23 @@ function changePhase(world, phase) {
 function stepWaves(world) {
   world.spawnWait -= tickSeconds;
   if (world.spawnWait > 0) return;
-  if (!world.queue.length && world.waves.length && world.foes.length <= (world.size > 2 ? 2 : 1)) { world.queue = world.waves.shift(); world.spawnWait = 0.8; return; }
+  if (!world.queue.length && world.waves.length && foesThatCount(world) <= (world.size > 2 ? 2 : 1)) { world.queue = world.waves.shift(); world.spawnWait = 0.8; return; }
   sendNext(world);
 }
 function sendNext(world) {
-  if (!world.queue.length || !roomForOne(world)) return;
+  if (!world.queue.length || !roomForOne(world, world.queue[0])) return;
   spawnSomewhere(world, world.queue.shift());
   world.spawnWait = 0.22;
 }
 
+// Minions are small, so two of them only count as one.
+const spaceFor = (kind) => (monsters[kind].group === "minion" ? 0.5 : 1);
+const foesThatCount = ({ foes }) => foes.reduce((sum, f) => sum + spaceFor(f.kind), 0);
 // Little helpers and pieces of slime don't use up a place, but there's still a limit for everybody.
-function roomForOne(world) {
+function roomForOne(world, next) {
   const { foes, recipe } = world, elites = foes.filter((f) => f.about.elite).length;
   if (!recipe || recipe.swarm) return foes.length < tune.party.mostAtOnce;
-  return foes.length < tune.party.mostAtOnce && foes.filter((f) => !f.helper && f.kind !== "blob").length + elites < tune.party.activeFoes[world.size - 1];
+  return foes.length < tune.party.mostAtOnce && foesThatCount({ foes: foes.filter((f) => !f.helper && f.kind !== "blob") }) + elites + spaceFor(next) <= tune.party.activeFoes[world.size - 1];
 }
 
 function roomCleared(world) {
@@ -156,7 +162,7 @@ const coachSteps = [
   { say: "Slide your left thumb to walk to the glowing circle.", keys: "Walk to the glowing circle with WASD or the arrow keys." },
   { say: "Hold the big button to bop the scarecrow!", keys: "Hold Space to bop the scarecrow!" },
   { say: "Tap the other button for your special move!", keys: "Press Q for your special move!" },
-  { say: "Goblins paint the floor red before they swing. Step out of the red, then bop them!" },
+  { say: "Dashes on the floor follow you. When they turn solid red, step out! Then bop the goblin while it rests." },
   { say: "Oh no, your friend fell down! Stand close and hold HELP.", keys: "Oh no, your friend fell down! Stand close and hold E to help." },
   { say: "You're ready! Practice as long as you like." },
 ];

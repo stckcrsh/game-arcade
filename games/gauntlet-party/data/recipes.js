@@ -10,6 +10,7 @@ const recipes = {
     { name: "Heavy Hands", from: 1, to: 4, extra: "archer", waves: [[["goblin", 2, 3, 4, 5, 6]], [["brute", 1, 1, 1, 1, 2], ["goblin", 1, 2, 3, 4, 4]]] },
     { name: "Slime Flood", from: 1, to: 7, swarm: true, extra: "slime", waves: [[["slime", 2, 3, 4, 5, 6]], [["slime", 1, 2, 2, 3, 4], ["blob", 3, 4, 6, 7, 8]]] },
     { name: "Stampede", from: 2, to: 5, extra: "archer", waves: [[["boar", 1, 1, 2, 2, 2], ["archer", 1, 1, 1, 2, 3]], [["boar", 1, 2, 2, 2, 3], ["goblin", 1, 2, 2, 3, 4]]] },
+    { name: "Cobweb Corner", from: 2, to: 6, extra: "goblin", waves: [[["spider", 1, 1, 1, 2, 2], ["goblin", 1, 2, 3, 3, 4]], [["spider", 1, 1, 2, 2, 3], ["archer", 1, 1, 1, 2, 2], ["goblin", 0, 1, 1, 2, 2]]] },
     { name: "Bomb Squad", from: 2, to: 6, extra: "goblin", waves: [[["bomber", 1, 2, 2, 2, 3], ["shieldbearer", 1, 1, 2, 2, 3]], [["bomber", 1, 1, 2, 2, 2], ["boar", 1, 1, 1, 2, 2], ["goblin", 0, 1, 1, 2, 3]]] },
     { name: "Drum Circle", from: 3, to: 7, extra: "shieldbearer", waves: [[["shaman", 1, 1, 1, 1, 2], ["shieldbearer", 1, 1, 2, 3, 3]], [["shaman", 1, 1, 1, 1, 1], ["brute", 1, 1, 1, 1, 2], ["archer", 0, 1, 2, 2, 3]]] },
     { name: "Goblin Parade", from: 3, to: 7, swarm: true, extra: "goblin", waves: [[["goblin", 3, 5, 6, 8, 10]], [["goblin", 3, 4, 6, 7, 9], ["imp", 2, 3, 4, 5, 6]]] },

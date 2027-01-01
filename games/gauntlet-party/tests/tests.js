@@ -4,8 +4,9 @@ const test = (name, run) => tests.push([name, run]);
 function check(ok, words) { if (!ok) throw new Error(words); }
 async function runTests(say, only) {
   let failed = 0;
-  for (const [name, run] of tests) {
-    if (only && !name.includes(only)) continue;
+  const [, part, parts] = /^(\d+)\/(\d+)$/.exec(only || "") || [];
+  for (const [i, [name, run]] of tests.entries()) {
+    if (parts ? i % parts !== part - 1 : only && !name.includes(only)) continue;
     try { const more = await run(); say(`ok    ${name}${more ? "  (" + more + ")" : ""}`); } catch (error) { failed++; say(`FAIL  ${name}: ${error.message}`); }
   }
   say(failed ? `${failed} failed` : "All good!");
@@ -109,7 +110,7 @@ test("only two monsters swing at one hero at the same time", () => {
   for (let i = 0; i < 8; i++) put_(world, "goblin", 600 + Math.cos(i) * 90, 400 + Math.sin(i) * 90);
   let most = 0;
   runFor(world, 10, () => { hero.hp = 140; most = Math.max(most, world.foes.filter((f) => f.act === "windup").length); });
-  check(most === tune.party.attackersEach, "saw " + most);
+  check(most === tune.danger.small[0], "saw " + most);
 });
 // ----- Saving -----
 test("broken and strange saves become safe ones", () => {
@@ -904,7 +905,7 @@ test("a boar stays on its painted line, and running into a wall makes it wobble 
     let line = null, rest = 0, ran = 0;
     runFor(world, 5, () => {
       const zone = world.zones.find((z) => z.kind === "path");
-      if (zone && !line) { line = zone; hero.y = 700; }
+      if (zone && !line && !foe.aimFor) { line = { ...zone }; hero.y = 700; } // it's locked, so step aside
       if (foe.act === "rush" && !rest) { ran++; const x = foe.x - line.x, y = foe.y - line.y; check(Math.abs(y * Math.cos(line.angle) - x * Math.sin(line.angle)) < 3 && Math.hypot(x, y) <= line.r + 2, "left its line"); }
       if (ran && foe.act === "recover" && !rest) rest = foe.actLength;
     });
@@ -947,7 +948,7 @@ test("giants take turns", () => {
   for (let i = 0; i < 4; i++) put_(world, "brute", 500 + i * 90, 400);
   let most = 0;
   runFor(world, 12, () => { world.heroes.forEach((h, i) => { h.hp = 100; Object.assign(h, { x: 560 + i * 90, y: 330 }); }); most = Math.max(most, world.foes.filter((f) => f.act === "windup").length); });
-  check(most === tune.party.bigAtOnce[1], "saw " + most);
+  check(most === tune.danger.big[1], "saw " + most);
 });
 test("every recipe is a small team that fits, for every step, kind of room and party", () => {
   const seen = new Set();
@@ -974,7 +975,7 @@ test("rooms never get more crowded than planned", () => {
       enterRoom(world, step < 7 ? step : 6, step, "battle");
       if (world.recipe.swarm) continue;
       runFor(world, 8, () => { world.heroes.forEach((h) => { h.safe = 9; }); });
-      const real = world.foes.filter((f) => !f.helper && f.kind !== "blob").length;
+      const real = foesThatCount({ foes: world.foes.filter((f) => !f.helper && f.kind !== "blob") }); // two minions count as one
       check(real <= tune.party.activeFoes[size - 1], `${world.recipe.name}: ${real}`);
     }
   }
@@ -1158,7 +1159,7 @@ test("hiding for the whole time finishes the room, once, with all of its XP", ()
     runFor(world, tune.survival.seconds + 1, () => {
       world.heroes.forEach((h) => { h.safe = 9; });
       clears += world.news.filter((n) => n.type === "clear").length; world.news = [];
-      crowd = Math.max(crowd, world.foes.filter((f) => !f.helper && f.kind !== "blob").length);
+      crowd = Math.max(crowd, foesThatCount({ foes: world.foes.filter((f) => !f.helper && f.kind !== "blob") }));
     });
     check(world.phase === "clear" && clears === 1 && world.choice, `${size}: ${world.phase}, cleared ${clears} times`);
     check(!world.foes.length && !world.queue.length && !world.zones.length && world.hazards.every((h) => h.state === "off"), "something dangerous stayed");

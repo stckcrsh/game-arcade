@@ -45,7 +45,7 @@ function stepFoeShot(world, shot) {
       shotEnds(world, shot, null);
       return;
     }
-    hurtHero(world, hero, shot.damage * smokeCover(world, hero), shot.angle, 90);
+    blowHits(world, shot.blow, hero, shot.damage * smokeCover(world, hero), shot.angle, 90);
     shotEnds(world, shot, null);
   }
 }
@@ -84,7 +84,7 @@ function stepZones(world) {
     if (zone.thrown || zone.thud || zone.foe.about.boss) tell(world, "boom", zone.x, zone.y, zone.r);
     if (theCrystal(world).some((c) => insideZone(zone, c, c.radius))) hurtCrystal(world, zone.damage);
     for (const hero of world.heroes) if (insideZone(zone, hero, hero.radius)) {
-      const hurt = hurtHero(world, hero, zone.damage, Math.atan2(hero.y - zone.y, hero.x - zone.x), zone.push);
+      const hurt = blowHits(world, zone.blow, hero, zone.damage, Math.atan2(hero.y - zone.y, hero.x - zone.x), zone.push);
       if (hurt && !zone.thrown) gearDo(world, hero, "poked", zone.foe);
     }
   }

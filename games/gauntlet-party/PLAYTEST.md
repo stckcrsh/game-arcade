@@ -2,6 +2,18 @@
 
 **No real phones and no real people have tried this yet.** Everything below comes from robots and from browsers pretending to be phones, all on one Mac.
 
+## Smarter monster attacks (step 12 of the plan)
+
+- **Why:** rooms were too easy. With friends, about 6 in 10 monsters got popped before they finished one attack, and on Explorer even a robot that never dodges didn't lose a single room.
+- **Tests:** warnings follow and then lock for good. Stepping aside too early gets you hit, stepping aside after the lock never does. Every attack on every difficulty leaves at least a quarter of a second to react, plus the time to walk out. One attack hurts each hero once. Stopped, popped and finished fights leave nothing behind. Turns are kept with 1 to 5 heroes. Nobody gets chased forever.
+- **Robots, one room, 80 times each, no gear** (`tests/fights.js`). Hits on each hero, before then now. Robots that dodge: easy room 2.3 to 3.0 (sword), 0.8 to 1.1 (bow), 0.9 to 1.2 (five friends); middle room 5.1 to 5.7, 2.4 to 3.2 and 2.3 to 3.0. **They still never lose a room.** Rooms take up to 3 seconds longer.
+- **Robots that never dodge:** a bow alone in a middle room lost 17 of 80, now 43. So dodging matters more now.
+- **Whole adventures** (robots, 16 to 32 each, before then now): about the same. Crypt, Adventurer, level 5: sword alone 26 and 29 of 32, bow alone 0 and 2 of 32 (the King beats it), three friends 17 and 17 of 24, five friends 16 and 15 of 16. Heroic with three: 4 and 3 of 16. Wilds: won all of them, before and now.
+- **Speed (this Mac, not a phone):** the slowest 1 in 100 ticks takes 0.1 milliseconds. The biggest message grew from 1223 to 1349 letters.
+- **Browser (Chromium pretending to be a phone, one Mac):** 390x844 and 667x375, one room in each place, no errors. The pictures of all five monsters were drawn from the message a friend's phone gets.
+- **Found:** the Rootbound Titan can trap a hero in one corner when it sweeps with five clouds on the floor. The version before did it too.
+- **Not tried:** real people, real phones, and real Trystero with this version. Can a kid see the difference between dashed and solid in a busy fight?
+
 ## Weapon damage (85% for swinging, 70% for shooting)
 
 - **Why:** heroes grew faster than monsters. At level 10 on Adventurer, heroes who shoot beat 65 of 100 normal monsters before they finished one attack.

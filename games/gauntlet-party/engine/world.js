@@ -26,6 +26,7 @@ function createWorld({ dungeon = "yard", difficulty = 0, seed = 1, run = 1, cont
     event: null, eventsSeen: [], eventOffered: 0, // the safe room we're in, and the ones we've been to (engine/events.js)
     contract: contractFits(contract, dungeon) ? { id: contract, count: 0 } : null, // the bonus goal (engine/contracts.js)
     phaseTime: 0, queue: [], waves: [], spawnWait: 0, size: 1, recipe: null, cooked: [], pay: 0,
+    lastDanger: {}, // when somebody last started a big attack at each hero (engine/danger.js)
     flows: {}, chest: null, coachStep: 0, coachTime: 0,
     grants: [], // rewards on their way to somebody: { pid, xp, coins, item }
     joiners: [], // friends who arrived in the middle, and start at the next room

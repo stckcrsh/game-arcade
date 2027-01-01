@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 19;
+const gameVersion = 20;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules
@@ -42,10 +42,26 @@ const tune = {
     bossHealth: [0.75, 1.6, 2.5, 3.2, 3.9],
     hurt: [0.65, 0.9, 1, 1, 1], // alone, nobody can help you up, so monsters hit softer
     mostAtOnce: 16, // the rest wait their turn, so phones stay fast
-    activeFoes: [4, 5, 6, 7, 9], // most monsters at once in the Crypt and the Wilds. Swarms and little helpers are extra
-    bigAtOnce: [1, 1, 2, 2, 2], // how many giants may wind up a big attack at the same time
-    attackersEach: 2, // how many monsters may swing at one hero at the same time
+    activeFoes: [4, 5, 6, 7, 9], // most monsters at once in the Crypt and the Wilds. Two minions count as one. Swarms and little helpers are extra
+    minions: [1, 1, 2, 3, 4], // easy extra monsters in every wave, for 1 to 5 players. The room still pays the same
     boost: 2, // smaller heroes fight as if they were at most this many levels below the biggest
+  },
+
+  // Taking turns: how many attacks may come at the same time, for 1, 2, 3, 4 and 5 players.
+  // Every attack in data/monsters.js says which kind of "danger" it is.
+  danger: {
+    small: [2, 2, 2, 3, 3], // little swings and arrows at ONE hero. All the other numbers are for the whole party
+    big: [1, 1, 2, 2, 2], // smashes, sweeps and bombs
+    shove: [1, 1, 2, 2, 2], // charges and bashes that push you away
+    sticky: [1, 1, 1, 2, 2], // webs that slow you down
+    cloud: [2, 2, 3, 3, 4], // attacks that leave a cloud behind
+    onFloor: [3, 3, 4, 4, 5], // while this many clouds (or webs) lie around, nobody makes another one
+    together: [2, 2, 3, 3, 4], // all of those kinds added up, without the small ones
+    gap: 0.5, // seconds between two of them at the same hero, so you can dodge one after the other
+    aimTurn: 3.5, // how fast a warning can follow you before it locks. Run circles around it!
+    crowd: 45, // a monster would rather walk this much further than join a crowd around one hero
+    boredAfter: 7, // seconds of chasing one hero until somebody else looks more fun...
+    bored: 260, // ...if they're not more than this much further away
   },
 
   // How much XP each level needs: "first" to reach level 2, then "more" extra every time.

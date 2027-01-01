@@ -74,6 +74,7 @@ const newsSounds = {
   splat: () => playSound(500, 120, 0.16, "sine", 0.07),
   guard: () => playSound(1300, 1000, 0.09, "triangle", 0.05),
   linked: () => playTune([392, 494], 0.07, 0.05),
+  locked: () => playSound(880, 1320, 0.07, "square", 0.035),
   rush: () => playSound(90, 220, 0.4, "sawtooth", 0.08),
   bonk: () => { playSound(200, 60, 0.25, "square", 0.1); playSound(900, 400, 0.15, "triangle", 0.06); },
   bone: () => playSound(700, 300, 0.12, "triangle", 0.05),

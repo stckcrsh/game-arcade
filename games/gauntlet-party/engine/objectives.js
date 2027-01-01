@@ -96,7 +96,7 @@ function stepObjective(world) {
 // hiding is fine, and nobody has to hunt for the last one.
 function runAway(world) {
   for (const foe of world.foes) {
-    stopFoe(world, foe);
+    stopFoe(world, foe, true);
     foe.gone = true;
     tell(world, "runAway", foe.x, foe.y);
     if (!foe.helper) payFor(world, foe.kind, foe);

@@ -22,7 +22,22 @@ The host calls `stepWorld` 30 times a second: heroes, monsters, shots, painted w
 
 Every monster attack is a painted zone on the floor with a `windup`. Heroes get hurt only when the time is up and they are still inside.
 
-A monster's attack goes: walk up, `windup` (paint is on the floor and the direction is locked), attack, `recover`. The "attack words" at the top of `data/monsters.js` (`shape`, `rush`, `shot`, `throws`, `leaves`...) say what each one does. Only a few big attacks may wind up at once (`bigAtOnce` in `settings.js`).
+## Monster attacks
+
+`engine/foes.js` has the brains (where to walk, which attack is next). `engine/attacks.js` has what an attack does. `engine/danger.js` says who may attack, and which hero.
+
+1. **Walk up.** The brain finds a good spot.
+2. **Windup.** The paint is on the floor. An attack with `aim` follows its hero for that part of the windup (dashed edge).
+3. **Lock.** The paint turns solid and never moves again. `zone.lock` says when, so friends' phones draw it right, also after joining in the middle. A test checks that there's always time to get out after this.
+4. **Attack.** `foe.blow` is one attack, with all its zones, arrows or its run. `blow.hit` remembers who it hurt, so each hero gets hurt once at most.
+5. **Recover.** It rests. `soft` ones get hurt more now, and show stars.
+6. **Wait** until the next one.
+
+- The "attack words" at the top of `data/monsters.js` (`shape`, `aim`, `rush`, `shot`, `throws`, `leaves`...) say what each attack does. A new attack is a row of numbers, not new code.
+- **Stopping one** (`stopFoe`): the word `stops` says if a stun cancels it (normal), makes the monster `tired`, or comes too late (`keep`, nobody uses it yet; it's for champions later). The paint always disappears. A popped monster never hits anybody, but bombs, webs and arrows that are already in the air keep flying.
+- **Taking turns** (`mayAttack`): every attack has a `danger`. Small ones are counted for each hero, and the others for the whole party (`tune.danger`). `dangersNow` looks at what is happening at this moment, so there is no list of turns to clean up, and a turn can't get lost. Bosses never ask, but the others count them.
+- **Who to chase** (`pickTarget`): the closest hero, but monsters don't like crowds, and get bored of chasing the same one. Decoys and the crystal come first. Bosses only look at who is closest.
+- **Groups and roles:** `group` is how much attention a monster needs (minion, specialist, elite, boss, and generator for later). `roles` are its jobs. Two minions use up one place in `activeFoes`, and every wave gets a few extra (`tune.party.minions`). The room pays the same.
 
 Playing alone is a host with nobody to send to, so there is only one set of rules.
 
@@ -126,7 +141,7 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 
 ## Add things
 
-- **A monster:** a row in `data/monsters.js` with one of the brains (`mover` does most things, or `melee`, `bomber`, `shaman`, `enchanter`), a row in `foeLooks` in `screen/draw-people.js`, and a place in a team in `data/recipes.js`.
+- **A monster:** a row in `data/monsters.js` with a `group`, `roles`, a `danger` for each attack that isn't small, and one of the brains (`mover` does most things, or `melee`, `bomber`, `shaman`, `enchanter`), a row in `foeLooks` in `screen/draw-people.js`, and a place in a team in `data/recipes.js`.
 - **A hazard:** a row in `data/hazards.js`, a drawing in `screen/draw-hazards.js`, and a spot in a room's `hazards`.
 - **A place:** a new entry in `dungeons` with the next `tier`, its teams in `recipes`, and its colors in `roomLooks`.
 - **A room:** a row in `data/rooms.js`. It needs `doors`, `stones`, `chest` and `from` too. The tests check that they can be reached and don't touch.

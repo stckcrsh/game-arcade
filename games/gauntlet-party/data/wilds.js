@@ -1,7 +1,7 @@
 // ===== THE OVERGROWN WILDS: the maps of the second place =====
 // The same words as in rooms.js. "hedge" blocks stop walking and shots, like walls.
 dungeons.wilds = {
-  name: "Overgrown Wilds", icon: "🌳", about: "Sticky webs, spore clouds and mushrooms that go boom.", biome: "wilds", tier: 2, champion: "mossback",
+  name: "Overgrown Wilds", icon: "🌳", about: "Sticky webs, spore clouds and mushrooms that go boom.", biome: "wilds", tier: 2, champion: "mossback", minion: "sporeling",
   tip: "Hit an orange mushroom to make it go boom. Then step back!",
   steps: [82, 78, 96, 100, 118, 118, 136, 172, 0],
   rooms: [

@@ -125,13 +125,20 @@ function drawZone(c, zone, time) {
     c.restore();
     return;
   }
-  const urgent = zone.part > 0.75 && Math.sin(time * 40) > 0;
+  if (zone.part < zone.lock) { // it's still following you: only a see-through shape with a dashed edge
+    outline(zone.r); c.fillStyle = "rgba(255,30,90,.2)"; c.fill();
+    c.setLineDash([14, 10]); c.lineDashOffset = -time * 60; c.strokeStyle = "#ffffff"; c.lineWidth = 7; c.stroke(); c.strokeStyle = "#f0264f"; c.lineWidth = 3; c.stroke();
+    c.restore();
+    return;
+  }
+  const urgent = zone.part > 0.75 && Math.sin(time * 40) > 0, edge = zone.minor ? 6 : 10; // big attacks get a fat edge
+  const justLocked = zone.lock && zone.part < zone.lock + 0.12;
   outline(zone.r); c.fillStyle = "rgba(255,30,90,.42)"; c.fill();
   outline(zone.r * zone.part); c.fillStyle = urgent ? "rgba(255,225,140,.6)" : "rgba(255,30,80,.55)"; c.fill();
   stripes(c, () => outline(zone.r), 0, 0, zone.r);
   // A white edge outside the red one shows up on every floor color
-  outline(zone.r); c.strokeStyle = "#ffffff"; c.lineWidth = 9; c.stroke();
-  c.strokeStyle = urgent ? "#ffd24a" : "#f0264f"; c.lineWidth = 4; c.stroke();
+  outline(zone.r); c.strokeStyle = "#ffffff"; c.lineWidth = edge + (justLocked ? 6 : 0); c.stroke(); // a flash that says "locked! Step away!"
+  c.strokeStyle = urgent ? "#ffd24a" : "#f0264f"; c.lineWidth = edge - 4 + (zone.minor ? 1 : 0); c.stroke();
   if (zone.kind === "path") { // arrows that say "it's coming this way"
     c.rotate(zone.angle);
     for (let x = 30 + ((time * 160) % 60); x < zone.r - 14; x += 60) path(c, [[x - 9, -zone.half * 0.5], [x + 7, 0], [x - 9, zone.half * 0.5]], null, 9, false), c.strokeStyle = "#fff", c.lineWidth = 5, c.stroke();

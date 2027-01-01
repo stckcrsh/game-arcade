@@ -23,7 +23,7 @@ const dungeons = {
   },
 };
 dungeons.keep = {
-  name: "Forgotten Crypt", icon: "🏰", about: "Watch the floor for spikes. King Mudwhump moved in at the end!", biome: "crypt", tier: 1, champion: "champion",
+  name: "Forgotten Crypt", icon: "🏰", about: "Watch the floor for spikes. King Mudwhump moved in at the end!", biome: "crypt", tier: 1, champion: "champion", minion: "goblin",
   tip: "Spikes shake before they pop up!",
   // You always start in the first map and end in the boss's room. The party picks everything between.
   // How much fighting each step has. Maps get more or fewer monsters to match it.

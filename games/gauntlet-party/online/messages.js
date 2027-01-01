@@ -82,6 +82,7 @@ const shotParts = [["id", (s) => s.id, same], ["kind", (s) => shotKinds.indexOf(
 const zoneParts = [
   ["id", (z) => z.id, same], ["kind", (z) => zoneKinds.indexOf(z.kind), (n) => zoneKinds[n]], ["shape", (z) => zoneShapes.indexOf(z.shape), (n) => zoneShapes[n]], ["x", (z) => whole(z.x), same], ["y", (z) => whole(z.y), same],
   ["r", (z) => whole(z.r), same], ["angle", (z) => times100(z.angle), by100], ["half", (z) => times100(z.half), by100], ["part", (z) => times100(limit(z.time / z.total, 0, 1)), by100], ["fromX", (z) => whole(z.fromX), same], ["fromY", (z) => whole(z.fromY), same],
+  ["lock", (z) => times100(z.lock || 0), by100], ["minor", (z) => (z.minor ? 1 : 0), same], // when the warning stops following you, and if it's only a small one
 ];
 const dropParts = [["id", (d) => d.id, same], ["kind", (d) => dropKinds.indexOf(d.kind), (n) => dropKinds[n]], ["x", (d) => whole(d.x), same], ["y", (d) => whole(d.y), same], ["owner", (d) => d.owner, same], ["rarity", (d) => d.rarity, same]];
 
@@ -188,6 +189,7 @@ function blendFrames(frames, tick) {
     const old = olds.find((o) => o.id === thing.id);
     if (!old || Math.hypot(old.x - thing.x, old.y - thing.y) > 250) return { ...thing };
     const moved = { ...thing, x: old.x + (thing.x - old.x) * part, y: old.y + (thing.y - old.y) * part };
+    if (thing.lock && thing.part <= thing.lock) moved.angle = old.angle + Math.atan2(Math.sin(thing.angle - old.angle), Math.cos(thing.angle - old.angle)) * part; // a warning that is still turning
     if (old.act === thing.act && old.part < thing.part) moved.part = old.part + (thing.part - old.part) * part;
     return moved;
   });

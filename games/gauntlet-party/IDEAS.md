@@ -1,6 +1,10 @@
 # Ideas for Gauntlet Party
 
 ## Next
+- Play the new fights with people: do they see when a warning locks (dashed, then solid), and are rooms still too easy? Numbers to try: `aim` in `data/monsters.js`, and `minions` and `danger` in `settings.js`
+- Give `aim` to more monsters, like the Thorn Archer, the Shieldbearer and Mossback
+- **Fix a trap:** when the Rootbound Titan sweeps while five spore clouds lie around, a hero in one corner can have nowhere safe close by. It's older than the new fights. Maybe it should wait until its clouds are gone
+- King Mudwhump beats Rangers who play alone on Adventurer almost every time (30 of 32 with robots without gear), but rooms are easy. Maybe a softer King and harder rooms?
 - Make Heroic harder for big heroes, without more monster health: monsters that attack sooner and hit harder (`difficulties` in `settings.js`). Level 20 is still too easy
 - Play with the new weapon numbers (`tune.weapons` in `settings.js`): is it too hard for a new hero who shoots, all alone? Then try 0.75 for `far`
 - Three more contracts: Monster Hunters (win 2 Elite rooms), Blessing Seekers (get 3 powers) and Job Masters (finish 3 special jobs). Then make sure the right doors always show up: about 8 out of 100 adventures never offer 2 Treasure rooms
@@ -39,6 +43,7 @@
 - Copy a hero to another phone
 
 ## Done
+- Smarter fights: warnings follow you and then lock, attacks take turns, monsters share the heroes, small crowds to bop, and a spider team in the Crypt
 - Weapons hit softer, and shooting hits softer than swinging
 - Contracts: a bonus goal you can pick on the World Map. The first one is Treasure Hunters
 - Two more classes: the Berserker (gets stronger with every hit, spins and jumps) and the Trickster (copies, zipping behind monsters and smoke), with 12 new weapons

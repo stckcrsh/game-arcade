@@ -1,11 +1,13 @@
 // ===== MONSTERS: how each brain thinks, and getting hit =====
+// What an attack does is in engine/attacks.js. Who may attack, and which hero, is in engine/danger.js.
 function addFoe(world, kind, x, y) {
   const about = monsters[kind], size = limit(world.size, 1, mostPlayers) - 1;
   const party = about.boss ? tune.party.bossHealth[size] : tune.party.health[size];
   const hp = Math.round(about.health * party * (kind === "dummy" ? 1 : world.difficulty.health));
   const foe = {
     id: world.nextId++, kind, about, x, y, face: Math.PI, pushX: 0, pushY: 0, radius: about.radius,
-    hp, maxHp: hp, act: "", actTime: 0, actLength: 1, wait: 0.5 + world.dice() * 0.8, zones: [], link: 0, linkLeft: 0, helper: false,
+    hp, maxHp: hp, act: "", actTime: 0, actLength: 1, wait: about.group === "practice" ? 1 : 0.1 + world.dice() * 0.6, zones: [], link: 0, linkLeft: 0, helper: false,
+    attack: null, blow: null, aimFor: null, focus: 0,
     stun: 0, freeze: 0, slow: 0, calm: 0, spawning: about.boss ? 1.5 : 0.7, target: -1, thinkWait: 0,
     moveX: 0, moveY: 0, side: world.dice() < 0.5 ? 1 : -1, callWait: about.callEvery || 0, wantsCrystal: wantsCrystal(world, about), lured: 0, decoy: null, decoyLeft: 0, chillLeft: 0, chillBy: 0, lastMove: "", moveCount: 0, gone: false,
   };
@@ -19,11 +21,14 @@ function stepFoe(world, foe) {
   for (const wait of ["stun", "freeze", "slow", "wait", "calm", "lured", "decoyLeft", "chillLeft"]) foe[wait] = Math.max(0, foe[wait] - tickSeconds);
   if (foe.spawning > 0) { foe.spawning -= tickSeconds; return; }
   stepLink(world, foe);
+  foe.focus += tickSeconds; // how long it has been after the same hero
   let moveX = 0, moveY = 0;
   if (foe.stun <= 0 && foe.freeze <= 0 && world.phase === "fight") {
-    const hero = pickTarget(world, foe);
-    if (foe.act) stepFoeAct(world, foe, hero);
-    else if (hero) [moveX, moveY] = brains[foe.about.brain](world, foe, hero) || [0, 0];
+    if (foe.act) stepFoeAct(world, foe); // busy with an attack, so no changing its mind
+    else {
+      const hero = pickTarget(world, foe);
+      if (hero) [moveX, moveY] = brains[foe.about.brain](world, foe, hero) || [0, 0];
+    }
   }
   // Turn smoothly instead of twitching.
   foe.moveX += (moveX - foe.moveX) * 0.25;
@@ -31,21 +36,6 @@ function stepFoe(world, foe) {
   if (foe.freeze > 0 || foe.stun > 0 || foe.act === "windup" || foe.act === "rush") foe.moveX = foe.moveY = 0;
   if (attacking(foe) && foe.attack.rush) foe.pushX = foe.pushY = 0; // braced, so it can't be pushed off its line
   walkStep(world.room, foe, foe.moveX, foe.moveY, foe.about.speed * (1 - slowOf(foe)) * (hasBoon(world, "fleetPact") ? 1 + boons.fleetPact.foes : 1), foe.radius);
-}
-
-function pickTarget(world, foe) {
-  const up = heroesUp(world), [crystal] = theCrystal(world);
-  if (foe.decoyLeft > 0 && up.length && world.allies.includes(foe.decoy)) { foe.target = foe.decoy.slot; return foe.decoy; } // "look, a ghost!"
-  if (crystal && foe.wantsCrystal && foe.lured <= 0 && up.length) { foe.target = crystal.slot; return crystal; }
-  foe.thinkWait -= tickSeconds;
-  const now = up.find((h) => h.slot === foe.target);
-  if (now && foe.thinkWait > 0) return now;
-  foe.thinkWait = 0.8 + world.dice() * 0.6;
-  // The closest hero, but Guardians look a bit more annoying.
-  const score = (h) => farApart(foe, h) - (h.person.cls === "guardian" ? 70 : 0) - (h === now ? 40 : 0);
-  const hero = up.sort((a, b) => score(a) - score(b))[0] || null;
-  foe.target = hero ? hero.slot : -1;
-  return hero;
 }
 
 // Which way to walk to reach a hero, going around walls when needed.
@@ -57,17 +47,9 @@ function wayTo(world, foe, hero) {
   return way === null ? Math.atan2(hero.y - foe.y, hero.x - foe.x) : way;
 }
 // Slow turners can't follow you around, so you can run behind them.
-function turnTo(foe, way) {
-  const turn = Math.atan2(Math.sin(way - foe.face), Math.cos(way - foe.face)), most = (foe.about.turn || Infinity) * tickSeconds;
+function turnTo(foe, way, fastest = Infinity) {
+  const turn = Math.atan2(Math.sin(way - foe.face), Math.cos(way - foe.face)), most = Math.min(foe.about.turn || Infinity, fastest) * tickSeconds;
   foe.face += limit(turn, -most, most);
-}
-// Only a couple of monsters may attack the same hero at once, and giants take turns too.
-const attacking = (foe) => (foe.act === "windup" || foe.act === "rush") && !foe.about.boss;
-function mayAttack(world, foe, hero) {
-  if (foe.about.boss) return true;
-  const others = world.foes.filter((f) => f !== foe && attacking(f));
-  if (foe.about.big && others.filter((f) => f.about.big).length >= tune.party.bigAtOnce[world.size - 1]) return false;
-  return others.filter((f) => f.target === hero.slot).length < tune.party.attackersEach;
 }
 const going = (way, speed = 1) => [Math.cos(way) * speed, Math.sin(way) * speed];
 
@@ -85,9 +67,9 @@ const brains = {
   melee(world, foe, hero) {
     const { bash } = foe.about, attack = bash && foe.moveCount % 3 === 2 ? bash : foe.about.attack, way = wayTo(world, foe, hero), far = farApart(foe, hero) - hero.radius;
     turnTo(foe, way);
-    const may = mayAttack(world, foe, hero), clear = !lineBlocked(world.room, foe.x, foe.y, hero.x, hero.y);
+    const may = mayAttack(world, foe, attack, hero), clear = !lineBlocked(world.room, foe.x, foe.y, hero.x, hero.y);
     if (far <= attack.startAt && clear) {
-      if (foe.wait <= 0 && may && angleGap(foe.face, way) < 0.3) { foe.moveCount++; startFoeAttack(world, foe, attack, way); return [0, 0]; }
+      if (foe.wait <= 0 && may && angleGap(foe.face, way) < 0.3) { foe.moveCount++; startFoeAttack(world, foe, attack, way, hero); return [0, 0]; }
       return going(way + foe.side * 1.7, 0.35);
     }
     if (!may && far < attack.startAt + 70 && clear) return going(way + foe.side * 1.5, 0.5);
@@ -100,7 +82,7 @@ const brains = {
     const way = wayTo(world, foe, hero), far = farApart(foe, hero) - foe.radius, clear = !lineBlocked(world.room, foe.x, foe.y, hero.x, hero.y, !!move.rush);
     turnTo(foe, way);
     if (about.calls) callHelpers(world, foe);
-    if (foe.wait <= 0 && clear && far <= move.at && mayAttack(world, foe, hero)) {
+    if (foe.wait <= 0 && clear && far <= move.at && mayAttack(world, foe, move, hero)) {
       foe.moveCount++;
       if (move.throws) throwThings(world, foe, move, hero, way); else startFoeAttack(world, foe, move, way, hero);
       return [0, 0];
@@ -114,13 +96,7 @@ const brains = {
   bomber(world, foe, hero) {
     const { attack } = foe.about, far = farApart(foe, hero), way = wayTo(world, foe, hero);
     foe.face = Math.atan2(hero.y - foe.y, hero.x - foe.x);
-    if (far < attack.startAt && foe.wait <= 0) {
-      paintAttack(world, foe, attack, hero.x, hero.y, 0, true);
-      tell(world, "throw", foe.x, foe.y, 0);
-      startAct(foe, "recover", attack.recover);
-      foe.wait = attack.wait + attack.recover;
-      return [0, 0];
-    }
+    if (far < attack.startAt && foe.wait <= 0 && mayAttack(world, foe, attack, hero)) { throwThings(world, foe, attack, hero, way); return [0, 0]; }
     if (far < attack.tooClose) return going(way + Math.PI, 0.9);
     return far > attack.startAt * 0.8 ? going(way) : going(way + foe.side * 1.57, 0.4);
   },
@@ -138,7 +114,7 @@ const brains = {
   enchanter(world, foe, hero) {
     const { cast, attack } = foe.about, far = farApart(foe, hero), way = wayTo(world, foe, hero), friends = world.foes.filter((f) => f !== foe && f.about.brain !== "enchanter");
     foe.face = Math.atan2(hero.y - foe.y, hero.x - foe.x);
-    if (foe.wait <= 0 && !friends.length && far < 380) { throwThings(world, foe, attack, hero, way); return [0, 0]; }
+    if (foe.wait <= 0 && !friends.length && far < 380 && mayAttack(world, foe, attack, hero)) { throwThings(world, foe, attack, hero, way); return [0, 0]; }
     if (foe.wait <= 0 && linkable(world, foe).length) { startAct(foe, "cast", cast.windup * world.difficulty.warn); tell(world, "chant", foe.x, foe.y); return [0, 0]; }
     if (far < cast.tooClose) return going(way + Math.PI, 0.9);
     const friend = friends.sort((a, b) => farApart(a, foe) - farApart(b, foe))[0];
@@ -159,6 +135,7 @@ const brains = {
     const move = choices.filter((c) => c !== foe.lastMove)[Math.floor(world.dice() * choices.filter((c) => c !== foe.lastMove).length)] || "slam";
     foe.lastMove = move;
     if (move === "mud") {
+      newBlow(world, foe, about.mud, hero);
       for (const target of heroesUp(world)) paintAttack(world, foe, about.mud, target.x, target.y, 0, true);
       for (let i = 0; i < (foe.furious ? 3 : 1); i++) paintAttack(world, foe, about.mud, hero.x + (world.dice() - 0.5) * 380, hero.y + (world.dice() - 0.5) * 380, 0, true);
       startAct(foe, "recover", about.mud.recover);
@@ -200,130 +177,15 @@ function stepLink(world, foe) {
   if (!guard || foe.linkLeft <= 0 || guard.stun > 0 || guard.freeze > 0 || farApart(guard, foe) > guard.about.cast.reach) foe.link = 0;
 }
 
-// ----- Attacks -----
-function startAct(foe, act, seconds) { Object.assign(foe, { act, actTime: 0, actLength: seconds }); }
-function startFoeAttack(world, foe, attack, way, hero = null) {
-  foe.face = way;
-  foe.attack = attack;
-  startAct(foe, "windup", attack.windup * world.difficulty.warn);
-  const ahead = attack.ahead || 0, spot = attack.leap && hero ? hero : { x: foe.x + Math.cos(way) * ahead, y: foe.y + Math.sin(way) * ahead };
-  foe.zones = (attack.fan || [0]).map((turn) => paintAttack(world, foe, attack, spot.x, spot.y, way + turn, false));
-}
-// Throw at a hero (or at everybody). More than one also lands where they might run to.
-function throwThings(world, foe, move, hero, way) {
-  const targets = move.each ? heroesUp(world) : [hero];
-  for (const target of targets) for (let i = 0; i < move.throws; i++) {
-    const side = way + (i % 2 ? 1.57 : -1.57), far = i ? 125 : 0;
-    paintAttack(world, foe, move, target.x + Math.cos(side) * far, target.y + Math.sin(side) * far, 0, true);
-  }
-  tell(world, "throw", foe.x, foe.y);
-  startAct(foe, "recover", move.recover);
-  foe.wait = move.recover + (move.wait || 0.6);
-}
-// Paint a warning on the floor. When its time is up, it hurts anybody still standing there.
-function paintAttack(world, foe, attack, x, y, angle, thrown) {
-  const zone = {
-    id: world.nextId++, kind: thrown ? (attack.leaves === "web" ? "web" : attack.leaves ? "spore" : "bomb") : attack.shot ? "aim" : attack.rush ? "path" : "swipe",
-    shape: attack.shape, x, y, r: attack.radius || attack.reach + (attack.shape === "cone" ? foe.radius : 0), angle, half: attack.angle || attack.half || 0,
-    time: 0, total: attack.windup * world.difficulty.warn, damage: attack.damage * world.difficulty.damage * tune.party.hurt[world.size - 1], foe, thrown, fromX: foe.x, fromY: foe.y,
-    leaves: attack.leaves, push: attack.push, thud: attack.thud,
-  };
-  // A line stops at the first wall, so the paint always tells the truth.
-  if (attack.shape === "line") zone.r = freeLine(world.room, x, y, angle, attack.reach, attack.rush ? foe.radius : 8, !!attack.rush);
-  world.zones.push(zone);
-  return zone;
-}
-function freeLine(room, x, y, angle, reach, wide, countWater) {
-  const start = wide > 8 ? wide : 0;
-  for (let far = start; far < reach; far += 8) {
-    const at = { x: x + Math.cos(angle) * (far - start), y: y + Math.sin(angle) * (far - start) };
-    if (at.x < wide - 1 || at.y < wide - 1 || at.x > room.w - wide + 1 || at.y > room.h - wide + 1) return Math.max(start, far - 8);
-    if (room.blocks.some(([bx, by, bw, bh, kind]) => (countWater || kind !== "water") && Math.hypot(at.x - limit(at.x, bx, bx + bw), at.y - limit(at.y, by, by + bh)) < wide - 1)) return Math.max(start, far - 8);
-  }
-  return reach;
-}
-// Running along its painted line. It hurts everybody it bumps into, once.
-function stepRush(world, foe) {
-  const { attack, rush } = foe, far = attack.rush * tickSeconds, steps = Math.ceil(far / 10);
-  for (let i = 0; i < steps && rush.left > 0; i++) {
-    foe.x += (Math.cos(foe.face) * far) / steps;
-    foe.y += (Math.sin(foe.face) * far) / steps;
-    rush.left -= far / steps;
-    pokeHazards(world, foe, foe.radius);
-    const [crystal] = theCrystal(world);
-    if (crystal && !rush.hit.has(crystal.slot) && farApart(crystal, foe) < foe.radius + crystal.radius) { rush.hit.add(crystal.slot); hurtCrystal(world, rush.damage); }
-    for (const hero of heroesUp(world)) {
-      if (rush.hit.has(hero.slot) || farApart(hero, foe) > foe.radius + hero.radius * 0.4) continue;
-      rush.hit.add(hero.slot);
-      if (hurtHero(world, hero, rush.damage, foe.face, attack.push)) gearDo(world, hero, "poked", foe);
-    }
-  }
-  if (rush.left > 0) return;
-  if (rush.wall) tell(world, "bonk", foe.x, foe.y, foe.radius);
-  endAttack(world, foe, rush.wall ? attack.bonk : attack.recover);
-}
-function endAttack(world, foe, rest) {
-  foe.zones = [];
-  foe.wait = rest + (foe.attack.wait || 0.6) * (0.8 + world.dice() * 0.5);
-  startAct(foe, foe.about.boss ? "dizzy" : "recover", rest);
-}
-
-function stepFoeAct(world, foe, hero) {
-  foe.actTime += tickSeconds;
-  if (foe.act === "rush") { stepRush(world, foe); return; }
-  if (foe.act === "windup" && foe.attack.leap && foe.actTime > foe.actLength * 0.65) { // flying to where it will land
-    const part = tickSeconds / Math.max(tickSeconds, foe.actLength - foe.actTime + tickSeconds), [spot] = foe.zones;
-    foe.x += (spot.x - foe.x) * part;
-    foe.y += (spot.y - foe.y) * part;
-  }
-  if (foe.actTime < foe.actLength) return;
-  if (foe.act === "windup") { // the painted zone does the hurting, in stepZones
-    const { attack } = foe, [first] = foe.zones;
-    if (attack.hop) tell(world, "plop", foe.x, foe.y);
-    if (attack.rush) {
-      foe.rush = { left: first.r - foe.radius, wall: first.r < attack.reach - 20, damage: first.damage, hit: new Set() };
-      startAct(foe, "rush", Math.max(0.05, foe.rush.left / attack.rush));
-      tell(world, "rush", foe.x, foe.y);
-      return;
-    }
-    if (attack.shot) {
-      tell(world, attack.shot, foe.x, foe.y);
-      for (const zone of foe.zones) world.shots.push({ id: world.nextId++, kind: attack.shot, foe: true, x: foe.x, y: foe.y, angle: zone.angle, speed: attack.speed, left: zone.r / attack.speed, damage: zone.damage, wide: attack.half });
-    }
-    endAttack(world, foe, attack.recover);
-    return;
-  }
-  if (foe.act === "cast") {
-    const { cast } = foe.about;
-    if (cast.links) { tieRibbons(world, foe); foe.wait = cast.wait; startAct(foe, "recover", cast.recover); return; }
-    for (const other of world.foes) if (other !== foe && !other.about.boss && farApart(foe, other) < cast.healReach && other.hp < other.maxHp) {
-      other.hp = Math.min(other.maxHp, other.hp + cast.heal * world.difficulty.health);
-      tell(world, "foeHeal", other.x, other.y);
-    }
-    const helpers = world.foes.filter((f) => f.kind === cast.summon).length;
-    for (let i = 0; i < cast.count && helpers + i < 4 + world.size; i++) {
-      const spot = { x: foe.x + Math.cos(foe.face + (i ? 1 : -1)) * 60, y: foe.y + Math.sin(foe.face + (i ? 1 : -1)) * 60 };
-      keepInRoom(world.room, spot, 16);
-      addFoe(world, cast.summon, spot.x, spot.y).helper = true;
-    }
-    foe.wait = cast.wait;
-    startAct(foe, "recover", cast.recover);
-    return;
-  }
-  foe.act = "";
-}
-function stopFoe(world, foe) { // something interrupted it, so its warning disappears too
-  if (foe.zones.length) { world.zones = world.zones.filter((z) => !foe.zones.includes(z)); foe.zones = []; }
-  if (foe.act === "windup" || foe.act === "rush" || foe.act === "cast") { foe.wait = Math.max(foe.wait, 0.8); if (foe.act === "cast") foe.wait = 3; foe.act = ""; }
-}
+// ----- Stunned, frozen and slow -----
 function stunFoe(world, foe, seconds) {
-  if (foe.about.boss) return;
+  if (foe.about.boss || unstoppable(foe)) return;
   foe.stun = Math.max(foe.stun, seconds);
   stopFoe(world, foe);
 }
 function chillFoe(foe, freeze, slow) {
   foe.slow = Math.max(foe.slow, slow);
-  if (!foe.about.boss) foe.freeze = Math.max(foe.freeze, freeze);
+  if (!foe.about.boss && !unstoppable(foe)) foe.freeze = Math.max(foe.freeze, freeze);
 }
 
 // A weaker slow, for a Blizzard or a trap. "by" 0.25 means a quarter slower. Bosses and champions feel half of it.
@@ -366,7 +228,7 @@ function hurtFoe(world, foe, amount, { hero, way = 0, push = 0, breaks = false, 
 }
 function popFoe(world, foe, hero, blast = false) {
   foe.gone = true;
-  stopFoe(world, foe);
+  stopFoe(world, foe, true);
   tell(world, foe.about.boss ? "bossPop" : "pop", foe.x, foe.y, foe.radius, monsterOrder.indexOf(foe.kind));
   if (foe.about.splits) {
     const [kind, count] = foe.about.splits;
