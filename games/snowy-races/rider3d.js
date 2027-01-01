@@ -14,6 +14,8 @@ function drawRider3D(rider, x, z) {
   // Tip over when wiping out, lean when steering.
   if (rider.wipeoutLeft > 0) turnZ(Math.PI / 2.2);
   else turnZ(-rider.lean * 0.35);
+  // A spin turns the rider around like a top.
+  if (rider.spinning) turnY(rider.spinAngle);
   // A flip spins the rider around their middle (1 step up from the board).
   if (rider.flipping) {
     move3D(0, 1, 0);

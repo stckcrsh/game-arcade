@@ -1,5 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
-const christmas = true;       // 🎄 Santa hats, tree lights, presents and a Christmas tree! Set to false after Christmas
+const christmas = false;      // 🎄 true = Santa hats, tree lights, presents and a Christmas tree!
 const playerSpeed = 300;      // how far the dancer walks in one second
 const hairColor = "#5a3214";   // try "gold", "black" or "purple"
 const skinColor = "#f1c27d";

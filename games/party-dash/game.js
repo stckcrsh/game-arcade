@@ -4,9 +4,10 @@ const diceSides = 6;      // the dice rolls 1 to this number
 const startCoins = 10;    // coins everyone starts with
 const blueCoins = 6;      // coins you GET on a blue space
 const redCoins = 3;       // coins you LOSE on a red space
-const starCost = 20;      // coins a star costs at the star block
+const starCost = 20;      // coins a star costs when you PASS a star block (landing on it is free!)
 const starBlockCount = 8; // how many star blocks are on the map at once
 const hopTime = 0.28;     // seconds to hop one space (smaller = faster)
+const choiceWait = 0.35;  // seconds before you can choose a card (stops accidents)
 const spaceGap = 110;     // how far apart the spaces are on the map
 // The characters you can pick from. Each one is built in characters3d.js.
 const characters = [
@@ -133,6 +134,8 @@ function makeSpaces() {
       if (i === 0) spot.route = side.name;
       spaces.push(spot);
     });
+    // Put the way that goes more to the left first, so the left card matches the left arrow.
+    spaces[fromIndex].next.sort((a, b) => spaces[a].x - spaces[b].x);
   });
   return spaces;
 }
@@ -219,7 +222,7 @@ for (let i = 0; i < 420; i++) {
 scenery.sort((a, b) => a.y - b.y); // things lower down get drawn on top
 
 // ===== GAME STATE =====
-let state = "menu";   // menu, lobby, pick, rolling, showRoll, moving, choosing, landed, mini, gameover
+let state = "menu";   // menu, lobby, pick, rolling, showRoll, moving, choosing, buying, landed, mini, gameover
 let playerCount = 2;
 let players = [];
 let turn = 0;         // whose turn it is
@@ -227,7 +230,7 @@ let round = 1;
 let starSpaces = [];  // which spaces have a star block
 let diceNumber = 1;
 let stepsLeft = 0;
-let choice = 0;       // which way is picked at a fork
+let choice = 0;       // which card is lit up: 0 = left, 1 = right (paths, and buying a star)
 let timer = 0;        // counts seconds for animations
 let message = "";
 const camera = { x: 0, y: 0 };
@@ -273,27 +276,26 @@ function nudgeChoice(i, step) {
 function updatePicking(presses) {
   const helped = players.findIndex((p) => !p.locked);
   players.forEach((p, i) => {
-    if (p.locked) return;
     const pad = presses[i] || {};
     const helping = i === helped;
+    const pointed = pointedAt(i, presses, helping); // tapped a card, or pressed 1 to 8
+    // Changed your mind? Moving or tapping another animal unlocks you.
+    if (p.locked && (pad.left || pad.right || (pointed >= 0 && !takenBy(pointed, i)))) p.locked = false;
+    if (p.locked) return;
+    if (pointed >= 0) {
+      if (!takenBy(pointed, i)) { p.character = pointed; p.locked = true; }
+      return;
+    }
     if (pad.left || (helping && keysPressed.has("ArrowLeft"))) nudgeChoice(i, -1);
     if (pad.right || (helping && keysPressed.has("ArrowRight"))) nudgeChoice(i, 1);
-    // A tap on a character card picks it.
-    if (helping) {
-      taps.forEach((tap) => {
-        const card = pickCardAt(tap.x, tap.y); // screens.js
-        if (card >= 0 && !takenBy(card, i)) { p.character = card; p.locked = true; }
-      });
-    }
     const pressed = pad.A || keysPressed.has(playerKeys[i]) || (helping && (keysPressed.has(" ") || keysPressed.has("Enter")));
-    if (!p.locked && pressed && !takenBy(p.character, i)) p.locked = true;
+    if (pressed && !takenBy(p.character, i)) p.locked = true;
   });
   // If someone just took the animal you're looking at, slide to a free one.
   players.forEach((p, i) => { if (!p.locked && takenBy(p.character, i)) nudgeChoice(i, 1); });
-  if (players.every((p) => p.locked)) {
-    if (!pickDoneAt) pickDoneAt = timer;
-    if (timer - pickDoneAt > 1.2) { state = "rolling"; timer = 0; pickDoneAt = 0; }
-  }
+  if (!players.every((p) => p.locked)) { pickDoneAt = 0; return; }
+  if (!pickDoneAt) pickDoneAt = timer;
+  if (timer - pickDoneAt > 1.2) { state = "rolling"; timer = 0; pickDoneAt = 0; }
 }
 let pickDoneAt = 0;
 
@@ -352,6 +354,37 @@ function padPresses() {
     padWasDown[i] = down;
   });
   return presses;
+}
+
+// ----- Choosing things: paths, stars and characters -----
+// Did this player point right at a choice? A tap on a card or a number key
+// does that. Gives back 0 for the first choice, 1 for the second... or -1 for none.
+// useKeyboard = this player may use the shared keyboard and screen right now.
+function pointedAt(i, presses, useKeyboard) {
+  if (presses[i] && presses[i].pick) return presses[i].pick - 1; // sent from another device
+  return useKeyboard ? localPick() : -1;
+}
+function localPick() {
+  for (const tap of taps) {
+    const found = state === "pick" ? pickCardAt(tap.x, tap.y) : choiceAt(tap.x, tap.y); // screens.js
+    if (found >= 0) return found;
+  }
+  for (let n = 1; n <= characters.length; n++) if (keysPressed.has(String(n))) return n - 1;
+  return -1;
+}
+
+// Picking between cards. Left and right light one up, A takes it.
+// Gives back the card you took, or -1 if you're still thinking.
+function updateChoice(presses, count) {
+  if (timer < choiceWait) return -1; // so a leftover press doesn't choose for you
+  const pointed = pointedAt(turn, presses, true);
+  if (pointed >= 0 && pointed < count) { choice = pointed; return choice; }
+  const pad = presses[turn] || {};
+  if (keysPressed.has("ArrowLeft") || keysPressed.has("ArrowUp") || pad.left) choice = Math.max(0, choice - 1);
+  if (keysPressed.has("ArrowRight") || keysPressed.has("ArrowDown") || pad.right) choice = Math.min(count - 1, choice + 1);
+  // Taps that miss the cards don't count, so you can't choose by accident.
+  const confirmed = keysPressed.has(" ") || keysPressed.has("Enter") || playerPressed(turn, presses, false);
+  return confirmed ? choice : -1;
 }
 
 // Did this player press A? On the board, Space, Enter and taps work for
@@ -414,11 +447,17 @@ function runRules(seconds, presses) {
     player.hop = Math.min(1, timer / hopTime);
     if (player.hop >= 1) {
       stepsLeft--;
-      if (stepsLeft > 0) hopOrChoose();
+      if (stepsLeft > 0) passSpace();
       else land();
     }
   } else if (state === "choosing") {
-    updateChoosing(presses);
+    const options = spaces[players[turn].space].next;
+    const picked = updateChoice(presses, options.length);
+    if (picked >= 0) startHop(options[picked]);
+  } else if (state === "buying") {
+    const picked = updateChoice(presses, 2);
+    if (picked === 0) buyStar();
+    else if (picked === 1) hopOrChoose();
   } else if (state === "landed") {
     if (timer > 2.2 || (timer > 0.4 && pressedA(presses, turn))) nextTurn();
   } else if (state === "mini") {
@@ -444,26 +483,39 @@ function hopOrChoose() {
   if (here.next.length > 1) {
     state = "choosing";
     choice = 0;
+    timer = 0;
   } else {
     startHop(here.next[0]);
   }
 }
 
-function updateChoosing(presses) {
-  const options = spaces[players[turn].space].next;
-  const pad = presses[turn] || {};
-  if (keysPressed.has("ArrowLeft") || keysPressed.has("ArrowUp") || pad.left) choice = (choice + options.length - 1) % options.length;
-  if (keysPressed.has("ArrowRight") || keysPressed.has("ArrowDown") || pad.right) choice = (choice + 1) % options.length;
-  // Tapping right on an arrow picks that way.
-  // In 3D we find where each arrow shows up on the flat screen.
-  taps.forEach((tap) => {
-    options.forEach((option, i) => {
-      const spot = arrowSpot(option);
-      const onScreen = toScreen(spot.x / unit3D, 0.5, spot.y / unit3D);
-      if (onScreen && Math.hypot(onScreen.x - tap.x, onScreen.y - tap.y) < 70) choice = i;
-    });
-  });
-  if (pressedA(presses, turn)) startHop(options[choice]);
+// You hopped onto this space but you still have steps left.
+// If there's a star here, you can pay for it as you go by.
+function passSpace() {
+  const player = players[turn];
+  if (!starSpaces.includes(player.space)) return hopOrChoose();
+  timer = 0;
+  if (player.coins >= starCost) {
+    state = "buying";
+    choice = 0;
+  } else {
+    pauseWith("⭐ You passed a star! It costs " + starCost + " coins.");
+  }
+}
+
+function buyStar() {
+  const player = players[turn];
+  player.coins -= starCost;
+  player.stars++;
+  moveStarBlock(player.space);
+  pauseWith("⭐ You bought a STAR! Keep going...");
+}
+
+// Show some words for a moment, then use up the rest of the steps.
+function pauseWith(words) {
+  message = words;
+  state = "showRoll";
+  timer = 0;
 }
 
 function startHop(nextSpace) {
@@ -480,14 +532,10 @@ function land() {
   const player = players[turn];
   const space = spaces[player.space];
   if (starSpaces.includes(player.space)) {
-    if (player.coins >= starCost) {
-      player.coins -= starCost;
-      player.stars++;
-      message = "⭐ You got a STAR! The star block moves...";
-      moveStarBlock(player.space);
-    } else {
-      message = "⭐ Star block! You need " + starCost + " coins.";
-    }
+    // Landing right on it means the star is FREE.
+    player.stars++;
+    message = "🎯 Perfect landing! FREE STAR! ⭐";
+    moveStarBlock(player.space);
   } else if (space.type === "blue") {
     player.coins += blueCoins;
     message = "+" + blueCoins + " coins!";
@@ -562,7 +610,14 @@ function arrowSpot(option) {
 // The 3D board is drawn on the back canvas (board3d.js). This canvas sits on
 // top, see-through, for the scores, mini-map and messages.
 function draw() {
+  const now = performance.now() / 1000;
+  watchScreens(now); // the animation helpers are in animate.js
   pen.clearRect(0, 0, canvas.width, canvas.height);
+  drawScreen(now);
+  drawWipe(now);
+}
+
+function drawScreen(now) {
   if (state === "menu") return drawMenu();
   if (state === "lobby") return drawLobby(); // that's in online.js
   if (state === "pick") return drawPicking(); // that's in screens.js
@@ -575,10 +630,9 @@ function draw() {
   // Online, only the player whose turn it is gets told to press A.
   const myTurn = !net.room || net.mySlot === turn;
   if (state === "rolling") drawBanner(emojiOf(turn) + " Player " + (turn + 1) + (myTurn ? ": press A to roll!" : " is rolling..."));
-  if (state === "choosing") {
-    const option = spaces[players[turn].space].next[choice];
-    drawBanner("◀ ▶ Pick a way:  " + spaces[option].route + "   (A to go)");
-  }
+  if (state === "choosing" || state === "buying") drawChoiceCards(myTurn); // in screens.js
+  drawTurnSplash(now);
+  drawFlyers(now);
   if (state === "gameover") drawGameOver();
 }
 

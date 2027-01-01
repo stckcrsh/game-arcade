@@ -5,7 +5,7 @@
 // The friend (the "guest") only sends where their elf is and what they want to buy.
 // Only game moves are sent: no names, no chat.
 const sendsPerSecond = 15;
-const customerKindList = ["snowman", "penguin", "kid", "reindeer", "santa"];
+const customerKindList = ["snowman", "penguin", "kid", "reindeer", "santa", "grownup", "cat"]; // new kinds go at the end
 
 // Round numbers so messages stay small.
 function round1(n) { return Math.round(n * 10) / 10; }
@@ -77,7 +77,7 @@ const online = {
       this.mode = "host";
       this.friendElf = { x: player.x + 1.5, z: player.z, targetX: player.x + 1.5, targetZ: player.z, facing: 0, walkTime: 0, carrying: [], floor: player.floor };
       this.otherElf = this.friendElf;
-      popUp("A friend joined! 🧝", player.x, 3.5, player.z);
+      popUp("A friend joined! " + helperEmoji, player.x, 3.5, player.z);
     } else {
       saveGame(); // keep your own bakery safe before visiting your friend's
       this.mode = "guest";

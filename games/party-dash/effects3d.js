@@ -42,19 +42,31 @@ function watchForEffects(now) {
       if (coinChange > 0) {
         burst(f.x, f.y + 1, f.z, Math.min(20, coinChange * 2), ["#ffd700", "#ffea70"], 3, 0.4, 0.12);
         floatText(f.x, f.y + 2.4, f.z, "+" + coinChange + " 🪙", "#ffe066");
+        setMood(i, "happy", now);
+        flyToScore(i, "🪙", Math.min(6, coinChange), f, now);
       }
       if (coinChange < 0) {
         burst(f.x, f.y + 1, f.z, 8, ["#9a8a5a", "#ffd700"], 1.5, 0, 0.1);
         floatText(f.x, f.y + 2.4, f.z, coinChange + " 🪙", "#ff6b6b");
+        setMood(i, "sad", now);
+        if (i === turn) shakeCamera(0.12, now);
       }
       if (player.stars > seen.stars[i]) {
         burst(f.x, f.y + 1.5, f.z, confettiCount, ["#ff3b6b", "#ffd700", "#2f7bff", "#22b866", "#b05cff", "#ffffff"], 5, 0.2, 0.12, 2.2);
         floatText(f.x, f.y + 3, f.z, "⭐ STAR! ⭐", "#ffd700");
+        setMood(i, "star", now);
+        flyToScore(i, "⭐", 1, f, now);
+        shakeCamera(0.2, now);
+      }
+      // Hopping leaves a sparkly trail in your color.
+      if (player.hop < 1 && player.from !== undefined) {
+        bits.push({ x: f.x, y: f.y + 0.5, z: f.z, vx: 0, vy: 1, vz: 0, color: playerColors[i], glow: 0.7, size: 0.12, life: 0.5, maxLife: 0.5, spin: Math.random() * 6 });
       }
       // Just landed a hop: a little puff of dust and a squish.
       if (seen.hop[i] < 1 && player.hop >= 1) {
         burst(f.x, 0.35, f.z, 6, ["#e8d6a8", "#d9c28f"], 1.2, 0, 0.09, 0.6);
-        squish[i] = 0.6;
+        squish[i] = 0.9;
+        addThump(player.space, now);
       }
     }
     seen.coins[i] = player.coins;

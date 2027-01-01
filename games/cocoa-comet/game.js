@@ -285,7 +285,7 @@ function fillBuildPanel() {
 }
 
 const buttonJobs = { goButton: startRide, buildButton: toggleBuild, paintButton: changePaint, refillButton: refill, tootButton: toot,
-  hopButton: hopOffOrOn, backpackButton: toggleBackpack, viewButton: nextView, aboardButton: walkAboard,
+  hopButton: hopOffOrOn, backpackButton: toggleBackpack, viewButton: nextView, aboardButton: walkAboard, outButton: getOut,
   topping0: () => pickTopping(0), topping1: () => pickTopping(1), topping2: () => pickTopping(2) };
 for (const id in buttonJobs) {
   const button = document.getElementById(id);
@@ -332,6 +332,7 @@ window.addEventListener("keydown", (event) => {
   if (backpackOpen) return; // the game is waiting
   keysDown[key] = true;
   if (key === "g") { hopOffOrOn(); return; }
+  if (key === "x") { getOut(); return; }
   if (key === "w") { walkAboard(); return; }
   if (key === "m") { mapIsBig = !mapIsBig; return; }
   if (mode === "walking") {
@@ -480,6 +481,7 @@ function update(seconds) {
   updateGuests(seconds);
   updateCamera(seconds);
   updateFlyingItems(seconds);
+  updateOutButton();
   document.getElementById("refillButton").classList.toggle("needed", needsRefill());
   if (mode === "riding") {
     crystalLeft = Math.max(0, crystalLeft - seconds);

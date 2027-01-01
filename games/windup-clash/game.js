@@ -1,5 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
-const christmas = true;        // 🎄 Santa hats on the toys, lights and snow! Set to false after Christmas
+const christmas = false;       // 🎄 true = Santa hats on the toys, lights and snow!
 const pointsToWin = 10;        // first side to this many points wins
 const startingArmyPoints = 3;  // army points each side starts a match with
 const maxArmyPoints = 10;      // the most army points a side can bank up

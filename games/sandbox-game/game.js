@@ -38,7 +38,7 @@ const skyPrices = 0.5;         // things in Sky City cost this much of the norma
 const skyMoney = 2;           // coins you earn in Sky City are multiplied by this
 const heliClimb = 9;          // how fast a helicopter goes up when you hold jump
 const heliSink = 3;           // how fast it floats down when you let go
-const snowOn = true;           // snow, reindeer and Santa's sleigh. false = no winter
+const snowOn = false;          // true = snow, reindeer and Santa's sleigh!
 const snowAmount = 400;       // how many snowflakes fall round you
 const sleighSpeed = 16;       // how fast Santa's sleigh flies
 const presentEvery = 12;      // seconds between presents Santa drops near you
@@ -605,7 +605,8 @@ let framesPerSecond = 60, frameCount = 0, frameClock = 0;
 function gameLoop(now) {
   // Using real time keeps the speed the same on fast and slow computers.
   const realSeconds = (now - lastTime) / 1000;
-  const seconds = keepBetween(realSeconds, 0, 0.05);
+  // Never let this be 0: car speed is distance / seconds, and dividing by 0 breaks the game.
+  const seconds = keepBetween(realSeconds, 0.001, 0.05);
   lastTime = now;
   // Count the frames for one second, then show the number.
   frameCount++;

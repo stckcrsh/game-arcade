@@ -1,5 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
-const christmas = true;     // 🎄 snow, tree lights and presents! Set to false after Christmas
+const christmas = false;    // 🎄 true = snow, tree lights and presents!
 const playerSpeed = 300;    // how fast the snowball steers left and right
 const rollSpeed = 220;      // how fast the hill goes by
 const hillLength = 4000;    // how long one roll down the hill is

@@ -6,9 +6,9 @@
 ## Someday
 - Pick skis or a snowboard at the start
 - More mountains
-- Spins (not just flips)
 
 ## Done
+- Spins: press ↓ or the 🌀 button in the air
 - Ride down, steer around trees, wipe out
 - Made it 3D
 - Fewer trees, more detail, snow bumps for air time

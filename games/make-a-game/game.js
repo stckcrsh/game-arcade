@@ -7,7 +7,7 @@ const tileSize = 40;       // how big each square of the grid is
 const playerColor = "orange";
 const skyColor = "#7ec8ff";
 const blockColor = "#4caf50";
-const christmasMode = true; // 🎄 true = Christmas everywhere (snow, presents, trees). false = normal.
+const christmasMode = false; // 🎄 true = Christmas everywhere (snow, presents, trees). false = normal.
 
 // Maze settings
 const mazeSpeed = 180;     // how fast you walk in the maze

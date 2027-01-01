@@ -5,7 +5,7 @@
 //  the page will show a red message telling you where.
 // =====================================================================
 
-const christmas = true; // 🎄 snow, a Santa hat, lights on the mushrooms and a green flag! Set to false after Christmas
+const christmas = false; // 🎄 true = snow, a Santa hat, lights on the mushrooms and a green flag!
 
 const CONFIG = {
 

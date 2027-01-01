@@ -6,7 +6,7 @@
 function drawThing3D(thing, now) {
   const x = to3D(thing.x), z = to3D(thing.y);
   const big = thing.size / 42; // so a bigger emoji makes a bigger 3D thing
-  const sway = Math.sin(now * 1.2 + x * 0.7) * 0.04; // trees sway a tiny bit in the wind
+  const sway = Math.sin(now * 1.2 + x * 0.7) * 0.09 * animationPower; // trees sway in the wind
   switch (thing.emoji) {
     case "🌳":
       shape3D("disc", x + 0.3, 0.06, z + 0.3, 0.9, 1, 0.7, "#000000", 0, 0.18);

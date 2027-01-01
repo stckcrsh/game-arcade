@@ -27,7 +27,7 @@ function buyHelper(section, who = player) {
   if (section === null || helpers.length >= maxHelpers || coins < helperPrice()) return;
   coins -= helperPrice();
   addHelper(section);
-  afterBuying("New helper for " + cookieKinds[counters[section].cookie].emoji + "! 🧝", who);
+  afterBuying("New helper for " + cookieKinds[counters[section].cookie].emoji + "! " + helperEmoji, who);
 }
 
 // Learn a new cookie: it gets a new shop, with its own oven and counter,
@@ -126,12 +126,12 @@ function refreshShop() {
   if (section === null) {
     // An empty cookie floor: nothing to buy ovens or helpers for yet.
     setButton("ovenButton", "🔥 Oven: no shop here", null);
-    setButton("helperButton", "🧝 Helper: no shop here", null);
+    setButton("helperButton", helperEmoji + " Helper: no shop here", null);
   } else {
     const here = cookieKinds[counters[section].cookie].emoji;
     const ovenWord = counters[section].cafe ? "☕ Machine" : counters[section].gift ? "🔨 Workbench" : "🔥 Oven for " + here;
     setButton("ovenButton", ovenWord, ovensIn(section) >= ovensPerSection ? null : ovenPrice());
-    setButton("helperButton", "🧝 Helper for " + here, helpers.length >= maxHelpers ? null : helperPrice());
+    setButton("helperButton", helperEmoji + " Helper for " + here, helpers.length >= maxHelpers ? null : helperPrice());
   }
   const next = nextCookie();
   const drink = nextDrink();

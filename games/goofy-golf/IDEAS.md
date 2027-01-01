@@ -7,9 +7,7 @@
 
 ## Someday (suggestions, he decides)
 
-- Knock into your friends' balls
 - Power-ups, or bopping all the goofy guys to make the cup appear
-- Sound effects
 - More goofy obstacles
 
 ## Done
@@ -31,3 +29,6 @@
 - Christmas mode: snow, Santa hats, candy-cane flag (switch: christmas)
 - 3 more holes: Zig Zag Snake, Roller Coaster, Sky Tower
 - Practice level tutorial: 3 learning holes with signs
+- Sound effects (boing, splash, cluck and more) with a 🔊 button
+- Knock into your friends' balls, even into the cup
+- Turned off Christmas mode (it can come back next year)

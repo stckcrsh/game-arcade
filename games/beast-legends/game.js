@@ -7,7 +7,7 @@ const wildLowestLevel = 2;
 const wildHighestLevel = 5;
 const showPractice = true;    // false skips the practice lessons at the start
 const practiceBeast = "Voltwing"; // the wild beast you meet in practice
-const christmas = true;       // snow, lights, presents and a Santa hat! false turns it off
+const christmas = false;      // 🎄 true = snow, lights, presents and a Santa hat!
 
 // ===== POWERS =====
 // power = how hard it hits.  hitChance = how often it hits (1 = always, 0.7 = 7 out of 10 times).

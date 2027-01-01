@@ -365,9 +365,9 @@ const UPGRADES = {
   damage: { name: "Damage", emoji: "💪", about: "Every attack hurts more.", eachLevel: 0.1, firstCost: 4 },
 };
 
-// ===== CHRISTMAS: change on to false after the holidays =====
+// ===== CHRISTMAS: change on to true to bring it back =====
 const CHRISTMAS = {
-  on: true,
+  on: false,
   snowflakes: 80,     // more snow can slow down phones
   // The North Pole is the first world while Christmas is on.
   world: {

@@ -9,7 +9,7 @@ const periscopeHeight = 1.2;  // how high the periscope pokes up out of the ball
 const turnSpeed = 2;          // how fast the arrow keys spin the periscope
 const secondsPerShot = 60;    // speed golf: each shot adds this many seconds to your score
 const showRealBall = false;   // true = cheat mode! You can see the secret ball on the map.
-const christmas = true;       // 🎄 snow, presents, tree lights and a candy-cane flag! Set to false after Christmas
+const christmas = false;      // 🎄 true = snow, presents, tree lights and a candy-cane flag!
 
 const grassColor = "#3fae4a";
 const outsideColor = christmas ? "#eef5ff" : "#2d7a35"; // snow all around the course at Christmas

@@ -18,7 +18,7 @@ const winLevels = 3; // levels your buddy gains for winning
 const winCoins = 30;
 const highestLevel = 50;
 const teamSize = 7; // how many monsters you can take with you at a time
-const christmas = true; // false turns off the snow, lights, presents and Santa hats
+const christmas = false; // 🎄 true = snow, lights, presents and Santa hats!
 
 // Things in the shop. catchChance 0.5 means it works about half the time.
 const shopItems = [

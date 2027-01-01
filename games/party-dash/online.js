@@ -43,7 +43,7 @@ const net = {
     snap.onMessage((data) => this.receiveSnapshot(data));
     press.onMessage((data, from) => {
       // Add up presses until the host's next frame uses them.
-      const old = this.remote[from.peerId] || [0, 0, 0];
+      const old = this.remote[from.peerId] || [0, 0, 0, 0];
       this.remote[from.peerId] = old.map((n, i) => n || data[i]);
     });
 
@@ -113,17 +113,21 @@ const net = {
 // A guest sends its presses to the host and gets back null (it doesn't run the rules).
 function onlinePresses(localPads, seconds) {
   const any = (name) => localPads.some((p) => p && p[name]);
-  const letterKey = [...keysPressed].some((k) => k.length === 1);
+  // On the choosing screens a tap means "this card", so it isn't an A press.
+  const cards = ["pick", "choosing", "buying"].includes(state);
+  const picked = cards ? localPick() : -1;
+  const letterKey = [...keysPressed].some((k) => k.length === 1 && !(cards && k >= "0" && k <= "9"));
   const mine = {
-    A: any("A") || keysPressed.has("Enter") || letterKey || taps.length > 0,
+    A: any("A") || keysPressed.has("Enter") || letterKey || (!cards && taps.length > 0),
     left: any("left") || keysPressed.has("ArrowLeft") || keysPressed.has("ArrowUp"),
     right: any("right") || keysPressed.has("ArrowRight") || keysPressed.has("ArrowDown"),
+    pick: picked + 1, // 0 = no card, 1 = the first card
   };
   keysPressed.clear(); // so the keyboard and taps only count for this device's player
   taps = [];
 
   if (!net.isHost) {
-    if (mine.A || mine.left || mine.right) net.sendPress([mine.A ? 1 : 0, mine.left ? 1 : 0, mine.right ? 1 : 0]);
+    if (mine.A || mine.left || mine.right || mine.pick) net.sendPress([mine.A ? 1 : 0, mine.left ? 1 : 0, mine.right ? 1 : 0, mine.pick]);
     return null;
   }
   // In the lobby there are no players yet, so the host's presses go in spot 0.
@@ -133,8 +137,8 @@ function onlinePresses(localPads, seconds) {
   if (net.mySlot >= 0) all[net.mySlot] = mine;
   for (const peerId in net.remote) {
     const slot = net.slotPeers.indexOf(peerId);
-    const [A, left, right] = net.remote[peerId];
-    if (slot >= 0) all[slot] = { A: Boolean(A), left: Boolean(left), right: Boolean(right) };
+    const [A, left, right, pick] = net.remote[peerId];
+    if (slot >= 0) all[slot] = { A: Boolean(A), left: Boolean(left), right: Boolean(right), pick };
   }
   net.remote = {};
   // Anyone who left gets their A button pressed for them, so the game keeps going.

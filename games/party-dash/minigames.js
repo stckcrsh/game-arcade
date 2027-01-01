@@ -2,7 +2,7 @@
 // Each player uses their own button: controller A, their key (Q P Z M),
 // or a tap on their part of the screen.
 // This file runs every mini-game: the roulette, the countdown, the cards and
-// the results. The games themselves are in minigame-games.js.
+// the results. The games themselves are in minigame-games.js and minigame-more.js.
 
 // ===== MINI-GAME SETTINGS =====
 const spinSeconds = 2.4;   // how long the mini-game roulette spins
@@ -14,6 +14,15 @@ const balloonSeconds = 12; // Balloon Pop: how long you have to pop it
 const jumpTime = 0.6;      // Jump Rope: how long a jump stays in the air
 const ropeSeconds = 1.5;   // Jump Rope: seconds for one swing at the start (it speeds up)
 const biteWindow = 1.0;    // Gone Fishing: seconds you have to reel in after a bite
+
+const raceSteps = 50;      // Red Light: steps to the finish flag
+const raceSeconds = 20;    // Red Light: how long before time runs out
+const towerBlocks = 10;    // Tower Stack: how many blocks make a finished tower
+const drumBeats = 14;      // Drum Beat: how many beats in the song
+const flapPower = 190;     // Flappy Dash: how hard one flap pushes you up
+const flapGravity = 520;   // Flappy Dash: how fast you fall
+const arrowShots = 3;      // Bullseye: arrows for each player
+const moleUpTime = 0.8;    // Bonk the Mole: seconds each one stays up
 
 let mini = null;           // the mini-game being played right now
 let lastMiniGame = -1;     // so the same one doesn't come twice in a row
@@ -68,8 +77,15 @@ function finishMiniGame() {
     if (!failed) mini.notes[i] = ["🥇", "🥈", "🥉", "4️⃣"][place - 1] + " " + mini.notes[i];
     player.coins += mini.prizes[i];
   });
+  mini.data.endTime = mini.time; // so the pictures can freeze where they ended
   mini.phase = "results";
   mini.time = 0;
+}
+
+// The game clock for pictures: 0 before it starts, frozen after it ends.
+function playTime(m) {
+  if (m.phase === "play") return m.time;
+  return m.phase === "results" ? m.data.endTime : 0;
 }
 
 // ===== DRAWING THE MINI-GAME =====
@@ -91,7 +107,15 @@ function drawBuddy(i, x, y, size, lift = 0) {
   pen.font = size + "px serif";
   pen.textAlign = "center";
   pen.textBaseline = "middle";
-  pen.fillText(emojiOf(i), x, y - lift);
+  // Sway a little and breathe, so nobody ever stands still.
+  const now = performance.now() / 1000;
+  pen.save();
+  pen.translate(x, y - lift + size * 0.45);
+  pen.rotate(Math.sin(now * 3.2 + i * 1.7) * 0.09 * animationPower);
+  const tall = 1 + Math.sin(now * 5 + i) * 0.04 * animationPower + lift * 0.004;
+  pen.scale(2 - tall, tall);
+  pen.fillText(emojiOf(i), 0, -size * 0.45);
+  pen.restore();
 }
 
 function drawMiniGame() {
@@ -127,6 +151,10 @@ function drawMiniGame() {
   const width = canvas.width / players.length;
   players.forEach((_, i) => {
     const card = { x: i * width + width / 2, left: i * width + 10, width: width - 20, top: 225, bottom: 575 };
+    // At the start the cards jump up from the bottom, one by one.
+    const jumpIn = mini.phase === "spin" ? popOut((mini.time - 0.35 - i * 0.12) * 2.5) : 1;
+    pen.save();
+    pen.translate(0, Math.max(-10, (1 - jumpIn) * 420)); // -10 so they don't cover the roulette
     const won = mini.phase === "results" && mini.prizes[i] === miniPrizes[0];
     if (won) { pen.shadowColor = "#ffd700"; pen.shadowBlur = 20 + Math.sin(now * 6) * 8; }
     roundBox(card.left, card.top, card.width, card.bottom - card.top, 18, "rgba(0,0,0,0.35)", won ? "#ffd700" : playerColors[i], 4);
@@ -152,6 +180,7 @@ function drawMiniGame() {
       if (net.room) hint = i === net.mySlot ? "👈 You! Press A or tap" : ""; // online: one player per device
       pen.fillText(hint, card.x, 552);
     }
+    pen.restore();
   });
   if (playing && game.drawTop) game.drawTop(mini, now);
   if (mini.phase === "results") drawConfetti2D(now, 50);

@@ -1,5 +1,5 @@
 // ===== SETTINGS: change these numbers and see what happens! =====
-const christmas = true;      // 🎄 Santa hats, a giant tree and snow! Set to false after Christmas
+const christmas = false;     // 🎄 true = Santa hats, a giant tree and snow!
 const playerSpeed = 7;       // how far you walk in one second
 const jumpPower = 9;         // how high you jump
 const gravity = 25;          // how fast things fall back down

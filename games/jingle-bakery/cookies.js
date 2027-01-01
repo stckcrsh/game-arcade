@@ -7,37 +7,62 @@
 // Try adding your own cookie to the list! (Put it at the very end.)
 const cookieKinds = [
   { name: "Chocolate Chip", emoji: "🍪", price: 5, unlockCost: 0, color: "#c68642", dotColor: "#3b2314" },
-  { name: "Gingerbread", emoji: "🤎", price: 15, unlockCost: 60, color: "#8b4513", dotColor: "#ffffff" },
-  { name: "Candy Cane", emoji: "🍬", price: 40, unlockCost: 300, color: "#ffffff", dotColor: "#e01b24" },
-  { name: "Snowflake Sugar", emoji: "❄️", price: 100, unlockCost: 1200, color: "#bfe8ff", dotColor: "#ffffff" },
+  { name: "Peanut Butter", emoji: "🥜", price: 15, unlockCost: 60, color: "#d9a05b", dotColor: "#8b4513" },
+  { name: "Strawberry", emoji: "🍓", price: 40, unlockCost: 300, color: "#ffb3c6", dotColor: "#e01b24" },
+  { name: "Blueberry", emoji: "🫐", price: 100, unlockCost: 1200, color: "#cfdcff", dotColor: "#3b4cc0" },
   { name: "Golden Star", emoji: "⭐", price: 300, unlockCost: 5000, color: "#ffd700", dotColor: "#fff6b0", shine: 0.5 },
-  { name: "Peppermint Swirl", emoji: "🌀", price: 800, unlockCost: 15000, color: "#ffffff", dotColor: "#2aa847" },
+  { name: "Mint Chip", emoji: "🍃", price: 800, unlockCost: 15000, color: "#b8f0d0", dotColor: "#3b2314" },
   { name: "Rainbow Sprinkle", emoji: "🌈", price: 2000, unlockCost: 40000, color: "#ffd6ec", dotColor: "#3bb4ff" },
-  { name: "Frosted Pinecone", emoji: "🌲", price: 5000, unlockCost: 100000, color: "#6b8e23", dotColor: "#ffffff" },
+  { name: "Matcha", emoji: "🍵", price: 5000, unlockCost: 100000, color: "#9bb84f", dotColor: "#ffffff" },
   { name: "Northern Lights", emoji: "✨", price: 12000, unlockCost: 250000, color: "#7fffd4", dotColor: "#b84bff", shine: 0.7 },
   // Drinks for the café. They can't be learned with the cookie button.
   { name: "Hot Cocoa", emoji: "☕", price: 25, drink: true, mugColor: "#e01b24", drinkColor: "#6b3e1f" },
   { name: "Apple Cider", emoji: "🍎", price: 60, drink: true, big: true, mugColor: "#2aa847", drinkColor: "#e0a030" },
   // Gifts for the Gift Shop, made at workbenches.
-  { name: "Giant Candy Cane", emoji: "🍭", price: 80, gift: "candyCane" },
-  { name: "Stocking", emoji: "🧦", price: 200, gift: "stocking" },
-  { name: "Nutcracker", emoji: "💂", price: 500, gift: "nutcracker" },
+  { name: "Giant Lollipop", emoji: "🍭", price: 80, gift: "lollipop" },
+  { name: "Teddy Bear", emoji: "🧸", price: 200, gift: "teddy" },
+  { name: "Toy Robot", emoji: "🤖", price: 500, gift: "robot" },
   // More cookies! (Saves remember cookies by their number in this list, so new ones go at the end.)
-  { name: "Sugar Plum", emoji: "🍇", price: 30000, unlockCost: 600000, color: "#8e44ad", dotColor: "#ffffff" },
-  { name: "Holly Berry", emoji: "🌿", price: 70000, unlockCost: 1500000, color: "#2aa847", dotColor: "#e01b24" },
-  { name: "Snowball", emoji: "⚪", price: 150000, unlockCost: 3500000, color: "#ffffff", dotColor: "#bfe8ff", shine: 0.2 },
-  { name: "Reindeer Rocky Road", emoji: "🦌", price: 350000, unlockCost: 8000000, color: "#6b3e1f", dotColor: "#ff6a6a" },
+  { name: "Grape Jelly", emoji: "🍇", price: 30000, unlockCost: 600000, color: "#8e44ad", dotColor: "#e0b3ff" },
+  { name: "Watermelon", emoji: "🍉", price: 70000, unlockCost: 1500000, color: "#ff6b7d", dotColor: "#1c1c24" },
+  { name: "Coconut", emoji: "🥥", price: 150000, unlockCost: 3500000, color: "#ffffff", dotColor: "#d8b98a", shine: 0.2 },
+  { name: "Rocky Road", emoji: "🪨", price: 350000, unlockCost: 8000000, color: "#6b3e1f", dotColor: "#fff3e0" },
   // More drinks, bought in the Café building.
-  { name: "Eggnog", emoji: "🥛", price: 150, unlockCost: 4000, drink: true, mugColor: "#fff3d6", drinkColor: "#f5e2a0" },
-  { name: "Peppermint Mocha", emoji: "🍫", price: 400, unlockCost: 12000, drink: true, mugColor: "#ffffff", drinkColor: "#4a2a12" },
-  { name: "Gingerbread Latte", emoji: "🍯", price: 1000, unlockCost: 35000, drink: true, mugColor: "#8b4513", drinkColor: "#d9a066" },
-  { name: "Sparkling Snow Soda", emoji: "🥤", price: 2500, unlockCost: 90000, drink: true, big: true, mugColor: "#3bb4ff", drinkColor: "#dff3ff" },
+  { name: "Vanilla Milkshake", emoji: "🥛", price: 150, unlockCost: 4000, drink: true, mugColor: "#ffd6e0", drinkColor: "#fff6e0" },
+  { name: "Mocha", emoji: "🍫", price: 400, unlockCost: 12000, drink: true, mugColor: "#ffffff", drinkColor: "#4a2a12" },
+  { name: "Honey Latte", emoji: "🍯", price: 1000, unlockCost: 35000, drink: true, mugColor: "#f4a261", drinkColor: "#d9a066" },
+  { name: "Sparkling Berry Soda", emoji: "🥤", price: 2500, unlockCost: 90000, drink: true, big: true, mugColor: "#b388ff", drinkColor: "#ffd6f5" },
 ];
+
+// At Christmas, some of them change into a Christmas treat. The number in the list and the
+// price stay the same, so your saved bakery still works.
+const christmasTreats = {
+  "Peanut Butter": { name: "Gingerbread", emoji: "🤎", color: "#8b4513", dotColor: "#ffffff" },
+  "Strawberry": { name: "Candy Cane", emoji: "🍬", color: "#ffffff", dotColor: "#e01b24" },
+  "Blueberry": { name: "Snowflake Sugar", emoji: "❄️", color: "#bfe8ff", dotColor: "#ffffff" },
+  "Mint Chip": { name: "Peppermint Swirl", emoji: "🌀", color: "#ffffff", dotColor: "#2aa847" },
+  "Matcha": { name: "Frosted Pinecone", emoji: "🌲", color: "#6b8e23", dotColor: "#ffffff" },
+  "Giant Lollipop": { name: "Giant Candy Cane", emoji: "🍭", gift: "candyCane" },
+  "Teddy Bear": { name: "Stocking", emoji: "🧦", gift: "stocking" },
+  "Toy Robot": { name: "Nutcracker", emoji: "💂", gift: "nutcracker" },
+  "Grape Jelly": { name: "Sugar Plum", emoji: "🍇", color: "#8e44ad", dotColor: "#ffffff" },
+  "Watermelon": { name: "Holly Berry", emoji: "🌿", color: "#2aa847", dotColor: "#e01b24" },
+  "Coconut": { name: "Snowball", emoji: "⚪", color: "#ffffff", dotColor: "#bfe8ff", shine: 0.2 },
+  "Rocky Road": { name: "Reindeer Rocky Road", emoji: "🦌", color: "#6b3e1f", dotColor: "#ff6a6a" },
+  "Vanilla Milkshake": { name: "Eggnog", emoji: "🥛", mugColor: "#fff3d6", drinkColor: "#f5e2a0" },
+  "Mocha": { name: "Peppermint Mocha", emoji: "🍫", mugColor: "#ffffff", drinkColor: "#4a2a12" },
+  "Honey Latte": { name: "Gingerbread Latte", emoji: "🍯", mugColor: "#8b4513", drinkColor: "#d9a066" },
+  "Sparkling Berry Soda": { name: "Sparkling Snow Soda", emoji: "🥤", mugColor: "#3bb4ff", drinkColor: "#dff3ff" },
+};
+if (christmas) {
+  for (const cookie of cookieKinds) Object.assign(cookie, christmasTreats[cookie.name]);
+}
+
 // Find things in the list by name, so adding a cookie never breaks these.
 function kindNamed(name) { return cookieKinds.findIndex((k) => k.name === name); }
 const cocoaKind = kindNamed("Hot Cocoa");
 const ciderKind = kindNamed("Apple Cider");
-const giftKinds = [kindNamed("Giant Candy Cane"), kindNamed("Stocking"), kindNamed("Nutcracker")];
+const giftKinds = cookieKinds.map((k, i) => i).filter((i) => cookieKinds[i].gift);
 // The cookies and the drinks, in the order you learn them.
 const cookieOrder = cookieKinds.map((k, i) => i).filter((i) => !cookieKinds[i].drink && !cookieKinds[i].gift);
 const drinkOrder = cookieKinds.map((k, i) => i).filter((i) => cookieKinds[i].drink);
@@ -93,6 +118,10 @@ function drawGift(gift, x, y, z, size) {
     shape3D("ball", x - s * 0.1, y + s * 0.05, z + s * 0.16, s * 0.12, s * 0.12, s * 0.04, "#ffd700", 0.5); // gold star
   }
   if (gift === "nutcracker") drawNutcracker(x, y - s * 0.9, z, s * 0.9);
+  // The everyday toys are drawn in everyday.js.
+  if (gift === "lollipop") drawLollipop(x, y, z, s);
+  if (gift === "teddy") drawTeddy(x, y, z, s);
+  if (gift === "robot") drawRobot(x, y - s * 0.9, z, s * 0.9);
 }
 
 // A wooden toy soldier with a tall black hat and a big white beard. y is where his feet are.
