@@ -1,10 +1,11 @@
 // ===== MENUS: picking and making heroes, and settings =====
-const screens = ["homeScreen", "makeScreen", "optionsScreen", "joinScreen", "findingScreen", "campScreen", "resultScreen", "lostScreen", "gearScreen"];
+const screens = ["homeScreen", "makeScreen", "optionsScreen", "joinScreen", "findingScreen", "campScreen", "resultScreen", "lostScreen", "gearScreen", "heroScreen", "serviceScreen"];
 let nowShowing = "";
 function showScreen(name) {
   nowShowing = name;
   for (const id of screens) $(id).hidden = id !== name;
   $("menu").hidden = !name;
+  hideSheet();
   $("playing").hidden = !!name;
   if (name) $("menu").scrollTop = 0;
   if (!name) showStick();
@@ -19,6 +20,8 @@ function heroPicture(target, person, size = 96) {
   c.scale((dots * size) / 88, (dots * size) / 88);
   c.translate(44, 79);
   strides.delete("hpicture");
+  const pet = petOf(person);
+  if (pet) { c.save(); c.translate(27, 1); c.scale(0.86, 0.86); drawLittlePet(c, pet, { running: false, rest: 9, face: 3 }, 1); c.restore(); c.translate(-11, 0); } // its best friend is always in the picture
   drawHero(c, { id: "picture", x: 0, y: 0, face: 0.5, act: "", part: 0, down: 0 }, person, 0);
 }
 
@@ -63,7 +66,7 @@ function drawMaking() {
   for (const id of classOrder) {
     const kind = classes[id], button = document.createElement("button");
     button.className = "classCard" + (making.cls === id ? " chosen" : "");
-    button.innerHTML = `<b>${kind.icon} ${kind.name}</b><span>${kind.about}</span><small>${kind.special.icon} ${kind.special.name}</small>`;
+    button.innerHTML = `<b>${kind.icon} ${kind.name}</b><span>${kind.about}</span><small>${specsFor(id).map((spec) => iconSpan(spec)).join("")}<br>Special move at level ${tune.talents.special}</small>`;
     button.addEventListener("click", () => { making.cls = id; drawMaking(); });
     $("classList").append(button);
   }

@@ -35,8 +35,27 @@ const newsLooks = {
   poof: (n) => burst(n.x, n.y - 10, 8, ["#bcb0d8", "#e8e0f8"], 110, 9, 30),
   boom: (n) => { ring(n.x, n.y, n.v * 1.15, "255,150,80"); burst(n.x, n.y, 16, ["#ff9f5a", "#ffe14a", "#6d5a6a"], 280, 8); shake = Math.max(shake, 5); },
   plop: (n) => { ring(n.x, n.y, 62, "143,227,107", 0.3); burst(n.x, n.y, 6, ["#8fe36b"], 130, 5); },
-  ice: (n) => { ring(n.x, n.y, n.v, "170,230,255", 0.6); burst(n.x, n.y, 28, ["#dff6ff", "#8fd8ff", "#fff"], 330, 7, 30); },
-  charge: (n) => ring(n.x, n.y, 70, "255,210,74", 0.3),
+  volleyUp: (n) => burst(n.x, n.y - 40, 10, ["#ffd24a", "#fff", "#b9793f"], 240, 5, 220),
+  rain: (n) => { ring(n.x, n.y, n.v, "255,226,120", 0.35); for (let i = 0; i < Math.min(8, n.v / 12); i++) { const way = Math.random() * 6.28, far = Math.random() * n.v; burst(n.x + Math.cos(way) * far, n.y + Math.sin(way) * far, 3, ["#fff6d0", "#ffd24a", "#b9793f"], 130, 4, 50); } },
+  hawk: (n) => { ring(n.x, n.y - 30, 60, "255,226,120", 0.5); burst(n.x, n.y - 40, 12, ["#b9793f", "#fff", "#ffd24a"], 160, 5, 90); },
+  trapSet: (n) => ring(n.x, n.y, 70, "94,203,255", 0.4),
+  trapBoom: (n, mine) => { ring(n.x, n.y, n.v, "255,190,80", 0.45); burst(n.x, n.y, 18, ["#ff9f5a", "#ffe14a", "#5ecbff", "#fff"], 290, 7, 80); shake = Math.max(shake, mine ? 6 : 2); },
+  meteorUp: (n) => burst(n.x, n.y - 50, 14, ["#ff9f3a", "#ffe14a"], 170, 6, 200),
+  impact: (n, mine) => { ring(n.x, n.y, n.v * 1.1, "255,150,70", 0.6); ring(n.x, n.y, n.v * 0.6, "255,240,180", 0.4); burst(n.x, n.y, 30, ["#ff9c3a", "#ffe14a", "#7a4a26", "#fff6d0"], 360, 10, 130); shake = Math.max(shake, mine ? 12 : 5); },
+  blizzard: (n) => { ring(n.x, n.y, n.v, "220,245,255", 0.7); burst(n.x, n.y, 22, ["#dff6ff", "#8fd8ff", "#fff"], 260, 6, 40); },
+  shatter: (n) => { ring(n.x, n.y, n.v, "170,230,255", 0.45); burst(n.x, n.y - 14, 22, ["#dff6ff", "#8fd8ff", "#fff"], 330, 8, 60); shake = Math.max(shake, 4); },
+  thunder: (n, mine) => { ring(n.x, n.y, 60, "255,240,140", 0.3); burst(n.x, n.y - 16, 14, ["#fff", "#ffe14a", "#9fe3ff"], 260, 5, 50); shake = Math.max(shake, mine ? 6 : 2); },
+  seed: (n) => { ring(n.x, n.y, n.v, "255,240,140", 0.4); burst(n.x, n.y - 14, 16, ["#fff", "#ffe14a", "#9fe3ff"], 280, 5, 40); },
+  pulse: (n) => { ring(n.x, n.y, n.v, "217,155,255", 0.35); burst(n.x, n.y - 14, 6, ["#d99bff", "#fff"], 160, 5, 40); },
+  nobody: (n, mine) => { if (mine) floatText(n.x, n.y - 90, "Nobody close!", "#ffffff", 19); },
+  bastion: (n) => { ring(n.x, n.y, n.v, "255,226,120", 0.6); burst(n.x, n.y, 20, ["#5ecbff", "#ffd24a", "#fff"], 260, 6, 70); },
+  seismic: (n, mine) => { ring(n.x, n.y, n.v, "255,170,90", 0.5); ring(n.x, n.y, n.v * 0.6, "255,240,200", 0.35); burst(n.x, n.y, 26, ["#ff9c3a", "#b9793f", "#fff6d0"], 330, 9, 110); shake = Math.max(shake, mine ? 12 : 5); },
+  shock: (n, mine) => { ring(n.x, n.y, n.v, "255,210,74", 0.4); burst(n.x, n.y, 10, ["#ffd24a", "#b9793f"], 220, 7, 70); shake = Math.max(shake, mine ? 5 : 2); },
+  crack: (n) => { for (let i = 1; i < 7; i++) burst(n.x + Math.cos(n.v / 100) * i * 45, n.y + Math.sin(n.v / 100) * i * 45, 5, ["#ff9c3a", "#ffd24a", "#7a4a26"], 130, 7, 90); },
+  spirit: (n) => { ring(n.x, n.y, 80, "168,244,255", 0.7); burst(n.x, n.y - 26, 22, ["#a8f4ff", "#fff", "#5ecbff"], 170, 6, 100); },
+  oath: (n) => ring(n.x, n.y, n.v, "168,244,255", 0.5),
+  shieldUp: (n, mine) => { ring(n.x, n.y - 28, 44, "140,220,255", 0.4); if (mine) floatText(n.x, n.y - 88, "Shield!", "#a8e4ff", 18); },
+  soak: (n, mine) => { burst(n.x, n.y - 28, 7, ["#8cdcff", "#fff"], 180, 5); if (mine) floatText(n.x, n.y - 66, "blocked " + n.v, "#a8e4ff", 17); },
   clink: (n) => burst(n.x, n.y, 4, n.who ? ["#aeeaff", "#fff"] : ["#fff3d6", "#caa06a"], 110, 4, 20),
   bossHere: (n) => { shake = 14; ring(n.x, n.y, 260, "255,107,90", 0.8); },
   zap: (n) => { const v = n.v, x = n.x + Math.floor(v / 1000) - 500, y = n.y + (v % 1000) - 500; zaps.push({ x1: n.x, y1: n.y - 20, x2: x, y2: y - 20, age: 0 }); burst(x, y - 20, 6, ["#fff", "#9fe3ff"], 190, 4); },
@@ -44,24 +63,46 @@ const newsLooks = {
   wave: (n) => { ring(n.x, n.y, n.v, "156,255,176", 0.8); burst(n.x, n.y - 20, 24, ["#9cffb0", "#fff"], 260, 7, 60); },
   levelUp: (n, mine) => { ring(n.x, n.y, 150, "255,226,120", 0.9); burst(n.x, n.y - 30, 34, ["#ffd24a", "#fff", "#ff8ac2"], 280, 7, 180); floatText(n.x, n.y - 100, `Level ${n.v}!`, "#ffd24a", mine ? 30 : 20); },
   loot: (n, mine) => { if (mine) burst(n.x, n.y - 16, 16, [rarities[n.v].color, "#fff"], 210, 6, 120); },
-  bossHurt: (n) => showBanner("The king is furious!", "Watch the floor!", 2),
+  bossHurt: (n, mine, view) => { const boss = view && view.foes.find((f) => monsters[f.kind].boss); showBanner(`${boss ? monsters[boss.kind].name : "The boss"} is furious!`, "Watch the floor!", 2); },
+  hazardOn: (n) => { const kind = hazardOrder[n.v]; if (kind === "rubble") { ring(n.x, n.y, 80, "255,255,255", 0.35); burst(n.x, n.y, 12, ["#cbbdff", "#8f7fc4", "#fff"], 220, 7); } if (kind === "puffshroom") burst(n.x, n.y - 30, 12, ["#dba6ff", "#a855d6"], 180, 7, 40); },
+  splat: (n) => { ring(n.x, n.y, n.v, "255,255,255", 0.3); burst(n.x, n.y, 8, ["#fff", "#dfeaf5"], 170, 5); },
+  guard: (n) => floatText(n.x, n.y - 14, "protected!", "#a8f07a", 15),
+  linked: (n) => { ring(n.x, n.y, 60, "168,240,122", 0.5); burst(n.x, n.y - 20, 8, ["#a8f07a", "#ff9ccb"], 120, 5, 60); },
+  rush: (n) => burst(n.x, n.y, 10, ["#fff6d0", "#d8cdf0"], 180, 8, 30),
+  bonk: (n) => { ring(n.x, n.y, n.v * 2, "255,226,90", 0.4); burst(n.x, n.y - 20, 12, ["#ffe14a", "#fff"], 230, 6); floatText(n.x, n.y - 60, "Bonk!", "#ffe14a", 24); shake = Math.max(shake, 4); },
   roar: (n) => { shake = Math.max(shake, 9); ring(n.x, n.y, 220, "255,170,120", 0.6); },
   room: (n, mine, view) => {
     if (!view || view.dungeon.yard) return;
+    if (inTown(view)) { showBanner(`${view.dungeon.icon} ${view.dungeon.name}`, "Shop and practice, or go to the gate!", 2.6); return; }
     const kind = roomKinds[view.type];
+    const job = objectives[view.objective.kind];
+    if (view.event) { const { title, hello } = eventLook(view); showBanner(`${kind.icon} ${title}`, hello, 2.6); return; }
+    if (view.objective.kind !== "clear") { showBanner(`${job.icon} ${job.name}`, job.tip || job.about, 2.4); return; }
     showBanner(view.room.name, view.dungeon.steps ? `${kind.icon} ${kind.name} · room ${view.step + 1} of ${stepsIn(view.dungeon)}` : "Stop them all!", 1.7);
+    if (view.dungeon.tip && view.step === 0) showBanner(view.room.name, view.dungeon.tip, 3.6);
   },
-  clear: (n, mine, view) => showBanner("All clear!", view && view.chest ? "Open the chest!" : view && view.type === "blessing" ? "Pick a power together!" : "Pick a door together!", 1.6),
+  clear: (n, mine, view) => view && view.event ? showBanner("You beat the Mimic!", "The treasure is yours!", 2) : showBanner(objectives[!view || (view.objective.crystal && !view.objective.crystal.hp) ? "clear" : view.objective.kind].won, view && view.objective.crystal && view.objective.crystal.hp ? "Bonus coins! Now open the chest!" : view && view.chest ? "Open the chest!" : view && view.type === "blessing" ? "Pick a power together!" : "Pick a door together!", 1.6),
+  nextWave: (n, mine, view) => showBanner(`Wave ${n.v}!`, view && n.v === view.objective.waves ? "The last one!" : "", 1.3),
+  stoneLit: (n) => { ring(n.x, n.y, 200, "255,226,90", 0.8); burst(n.x, n.y - 90, 26, ["#ffe14a", "#fff", "#5ecbff"], 260, 7, 120); floatText(n.x, n.y - 120, "Lit!", "#ffe14a", 28); },
+  crystalHit: (n) => { flashes.set("crystal", 1); burst(n.x, n.y - 50, 9, ["#7ff0ff", "#fff"], 200, 6); floatText(n.x, n.y - 104, "-" + n.v, "#ff8a7a", 20); },
+  crystalBroke: (n) => { ring(n.x, n.y, 230, "127,240,255", 0.9); burst(n.x, n.y - 50, 40, ["#7ff0ff", "#36b6e8", "#fff"], 330, 9, 120); shake = Math.max(shake, 8); showBanner("The crystal broke!", "Beat the last ones. You still get treasure!", 2.8); },
+  runAway: (n) => { burst(n.x, n.y - 10, 10, ["#fff6d0", "#d8cdf0"], 150, 9, 40); floatText(n.x, n.y - 40, "Eek!", "#fff6d0", 18); },
   zoneOn: (n) => ring(n.x, n.y, tune.choice.reach, "255,255,255", 0.35),
   zoneTick: (n) => ring(n.x, n.y, tune.choice.reach, n.v >= 80 ? "255,243,160" : "255,255,255", 0.3),
-  zoneWon: (n) => { ring(n.x, n.y, 230, "255,243,160", 0.8); burst(n.x, n.y - 20, 30, ["#fff3a0", "#fff", ...slotColors], 300, 8, 150); },
+  zoneWon: (n, mine, view) => { if (view && view.event && view.choice && view.choice.kind === "room") showBanner("Off we go!", "", tune.events.notice); ring(n.x, n.y, 230, "255,243,160", 0.8); burst(n.x, n.y - 20, 30, ["#fff3a0", "#fff", ...slotColors], 300, 8, 150); },
   boon: (n) => { const { icon, name, about } = boons[boonOrder[n.v]]; showBanner(`${icon} ${name}`, about, 2.6); ring(n.x, n.y, 320, "217,155,255", 0.9); },
+  bought: (n, mine) => { ring(n.x, n.y, 90, "255,226,120", 0.6); burst(n.x, n.y - 40, 14, ["#ffd24a", "#fff", rarities[n.v].color], 190, 6, 110); if (!mine) floatText(n.x, n.y - 96, "Bought something!", "#ffe14a", 17); },
+  noThanks: (n) => ring(n.x, n.y, 120, "207,198,230", 0.6),
+  wobble: (n) => ring(n.x, n.y, 130, "255,226,120", 0.8),
+  mimic: (n) => { shake = Math.max(shake, 9); ring(n.x, n.y, 190, "255,107,90", 0.8); showBanner("😬 It's a Mimic!", "Step back, then bop it for the treasure!", 2.2); },
   lucky: (n) => floatText(n.x, n.y - 34, "Lucky!", "#8fe36b", 19),
   frostWave: (n) => ring(n.x, n.y, n.v, "170,230,255", 0.9),
   shieldWave: (n) => ring(n.x, n.y, n.v, "255,236,150", 0.8),
   chest: (n) => { ring(n.x, n.y - 20, 170, "255,226,120", 0.7); burst(n.x, n.y - 30, 34, ["#ffd24a", "#fff6d0", "#ff8ac2", "#5ecbff"], 300, 8, 160); },
   won: (n) => { showBanner("You did it!", "The whole party wins!", 5); for (let i = 0; i < 8; i++) setTimeout(() => burst(camera.x + (Math.random() - 0.5) * 500, camera.y - 80 + (Math.random() - 0.5) * 160, 20, slotColors, 300, 8, 140), i * 260); },
-  lost: () => showBanner("Everybody is down!", "Back to camp. You keep everything you earned.", 4),
+  lost: () => showBanner("Everybody is down!", "Back to town. You keep everything you earned.", 4),
+  map: (n, mine, view) => { if (view && inTown(view)) openMapTogether(); },
+  leaving: (n) => smallNote(`🚪 The host is leaving in ${n.v} seconds!`, n.v),
   lesson: (n) => ring(n.x, n.y, 120, "156,255,176", 0.6),
 };
 function showNews(n, view) {
@@ -71,6 +112,7 @@ function showNews(n, view) {
     const foe = view && view.foes.reduce((best, f) => (Math.hypot(f.x - n.x, f.y - n.y) < Math.hypot((best || { x: 1e9 }).x - n.x, (best || { y: 1e9 }).y - n.y) ? f : best), null);
     if (foe) flashes.set("f" + foe.id, 1);
   }
+  if (n.type === "hit" && view && inTown(view) && n.who === view.mySlot) countPractice(n.v);
   if (n.type === "ouch") flashes.set("h" + n.who, 1);
 }
 function clearEffects() { zaps = []; bits = []; numbers = []; rings = []; slashes = []; shake = 0; flashes.clear(); strides.clear(); }

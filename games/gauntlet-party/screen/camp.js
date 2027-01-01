@@ -1,4 +1,5 @@
-// ===== CAMP: getting a party together, and what you see after an adventure =====
+// ===== THE WORLD MAP SCREEN: getting a party together, picking a place, and what you see after an adventure =====
+// The code calls this "camp". The gate, the board in town and the 🗺️ button all open it. screen/world-map.js draws the map.
 let campNews = "";
 const waitForTrystero = () => new Promise((done) => {
   if (window.trysteroStatus) { done(window.trysteroStatus); return; }
@@ -8,7 +9,7 @@ const waitForTrystero = () => new Promise((done) => {
 const noInternet = "Couldn't reach the internet. You can still play alone!";
 
 // ----- Playing alone, or being the host -----
-press("goButton", () => { useSession(createHost({ person: personOf(myHero()), dungeon: adventures[0] })); campNews = ""; showCamp(); });
+press("goButton", () => { useSession(createHost({ person: personOf(myHero()), dungeon: adventures[0] })); campNews = ""; showTown(); });
 press("inviteButton", async () => {
   const host = session;
   $("inviteButton").disabled = true;
@@ -30,14 +31,15 @@ press("shareButton", async () => {
     else { await navigator.clipboard.writeText(roomLink()); campNews = "Link copied!"; drawCamp(); }
   } catch (error) { if (error.name !== "AbortError") { campNews = "Friends can type the code: " + session.code; drawCamp(); } }
 });
-press("startButton", () => session.start());
+press("startButton", () => { session.launch(); if (session.phase === "camp") showScreen(""); });
 press("readyButton", () => { const me = session.seats.find((s) => s.slot === session.mySlot); session.setReady(!(me && me.ready)); });
-press("campLeave", () => { if (session.seats.length < 2 || window.confirm(session.isHost ? "You are the host, so this closes the room for everybody. Leave?" : "Leave the party?")) leaveSession(); });
+press("campLeave", () => showScreen(""));
 
-function showCamp() { showScreen("campScreen"); drawCamp(); }
+function showTown() { enterMatch(); }
+function showCamp() { mapTogether = false; mapLook = ""; showScreen("campScreen"); drawCamp(); }
 function drawCamp() {
   if (!session || (nowShowing !== "campScreen" && nowShowing !== "findingScreen")) return;
-  if (nowShowing === "findingScreen") { if (session.phase === "camp") showCamp(); return; }
+  if (nowShowing === "findingScreen") { if (session.phase === "camp") showTown(); return; }
   const { isHost, seats } = session, online = !!session.transport;
   $("inviteButton").hidden = !isHost || online;
   $("codeLine").hidden = !online;
@@ -58,25 +60,13 @@ function drawCamp() {
     }
     $("roster").append(card);
   }
-  const pick = (box, items, chosen, choose) => {
-    $(box).innerHTML = "";
-    items.forEach((item, i) => {
-      const button = document.createElement("button");
-      button.className = "pick" + (chosen === item.key ? " chosen" : "");
-      button.innerHTML = `<b>${item.icon} ${item.name}</b><small>${item.about}</small>`;
-      button.disabled = !isHost;
-      button.addEventListener("click", () => choose(item.key));
-      $(box).append(button);
-    });
-  };
-  pick("adventureList", adventures.map((id) => ({ key: id, ...dungeons[id] })), session.dungeon, (id) => session.choose(id, session.difficulty));
-  pick("levelList", difficulties.map((d, i) => ({ ...d, key: i })), session.difficulty, (i) => session.choose(session.dungeon, i));
+  drawMap();
   const waiting = seats.filter((s) => s.here && !s.ready).length, me = seats.find((s) => s.slot === session.mySlot);
   $("startButton").hidden = !isHost;
   $("startButton").textContent = waiting ? `Start anyway (${waiting} not ready)` : seats.length > 1 ? "Go together!" : "Go!";
   $("readyButton").hidden = isHost;
   $("readyButton").textContent = me && me.ready ? "Ready! (tap to change)" : "I'm ready!";
-  $("campNote").textContent = campNews || (online && seats.length < 2 ? "Friends tap “Join a friend” and type the code. In the car, use one hotspot for everybody." : !isHost ? "The host picks where to go." : "");
+  $("campNote").textContent = campNews || (online && seats.length < 2 ? "Friends tap “Join a friend” and type the code. In the car, use one hotspot for everybody." : !isHost ? "The host picks where to go. You can tap a place to read about it." : "");
 }
 
 // ----- Joining a friend -----
@@ -123,26 +113,38 @@ function showResult(won) {
   showScreen("resultScreen");
 }
 // What this hero earned since the adventure began. The last rewards may arrive while you look.
-let tally = { xp: 0, coins: 0, items: [], from: 1 };
-function startTally() { tally = { xp: 0, coins: 0, items: [], from: myHero().level }; }
+let tally = { xp: 0, coins: 0, items: [], from: 1, special: "", talents: [] };
+function startTally() { tally = { xp: 0, coins: 0, items: [], from: myHero().level, special: "", talents: [] }; levelNews = null; }
 function drawTally() {
-  const hero = myHero();
-  $("resultLoot").innerHTML = `<p class="earned"><b>+${tally.xp}</b> XP <b>+${tally.coins}</b> coins ${hero.level > tally.from ? `<b class="up">Level ${hero.level}!</b>` : ""}</p>` +
-    `<div class="finds">${tally.items.map((i) => itemChip(i)).join("") || "<span>No treasure this time.</span>"}</div>` + (hero.level >= tune.talentLevel && hero.talent < 0 ? "<p class='note'>You can pick a talent in 🎒 Gear!</p>" : "");
+  const hero = myHero(), grown = [...(tally.special ? [[tally.special, `New special: ${specs[tally.special].name}!`]] : []), ...tally.talents.map((id) => [id, talents[id].cheer])];
+  levelNews = null; // it's all on this screen now
+  $("resultLoot").innerHTML = (tally.opened ? `<p class="opened">${tally.opened.icon} New place open: <b>${tally.opened.name}</b>!</p>` : "") + `<p class="earned"><b>+${tally.xp}</b> XP <b>+${tally.coins}</b> coins ${hero.level > tally.from ? `<b class="up">Level ${hero.level}!</b>` : ""}</p>` +
+    `<div class="finds">${tally.items.map((i) => itemChip(i)).join("") || "<span>No treasure this time.</span>"}</div>` +
+    (grown.length ? `<div class="grown">${grown.map(([id, words]) => `<p>${iconSpan(id)} ${words}</p>`).join("")}</div>` : "") + (spareTalents() ? `<p class="note">★ You have ${pointWords(spareTalents())} to spend. Tap 🎒 in town!</p>` : "");
 }
 function hearReward(reward) {
   const hero = saved.heroes.find((h) => h.id === reward.pid), got = hero && takeReward(hero, reward);
   if (!got) return;
   saveHero(hero);
+  if (got.refused) { hearSorry(got.refused); return; }
   tally.xp += got.xp;
   tally.coins += got.coins;
   tally.items.push(...got.items);
   for (const item of got.items) toast(`${itemPicture(item)} ${items[item.b].name} <small>${rarities[item.r].mark} ${rarities[item.r].name}</small>`, rarities[item.r].color);
-  if (got.sold.length) toast(`Bag full! Sold ${got.sold.map((i) => items[i.b].name).join(", ")}`);
-  if (got.leveled) { session.setPerson(personOf(hero)); if (nowShowing) playTune([523, 659, 784, 1046], 0.09); else if (got.leveled === tune.talentLevel) showBanner(`Level ${got.leveled}!`, "Pick a talent when you're back at camp", 3); }
+  if (got.sold.length) toast(`Bag full! Sold ${got.sold.map(itemName).join(", ")}`);
+  const next = got.opened && Object.values(dungeons).find((d) => d.tier === got.beat + 1);
+  if (next) { tally.opened = next; toast(`${next.icon} New place on the map: ${next.name}!`, "#8fe36b"); }
+  if (got.opened && !got.leveled) session.setPerson(personOf(hero));
+  if (got.leveled) {
+    tally.special = got.learned.special || tally.special;
+    tally.talents = [...new Set([...tally.talents, ...got.learned.talents])];
+    rememberLevel(hero, got);
+    session.setPerson(personOf(hero));
+    if (nowShowing) playTune([523, 659, 784, 1046], 0.09);
+  }
   if (nowShowing === "resultScreen") drawTally();
 }
-press("resultDone", showCamp);
+press("resultDone", showTown);
 function showLost(why) {
   letGoOfEverything();
   $("lostWords").textContent = why;

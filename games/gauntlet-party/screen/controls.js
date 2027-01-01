@@ -47,7 +47,7 @@ function holdButton(id, what) {
   const button = $(id);
   button.addEventListener("pointerdown", (event) => {
     event.preventDefault();
-    if (what === "special") { presses.special++; button.classList.add("pressed"); return; }
+    if (what === "special") { presses.special++; if (!button.classList.contains("locked")) button.classList.add("pressed"); return; }
     if (held[what] !== null) return;
     held[what] = event.pointerId;
     if (what === "attack") presses.attack++;

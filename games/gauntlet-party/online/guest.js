@@ -15,7 +15,7 @@ function createGuest({ code, person }) {
     isHost: false, code, transport: null, id: "", hostId: "", problem: "", person: cleanPerson(sendable(person)),
     phase: "finding", // finding, camp, run or lost
     run: 0, last: null, dungeon: "ambush", difficulty: 0, seats: [], mySlot: -1, wasIn: false,
-    frames: [], waitingNews: [], clockGap: null, now: 0, sinceHost: 0, findingFor: 0, helloWait: 0, leftover: 0,
+    frames: [], waitingNews: [], buying: null, clockGap: null, now: 0, sinceHost: 0, findingFor: 0, helloWait: 0, leftover: 0,
     input: noInput(), me: null, before: null, history: [], fixX: 0, fixY: 0, got: 0, listeners: [],
   };
   const shout = (item) => guest.listeners.forEach((listen) => listen(item));
@@ -38,6 +38,7 @@ function createGuest({ code, person }) {
     if (channel === "lobby") {
       if (data.say === "no" && (!guest.hostId || peer === guest.hostId)) { lose(noReasons[data.why] || "The host said no."); return; }
       if (data.say === "again" && peer === guest.hostId) sayHello(peer);
+      if (data.say === "sorry" && peer === guest.hostId && guest.buying && data.event === guest.buying.event && data.offer === guest.buying.offer) { guest.buying = null; shout({ type: "sorry", why: data.why }); }
       if (data.say === "party" && isWhole(data.you, 0, mostPlayers - 1)) guest.hearParty(data, peer);
       return;
     }
@@ -57,19 +58,20 @@ function createGuest({ code, person }) {
     if (!party) return;
     guest.hostId = peer;
     guest.sinceHost = 0;
-    const was = guest.phase, wasRun = guest.run;
+    const was = guest.phase, moved = was !== party.phase || guest.run !== party.run; // town and every adventure have their own number
+    if (moved && was === "run") guest.playNews(true); // the last sounds, while we still have the old pictures
     Object.assign(guest, party, { mySlot: data.you, wasIn: true });
-    if (party.phase === "run" && (was !== "run" || wasRun !== party.run)) {
-      Object.assign(guest, { frames: [], waitingNews: [], clockGap: null, me: null, history: [], fixX: 0, fixY: 0 });
+    if (moved) {
+      Object.assign(guest, { frames: [], waitingNews: [], buying: null, clockGap: null, me: null, history: [], fixX: 0, fixY: 0 });
       guest.input.order = 0;
-      shout({ type: "start" });
     }
-    if (party.phase === "camp" && was === "run") { guest.playNews(true); shout({ type: "over", won: !!(party.last && party.last.won) }); }
+    if (moved && party.phase === "run") shout({ type: "start" });
+    if (party.phase === "camp" && was === "run") shout({ type: "over", won: !!(party.last && party.last.won) });
     shout({ type: "party" });
   };
   guest.hearFrame = (data) => {
     const frame = readFrame(data), latest = guest.frames[guest.frames.length - 1];
-    if (!frame || frame.run !== guest.run || guest.phase !== "run" || !dungeons[guest.dungeon].rooms[frame.roomIndex] || (latest && frame.tick <= latest.tick)) return;
+    if (!frame || frame.run !== guest.run || !["camp", "run"].includes(guest.phase) || !placeOf(guest).rooms[frame.roomIndex] || (latest && frame.tick <= latest.tick)) return;
     guest.got++;
     guest.frames.push(frame);
     if (guest.frames.length > 24) guest.frames.shift();
@@ -86,7 +88,7 @@ function createGuest({ code, person }) {
     if (!real) { guest.me = null; return; }
     guest.me = { x: real.x, y: real.y, pushX: real.pushX, pushY: real.pushY, speed: real.speed };
     guest.history = newRoom ? [] : guest.history.filter((h) => h.order > real.order);
-    const room = dungeons[guest.dungeon].rooms[frame.roomIndex];
+    const room = placeOf(guest).rooms[frame.roomIndex];
     for (const h of guest.history) walkStep(room, guest.me, h.x, h.y, guest.me.speed, tune.hero.radius);
     if (!old) { guest.before = { ...guest.me }; return; }
     // Don't jump to the new spot. Remember the difference and slide it away.
@@ -104,7 +106,7 @@ function createGuest({ code, person }) {
       guest.before = { ...guest.me };
       guest.history.push({ order: input.order, x: input.x, y: input.y });
       if (guest.history.length > 45) guest.history.shift();
-      walkStep(dungeons[guest.dungeon].rooms[latest.roomIndex], guest.me, input.x, input.y, guest.me.speed, tune.hero.radius);
+      walkStep(placeOf(guest).rooms[latest.roomIndex], guest.me, input.x, input.y, guest.me.speed, tune.hero.radius);
     }
     guest.transport.send("input", packInput(guest.run, input), guest.hostId);
   };
@@ -124,13 +126,26 @@ function createGuest({ code, person }) {
       if (guest.helloWait <= 0) { guest.helloWait = 2; sayHello(); }
     }
     if (guest.sinceHost > guestTune.giveUp) { lose("We lost the host's phone. Your hero kept everything it earned."); return; }
-    if (guest.phase !== "run") return;
     guest.leftover = Math.min(guest.leftover + seconds, 6 * tickSeconds);
     while (guest.leftover >= tickSeconds) { guest.leftover -= tickSeconds; guest.tick(); }
     const fade = Math.exp(-11 * seconds);
     guest.fixX *= fade;
     guest.fixY *= fade;
     guest.playNews();
+    guest.stepBuying(seconds);
+  };
+  // Buying something: ask, and ask again until the host answers. Asking twice is fine, because the
+  // host sells each thing only once. The price and the thing come back as one reward.
+  guest.buy = (event, offer, coins) => { if (!guest.buying) guest.buying = { event, offer, coins, wait: 0 }; };
+  guest.stepBuying = (seconds) => {
+    const { buying } = guest, latest = guest.frames[guest.frames.length - 1];
+    if (!buying || !latest) return;
+    const stock = latest.event && latest.event.id === buying.event && latest.event.stocks[guest.mySlot];
+    if (!stock || !stock[buying.offer] || stock[buying.offer].sold) { guest.buying = null; return; } // it worked, or we left the shop
+    buying.wait -= seconds;
+    if (buying.wait > 0) return;
+    buying.wait = 1.5;
+    guest.transport.send("lobby", { say: "buy", run: guest.run, event: buying.event, offer: buying.offer, coins: buying.coins }, guest.hostId);
   };
   guest.showingTick = () => {
     const latest = guest.frames[guest.frames.length - 1];

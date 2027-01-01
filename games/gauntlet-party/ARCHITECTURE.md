@@ -22,17 +22,72 @@ The host calls `stepWorld` 30 times a second: heroes, monsters, shots, painted w
 
 Every monster attack is a painted zone on the floor with a `windup`. Heroes get hurt only when the time is up and they are still inside.
 
+A monster's attack goes: walk up, `windup` (paint is on the floor and the direction is locked), attack, `recover`. The "attack words" at the top of `data/monsters.js` (`shape`, `rush`, `shot`, `throws`, `leaves`...) say what each one does. Only a few big attacks may wind up at once (`bigAtOnce` in `settings.js`).
+
 Playing alone is a host with nobody to send to, so there is only one set of rules.
+
+## Places, hazards and monster teams
+
+- **Places** are in `dungeons` (`data/rooms.js` and `data/wilds.js`). `tier` is the order they open in. Beating a boss sends `beat` in the reward, and the phone saves the hero's `tier`. `placeOpen` checks that everybody in the party has it, and the host checks again before starting.
+- **Hazards** are rows in `data/hazards.js` that one engine file runs (`engine/hazards.js`). Each one goes idle, `warn`, `on`, `rest`. They hurt monsters too. `sleepHazards` turns them all off when a fight ends, so picking a door is always safe.
+- **Slows never add up.** Only the strongest counts, and `tune.hero.mostSlow` is the limit.
+- **Teams** (`data/recipes.js`) say which monsters belong together. `cookWaves` in `engine/rooms.js` picks one that fits the place, the step and the party size. `tune.party.activeFoes` is how many can fight at once.
+- XP for a room is the same whichever team came (`world.pay`), and helpers called by a monster pay nothing.
 
 ## Doors and powers
 
 `engine/choices.js` runs every choice. Doors and power stones are the same thing with different pictures: a list of options, each with a circle that fills. `finishChoice` throws the choice away before it does anything, so it can only happen once.
 
 - After a room: `roomCleared` gives what the door promised (heal, chest or power stones), and then `openDoors` shows the next doors.
-- `world.step` is how far the party is. `world.roomIndex` is which map. `world.type` is the kind of room. Any map can come at almost any step, so `planWaves` adds or takes away monsters to match `steps` in `data/rooms.js`.
+- `world.step` is how far the party is. `world.roomIndex` is which map. `world.type` is the kind of room. Any map can come at almost any step, so the teams of monsters are picked by step, not by map.
 - Powers are ids in `world.boons`. They live only in the match and are never saved. `boonStats` works out numbers from scratch each time, so nothing adds up twice.
 - Going through a door doesn't heal anybody or help them up. Fallen friends come along, still fallen.
 - The numbers to tune are in `tune.choice` (`settings.js`), `roomKinds` (`data/rooms.js`) and `data/boons.js`.
+
+## Objectives: the job in a room
+
+- The prize (`roomKinds`) and the job (`objectives` in `data/objectives.js`) are two different things. `kinds` says which prizes a job can go with, and `pickObjective` picks one for each door.
+- `engine/objectives.js` has the rules. Each job has `step` (every tick), `done` (are we finished?) and sometimes `finish` (tidy up). Then `roomCleared` does the same thing for all of them, once.
+- `world.objective` is how it's going. It goes to friends' phones in every frame (`packObjective`), so a phone that comes back sees the right clock.
+- **Hold on! (`survival`):** the clock always runs its full time. Waves come by the clock, or sooner if everybody is beaten. After the last wave, helpers trickle in and pay nothing. Whoever is left at the end runs away, and the room pays for them, so every way of playing gives the same XP.
+- **Light the stones! (`ritual`):** stones stand on the power stone spots (`choiceSpots`), because the tests already check that those are free. `countInside` and `circleNews` in `engine/choices.js` are shared with the doors, but the speed is different: one hero alone is quicker here, so the others can fight. Power stones wake up later after it (`tune.ritual.look`), because somebody is already standing there.
+- **Guard the crystal! (`crystal`):** `theCrystal(world)` is a list with the crystal in it, or empty when it's broken or there isn't one. The crystal has a place, a `radius` and a `slot`, so `pickTarget` can give it to a monster's brain just like a hero. Each monster rolls once whether it wants the crystal (`wantsCrystal`), and a hit from a hero sets `lured`. Painted zones, arrows and charges can all hurt it (`hurtCrystal`). When it breaks, all waves but one are skipped, and the room pays for them (`payFor`). The bonus coins are the only thing you can miss.
+- The only way to lose is still everybody being down.
+
+## Safe rooms (events)
+
+- A safe room is a kind of room with `event: true` in `roomKinds`. `pickEvent` in `engine/events.js` sometimes swaps one door for one (`tune.events`): never two in a row, never the same kind twice, two at most.
+- It uses the map marked `safe`, starts in the "clear" phase with no waves or hazards, and takes up one step of the adventure. `world.event` is how it's going, and it goes to phones in the frame (`packEvent`).
+- **Doors:** `needsEverybody` in `engine/choices.js`. The circles only fill while every hero who is still connected stands at some door, fallen ones too. If friends stand at different doors it's a race, like always.
+- **The shop:** `stockFor` rolls each hero's things once, when the room starts, so coming back shows the same things. Coins live on each phone, not on the host. So the phone asks (`buy`), the host marks the thing sold, and sends one reward with the thing and its `price` in it. `takeReward` in `save.js` pays and keeps it in one go, or does neither. Asking twice is fine. The host believes how many coins a friend says they have, but the phone checks again.
+- **The shrine:** its blessings and bargains are rows in `data/boons.js` with a `shrine` word, so they end with the adventure like every power. `cost` is the bad part, and the sign always shows it.
+- **The mystery chest:** the host rolls once, when the chest is picked. Phones aren't told about a Mimic until it shows its teeth. The Mimic is a normal fight, and a normal loss if everybody falls.
+
+## The town
+
+- The town is a normal world (`dungeons.town` in `data/town.js`), so walking, drawing and sending work like in a dungeon. The host opens a new one before the first adventure and after every adventure (`openTown` in `online/host.js`). That's why nobody keeps powers, wounds or arrows.
+- In the code, `phase` is still `camp` in town and `run` in an adventure. `placeOf(session)` says which map to use. Every visit and every adventure gets its own `run` number, so late messages can't mix.
+- **The gate** opens the World Map. It is a choice with one door (`type: "gate"`). `needsEverybody` makes it wait for everybody. `busy` (a menu is open) and `away` heroes don't count as standing there, and a sleeping phone doesn't hold up the others. A full circle sends the news `map`, and every phone opens the map (`openGate` in `engine/town.js`). `world.mapShown` keeps the gate resting until the host steps away, or the map would pop right back up. "Go!" (`host.launch`) starts at once when everybody is at the gate. Otherwise friends get a few seconds first, and then `world.depart` tells the host to start.
+- **The World Map** (`data/map.js`, `screen/world-map.js`) paints itself from the list of places, so a new place needs no new picture. Only the host's tap changes anything. The choice travels in the party message, like before. When the host closes the map, friends' maps close too (`followHostMap`).
+- **The Blacksmith and Boo's Shop never ask the host.** They change only this phone's own save, in one step (`upgradeItem`, `sellItem`, `buyInTown` in `save.js`). The host just hears about the new gear, like always. Buying is a reward with a price, the same as in the dungeon's shop, and `rollOffers` picks the things for both.
+- **Upgrades** are a number, `up`, on the item. `itemStats` works everything out from the item each time, so nothing adds up twice. Special effects don't change. Selling gives back part of the upgrade coins.
+- **Old saves:** `up` starts at 0 and `fav` at no. Things that got more power the old way keep it.
+- **Scarecrows** (`target` and `runner` in `data/monsters.js`) give no XP or loot, and `hurtHero` does nothing in town.
+- The town belongs to nobody: it's the same for everybody and nothing in it is saved. If it ever gets decorations, show the host's town, and never lock a shop because of it.
+
+## Levels, specials and talents
+
+- `data/specs.js` is the list: which specials a class has, and seven talents for each. `engine/progress.js` is the rules: points, tiers, what's allowed, and the Guided plan. The screens, the save and the host all ask the same rules.
+- A hero saves `guided`, `want` (the special you like at level 1), `spec`, `ranks` (`{ "protector-s1": 3 }`) and `rev`, which goes up with every change. The host ignores a build with an older `rev`.
+- A tier opens with a level and with points in the tiers above it **in the same track**. Talents marked `only` need their own special.
+- **When a level counts:** the phone gets its XP right away, but the host waits until no fight is going on, and then gives the level, the special and the talents together. Switching a special or moving points in a dungeon waits for the town.
+- `useBuild` in `save.js` is the only door for a new build. It takes the whole build or nothing. The talent screen works on a copy (`draft`) until you press "Use this build".
+- Specials get ready only while there is a fight, and the wait goes along to the next room. All bonuses together can take off 40% at most.
+- Specials with `aims` need a monster close enough. If there is none, the tap does nothing and the special stays ready.
+- A Ranger's mark is `hero.mark`. Only that Ranger hits the marked monster harder. Passives count real attacks only (`attackTouched`), so a special or a bird can't start them.
+- There are two kinds of slow: `slow` (half speed, from gear) and `chillLeft` with `chillBy` (weaker, from a Blizzard or trap). They don't add up; the strongest counts.
+- `world.allies` are helpers like the Avenging Spirit, the hawk, a big pet, a treant, a turret, a drone, ghosts or shadow clones. A hero can have up to four. The little pet that follows a Wildheart is not in the world and is never sent: every phone draws its own. They travel as `l` in a frame, and leave with the room.
+- Old saves (version 1) are copied to `gauntlet-party-save-v1` once, before anything changes.
 
 ## Weapons and special gear
 
@@ -48,7 +103,7 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 
 | Channel | From | What |
 |---|---|---|
-| `lobby` | both | hello, party list (also "I'm still here"), ready, hero changes, bye |
+| `lobby` | both | hello, party list (also "I'm still here"), ready, hero changes, buy, sorry (why you can't buy it), bye |
 | `input` | friend | `[run, order, x, y, switches, attack presses, special presses]`, 30 times a second |
 | `frame` | host | the whole match as short lists of numbers, 15 times a second |
 | `event` | host | news for sounds and sparkles |
@@ -64,8 +119,12 @@ Playing alone is a host with nobody to send to, so there is only one set of rule
 
 ## Add things
 
-- **A monster:** a row in `data/monsters.js` with one of the brains (`melee`, `bomber`, `shaman`), a drawing in `drawKind` in `screen/draw-people.js`, and a place in a room's waves.
+- **A monster:** a row in `data/monsters.js` with one of the brains (`mover` does most things, or `melee`, `bomber`, `shaman`, `enchanter`), a row in `foeLooks` in `screen/draw-people.js`, and a place in a team in `data/recipes.js`.
+- **A hazard:** a row in `data/hazards.js`, a drawing in `screen/draw-hazards.js`, and a spot in a room's `hazards`.
+- **A place:** a new entry in `dungeons` with the next `tier`, its teams in `recipes`, and its colors in `roomLooks`.
 - **A room:** a row in `data/rooms.js`. It needs `doors`, `stones`, `chest` and `from` too. The tests check that they can be reached and don't touch.
+- **An objective:** a row at the end of `data/objectives.js`, its rules in `engine/objectives.js`, and what the top of the screen says in `screen/hud.js`. If it needs more than fighting, teach the robots in `tests/robots.js` too, or they get stuck.
+- **A safe room:** a row in `roomKinds` with `event: true`, its words for each place in `data/events.js`, its rules in `engine/events.js`, and its picture in `screen/draw-events.js`.
 - **A power:** a row in `data/boons.js`, and its code in `engine/boons.js`.
 - **An item:** a row at the end of `data/items.js`. A weapon also needs a `kind`, and a square in `images/weapons.png` listed in `itemCell`.
 - **A special effect:** a row in `gearEffects` (`data/items.js`) that says when it starts, and its code in `gearJobs` (`engine/gear.js`).
@@ -77,7 +136,7 @@ Then raise `gameVersion`, because all phones need the same lists.
 
 - Plain JavaScript with no build step, because of this workshop's rules.
 - Names come from a list. Nobody types a name, and there is no chat.
-- Coins upgrade gear, so they are useful before there are shops.
+- Coins upgrade gear, and buy things in the shops. There is no second kind of money, so taking apart pays coins, the same as selling.
 - No second ability button yet, so each class has two buttons to learn.
 - Chests, doors and powers work by walking up to them, so HELP is the only extra button.
 - Smaller heroes fight as if they were at most 2 levels below the biggest one in the party.

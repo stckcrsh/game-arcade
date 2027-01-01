@@ -19,10 +19,11 @@ function attackTouched(world, hero, foe, swing) {
   swing.landed = true;
   hero.hitCount++;
   gearDo(world, hero, "landed", foe);
+  passiveLands(world, hero, foe);
 }
 
 // Everything gear does is "extra". Extra hits never count as attacks, so they can't start more of themselves.
-const gearHit = (world, hero, foe, damage, more = {}) => hurtFoe(world, foe, damage * hero.stats.damage, { hero, breaks: true, ...more });
+const gearHit = (world, hero, foe, damage, more = {}) => hurtFoe(world, foe, damage * hero.stats.damage * hero.stats.magic, { hero, breaks: true, ...more });
 const foesNear = (world, spot, reach, not = null) => world.foes.filter((f) => f !== not && !f.gone && f.spawning <= 0 && farApart(f, spot) < reach + f.radius);
 const awayFrom = (spot, thing) => Math.atan2(thing.y - spot.y, thing.x - spot.x);
 // Gear can stop a monster for a moment, but then it needs a rest. Champions and kings only get slow.
@@ -116,7 +117,7 @@ function gearAttack(attack, effects) {
 // How fast this hero helps a friend up. 1 is normal.
 function helpSpeed(hero) {
   const { faster, least } = gearEffects.rescue, power = hero.stats.effects.rescue || 0;
-  return Math.min(tune.revive.seconds / least, 1 + faster * power);
+  return Math.min(tune.revive.seconds / least, 1 + faster * power + (hero.stats.bonus.helpFaster || 0) / 100);
 }
 
 // ----- Friendly fire on the floor -----
@@ -134,7 +135,7 @@ function stepFire(world, zone) {
   zone.tickWait = 0.5;
   for (const foe of foesNear(world, zone, zone.r)) gearHit(world, zone.hero, foe, zone.damage);
 }
-function helpedUp(world, helper) {
-  if (helper.stats.talent === "vanguard") healHero(world, helper, helper.stats.health * 0.25);
+function helpedUp(world, helper, friend) {
+  rescueGuard(world, helper, friend);
   gearDo(world, helper, "helped");
 }

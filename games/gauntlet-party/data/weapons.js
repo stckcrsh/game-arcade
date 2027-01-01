@@ -23,6 +23,36 @@ const weaponKinds = {
     cls: "elementalist", name: "Wand", icon: "🪄", feel: "Quick", about: "Lots of little bolts at one monster. No splash.", every: 0.7, damage: 0.75,
     attack: { shot: "dart", windup: 0.07, speed: 600, splash: 0, push: 30, pace: 0.85 },
   },
+  sling: { cls: "wildheart", name: "Slingshot", icon: "🌰", feel: "Steady", about: "Shoots acorns that go bonk.", every: 1, damage: 1, attack: {} },
+  mitts: {
+    cls: "wildheart", name: "Paw Mitts", icon: "🐾", feel: "Quick", about: "Fast swipes at everybody close to you.", every: 0.8, damage: 0.88,
+    attack: { kind: "arc", range: 92, angle: 1.15, windup: 0.07, push: 110, pace: 0.85 },
+  },
+  sprout: { cls: "warden", name: "Sprout staff", icon: "🌱", feel: "Steady", about: "Shoots leaves that chase monsters a little.", every: 1, damage: 1, attack: {} },
+  whip: {
+    cls: "warden", name: "Vine whip", icon: "🌿", feel: "Long", about: "A long vine that hits everybody in front of you.", every: 1, damage: 1.02,
+    attack: { kind: "arc", range: 145, angle: 0.62, windup: 0.11, push: 100, pace: 0.8 },
+  },
+  tosser: { cls: "engineer", name: "Tosser", icon: "⚙️", feel: "Steady", about: "Turn the handle, and it throws gears.", every: 1, damage: 1, attack: {} },
+  wrench: {
+    cls: "engineer", name: "Wrench", icon: "🔧", feel: "Strong", about: "Big swings that push monsters back.", every: 1.05, damage: 1.2,
+    attack: { kind: "arc", range: 98, angle: 1.2, windup: 0.11, push: 220, pace: 0.7 },
+  },
+  lantern: { cls: "spiritbinder", name: "Lantern", icon: "🕯️", feel: "Steady", about: "Little ghost lights that chase monsters.", every: 1, damage: 1, attack: {} },
+  bell: {
+    cls: "spiritbinder", name: "Bell", icon: "🔔", feel: "Round", about: "DING! Hits everybody around you, on all sides.", every: 1.15, damage: 1.02,
+    attack: { kind: "slam", range: 98, reach: 0, radius: 112, windup: 0.13, length: 0.36, push: 130, pace: 0.75 },
+  },
+  axe: { cls: "berserker", name: "Axe", icon: "🪓", feel: "Steady", about: "Wide swings that hit everybody in front of you.", every: 1, damage: 1, attack: {} },
+  anchor: {
+    cls: "berserker", name: "Anchor", icon: "⚓", feel: "Slow and mighty", about: "So heavy! It bonks everybody around the spot where it lands.", every: 1.5, damage: 1.5,
+    attack: { kind: "slam", range: 106, reach: 68, radius: 78, windup: 0.24, length: 0.48, push: 320, pace: 0.5 },
+  },
+  daggers: { cls: "trickster", name: "Two blades", icon: "🗡️", feel: "Quick", about: "Fast little swings, and you keep running.", every: 1, damage: 1, attack: {} },
+  cards: {
+    cls: "trickster", name: "Cards", icon: "🃏", feel: "Far", about: "Throw cards that fly through one monster and hit the next.", every: 1.05, damage: 0.92,
+    attack: { kind: "shot", shot: "card", range: 330, windup: 0.08, speed: 640, push: 45, through: 1, fade: 0.6, wide: 11 },
+  },
 };
 const kindsFor = (cls) => Object.keys(weaponKinds).filter((k) => weaponKinds[k].cls === cls);
 
