@@ -1,7 +1,7 @@
 // ===== SETTINGS: numbers worth playing with =====
 // Change one, save, and refresh the page. Everybody in a room needs the same numbers,
 // so raise gameVersion whenever you share a change.
-const gameVersion = 18;
+const gameVersion = 19;
 
 const tune = {
   ticksPerSecond: 30, // how many times a second the host works out the rules
@@ -17,6 +17,13 @@ const tune = {
     mostShield: 0.25, // a shield is never bigger than this part of your health
     clearHeal: 0.3, // part of your health you get back when a room is finished
     mostSlow: 0.4, // sticky things never add up. The strongest one counts, and never more than this much
+  },
+
+  // How hard weapons hit. 1 is the full number from data/heroes.js, and 0.7 is 70% of it.
+  // Shooting from far away is safer, so it hits softer. Special moves don't change.
+  weapons: {
+    near: 0.85, // swords, hammers, axes and everything else you swing
+    far: 0.7, // bows, staffs, cards and everything else that shoots
   },
 
   revive: {

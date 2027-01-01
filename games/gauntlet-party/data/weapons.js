@@ -59,5 +59,6 @@ const kindsFor = (cls) => Object.keys(weaponKinds).filter((k) => weaponKinds[k].
 // A class's attack with this kind of weapon in its hand
 function weaponAttack(cls, kind = "") {
   const base = classes[cls].attack, about = weaponKinds[kind] || weaponKinds[kindsFor(cls)[0]];
-  return { ...base, ...about.attack, every: base.every * about.every, damage: base.damage * about.damage };
+  const attack = { ...base, ...about.attack }, strength = attack.kind === "shot" ? tune.weapons.far : tune.weapons.near; // settings.js
+  return { ...attack, every: base.every * about.every, damage: base.damage * about.damage * strength };
 }

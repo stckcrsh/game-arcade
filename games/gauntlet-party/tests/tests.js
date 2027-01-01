@@ -654,12 +654,24 @@ function weaponWorld(b, more = {}, friends = []) {
 }
 const still = (world, x, y, hp = 9999) => Object.assign(put_(world, "dummy", x, y), { hp, maxHp: hp });
 const attackOnce = (world, hero) => { hero.attackWait = 0; hero.act = ""; hero.input.attacks++; runFor(world, 1); };
+test("shooting hits softer than swinging, and special moves don't change", () => {
+  const speeds = { near: [], far: [] };
+  for (const [kind, about] of Object.entries(weaponKinds)) {
+    const attack = weaponAttack(about.cls, kind), far = attack.kind === "shot", full = classes[about.cls].attack.damage * about.damage;
+    check(Math.abs(attack.damage - full * (far ? tune.weapons.far : tune.weapons.near)) < 1e-9, kind + " hits for " + attack.damage);
+    speeds[far ? "far" : "near"].push(attack.damage / attack.every);
+  }
+  const aSecond = (kind) => weaponAttack(weaponKinds[kind].cls, kind).damage / weaponAttack(weaponKinds[kind].cls, kind).every, shoots = (kind) => weaponAttack(weaponKinds[kind].cls, kind).kind === "shot";
+  for (const cls of classOrder) for (const near of kindsFor(cls).filter((k) => !shoots(k))) for (const far of kindsFor(cls).filter(shoots)) check(aSecond(near) > aSecond(far), `${far} does more damage a second than ${near}`);
+  for (const cls of classOrder) check(heroStats(somebody(cls), 1).punch === classes[cls].attack.damage / classes[cls].attack.every, "specials changed for " + cls);
+  return `near ${Math.min(...speeds.near).toFixed(1)} to ${Math.max(...speeds.near).toFixed(1)} a second, far ${Math.min(...speeds.far).toFixed(1)} to ${Math.max(...speeds.far).toFixed(1)}`;
+});
 test("every class has different kinds of weapons, and each kind attacks its own way", () => {
   for (const cls of classOrder) check(kindsFor(cls).length >= 2 && kindsFor(cls).every((k) => itemOrder.some((b) => items[b].kind === k && !items[b].effect)), cls + " has too few kinds");
   const attack = (b) => heroStats(somebody(items[b].cls, { worn: holding(b) }), 1).attack;
   check(attack("bonkHammer").every > attack("trustySword").every * 1.3 && attack("bonkHammer").damage > attack("trustySword").damage * 1.3, "the hammer isn't slow and mighty");
   check(attack("broomSpear").range > attack("trustySword").range * 1.4 && attack("sparkWand").every < attack("owlStaff").every, "spear or wand");
-  for (const cls of classOrder) { const bare = heroStats(somebody(cls), 1).attack, old = classes[cls].attack; check(bare.every === old.every && bare.damage === old.damage && bare.range === old.range, "bare hands changed for " + cls); }
+  for (const cls of classOrder) { const bare = heroStats(somebody(cls), 1).attack, old = classes[cls].attack; check(bare.every === old.every && bare.damage === old.damage * (old.kind === "shot" ? tune.weapons.far : tune.weapons.near) && bare.range === old.range, "bare hands changed for " + cls); }
 });
 test("a spear pokes two in a line, and a hammer bonks everybody around one spot", () => {
   const spear = weaponWorld("broomSpear"), line = [0, 1, 2].map((i) => still(spear.world, 370 + i * 40, 400)), side = still(spear.world, 300, 330);
@@ -1102,6 +1114,8 @@ test("five phones see the same webs, mushrooms and attacks, also after joining a
   net.unplug("guest1");
   const back = createGuest({ code: "BCDFG", person: guests[0].person }); back.join(net.open("again")); await rest();
   ticking(net, [host, back, ...guests.slice(1)], 1.5, () => { host.world.heroes.forEach((h) => { h.safe = 9; }); });
+  // Did the party walk into the next room this very moment? Then the news is still on its way to the friend's phone.
+  if (host.world.phaseTime < 0.5) ticking(net, [host, back, ...guests.slice(1)], 0.5, () => { host.world.heroes.forEach((h) => { h.safe = 9; }); });
   const view = back.getView(), real = host.world.hazards.filter((h) => !h.lasts);
   check(view && view.dungeon.biome === "wilds" && real.every((h) => view.hazards.some((v) => v.id === h.id && v.kind === h.kind)), "came back to a different room");
   return `${Math.round(net.bytes / 31.5 / 1024)} KB a second from the host`;

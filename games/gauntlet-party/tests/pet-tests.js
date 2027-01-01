@@ -16,7 +16,7 @@ test("Ember bites about once a second, leaves a fire, and goes away after 10 sec
   check(petRun("foxbond", { "foxbond-s3": 3 }).hurt[0] > did + 0.05, "Fire Trail");
   const boom = petRun("foxbond", { "foxbond-cap": 1 }).hurt[0] - did; check(about_(boom, 1, 0.05), "Mighty Flame Fox should burst twice, did " + boom);
   check(about_(specWorld("foxbond", { "foxbond-g1": 3 }).hero.stats.speed / specWorld("foxbond").hero.stats.speed, 1.06), "Quick Paws");
-  check(boltAt("foxbond", { "foxbond-g2": 3 }) === 100 && about_(specWorld("foxbond", { "foxbond-g2": 3 }).hero.stats.attack.damage, 12.5 * 1.12), "Brave Heart");
+  check(boltAt("foxbond", { "foxbond-g2": 3 }) === 100 && about_(specWorld("foxbond", { "foxbond-g2": 3 }).hero.stats.attack.damage, 12.5 * 1.12 * tune.weapons.far), "Brave Heart");
 });
 test("there is never more than one fox fire, and it isn't wasted when nobody is close", () => {
   const { world, hero } = specWorld("foxbond", { "foxbond-s1": 3 });

@@ -389,7 +389,7 @@ test("Explosive Traps wait, go boom once, and every Trapper talent does its job"
   const at = four.world.zones[1]; sturdyFoe(four.world, at.x, at.y + 20).about = { ...monsters.dummy, heavy: 0 }; runFor(four.world, 0.6); check(four.world.zones.length <= 2, "Chain Traps: still " + four.world.zones.length);
   const slowed = castOn("trapper", { "trapper-s2": 3 }, [[100, 0]], 0.9); check(about_(slowOf(slowed.foes[0]), 0.3) && !slowOf(castOn("trapper", {}, [[100, 0]], 0.9).foes[0]), "Tripwire");
   const late = (ranks) => { const x = specWorld("trapper", ranks); useSpecial(x.world, x.hero, 10); return x.world.zones.length; }; check(late({ "trapper-s3": 3 }) === 3 && !late({}), "Extended Fuse");
-  check(boltAt("trapper", { "trapper-g1": 3 }) === 100 && about_(specWorld("trapper", { "trapper-g1": 3 }).hero.stats.attack.damage, 11.5 * 1.12), "Piercing Shot");
+  check(boltAt("trapper", { "trapper-g1": 3 }) === 100 && about_(specWorld("trapper", { "trapper-g1": 3 }).hero.stats.attack.damage, 11.5 * 1.12 * tune.weapons.far), "Piercing Shot");
   check(boltAt("trapper", { "trapper-g2": 3 }) === 109 && boltAt("trapper", { "trapper-g2": 3 }, () => {}, 80) === 100, "Vantage Point");
   check(about_(paceOf(castOn("trapper", { "trapper-g3": 3 }, [[250, 0]], 1).hero) / paceOf(castOn("trapper", {}, [[250, 0]], 1).hero), 1.12), "Retreat Plan");
 });
@@ -401,7 +401,7 @@ test("Meteor Strike falls, burns, and every Pyromancer talent does its job", () 
   check(about_(castOn("pyromancer", { "pyromancer-s3": 3 }, spot, 6).hurt[0], 2 + 1.36), "Scorched Ground");
   const pieces = castOn("pyromancer", { "pyromancer-cap": 1 }, spot, 1.6); check(pieces.world.zones.length === 3, "no fragments");
   check(about_(castOn("pyromancer", { "pyromancer-cap": 1 }, spot, 6).hurt[0], 3), "two fires burned the same monster at once");
-  check(about_(specWorld("pyromancer", { "pyromancer-g1": 3 }).hero.stats.attack.damage, 14 * 1.12), "Spellforce");
+  check(about_(specWorld("pyromancer", { "pyromancer-g1": 3 }).hero.stats.attack.damage, 14 * 1.12 * tune.weapons.far), "Spellforce");
   const lit = (w) => { w.hero.ignited = true; }; check(boltAt("pyromancer", { "pyromancer-g3": 3 }, lit) === 250 && boltAt("pyromancer", {}, lit) === 100, "Ignition");
   const pulse = (ranks) => { const w = specWorld("pyromancer", ranks), f = sturdyFoe(w.world, w.hero.x + 100, w.hero.y); w.hero.hitCount = 4; passiveLands(w.world, w.hero, f); return 1e6 - f.hp; };
   check(about_(pulse({ "pyromancer-g2": 3 }) / pulse({}), 1.3), "Lingering Sparks");

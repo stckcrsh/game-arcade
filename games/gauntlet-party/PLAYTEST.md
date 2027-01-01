@@ -2,6 +2,15 @@
 
 **No real phones and no real people have tried this yet.** Everything below comes from robots and from browsers pretending to be phones, all on one Mac.
 
+## Weapon damage (85% for swinging, 70% for shooting)
+
+- **Why:** heroes grew faster than monsters. At level 10 on Adventurer, heroes who shoot beat 65 of 100 normal monsters before they finished one attack.
+- **Robots, Crypt, alone, with gear we guessed for each level** (wins of 48 before, then now). Explorer level 1: swinging 46, now 43; shooting 46, now 35. Adventurer level 5: 48, now 45; 44, now 36. Heroic level 10: 48, now 47; 41, now 34. Heroic level 20: 48 and 48, still 48 and 48.
+- **Robots, three together:** 71 of 72 wins, 72 before.
+- **Still too easy:** level 20 on Heroic. Hitting even softer didn't help.
+- **Harder now:** a new hero who shoots, playing alone.
+- **Not tried:** real people.
+
 ## Contracts
 
 - **Tests:** each chest counts once, everybody is paid once, losing keeps the bonus, and nothing is left over for the next adventure. Five pretend phones on shaky internet see the same number, also after one joins again.
@@ -18,7 +27,6 @@
 - **Robots, Crypt, Wardens, Engineers and Spiritbinders** (the three specials of each, in the order of `data/specs.js`). Alone on Explorer at level 1: 23, 23 and 24 of 24. Alone on Adventurer at level 5: Wardens 7, 12, 12; Engineers 11, 14, 9; Spiritbinders 12, 12, 10 of 24. Three together on Adventurer at level 5: Wardens 11, 11, 12; Engineers 12, 12, 9; Spiritbinders 12, 10, 8 of 12. Three together on Heroic at level 12: Wardens 8, 4, 6; Engineers 5, 1, 1; Spiritbinders 3, 4, 6 of 12. **The drone and the mines look weak on Heroic**, but 12 games is not many.
 - **Robots, Crypt, Berserkers and Tricksters** (the three specials of each, in the order of `data/specs.js`). Alone on Explorer at level 1: 24 and 24 of 24. Alone on Adventurer at level 5: Berserkers 22, 24, 22; Tricksters 20, 19, 16 of 24. So, like Guardians, they are **strong alone**. Three together on Adventurer at level 5: Berserkers 11, 8, 9 of 12; Tricksters 12 of 36, 23 of 36 and 9 of 12, so **three Tricksters with Shadow Clones are the weakest team**. Three together on Heroic at level 12: Berserkers 4, 3, 5; Tricksters 5, 5, 2 of 12.
 - **Leaps:** 3686 jumps and zips from all over every map never ended in a wall, in water or outside the room.
-- **One test is a bit shaky:** "five phones see the same webs" fails about 1 time in 200, and did so before the Wildheart too. Run it again if it does.
 - **Heroic is still very hard** for Guardians at level 8: alone 2 or 3 of 24 (4 before).
 - **How fast:** level 2 after the first room, level 4 after the first adventure, 10 after six, 15 after twelve and 20 after about 22.
 - **Not tried yet:** real phones, real people, the new screens through real Trystero, and iPhone Safari. Do people notice the new button? Is about 30 seconds a long wait? Can you find your ghost or hawk in a crowd? Do people understand the pink corners around a marked monster?
